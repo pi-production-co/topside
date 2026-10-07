@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Crew, Employee, ScheduleEntry, Subcontractor
-from .schedule import CREWS, NON_BLOCKING, PEOPLE
+from .schedule import CREWS, NON_BLOCKING, PEOPLE, RAINABLE_STATUSES, WEATHER_KINDS
 
 MAX_SHIFT_DAYS = 400
 
@@ -238,7 +238,20 @@ def _assignment_label(entry):
 
 
 def restore(payload):
-    """Undo a move from the payload apply_move returned."""
+    """Undo a move (or a rain-out) from the payload the action returned."""
+    if isinstance(payload, dict) and "batch" in payload:
+        items = payload["batch"]
+        if not isinstance(items, list) or not items:
+            raise MoveError("That change can no longer be undone.")
+        with transaction.atomic():
+            last = None
+            for item in items:
+                last = _restore_one(item)
+        return last
+    return _restore_one(payload)
+
+
+def _restore_one(payload):
     try:
         entry = ScheduleEntry.objects.get(pk=payload["id"])
         starts = datetime.fromisoformat(payload["starts_at"])
@@ -251,9 +264,11 @@ def restore(payload):
         raise MoveError("That change can no longer be undone.")
 
     with transaction.atomic():
-        created_id = payload.get("created_id")
-        if created_id:
-            copy = ScheduleEntry.objects.filter(pk=created_id, rescheduled_from=entry).first()
+        created_ids = list(payload.get("created_ids") or [])
+        if payload.get("created_id"):
+            created_ids.append(payload["created_id"])
+        for cid in created_ids:
+            copy = ScheduleEntry.objects.filter(pk=cid, job_id=entry.job_id).first()
             if copy:
                 copy.delete()
         entry.starts_at, entry.ends_at = starts, ends
@@ -262,3 +277,115 @@ def restore(payload):
         entry.save()
         entry.employees.set(Employee.objects.filter(pk__in=emps))
     return entry
+
+
+# ---------------------------------------------------------------------------
+# Rain-outs
+# ---------------------------------------------------------------------------
+def _entry_days(entry):
+    s = timezone.localtime(entry.starts_at)
+    e = timezone.localtime(entry.ends_at)
+    first = s.date()
+    last = max(first, (e - timedelta(microseconds=1)).date())
+    return first, last
+
+
+def _at(day, t):
+    return timezone.make_aware(datetime.combine(day, t), timezone.get_current_timezone())
+
+
+def _slice_end_time(entry, day):
+    """End of the work window for one day of a multi-day visit."""
+    s = timezone.localtime(entry.starts_at)
+    e = timezone.localtime(entry.ends_at)
+    if e.time() > s.time():
+        return _at(day, e.time())
+    return _at(day, s.time()) + timedelta(hours=8)
+
+
+def rainable_on(day, entry_ids=None):
+    """Visits that a rain day affects: weather-sensitive, still live, touching `day`."""
+    qs = ScheduleEntry.objects.filter(
+        kind__in=WEATHER_KINDS, status__in=RAINABLE_STATUSES
+    ).select_related("job__site", "assigned_crew", "assigned_subcontractor").prefetch_related("employees")
+    if entry_ids is not None:
+        qs = qs.filter(pk__in=entry_ids)
+    out = []
+    for entry in qs:
+        first, last = _entry_days(entry)
+        if first <= day <= last:
+            out.append(entry)
+    return sorted(out, key=lambda e: e.starts_at)
+
+
+def describe_rain(entry, day):
+    first, last = _entry_days(entry)
+    split = first != last
+    return {
+        "id": entry.pk,
+        "label": f"{entry.get_kind_display()} {entry.job.job_number} - {entry.job.site}",
+        "split": split,
+        "note": (f"only {day:%a} {day.month}/{day.day} is rained out; the other days stay scheduled" if split else ""),
+    }
+
+
+def _copy_for_split(entry, starts, ends, status):
+    clone = ScheduleEntry(
+        job=entry.job, kind=entry.kind, notes=entry.notes, status=status,
+        starts_at=starts, ends_at=ends,
+        assigned_crew_id=entry.assigned_crew_id,
+        assigned_subcontractor_id=entry.assigned_subcontractor_id,
+    )
+    clone.save()
+    clone.employees.set(list(entry.employees.values_list("pk", flat=True)))
+    return clone
+
+
+def rain_out(day, entry_ids=None):
+    """
+    Mark every weather-sensitive live visit touching `day` as rained out.
+    A multi-day visit is split so only `day` is rained out.
+    Returns dict(changed=[entries], created=[entries], summary, undo).
+    """
+    entries = rainable_on(day, entry_ids)
+    if not entries:
+        raise MoveError("Nothing to rain out: no weather-sensitive visits are scheduled that day.")
+    batch, changed, created = [], [], []
+    with transaction.atomic():
+        for entry in entries:
+            first, last = _entry_days(entry)
+            snap = snapshot(entry)
+            new_ids = []
+            if first == last:
+                entry.status = ScheduleEntry.Status.RAINED_OUT
+                entry.save()
+                changed.append(entry)
+            else:
+                orig_start, orig_end = entry.starts_at, entry.ends_at
+                s_local = timezone.localtime(orig_start)
+                day_start = orig_start if day == first else _at(day, s_local.time())
+                day_end = orig_end if day == last else _slice_end_time(entry, day)
+                after = None
+                if day < last:
+                    after_start = _at(day + timedelta(days=1), s_local.time())
+                    after = _copy_for_split(entry, after_start, orig_end, entry.status)
+                    new_ids.append(after.pk)
+                if day > first:
+                    entry.ends_at = _slice_end_time(entry, day - timedelta(days=1))
+                    entry.save()
+                    changed.append(entry)
+                    rained = _copy_for_split(entry, day_start, day_end, ScheduleEntry.Status.RAINED_OUT)
+                    new_ids.append(rained.pk)
+                    created.append(rained)
+                else:
+                    entry.ends_at = day_end
+                    entry.status = ScheduleEntry.Status.RAINED_OUT
+                    entry.save()
+                    changed.append(entry)
+                if after:
+                    created.append(after)
+            snap["created_ids"] = new_ids
+            batch.append(snap)
+    n = len(entries)
+    summary = f"Rained out {n} visit{'s' if n != 1 else ''} on {day:%a} {day.month}/{day.day}"
+    return {"entries": entries, "changed": changed, "created": created, "summary": summary, "undo": {"batch": batch}}

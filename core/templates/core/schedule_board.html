@@ -99,15 +99,23 @@
   .sb-cell.sb-drop { background: color-mix(in srgb, var(--today-line) 24%, transparent); outline: 2px dashed var(--today-line); outline-offset: -2px; z-index: 1; }
   .sb-lane.sb-drop-lane .sb-label { box-shadow: inset 4px 0 0 var(--today-line); }
   .sb-pending { opacity: .5; }
-  .sb-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1100; max-width: min(640px, calc(100vw - 32px));
-              background: #111827; color: #f9fafb; border-radius: 12px; padding: 12px 16px; font-size: .88rem; line-height: 1.4;
-              box-shadow: 0 14px 36px rgba(0,0,0,.35); display: flex; gap: 14px; align-items: flex-start; border-left: 5px solid #34d399; }
-  .sb-toast[hidden] { display: none; }
-  .sb-toast.error { border-left-color: #f87171; }
-  .sb-toast.warn { border-left-color: #fbbf24; }
-  .sb-toast ul { margin: 4px 0 0; padding-left: 18px; color: #fcd34d; }
-  .sb-toast button { background: transparent; color: #c4b5fd; border: 0; font-weight: 700; cursor: pointer; padding: 0; font-size: .88rem; white-space: nowrap; }
-  .sb-toast .x { color: #9ca3af; font-size: 1.1rem; line-height: 1; }
+  /* rain-out */
+  .sb-rain { position: relative; z-index: 4; align-self: start; justify-self: end; margin: 6px 6px 0 0; width: 22px; height: 22px; padding: 0; line-height: 1;
+             border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); cursor: pointer; font-size: .8rem; opacity: 0; transition: opacity .12s; }
+  .sb-lane:hover .sb-rain, .sb-rain:focus { opacity: 1; }
+  .sb-rain:hover { background: #dbeafe; border-color: #2563eb; }
+  .sb-dayh { position: relative; }
+  .sb-dayh .sb-rain-day { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; margin: 0; opacity: .55; }
+  .sb-dayh:hover .sb-rain-day, .sb-rain-day:focus { opacity: 1; }
+  .sb-modal-bg { position: fixed; inset: 0; z-index: 1200; background: rgba(15,23,42,.5); display: grid; place-items: center; padding: 16px; }
+  .sb-modal-bg[hidden] { display: none; }
+  .sb-modal { background: var(--bg); color: var(--text); border-radius: 14px; padding: 20px 22px; width: min(520px, 100%); max-height: 80vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+  .sb-modal h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  .sb-modal ul { margin: 10px 0; padding-left: 18px; font-size: .88rem; }
+  .sb-modal li small { display: block; color: var(--muted); }
+  .sb-modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+  .sb-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .sb-btn.primary:hover { background: #1d4ed8; }
 </style>
 {% endblock %}
 
@@ -115,7 +123,7 @@
 
 {% block content %}
 <div class="sb" id="sb-root" style="--days: {{ board.ndays }};"
-     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}"
+     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
      data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">
 
   <div class="sb-top">
@@ -161,6 +169,7 @@
         {% for day in board.days %}
           <div class="sb-dayh{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}" data-date="{{ day.iso }}">
             <b>{{ day.date|date:"D" }}</b><span>{{ day.date|date:"n/j" }}</span>
+            {% if can_rain %}<button type="button" class="sb-rain sb-rain-day" data-rain-day="{{ day.iso }}" title="Rain out everything weather-sensitive on {{ day.date|date:'D n/j' }}" aria-label="Rain out {{ day.date|date:'D n/j' }}">&#9730;</button>{% endif %}
           </div>
         {% endfor %}
       </div>
@@ -188,6 +197,8 @@
               <span class="a">{{ bar.entry.job.site.address }}</span>
               <span class="m">{{ bar.time_label }}{% if bar.entry.status != 'planned' %} &middot; {{ bar.entry.get_status_display }}{% endif %}</span>
             </a>
+            {% if can_rain and bar.rainable %}<button type="button" class="sb-rain" data-rain-entry="{{ bar.entry.pk }}" data-start="{{ bar.first|date:'Y-m-d' }}" data-end="{{ bar.last|date:'Y-m-d' }}"
+                    style="grid-column: {{ bar.col|add:1 }} / span {{ bar.span }}; grid-row: {{ bar.row|add:1 }};" title="Rain out this visit" aria-label="Rain out {{ bar.entry.job.job_number }}">&#9730;</button>{% endif %}
           {% endfor %}
         </div>
       {% empty %}
@@ -201,8 +212,18 @@
   {% endif %}
   </div>
   <p class="sb-foot">{% get_current_timezone as tzname %}Times shown in {{ tzname }}. Cancelled visits are hidden; rained-out visits show struck through and do not count as double-bookings.</p>
+<div id="sb-rain-modal" class="sb-modal-bg" hidden>
+  <div class="sb-modal" role="dialog" aria-modal="true" aria-labelledby="sb-rain-title">
+    <h2 id="sb-rain-title">Rain out</h2>
+    <div id="sb-rain-body"></div>
+    <div class="actions">
+      <button type="button" class="sb-btn" data-rain="cancel">Cancel</button>
+      <button type="button" class="sb-btn primary" data-rain="confirm">Mark rained out</button>
+    </div>
+  </div>
 </div>
-<div id="sb-toast" class="sb-toast" role="status" aria-live="polite" hidden></div>
+</div>
+{% include "core/_board_toast.html" %}
 
 <script>
 (function () {
@@ -210,7 +231,8 @@
   if (!root) return;
   var cfg = { move: root.dataset.moveUrl, undo: root.dataset.undoUrl, csrf: root.dataset.csrf,
               canEdit: root.dataset.canEdit === '1', mode: root.dataset.mode };
-  var toast = document.getElementById('sb-toast'), toastTimer = null;
+  var Kit = window.BoardKit; Kit.setCsrf(cfg.csrf);
+  var rainCfg = { url: root.dataset.rainUrl, today: root.dataset.today, can: root.dataset.canRain === '1' };
   var drag = null, raf = null, lastEvent = null;
 
   /* ---------- helpers ---------- */
@@ -227,39 +249,9 @@
     return null;
   }
   function dateOfIndex(i) { return root.querySelectorAll('.sb-dayh[data-date]')[i].dataset.date; }
-  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  var esc = Kit.esc, post = Kit.post;
+  function showToast(m, k, w, undo) { Kit.show(m, k, w, undo ? function () { doUndo(undo); } : null); }
 
-  /* ---------- toast ---------- */
-  function showToast(message, kind, warnings, undo) {
-    clearTimeout(toastTimer);
-    var html = '<div><div>' + esc(message) + '</div>';
-    if (warnings && warnings.length) {
-      html += '<ul>' + warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
-    }
-    html += '</div>';
-    if (undo) html += '<button type="button" data-act="undo">Undo</button>';
-    html += '<button type="button" class="x" data-act="close" aria-label="Dismiss">&times;</button>';
-    toast.innerHTML = html;
-    toast.className = 'sb-toast' + (kind === 'error' ? ' error' : (warnings && warnings.length ? ' warn' : ''));
-    toast.hidden = false;
-    toast.onclick = function (e) {
-      var act = e.target.getAttribute('data-act');
-      if (act === 'close') toast.hidden = true;
-      if (act === 'undo') doUndo(undo);
-    };
-    toastTimer = setTimeout(function () { toast.hidden = true; }, undo ? 14000 : 8000);
-  }
-
-  /* ---------- talking to the server ---------- */
-  function post(url, body) {
-    return fetch(url, {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cfg.csrf },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; });
-    });
-  }
   function refresh() {                             // re-render the board without a full page reload
     var scroller = root.querySelector('.sb-scroll');
     var left = scroller ? scroller.scrollLeft : 0, top = window.scrollY;
@@ -396,6 +388,45 @@
   }
   function onCancel() { if (drag && drag.started) swallowNextClick(); endDrag(); drag = null; }
   function onKey(e) { if (e.key === 'Escape') onCancel(); }
+
+  /* ---------- rain-out ---------- */
+  var modal = document.getElementById('sb-rain-modal'), modalBody = document.getElementById('sb-rain-body'), rainReq = null;
+  function closeModal() { modal.hidden = true; rainReq = null; }
+  function openRain(day, entryId) {
+    var req = { day: day };
+    if (entryId) req.entries = [entryId];
+    post(rainCfg.url, Object.assign({ dry_run: true }, req)).then(function (res) {
+      if (!res.ok) { showToast(res.error || 'Nothing to rain out.', 'error'); return; }
+      rainReq = req;
+      var html = '<p style="margin:0;font-size:.9rem">Mark these as rained out for <b>' + esc(res.day) + '</b>? You can drag them to a new day afterwards.</p><ul>';
+      res.visits.forEach(function (v) { html += '<li>' + esc(v.label) + (v.note ? '<small>' + esc(v.note) + '</small>' : '') + '</li>'; });
+      modalBody.innerHTML = html + '</ul>';
+      document.getElementById('sb-rain-title').textContent = 'Rain out ' + res.visits.length + ' visit' + (res.visits.length === 1 ? '' : 's');
+      modal.hidden = false;
+      modal.querySelector('[data-rain="confirm"]').focus();
+    });
+  }
+  modal.addEventListener('click', function (e) {
+    var act = e.target.getAttribute('data-rain');
+    if (e.target === modal || act === 'cancel') return closeModal();
+    if (act === 'confirm' && rainReq) {
+      var req = rainReq; closeModal();
+      post(rainCfg.url, req).then(function (res) {
+        if (!res.ok) { showToast(res.error || 'Could not rain out.', 'error'); return; }
+        refresh().then(function () { showToast(res.summary, 'ok', res.warnings, res.undo); });
+      });
+    }
+  });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rain-day],[data-rain-entry]');
+    if (!b || !rainCfg.can) return;
+    e.preventDefault();
+    if (b.dataset.rainDay) return openRain(b.dataset.rainDay, null);
+    var s = b.dataset.start, en = b.dataset.end, d = rainCfg.today;       // multi-day: rain out today if inside, else its first day
+    if (d < s) d = s; if (d > en) d = en;
+    openRain(d, +b.dataset.rainEntry);
+  });
 })();
 </script>
 {% endblock %}

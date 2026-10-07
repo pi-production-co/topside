@@ -510,3 +510,332 @@ class MoveEndpointTests(BoardTestBase):
         self.assertContains(r, f'data-entry="{self.entry.pk}"')
         self.assertContains(r, reverse("schedule_move"))
         self.assertContains(r, 'data-lane="emp:')
+
+
+class RainOutTests(BoardTestBase):
+    def setUp(self):
+        self.boss = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
+        self.client.force_login(self.boss)
+
+    def post(self, payload, user_client=None):
+        return (user_client or self.client).post(reverse("schedule_rain"), json.dumps(payload), content_type="application/json")
+
+    def test_single_day_visit_becomes_rained_out(self):
+        v = self.visit(MONDAY, assigned_crew=self.crew)
+        result = moves.rain_out(MONDAY)
+        v.refresh_from_db()
+        self.assertEqual(v.status, "rained_out")
+        self.assertEqual(result["created"], [])
+
+    def test_only_weather_sensitive_live_visits_on_that_day(self):
+        delivery = self.visit(MONDAY, kind="delivery")
+        walk = self.visit(MONDAY, kind="walkthrough")
+        done = self.visit(MONDAY, status="done")
+        other_day = self.visit(MONDAY + timedelta(days=1))
+        tear = self.visit(MONDAY, kind="tearoff")
+        moves.rain_out(MONDAY)
+        for e in (delivery, walk, done, other_day):
+            e.refresh_from_db()
+            self.assertNotEqual(e.status, "rained_out")
+        tear.refresh_from_db()
+        self.assertEqual(tear.status, "rained_out")
+
+    def test_nothing_to_rain_out_raises(self):
+        self.visit(MONDAY, kind="delivery")
+        with self.assertRaises(moves.MoveError):
+            moves.rain_out(MONDAY)
+
+    def test_multi_day_middle_day_splits_into_three(self):
+        v = self.visit(MONDAY, days=2, assigned_crew=self.crew)  # Mon 7am - Wed 3pm
+        v.employees.set([self.a])
+        tue = MONDAY + timedelta(days=1)
+        result = moves.rain_out(tue)
+        v.refresh_from_db()
+        parts = list(ScheduleEntry.objects.filter(job=self.job).order_by("starts_at"))
+        self.assertEqual(len(parts), 3)
+        self.assertEqual([p.status for p in parts], ["planned", "rained_out", "planned"])
+        self.assertEqual(timezone.localtime(parts[0].ends_at).date(), MONDAY)
+        self.assertEqual(timezone.localtime(parts[1].starts_at).date(), tue)
+        self.assertEqual(timezone.localtime(parts[1].ends_at).date(), tue)
+        self.assertEqual(timezone.localtime(parts[2].starts_at).date(), MONDAY + timedelta(days=2))
+        self.assertEqual(timezone.localtime(parts[2].ends_at), at(MONDAY + timedelta(days=2), 15))
+        for p in parts:
+            self.assertEqual(p.assigned_crew_id, self.crew.pk)
+            self.assertEqual(list(p.employees.all()), [self.a])
+        self.assertEqual(len(result["created"]), 2)
+
+    def test_multi_day_first_and_last_day(self):
+        first = self.visit(MONDAY, days=2)
+        moves.rain_out(MONDAY)
+        parts = list(ScheduleEntry.objects.filter(job=self.job).order_by("starts_at"))
+        self.assertEqual([p.status for p in parts], ["rained_out", "planned"])
+        self.assertEqual(timezone.localtime(parts[0].ends_at).date(), MONDAY)
+        ScheduleEntry.objects.all().delete()
+        last = self.visit(MONDAY, days=2)
+        moves.rain_out(MONDAY + timedelta(days=2))
+        parts = list(ScheduleEntry.objects.filter(job=self.job).order_by("starts_at"))
+        self.assertEqual([p.status for p in parts], ["planned", "rained_out"])
+        self.assertEqual(timezone.localtime(parts[1].ends_at), at(MONDAY + timedelta(days=2), 15))
+
+    def test_rained_out_visit_no_longer_blocks_and_can_be_rescheduled(self):
+        a = self.visit(MONDAY, assigned_crew=self.crew)
+        b = self.visit(MONDAY, assigned_crew=self.crew)
+        moves.rain_out(MONDAY, [a.pk])
+        a.refresh_from_db(); b.refresh_from_db()
+        self.assertEqual((a.status, b.status), ("rained_out", "planned"))
+        self.assertEqual(moves.find_conflicts(b), [])
+        r = moves.apply_move(a, delta_days=3)
+        self.assertTrue(r["created"])
+
+    def test_undo_restores_everything_including_splits(self):
+        v = self.visit(MONDAY, days=2, assigned_crew=self.crew)
+        simple = self.visit(MONDAY, kind="tearoff")
+        before = ScheduleEntry.objects.count()
+        result = moves.rain_out(MONDAY + timedelta(days=1))
+        self.assertNotEqual(ScheduleEntry.objects.count(), before)
+        moves.restore(result["undo"])
+        self.assertEqual(ScheduleEntry.objects.count(), before)
+        v.refresh_from_db(); simple.refresh_from_db()
+        self.assertEqual(v.status, "planned")
+        self.assertEqual(timezone.localtime(v.ends_at), at(MONDAY + timedelta(days=2), 15))
+        self.assertEqual(simple.status, "planned")
+
+    def test_endpoint_dry_run_changes_nothing(self):
+        v = self.visit(MONDAY)
+        r = self.post({"day": MONDAY.isoformat(), "dry_run": True}).json()
+        self.assertTrue(r["ok"])
+        self.assertEqual(len(r["visits"]), 1)
+        v.refresh_from_db()
+        self.assertEqual(v.status, "planned")
+
+    def test_endpoint_rain_and_undo_roundtrip_and_history(self):
+        from django.contrib.admin.models import LogEntry
+        v = self.visit(MONDAY, days=1)
+        data = self.post({"day": MONDAY.isoformat(), "entries": [v.pk]}).json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(ScheduleEntry.objects.filter(job=self.job).count(), 2)
+        self.assertTrue(LogEntry.objects.filter(change_message__contains="rained out").exists())
+        r = self.client.post(reverse("schedule_undo"), json.dumps(data["undo"]), content_type="application/json")
+        self.assertEqual(r.json(), {"ok": True})
+        self.assertEqual(ScheduleEntry.objects.filter(job=self.job).count(), 1)
+
+    def test_endpoint_bad_input_and_permissions(self):
+        self.visit(MONDAY)
+        for payload in ({}, {"day": "nope"}, {"day": MONDAY.isoformat(), "entries": "x"},
+                        {"day": MONDAY.isoformat(), "entries": [True]}, {"day": (MONDAY + timedelta(days=30)).isoformat()}):
+            self.assertEqual(self.post(payload).status_code, 400, payload)
+        self.assertEqual(self.client.get(reverse("schedule_rain")).status_code, 405)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        c = self.client_class()
+        c.force_login(viewer)
+        self.assertEqual(self.post({"day": MONDAY.isoformat()}, c).status_code, 403)
+
+
+from . import pipeline as pl  # noqa: E402
+from .models import JobStageHistory  # noqa: E402
+
+
+class PipelineTestBase(TestCase):
+    def setUp(self):
+        self.s = {}
+        for i, (key, label, applies) in enumerate([
+            ("lead", "Lead", "both"), ("claim_filed", "Claim filed", "insurance"), ("estimate", "Estimate", "both"),
+            ("contracted", "Contracted", "both"), ("scheduled", "Scheduled", "both"), ("complete", "Complete", "both"),
+            ("invoiced", "Invoiced", "both"), ("paid", "Paid", "both"), ("lost", "Lost", "both"),
+        ]):
+            self.s[key] = StageDefinition.objects.create(key=key, label=label, applies_to=applies, sort_order=i)
+        self.rep = Employee.objects.create(name="Sam Sales", role="sales")
+        self.boss = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
+
+    def job(self, stage="lead", name="Pat Customer", address="12 Oak St", job_type="retail", **kw):
+        contact, _ = Contact.objects.get_or_create(name=name)
+        site, _ = Property.objects.get_or_create(contact=contact, address=address, defaults={"city": "Little Rock"})
+        return Job.objects.create(site=site, primary_contact=contact, stage=self.s[stage], job_type=job_type, **kw)
+
+    def col(self, board, key):
+        return next(c for c in board.columns if c.stage.key == key)
+
+
+class PipelineBuildTests(PipelineTestBase):
+    def test_columns_follow_stage_order_and_hide_closed_by_default(self):
+        keys = [c.stage.key for c in pl.build_pipeline().columns]
+        self.assertEqual(keys, ["lead", "claim_filed", "estimate", "contracted", "scheduled", "complete", "invoiced"])
+        keys = [c.stage.key for c in pl.build_pipeline(show_closed=True).columns]
+        self.assertEqual(keys[-2:], ["paid", "lost"])
+
+    def test_cards_totals_and_open_value(self):
+        self.job("estimate", contract_total_cents=500000)
+        self.job("estimate", name="B", contract_total_cents=250000)
+        self.job("paid", name="C", contract_total_cents=900000)
+        b = pl.build_pipeline(show_closed=True)
+        self.assertEqual((len(self.col(b, "estimate").cards), self.col(b, "estimate").total_cents), (2, 750000))
+        self.assertEqual(b.open_value_cents, 750000)  # closed stages don't count as pipeline
+        self.assertEqual(b.job_count, 3)
+
+    def test_retail_filter_hides_insurance_only_columns_and_type_filter_applies(self):
+        self.job("lead", job_type="retail")
+        self.job("claim_filed", name="Ins", job_type="insurance")
+        b = pl.build_pipeline(job_type="retail")
+        self.assertNotIn("claim_filed", [c.stage.key for c in b.columns])
+        self.assertEqual(b.job_count, 1)
+        b = pl.build_pipeline(job_type="insurance")
+        self.assertIn("claim_filed", [c.stage.key for c in b.columns])
+        self.assertEqual(b.job_count, 1)
+
+    def test_rep_and_search_filters(self):
+        self.job("lead", name="Hayes", address="1 Elm", sales_rep=self.rep)
+        self.job("lead", name="Rivera", address="2 Cedar")
+        self.assertEqual(pl.build_pipeline(rep=str(self.rep.pk)).job_count, 1)
+        self.assertEqual(pl.build_pipeline(rep="none").job_count, 1)
+        self.assertEqual(pl.build_pipeline(q="rivera").job_count, 1)
+        self.assertEqual(pl.build_pipeline(q="cedar").job_count, 1)
+        self.assertEqual(pl.build_pipeline(q="J0000").job_count, 2)
+        self.assertEqual(pl.build_pipeline(q="zzz").job_count, 0)
+
+    def test_days_in_stage_uses_latest_entry_and_flags_stale(self):
+        j = self.job("lead")
+        h = JobStageHistory.objects.create(job=j, to_stage=self.s["lead"])
+        JobStageHistory.objects.filter(pk=h.pk).update(changed_at=timezone.now() - timedelta(days=20))
+        card = self.col(pl.build_pipeline(), "lead").cards[0]
+        self.assertEqual((card.days_in_stage, card.stale), (20, True))
+        fresh = self.job("lead", name="Fresh")
+        cards = self.col(pl.build_pipeline(), "lead").cards
+        self.assertEqual([c.job.pk for c in cards], [j.pk, fresh.pk])  # stalest first
+        self.assertFalse(cards[1].stale)
+
+    def test_no_history_falls_back_to_created_date(self):
+        j = self.job("lead")
+        Job.objects.filter(pk=j.pk).update(created_at=timezone.now() - timedelta(days=30))
+        self.assertEqual(self.col(pl.build_pipeline(), "lead").cards[0].days_in_stage, 30)
+
+    def test_value_sort(self):
+        a = self.job("lead", contract_total_cents=100)
+        b = self.job("lead", name="B", contract_total_cents=900)
+        ids = [c.job.pk for c in self.col(pl.build_pipeline(sort="value"), "lead").cards]
+        self.assertEqual(ids, [b.pk, a.pk])
+
+
+class PipelineMoveTests(PipelineTestBase):
+    def test_move_changes_stage_and_logs_history(self):
+        j = self.job("lead")
+        r = pl.move_job(j, self.s["estimate"].pk, self.boss)
+        j.refresh_from_db()
+        self.assertEqual(j.stage, self.s["estimate"])
+        h = JobStageHistory.objects.get(job=j)
+        self.assertEqual((h.from_stage, h.to_stage, h.changed_by), (self.s["lead"], self.s["estimate"], self.boss))
+        self.assertIn("Estimate", r["summary"])
+
+    def test_same_stage_unknown_stage_and_track_mismatch_are_refused(self):
+        j = self.job("lead", job_type="retail")
+        for stage_id in (self.s["lead"].pk, 99999, self.s["claim_filed"].pk):
+            with self.assertRaises(pl.PipelineError):
+                pl.move_job(j, stage_id)
+        j.refresh_from_db()
+        self.assertEqual(j.stage, self.s["lead"])
+        self.assertEqual(JobStageHistory.objects.count(), 0)
+
+    def test_insurance_job_can_use_insurance_stage(self):
+        j = self.job("lead", job_type="insurance")
+        pl.move_job(j, self.s["claim_filed"].pk)
+
+    def test_contracted_sets_sold_date_once_and_warns_without_total(self):
+        j = self.job("estimate")
+        r = pl.move_job(j, self.s["contracted"].pk)
+        j.refresh_from_db()
+        self.assertEqual(j.sold_at, timezone.localdate())
+        self.assertTrue(any("contract total" in w for w in r["warnings"]))
+        old = date(2026, 1, 2)
+        j2 = self.job("estimate", name="Y", sold_at=old, contract_total_cents=1000)
+        r = pl.move_job(j2, self.s["contracted"].pk)
+        j2.refresh_from_db()
+        self.assertEqual(j2.sold_at, old)
+        self.assertEqual(r["warnings"], [])
+
+    def test_complete_sets_completed_date(self):
+        j = self.job("scheduled")
+        pl.move_job(j, self.s["complete"].pk)
+        j.refresh_from_db()
+        self.assertEqual(j.completed_at, timezone.localdate())
+
+    def test_scheduled_without_visits_and_invoiced_without_invoice_warn(self):
+        j = self.job("contracted")
+        r = pl.move_job(j, self.s["scheduled"].pk)
+        self.assertTrue(any("schedule" in w for w in r["warnings"]))
+        r = pl.move_job(j, self.s["invoiced"].pk)
+        self.assertTrue(any("invoice" in w.lower() for w in r["warnings"]))
+        j2 = self.job("contracted", name="Z")
+        ScheduleEntry.objects.create(job=j2, kind="install", starts_at=at(MONDAY, 7), ends_at=at(MONDAY, 15))
+        self.assertEqual(pl.move_job(j2, self.s["scheduled"].pk)["warnings"], [])
+
+    def test_undo_restores_stage_dates_and_history(self):
+        j = self.job("estimate")
+        r = pl.move_job(j, self.s["contracted"].pk, self.boss)
+        pl.undo_move(r["undo"])
+        j.refresh_from_db()
+        self.assertEqual((j.stage, j.sold_at), (self.s["estimate"], None))
+        self.assertEqual(JobStageHistory.objects.count(), 0)
+
+    def test_undo_refused_if_moved_again(self):
+        j = self.job("lead")
+        r = pl.move_job(j, self.s["estimate"].pk)
+        pl.move_job(j, self.s["contracted"].pk)
+        with self.assertRaises(pl.PipelineError):
+            pl.undo_move(r["undo"])
+        j.refresh_from_db()
+        self.assertEqual(j.stage, self.s["contracted"])
+
+    def test_undo_garbage_payloads(self):
+        for bad in ({}, {"job": 1}, {"job": 99999, "from_stage": 1, "to_stage": 2, "sold_at": None, "completed_at": None}):
+            with self.assertRaises(pl.PipelineError):
+                pl.undo_move(bad)
+
+
+class PipelineViewTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.j = self.job("lead", name="Hayes", contract_total_cents=1234500)
+
+    def post(self, name, payload, client=None):
+        return (client or self.client).post(reverse(name), json.dumps(payload), content_type="application/json")
+
+    def test_page_renders_cards_and_money(self):
+        r = self.client.get(reverse("pipeline_board"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Hayes")
+        self.assertContains(r, "$12,345")
+
+    def test_page_handles_garbage_filters(self):
+        r = self.client.get(reverse("pipeline_board") + "?type=zzz&rep=abc&sort=bad&q=" + "x" * 500)
+        self.assertEqual(r.status_code, 200)
+
+    def test_move_and_undo_over_http_with_log_entry(self):
+        from django.contrib.admin.models import LogEntry
+        d = self.post("pipeline_move", {"job": self.j.pk, "stage": self.s["estimate"].pk}).json()
+        self.assertTrue(d["ok"])
+        self.j.refresh_from_db()
+        self.assertEqual(self.j.stage, self.s["estimate"])
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.j.pk), change_message__contains="Pipeline board").exists())
+        self.assertTrue(self.post("pipeline_undo", d["undo"]).json()["ok"])
+        self.j.refresh_from_db()
+        self.assertEqual(self.j.stage, self.s["lead"])
+
+    def test_bad_requests_and_permissions(self):
+        for payload in ({}, {"job": self.j.pk}, {"job": self.j.pk, "stage": "x"}, {"job": self.j.pk, "stage": True},
+                        {"job": 9999, "stage": self.s["estimate"].pk}, {"job": self.j.pk, "stage": self.s["claim_filed"].pk}):
+            self.assertEqual(self.post("pipeline_move", payload).status_code, 400, payload)
+        self.assertEqual(self.client.get(reverse("pipeline_move")).status_code, 405)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_job"]))
+        c = self.client_class(); c.force_login(viewer)
+        self.assertEqual(self.post("pipeline_move", {"job": self.j.pk, "stage": self.s["estimate"].pk}, c).status_code, 403)
+        self.assertEqual(self.post("pipeline_undo", {}, c).status_code, 403)
+
+
+class WholeDollarsTests(TestCase):
+    def test_formats_and_rounds_cents(self):
+        self.assertEqual(pl.whole_dollars(0), "0")
+        self.assertEqual(pl.whole_dollars(1234500), "12,345")
+        self.assertEqual(pl.whole_dollars(1234549), "12,345")
+        self.assertEqual(pl.whole_dollars(1234550), "12,346")
+        self.assertEqual(pl.whole_dollars(-250000), "-2,500")

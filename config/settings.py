@@ -146,6 +146,7 @@ UNFOLD = {
                 "title": "Pipeline",
                 "separator": True,
                 "items": [
+                    {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board")},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist")},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board")},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("admin:core_scheduleentry_changelist")},

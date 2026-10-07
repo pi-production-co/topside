@@ -1,0 +1,223 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .pb {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb; --col: #f3f4f6;
+    --accent: #7c3aed; --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
+    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
+    color: var(--text);
+  }
+  .dark .pb { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --col: #0f1624;
+              --accent: #a78bfa; --danger: #f87171; --warn: #fbbf24; --warn-bg: #2b2210; }
+  .pb * { box-sizing: border-box; }
+  .pb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+  .pb-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  .pb-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; margin-left: auto; }
+  .pb-filters input[type=search], .pb-filters select { padding: 6px 10px; font-size: .85rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .pb-filters label { font-size: .8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .pb-btn { display: inline-flex; align-items: center; padding: 6px 12px; font-size: .85rem; font-weight: 500; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); text-decoration: none; cursor: pointer; }
+  .pb-btn:hover { background: var(--bg-soft); }
+  .pb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .pb-chip { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .pb-chip.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+
+  .pb-scroll { overflow-x: auto; padding-bottom: 10px; }
+  .pb-board { display: flex; gap: 12px; align-items: flex-start; min-width: min-content; }
+  .pb-col { flex: 0 0 272px; background: var(--col); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 250px); min-height: 160px; }
+  .pb-col.closed { opacity: .85; }
+  .pb-head { padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+  .pb-head h2 { margin: 0; font-size: .9rem; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .pb-head h2 span { font-size: .75rem; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+  .pb-head small { display: block; margin-top: 2px; color: var(--muted); font-size: .78rem; }
+  .pb-head small b { color: var(--text); }
+  .pb-tag { display: inline-block; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: var(--t-insurance); font-weight: 700; margin-left: 4px; }
+  .pb-stale { color: var(--danger); font-weight: 600; }
+  .pb-cards { padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 80px; }
+  .pb-empty { color: var(--muted); font-size: .8rem; text-align: center; padding: 14px 4px; }
+
+  .pb-card { --t: var(--t-retail); background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--t); border-radius: 8px; padding: 8px 10px; font-size: .8rem; line-height: 1.35; position: relative; }
+  .pb-card.t-insurance { --t: var(--t-insurance); } .pb-card.t-repair { --t: var(--t-repair); } .pb-card.t-commercial { --t: var(--t-commercial); }
+  .pb-card.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .pb-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .pb-card .n { display: flex; justify-content: space-between; gap: 8px; }
+  .pb-card .n a { font-weight: 700; color: var(--text); text-decoration: none; }
+  .pb-card .n a:hover { color: var(--accent); text-decoration: underline; }
+  .pb-card .v { font-weight: 700; }
+  .pb-card .addr, .pb-card .meta { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-card .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 6px; }
+  .pb-typ { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--t); }
+  .pb-age { font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+  .pb-age.stale { color: var(--danger); border-color: var(--danger); font-weight: 700; }
+
+  .pb-dragging, .pb-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  .pb-origin { opacity: .35; }
+  .pb-ghost { position: fixed !important; z-index: 1000; pointer-events: none; margin: 0 !important; box-shadow: 0 12px 28px rgba(0,0,0,.28); transform: rotate(1.2deg); opacity: .95; }
+  .pb-col.pb-drop { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 10%, var(--col)); }
+  .pb-col.pb-nope { opacity: .35; }
+  .pb-pending { opacity: .5; }
+  .pb-foot { margin-top: 8px; font-size: .78rem; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="pb" id="pb-root" data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}" data-can-edit="{% if can_edit %}1{% else %}0{% endif %}">
+  <div class="pb-top">
+    <h1 class="pb-title">Pipeline</h1>
+    <form class="pb-filters" method="get" id="pb-filter-form">
+      <input type="search" name="q" value="{{ f.q }}" placeholder="Search name, address, job #" aria-label="Search">
+      <select name="type" aria-label="Job type" data-auto>
+        <option value="">All job types</option>
+        {% for key, label in job_types %}<option value="{{ key }}"{% if f.type == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="rep" aria-label="Sales rep" data-auto>
+        <option value="">All reps</option>
+        <option value="none"{% if f.rep == 'none' %} selected{% endif %}>No rep</option>
+        {% for r in reps %}<option value="{{ r.pk }}"{% if f.rep == r.pk|stringformat:'d' %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <select name="sort" aria-label="Sort" data-auto>
+        {% for key, label in sorts %}<option value="{{ key }}"{% if f.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <label><input type="checkbox" name="closed" value="1" data-auto{% if f.closed %} checked{% endif %}> Show paid / lost</label>
+      <button class="pb-btn" type="submit">Search</button>
+      {% if can_add %}<a class="pb-btn primary" href="{{ add_url }}">+ New job</a>{% endif %}
+    </form>
+  </div>
+
+  <div id="pb-live">
+    <div class="pb-chips">
+      <span class="pb-chip">{{ board.job_count }} job{{ board.job_count|pluralize }}</span>
+      <span class="pb-chip">${{ board.open_value_display }} in pipeline</span>
+      {% if board.stale_count %}<span class="pb-chip warn">{{ board.stale_count }} sitting {{ stale_days }}+ days</span>{% endif %}
+    </div>
+    <div class="pb-scroll">
+      <div class="pb-board">
+        {% for col in board.columns %}
+          <section class="pb-col{% if col.closed %} closed{% endif %}" data-stage="{{ col.stage.pk }}" data-applies="{{ col.stage.applies_to }}">
+            <div class="pb-head">
+              <h2><div>{{ col.stage.label }}{% if col.insurance_only %}<em class="pb-tag" style="font-style:normal">Insurance</em>{% endif %}</div><span>{{ col.cards|length }}</span></h2>
+              <small><b>${{ col.total_cents_display }}</b>{% if col.stale_count %} &middot; <span class="pb-stale">{{ col.stale_count }} stale</span>{% endif %}</small>
+            </div>
+            <div class="pb-cards">
+              {% for card in col.cards %}
+                <article class="pb-card t-{{ card.job.job_type }}{% if can_edit %} can-drag{% endif %}" data-job="{{ card.job.pk }}" data-track="{{ card.job.track }}">
+                  <div class="n"><a href="{% url 'admin:core_job_change' card.job.pk %}" draggable="false">{{ card.job.primary_contact.name }}</a><span class="v">{% if card.value_cents %}${{ card.value_display }}{% endif %}</span></div>
+                  <div class="addr">{{ card.job.site.address }}{% if card.job.site.city %}, {{ card.job.site.city }}{% endif %}</div>
+                  <div class="meta">{{ card.job.job_number }}{% if card.job.sales_rep %} &middot; {{ card.job.sales_rep.name }}{% endif %}</div>
+                  <div class="foot"><span class="pb-typ">{{ card.job.get_job_type_display }}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
+                </article>
+              {% empty %}<div class="pb-empty">Nothing here</div>{% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <p class="pb-foot">{% if can_edit %}Drag a card to another stage to move it. {% endif %}Orange-red age = {{ stale_days }}+ days in the same stage. Stage changes are logged on the job.</p>
+</div>
+{% include "core/_board_toast.html" %}
+
+<script>
+(function () {
+  var root = document.getElementById('pb-root'), Kit = window.BoardKit;
+  var cfg = { move: root.dataset.moveUrl, undo: root.dataset.undoUrl, csrf: root.dataset.csrf, canEdit: root.dataset.canEdit === '1' };
+  Kit.setCsrf(cfg.csrf);
+  var form = document.getElementById('pb-filter-form');
+  form.addEventListener('change', function (e) { if (e.target.hasAttribute('data-auto')) form.submit(); });
+
+  function refresh() {
+    var scroller = root.querySelector('.pb-scroll'), left = scroller ? scroller.scrollLeft : 0, top = window.scrollY;
+    return fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('pb-live');
+      if (!fresh) { location.reload(); return; }
+      document.getElementById('pb-live').innerHTML = fresh.innerHTML;
+      var s = root.querySelector('.pb-scroll'); if (s) s.scrollLeft = left;
+      window.scrollTo(window.scrollX, top);
+    }).catch(function () { location.reload(); });
+  }
+  function toast(m, k, w, undo) { Kit.show(m, k, w, undo ? function () { doUndo(undo); } : null); }
+  function doUndo(undo) {
+    Kit.post(cfg.undo, undo).then(function (res) {
+      if (!res.ok) return toast(res.error || 'Could not undo that.', 'error');
+      refresh().then(function () { toast('Move undone.', 'ok'); });
+    });
+  }
+
+  var drag = null, raf = null, last = null;
+  function clear() {
+    root.querySelectorAll('.pb-drop').forEach(function (c) { c.classList.remove('pb-drop'); });
+  }
+  function end() {
+    cancelAnimationFrame(raf); raf = null;
+    window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel); window.removeEventListener('keydown', onKey);
+    if (drag) { if (drag.ghost) drag.ghost.remove(); drag.card.classList.remove('pb-origin'); }
+    root.classList.remove('pb-dragging'); clear();
+    root.querySelectorAll('.pb-nope').forEach(function (c) { c.classList.remove('pb-nope'); });
+  }
+  function applies(col, track) { var a = col.dataset.applies; return a === 'both' || a === track; }
+
+  root.addEventListener('pointerdown', function (e) {
+    if (!cfg.canEdit || e.button !== 0 || e.pointerType === 'touch') return;
+    var card = e.target.closest('.pb-card');
+    if (!card) return;
+    drag = { card: card, from: card.closest('.pb-col'), x0: e.clientX, y0: e.clientY, started: false, target: null, ghost: null };
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel); window.addEventListener('keydown', onKey);
+  });
+  function start(e) {
+    drag.started = true;
+    var r = drag.card.getBoundingClientRect(), g = drag.card.cloneNode(true);
+    g.classList.add('pb-ghost'); g.style.width = r.width + 'px';
+    drag.offX = e.clientX - r.left; drag.offY = e.clientY - r.top;
+    root.appendChild(g); drag.ghost = g; drag.card.classList.add('pb-origin'); root.classList.add('pb-dragging');
+    var track = drag.card.dataset.track;
+    root.querySelectorAll('.pb-col').forEach(function (c) { if (!applies(c, track)) c.classList.add('pb-nope'); });
+  }
+  function target(x, y) {
+    clear(); drag.target = null;
+    var el = document.elementFromPoint(x, y), col = el && el.closest('.pb-col');
+    if (!col || col === drag.from) return;
+    drag.target = col;
+    if (!col.classList.contains('pb-nope')) col.classList.add('pb-drop');
+  }
+  function frame() {
+    raf = null;
+    if (!drag || !drag.started || !last) return;
+    var s = root.querySelector('.pb-scroll'), r = s.getBoundingClientRect(), step = 0;
+    if (last.clientX < r.left + 60) step = -18; else if (last.clientX > r.right - 60) step = 18;
+    if (step) { s.scrollLeft += step; target(last.clientX, last.clientY); raf = requestAnimationFrame(frame); }
+  }
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.started) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; start(e); }
+    last = e;
+    drag.ghost.style.left = (e.clientX - drag.offX) + 'px'; drag.ghost.style.top = (e.clientY - drag.offY) + 'px';
+    target(e.clientX, e.clientY);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function swallow() {
+    function stop(ev) { ev.preventDefault(); ev.stopPropagation(); window.removeEventListener('click', stop, true); }
+    window.addEventListener('click', stop, true); setTimeout(function () { window.removeEventListener('click', stop, true); }, 80);
+  }
+  function onUp() {
+    var d = drag; if (!d) return;
+    if (!d.started) { end(); drag = null; return; }
+    var col = d.target, card = d.card, nope = !!col && col.classList.contains('pb-nope'); swallow(); end(); drag = null;
+    if (!col) return;
+    if (nope) { toast('That stage only applies to ' + col.dataset.applies + ' jobs.', 'error'); return; }
+    card.classList.add('pb-pending');
+    Kit.post(cfg.move, { job: +card.dataset.job, stage: +col.dataset.stage }).then(function (res) {
+      if (!res.ok) { card.classList.remove('pb-pending'); return toast(res.error || 'That move did not work.', 'error'); }
+      refresh().then(function () { toast(res.summary, 'ok', res.warnings, res.undo); });
+    }).catch(function () { card.classList.remove('pb-pending'); toast('Could not reach the server. Nothing was changed.', 'error'); });
+  }
+  function onCancel() { if (drag && drag.started) swallow(); end(); drag = null; }
+  function onKey(e) { if (e.key === 'Escape') onCancel(); }
+})();
+</script>
+{% endblock %}

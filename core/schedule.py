@@ -31,6 +31,20 @@ UNASSIGNED_OK_KINDS = {ScheduleEntry.Kind.DELIVERY}
 # Statuses that don't occupy anyone's time.
 NON_BLOCKING = {ScheduleEntry.Status.RAINED_OUT, ScheduleEntry.Status.CANCELLED}
 
+# Weather-sensitive work: these are what a rain day affects.
+WEATHER_KINDS = {
+    ScheduleEntry.Kind.INSPECTION,
+    ScheduleEntry.Kind.TEAROFF,
+    ScheduleEntry.Kind.INSTALL,
+    ScheduleEntry.Kind.CLEANUP,
+    ScheduleEntry.Kind.PUNCH_LIST,
+}
+RAINABLE_STATUSES = {
+    ScheduleEntry.Status.PLANNED,
+    ScheduleEntry.Status.CONFIRMED,
+    ScheduleEntry.Status.IN_PROGRESS,
+}
+
 GROUP_ATTENTION = "Needs assignment"
 GROUP_DELIVERIES = "Deliveries"
 GROUP_PEOPLE = "Crew & field staff"
@@ -63,6 +77,10 @@ class Bar:
     @property
     def end_local(self):
         return timezone.localtime(self.entry.ends_at)
+
+    @property
+    def rainable(self):
+        return self.entry.kind in WEATHER_KINDS and self.entry.status in RAINABLE_STATUSES
 
     @property
     def time_label(self):

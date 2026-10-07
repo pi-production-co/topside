@@ -1,0 +1,46 @@
+{# Shared by the schedule and pipeline boards: toast styles, element, and a tiny helper (window.BoardKit). #}
+<style>
+  .sb-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1100; max-width: min(640px, calc(100vw - 32px));
+              background: #111827; color: #f9fafb; border-radius: 12px; padding: 12px 16px; font-size: .88rem; line-height: 1.4;
+              box-shadow: 0 14px 36px rgba(0,0,0,.35); display: flex; gap: 14px; align-items: flex-start; border-left: 5px solid #34d399; }
+  .sb-toast[hidden] { display: none; }
+  .sb-toast.error { border-left-color: #f87171; }
+  .sb-toast.warn { border-left-color: #fbbf24; }
+  .sb-toast ul { margin: 4px 0 0; padding-left: 18px; color: #fcd34d; }
+  .sb-toast button { background: transparent; color: #c4b5fd; border: 0; font-weight: 700; cursor: pointer; padding: 0; font-size: .88rem; white-space: nowrap; }
+  .sb-toast .x { color: #9ca3af; font-size: 1.1rem; line-height: 1; }
+</style>
+<div id="sb-toast" class="sb-toast" role="status" aria-live="polite" hidden></div>
+<script>
+window.BoardKit = (function () {
+  var toast = document.getElementById('sb-toast'), timer = null, csrf = '';
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function show(message, kind, warnings, undoFn) {
+    clearTimeout(timer);
+    var html = '<div><div>' + esc(message) + '</div>';
+    if (warnings && warnings.length) html += '<ul>' + warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+    html += '</div>';
+    if (undoFn) html += '<button type="button" data-act="undo">Undo</button>';
+    html += '<button type="button" class="x" data-act="close" aria-label="Dismiss">&times;</button>';
+    toast.innerHTML = html;
+    toast.className = 'sb-toast' + (kind === 'error' ? ' error' : (warnings && warnings.length ? ' warn' : ''));
+    toast.hidden = false;
+    toast.onclick = function (e) {
+      var act = e.target.getAttribute('data-act');
+      if (act === 'close') toast.hidden = true;
+      if (act === 'undo') undoFn();
+    };
+    timer = setTimeout(function () { toast.hidden = true; }, undoFn ? 14000 : 8000);
+  }
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; });
+    });
+  }
+  return { show: show, post: post, esc: esc, setCsrf: function (t) { csrf = t; } };
+})();
+</script>
