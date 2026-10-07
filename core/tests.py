@@ -1140,3 +1140,142 @@ class CustomerPageTests(PipelineTestBase):
         v = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=at(MONDAY, 7), ends_at=at(MONDAY, 15))
         d = self.client.get(reverse("schedule_entry_detail", args=[v.pk])).json()
         self.assertEqual(d["customer_url"], reverse("customer_page", args=[self.contact.pk]))
+
+
+from io import StringIO  # noqa: E402
+from unittest import mock  # noqa: E402
+from urllib.error import URLError  # noqa: E402
+
+from django.contrib.messages import get_messages  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+
+from . import geocoding  # noqa: E402
+
+CENSUS_HIT = {"result": {"addressMatches": [{"coordinates": {"x": -92.289600, "y": 34.746500}}]}}
+CENSUS_MISS = {"result": {"addressMatches": []}}
+
+
+class GeocodingTests(TestCase):
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    def test_census_hit_returns_six_decimal_coordinates(self):
+        with mock.patch.object(geocoding, "_fetch_json", return_value=CENSUS_HIT) as f:
+            self.assertEqual(geocoding.geocode_address("12 Oak St, Little Rock, AR"), (Decimal("34.746500"), Decimal("-92.289600")))
+        self.assertIn("geocoding.geo.census.gov", f.call_args[0][0])
+        self.assertIn("12+Oak+St", f.call_args[0][0])
+
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    def test_no_match_or_blank_address_returns_none(self):
+        with mock.patch.object(geocoding, "_fetch_json", return_value=CENSUS_MISS):
+            self.assertIsNone(geocoding.geocode_address("Nowhere Lane"))
+        with mock.patch.object(geocoding, "_fetch_json") as f:
+            self.assertIsNone(geocoding.geocode_address("   "))
+            f.assert_not_called()
+
+    @override_settings(GOOGLE_MAPS_API_KEY="K")
+    def test_google_is_the_fallback_when_census_misses(self):
+        google = {"status": "OK", "results": [{"geometry": {"location": {"lat": 35.1, "lng": -92.4}}}]}
+        with mock.patch.object(geocoding, "_fetch_json", side_effect=[CENSUS_MISS, google]) as f:
+            self.assertEqual(geocoding.geocode_address("1 Main"), (Decimal("35.100000"), Decimal("-92.400000")))
+        self.assertIn("maps.googleapis.com", f.call_args_list[1][0][0])
+
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    def test_failures_never_raise(self):
+        for bad in (URLError("offline"), TimeoutError(), ValueError("bad json")):
+            with mock.patch.object(geocoding, "_fetch_json", side_effect=bad):
+                self.assertIsNone(geocoding.geocode_address("1 Main"))
+        with mock.patch.object(geocoding, "_fetch_json", return_value={"result": {"addressMatches": [{"coordinates": {}}]}}):
+            self.assertIsNone(geocoding.geocode_address("1 Main"))
+
+    def test_needs_geocode_rules(self):
+        p = Property(address="1 Main", latitude=None, longitude=None)
+        self.assertTrue(geocoding.needs_geocode(p, ["notes"]))                          # no coordinates yet
+        p.latitude, p.longitude = Decimal("1"), Decimal("2")
+        self.assertFalse(geocoding.needs_geocode(p, ["notes"]))                         # unrelated edit
+        self.assertTrue(geocoding.needs_geocode(p, ["address"]))                        # address changed
+        self.assertFalse(geocoding.needs_geocode(p, ["address", "latitude"]))           # hand-typed coordinates win
+        p.latitude = None
+        self.assertFalse(geocoding.needs_geocode(p, ["longitude"]))
+
+
+class GeocodingAdminTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.contact = Contact.objects.create(name="Pat Customer")
+        patcher = mock.patch.object(geocoding, "_fetch_json", return_value=CENSUS_HIT)
+        self.fetch = patcher.start()
+        self.addCleanup(patcher.stop)
+        override = override_settings(GOOGLE_MAPS_API_KEY="")
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def add_payload(self, **kw):
+        data = {"contact": self.contact.pk, "address": "12 Oak St", "city": "Little Rock", "state": "AR", "zip_code": "72201", "latitude": "", "longitude": "", "notes": ""}
+        data.update(kw)
+        return data
+
+    def test_new_property_gets_coordinates(self):
+        r = self.client.post(reverse("admin:core_property_add"), self.add_payload())
+        self.assertEqual(r.status_code, 302)
+        p = Property.objects.get(address="12 Oak St")
+        self.assertEqual((p.latitude, p.longitude), (Decimal("34.746500"), Decimal("-92.289600")))
+        self.assertIn("12 Oak St, Little Rock, AR 72201", self.fetch.call_args[0][0].replace("+", " ").replace("%2C", ","))
+
+    def test_hand_typed_coordinates_are_kept_and_not_looked_up(self):
+        self.client.post(reverse("admin:core_property_add"), self.add_payload(latitude="30.5", longitude="-90.5"))
+        p = Property.objects.get(address="12 Oak St")
+        self.assertEqual((p.latitude, p.longitude), (Decimal("30.500000"), Decimal("-90.500000")))
+        self.fetch.assert_not_called()
+
+    def test_editing_address_relocates_but_editing_notes_does_not(self):
+        p = Property.objects.create(contact=self.contact, address="12 Oak St", city="Little Rock", state="AR", latitude=Decimal("1"), longitude=Decimal("2"))
+        url = reverse("admin:core_property_change", args=[p.pk])
+        base = self.add_payload(zip_code="", latitude="1", longitude="2")
+        self.client.post(url, {**base, "notes": "dog in yard"})
+        self.fetch.assert_not_called()
+        self.client.post(url, {**base, "address": "99 Elm St"})
+        self.assertEqual(self.fetch.call_count, 1)
+        p.refresh_from_db()
+        self.assertEqual(p.latitude, Decimal("34.746500"))
+
+    def test_failed_lookup_still_saves_and_warns(self):
+        self.fetch.return_value = CENSUS_MISS
+        r = self.client.post(reverse("admin:core_property_add"), self.add_payload(address="Nowhere"), follow=True)
+        self.assertTrue(Property.objects.filter(address="Nowhere", latitude__isnull=True).exists())
+        self.assertTrue(any("find 'Nowhere' on the map" in str(m) for m in get_messages(r.wsgi_request)) or "find &#x27;Nowhere&#x27; on the map" in r.content.decode())
+
+    def test_property_added_inline_on_a_contact_is_located(self):
+        data = {
+            "name": "Pat Customer", "phone": "", "email": "", "preferred_contact": "sms", "source": "", "hcp_id": "",
+            "properties-TOTAL_FORMS": "1", "properties-INITIAL_FORMS": "0", "properties-MIN_NUM_FORMS": "0", "properties-MAX_NUM_FORMS": "1000",
+            "properties-0-address": "7 Birch Ct", "properties-0-city": "Conway", "properties-0-state": "AR", "properties-0-zip_code": "72032",
+            "properties-0-latitude": "", "properties-0-longitude": "", "properties-0-notes": "", "properties-0-contact": self.contact.pk,
+        }
+        r = self.client.post(reverse("admin:core_contact_change", args=[self.contact.pk]), data)
+        self.assertEqual(r.status_code, 302, r.content.decode()[:2000] if r.status_code != 302 else "")
+        p = Property.objects.get(address="7 Birch Ct")
+        self.assertEqual(p.latitude, Decimal("34.746500"))
+
+
+class GeocodeCommandTests(PipelineTestBase):
+    def test_backfills_only_missing_and_reports_misses(self):
+        c = Contact.objects.create(name="X")
+        have = Property.objects.create(contact=c, address="1 Have", latitude=Decimal("1"), longitude=Decimal("2"))
+        need = Property.objects.create(contact=c, address="2 Need", city="Conway", state="AR")
+        miss = Property.objects.create(contact=c, address="3 Missing", city="Conway", state="AR")
+        def fake(address):
+            return (Decimal("35"), Decimal("-92")) if "2 Need" in address else None
+        out = StringIO()
+        with mock.patch.object(geocoding, "geocode_address", side_effect=fake), mock.patch("time.sleep"):
+            call_command("geocode_properties", stdout=out)
+        have.refresh_from_db(); need.refresh_from_db(); miss.refresh_from_db()
+        self.assertEqual(have.latitude, Decimal("1.000000"))
+        self.assertEqual(need.latitude, Decimal("35.000000"))
+        self.assertIsNone(miss.latitude)
+        self.assertIn("Located 1 of 2", out.getvalue())
+        self.assertIn("3 Missing", out.getvalue())
+
+    def test_nothing_to_do_message(self):
+        out = StringIO()
+        call_command("geocode_properties", stdout=out)
+        self.assertIn("already has coordinates", out.getvalue())

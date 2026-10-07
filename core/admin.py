@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
@@ -10,6 +10,7 @@ from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
 from django.utils.html import format_html
 
+from . import geocoding
 from . import models as m
 from .dollars import DollarsMixin
 
@@ -240,6 +241,18 @@ class JobAdmin(ModelAdmin):
             m.JobStageHistory.objects.create(job=obj, from_stage=old_stage, to_stage=obj.stage, changed_by=request.user)
 
 
+def _geocode_and_report(request, prop, changed_fields):
+    """Fill in a property's map coordinates after an address is added or changed."""
+    if not geocoding.needs_geocode(prop, changed_fields):
+        return
+    if not geocoding.geocode_property(prop):
+        messages.warning(
+            request,
+            f"Couldn't find '{prop.address}' on the map, so its aerial view will search by address. "
+            "Check the address, or type the latitude and longitude in by hand.",
+        )
+
+
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
     list_display = ("name", "phone", "email", "source", "page_link")
@@ -252,6 +265,13 @@ class ContactAdmin(ModelAdmin):
 
     actions_detail = ["open_customer_page"]
 
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save()
+        if formset.model is m.Property:
+            changed = {f.instance.pk: f.changed_data for f in formset.forms if f.instance.pk}
+            for prop in instances:
+                _geocode_and_report(request, prop, changed.get(prop.pk, []))
+
     @action(description="Customer page", url_path="customer-page", icon="person")
     def open_customer_page(self, request, object_id):
         return HttpResponseRedirect(reverse("customer_page", args=[object_id]))
@@ -261,6 +281,10 @@ class ContactAdmin(ModelAdmin):
 class PropertyAdmin(ModelAdmin):
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        _geocode_and_report(request, obj, form.changed_data)
 
 
 @admin.register(m.Employee)
