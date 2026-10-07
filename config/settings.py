@@ -31,6 +31,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    "unfold",  # must come before django.contrib.admin
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -129,3 +130,66 @@ MAILERS = {
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# --- Admin theme (django-unfold) ---------------------------------------------
+from django.urls import reverse_lazy  # noqa: E402
+
+UNFOLD = {
+    "SITE_TITLE": "Roofing CRM",
+    "SITE_HEADER": "Roofing CRM",
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Pipeline",
+                "separator": True,
+                "items": [
+                    {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist")},
+                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("admin:core_scheduleentry_changelist")},
+                    {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist")},
+                    {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist")},
+                ],
+            },
+            {
+                "title": "Sales & money",
+                "separator": True,
+                "items": [
+                    {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist")},
+                    {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist")},
+                    {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("admin:core_insuranceclaim_changelist")},
+                    {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist")},
+                ],
+            },
+            {
+                "title": "Crews & labor",
+                "separator": True,
+                "items": [
+                    {"title": "Time entries", "icon": "schedule", "link": reverse_lazy("admin:core_timeentry_changelist")},
+                    {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist")},
+                    {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist")},
+                    {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist")},
+                    {"title": "Sub work orders", "icon": "assignment", "link": reverse_lazy("admin:core_subworkorder_changelist")},
+                ],
+            },
+            {
+                "title": "Materials",
+                "separator": True,
+                "items": [
+                    {"title": "Material orders", "icon": "local_shipping", "link": reverse_lazy("admin:core_materialorder_changelist")},
+                    {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist")},
+                    {"title": "Price book", "icon": "sell", "link": reverse_lazy("admin:core_pricebookitem_changelist")},
+                ],
+            },
+            {
+                "title": "Setup",
+                "separator": True,
+                "items": [
+                    {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist")},
+                    {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist")},
+                ],
+            },
+        ],
+    },
+}

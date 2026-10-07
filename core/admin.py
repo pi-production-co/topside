@@ -1,8 +1,24 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin as _ModelAdmin
+from unfold.admin import StackedInline as _StackedInline
+from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
 from django.utils.html import format_html
 
 from . import models as m
+from .dollars import DollarsMixin
+
+
+class ModelAdmin(DollarsMixin, _ModelAdmin):
+    """Unfold admin that shows `*_cents` fields as dollars."""
+
+
+class TabularInline(DollarsMixin, _TabularInline):
+    pass
+
+
+class StackedInline(DollarsMixin, _StackedInline):
+    pass
 
 
 def dollars(c):
@@ -12,7 +28,8 @@ def dollars(c):
 # --------------------------------------------------------------------------
 # Inlines
 # --------------------------------------------------------------------------
-class StageHistoryInline(admin.TabularInline):
+class StageHistoryInline(TabularInline):
+    tab = True
     model = m.JobStageHistory
     extra = 0
     can_delete = False
@@ -22,70 +39,114 @@ class StageHistoryInline(admin.TabularInline):
         return False
 
 
-class ScheduleEntryInline(admin.TabularInline):
+class ScheduleEntryInline(TabularInline):
+    tab = True
     model = m.ScheduleEntry
     extra = 0
     fields = ("kind", "starts_at", "ends_at", "assigned_crew", "assigned_subcontractor", "status")
     fk_name = "job"
 
 
-class SubWorkOrderInline(admin.TabularInline):
+class SubWorkOrderInline(TabularInline):
+    tab = True
     model = m.SubWorkOrder
     extra = 0
 
 
-class NoteInline(admin.TabularInline):
+class NoteInline(TabularInline):
+    tab = True
     model = m.Note
     extra = 0
 
 
-class InsuranceClaimInline(admin.StackedInline):
+class InsuranceClaimInline(StackedInline):
+    tab = True
     model = m.InsuranceClaim
     extra = 0
     max_num = 1
 
 
-class EstimateLineInline(admin.TabularInline):
+class JobEstimateInline(TabularInline):
+    """Estimates on the job page: open one to edit its lines."""
+    model = m.Estimate
+    tab = True
+    extra = 0
+    fields = ("version", "tier", "status", "tax_rate")
+    show_change_link = True
+
+
+class JobInvoiceInline(TabularInline):
+    """Invoices on the job page: open one to edit lines and payments."""
+    model = m.Invoice
+    tab = True
+    extra = 0
+    fields = ("kind", "status", "due_date", "tax_rate")
+    show_change_link = True
+
+
+class JobTimeEntryInline(TabularInline):
+    model = m.TimeEntry
+    tab = True
+    extra = 0
+    fields = ("employee", "clock_in", "clock_out", "break_minutes", "hourly_rate_cents", "approved_at")
+
+
+class JobMaterialOrderInline(TabularInline):
+    model = m.MaterialOrder
+    tab = True
+    extra = 0
+    fields = ("supplier", "status", "delivery_date", "delivery_window")
+    show_change_link = True
+
+
+class JobFileInline(TabularInline):
+    model = m.JobFile
+    tab = True
+    extra = 0
+    fields = ("kind", "file", "caption", "tags", "taken_at")
+
+
+class EstimateLineInline(TabularInline):
     model = m.EstimateLine
     extra = 0
 
 
-class InvoiceLineInline(admin.TabularInline):
+class InvoiceLineInline(TabularInline):
     model = m.InvoiceLine
     extra = 0
 
 
-class PaymentInline(admin.TabularInline):
+class PaymentInline(TabularInline):
     model = m.Payment
     extra = 0
 
 
-class MaterialOrderLineInline(admin.TabularInline):
+class MaterialOrderLineInline(TabularInline):
     model = m.MaterialOrderLine
     extra = 0
 
 
-class RoofSectionInline(admin.TabularInline):
+class RoofSectionInline(TabularInline):
     model = m.RoofSection
     extra = 0
 
 
-class ClaimAmountInline(admin.TabularInline):
+class ClaimAmountInline(TabularInline):
     model = m.ClaimAmount
     extra = 0
 
 
-class SubPaymentInline(admin.TabularInline):
+class SubPaymentInline(TabularInline):
     model = m.SubPayment
     extra = 0
 
 
-class PayRateInline(admin.TabularInline):
+class PayRateInline(TabularInline):
     model = m.EmployeePayRate
     extra = 0
 
 
-class PropertyInline(admin.TabularInline):
+class PropertyInline(TabularInline):
     model = m.Property
     extra = 0
 
@@ -94,16 +155,44 @@ class PropertyInline(admin.TabularInline):
 # Main admins
 # --------------------------------------------------------------------------
 @admin.register(m.Job)
-class JobAdmin(admin.ModelAdmin):
+class JobAdmin(ModelAdmin):
     list_display = ("job_number", "site", "job_type", "stage", "sales_rep", "contract_total", "sold_at")
     list_filter = ("job_type", "stage", "sales_rep")
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
     readonly_fields = ("job_number", "cost_summary_display")
+    fieldsets = (
+        (
+            "Details",
+            {
+                "fields": (
+                    ("job_number", "job_type", "stage"),
+                    ("site", "primary_contact"),
+                    ("sales_rep", "project_manager"),
+                    ("lead_source", "hcp_id"),
+                ),
+            },
+        ),
+        (
+            "Money",
+            {
+                "fields": (
+                    "contract_total_cents",
+                    ("sold_at", "completed_at"),
+                    "cost_summary_display",
+                ),
+            },
+        ),
+    )
     inlines = [
-        InsuranceClaimInline,
         ScheduleEntryInline,
+        JobEstimateInline,
+        JobInvoiceInline,
+        JobMaterialOrderInline,
+        JobTimeEntryInline,
         SubWorkOrderInline,
+        InsuranceClaimInline,
+        JobFileInline,
         NoteInline,
         StageHistoryInline,
     ]
@@ -147,34 +236,38 @@ class JobAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.Contact)
-class ContactAdmin(admin.ModelAdmin):
+class ContactAdmin(ModelAdmin):
     list_display = ("name", "phone", "email", "source")
     search_fields = ("name", "phone", "email", "hcp_id")
     inlines = [PropertyInline]
 
 
 @admin.register(m.Property)
-class PropertyAdmin(admin.ModelAdmin):
+class PropertyAdmin(ModelAdmin):
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
 
 
 @admin.register(m.Employee)
-class EmployeeAdmin(admin.ModelAdmin):
-    list_display = ("name", "role", "phone", "active")
+class EmployeeAdmin(ModelAdmin):
+    list_display = ("name", "role", "phone", "current_rate", "active")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
     inlines = [PayRateInline]
 
+    @admin.display(description="Current $/hr")
+    def current_rate(self, obj):
+        return dollars(obj.rate_on(timezone.localdate()))
+
 
 @admin.register(m.Crew)
-class CrewAdmin(admin.ModelAdmin):
+class CrewAdmin(ModelAdmin):
     list_display = ("name", "lead", "active")
     filter_horizontal = ("members",)
 
 
 @admin.register(m.Subcontractor)
-class SubcontractorAdmin(admin.ModelAdmin):
+class SubcontractorAdmin(ModelAdmin):
     list_display = ("company", "trade", "rate", "w9_on_file", "coi_expires_on", "active")
     list_filter = ("w9_on_file", "active")
 
@@ -184,14 +277,14 @@ class SubcontractorAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.StageDefinition)
-class StageDefinitionAdmin(admin.ModelAdmin):
+class StageDefinitionAdmin(ModelAdmin):
     list_display = ("sort_order", "label", "key", "applies_to")
     list_display_links = ("label",)
     list_editable = ("sort_order",)
 
 
 @admin.register(m.ScheduleEntry)
-class ScheduleEntryAdmin(admin.ModelAdmin):
+class ScheduleEntryAdmin(ModelAdmin):
     list_display = ("starts_at", "ends_at", "kind", "job", "assigned_crew", "assigned_subcontractor", "status", "conflict_count")
     list_filter = ("kind", "status", "assigned_crew", "assigned_subcontractor")
     date_hierarchy = "starts_at"
@@ -205,7 +298,7 @@ class ScheduleEntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.TimeEntry)
-class TimeEntryAdmin(admin.ModelAdmin):
+class TimeEntryAdmin(ModelAdmin):
     list_display = ("employee", "job", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
     list_filter = ("source", "employee", ("approved_at", admin.EmptyFieldListFilter))
     date_hierarchy = "clock_in"
@@ -228,14 +321,26 @@ class TimeEntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.SubWorkOrder)
-class SubWorkOrderAdmin(admin.ModelAdmin):
-    list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "status")
+class SubWorkOrderAdmin(ModelAdmin):
+    list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "rate_sq", "agreed_total", "final_total", "status")
     list_filter = ("status", "subcontractor")
     inlines = [SubPaymentInline]
 
+    @admin.display(description="$/sq")
+    def rate_sq(self, obj):
+        return dollars(obj.rate_per_square_cents)
+
+    @admin.display(description="Agreed total")
+    def agreed_total(self, obj):
+        return dollars(obj.agreed_total_cents)
+
+    @admin.display(description="Final total")
+    def final_total(self, obj):
+        return dollars(obj.final_total_cents)
+
 
 @admin.register(m.Estimate)
-class EstimateAdmin(admin.ModelAdmin):
+class EstimateAdmin(ModelAdmin):
     list_display = ("job", "version", "tier", "status", "total")
     list_filter = ("status", "tier")
     autocomplete_fields = ("job",)
@@ -247,7 +352,7 @@ class EstimateAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.Invoice)
-class InvoiceAdmin(admin.ModelAdmin):
+class InvoiceAdmin(ModelAdmin):
     list_display = ("job", "kind", "status", "due_date", "total", "balance")
     list_filter = ("kind", "status")
     autocomplete_fields = ("job",)
@@ -263,7 +368,7 @@ class InvoiceAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.MaterialOrder)
-class MaterialOrderAdmin(admin.ModelAdmin):
+class MaterialOrderAdmin(ModelAdmin):
     list_display = ("job", "supplier", "status", "delivery_date", "delivery_window")
     list_filter = ("status", "supplier")
     date_hierarchy = "delivery_date"
@@ -272,7 +377,7 @@ class MaterialOrderAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.MeasurementReport)
-class MeasurementReportAdmin(admin.ModelAdmin):
+class MeasurementReportAdmin(ModelAdmin):
     list_display = ("job", "provider", "total_squares", "waste_percent", "predominant_pitch", "ordered_at")
     list_filter = ("provider",)
     autocomplete_fields = ("job",)
@@ -280,7 +385,7 @@ class MeasurementReportAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.InsuranceClaim)
-class InsuranceClaimAdmin(admin.ModelAdmin):
+class InsuranceClaimAdmin(ModelAdmin):
     list_display = ("job", "carrier", "claim_number", "status", "date_of_loss")
     list_filter = ("status", "carrier")
     search_fields = ("claim_number", "carrier")
@@ -288,7 +393,7 @@ class InsuranceClaimAdmin(admin.ModelAdmin):
 
 
 @admin.register(m.PriceBookItem)
-class PriceBookItemAdmin(admin.ModelAdmin):
+class PriceBookItemAdmin(ModelAdmin):
     list_display = ("name", "category", "unit", "cost", "price", "active")
     list_filter = ("category", "active")
     search_fields = ("name",)
@@ -312,4 +417,25 @@ for model in (
     m.Note,
     m.Communication,
 ):
-    admin.site.register(model)
+    admin.site.register(model, ModelAdmin)
+
+
+# Restyle the built-in login/user/group screens to match the theme
+from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin, UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import Group, User
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
+
+admin.site.unregister(User)
+admin.site.unregister(Group)
+
+
+@admin.register(User)
+class UserAdmin(BaseUserAdmin, ModelAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_password_form = AdminPasswordChangeForm
+
+
+@admin.register(Group)
+class GroupAdmin(BaseGroupAdmin, ModelAdmin):
+    pass
