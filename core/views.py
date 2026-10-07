@@ -70,6 +70,7 @@ def schedule_board(request):
         "undo_url": reverse("schedule_undo"),
         "rain_url": reverse("schedule_rain"),
         "detail_url": reverse("schedule_entry_detail", args=[0]),
+        "status_url": reverse("schedule_status"),
         "can_rain": request.user.has_perm("core.change_scheduleentry") and request.user.has_perm("core.add_scheduleentry"),
         "today_iso": today.isoformat(),
         "days_choice": days,
@@ -305,6 +306,7 @@ def schedule_entry_detail(request, pk):
         "edit_url": reverse("admin:core_scheduleentry_change", args=[entry.pk]) + (f"?{qs}" if qs else ""),
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
         "can_edit": can_edit,
+        "actions": moves.status_actions(entry) if can_edit else [],
         "rainable": can_edit and request.user.has_perm("core.add_scheduleentry") and entry.kind in WEATHER_KINDS and entry.status in RAINABLE_STATUSES,
     })
 
@@ -366,3 +368,24 @@ def pipeline_job_detail(request, pk):
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
         "can_edit": request.user.has_perm("core.change_job"),
     })
+
+
+def schedule_status(request):
+    """Quick status change from the visit panel (Confirm, Start, Mark done, Cancel, Restore)."""
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    if not request.user.has_perm("core.change_scheduleentry"):
+        return _fail("You don't have permission to change the schedule.", 403)
+    try:
+        data = _json_body(request)
+        entry = ScheduleEntry.objects.select_related("job").filter(pk=data.get("entry")).first()
+        if not entry:
+            raise moves.MoveError("That visit no longer exists. Refresh the page.")
+        new_status = data.get("status")
+        if not isinstance(new_status, str):
+            raise moves.MoveError("The request was not understood. Refresh the page and try again.")
+        result = moves.set_status(entry, new_status)
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+    admin.site._registry[ScheduleEntry].log_change(request, result["entry"], f"Schedule board: {result['summary']}.")
+    return JsonResponse({"ok": True, "summary": result["summary"], "warnings": result["warnings"], "undo": result["undo"]})

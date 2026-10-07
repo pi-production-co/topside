@@ -389,3 +389,49 @@ def rain_out(day, entry_ids=None):
     n = len(entries)
     summary = f"Rained out {n} visit{'s' if n != 1 else ''} on {day:%a} {day.month}/{day.day}"
     return {"entries": entries, "changed": changed, "created": created, "summary": summary, "undo": {"batch": batch}}
+
+
+# ---------------------------------------------------------------------------
+# Quick status changes (Confirm / Start / Done / Cancel / Restore)
+# ---------------------------------------------------------------------------
+S = ScheduleEntry.Status
+# current status -> [(new status, button label, is_danger)]
+STATUS_ACTIONS = {
+    S.PLANNED: [(S.CONFIRMED, "Confirm", False), (S.IN_PROGRESS, "Start", False), (S.DONE, "Mark done", False), (S.CANCELLED, "Cancel visit", True)],
+    S.CONFIRMED: [(S.IN_PROGRESS, "Start", False), (S.DONE, "Mark done", False), (S.PLANNED, "Unconfirm", False), (S.CANCELLED, "Cancel visit", True)],
+    S.IN_PROGRESS: [(S.DONE, "Mark done", False), (S.CONFIRMED, "Back to confirmed", False), (S.CANCELLED, "Cancel visit", True)],
+    S.DONE: [(S.IN_PROGRESS, "Reopen", False)],
+    S.CANCELLED: [(S.PLANNED, "Restore", False)],
+    S.RAINED_OUT: [(S.CANCELLED, "Cancel visit", True)],
+}
+
+
+def status_actions(entry):
+    return [{"status": new, "label": label, "danger": danger} for new, label, danger in STATUS_ACTIONS.get(entry.status, [])]
+
+
+def set_status(entry, new_status):
+    """Change a visit's status if the change is allowed. Returns dict(entry, warnings, summary, undo)."""
+    allowed = {new for new, _, _ in STATUS_ACTIONS.get(entry.status, [])}
+    if new_status not in allowed:
+        if new_status == S.RAINED_OUT:
+            raise MoveError("Use the Rain out button to mark a visit rained out, so the day can be split correctly.")
+        raise MoveError(f"A {entry.get_status_display().lower()} visit can't be changed to that.")
+    before = snapshot(entry)
+    entry.status = new_status
+    entry.save(update_fields=["status", "updated_at"] if hasattr(entry, "updated_at") else ["status"])
+    entry = ScheduleEntry.objects.select_related("job", "assigned_crew", "assigned_subcontractor").get(pk=entry.pk)
+
+    warnings = []
+    if new_status in (S.PLANNED, S.CONFIRMED, S.IN_PROGRESS):
+        for other, shared in find_conflicts(entry):
+            warnings.append(f"Double-booked with {other.get_kind_display()} {other.job.job_number} ({_describe_shared(shared)}).")
+    if new_status in (S.CONFIRMED, S.IN_PROGRESS) and not entry_resources(entry):
+        if entry.kind != ScheduleEntry.Kind.DELIVERY:
+            warnings.append("Nobody is assigned to this visit yet.")
+    if new_status == S.DONE and timezone.localtime(entry.starts_at).date() > timezone.localdate():
+        warnings.append("This visit is scheduled for a future day.")
+    label = dict((n, l) for n, l, _ in [a for v in STATUS_ACTIONS.values() for a in v]).get(new_status, new_status)
+    verbs = {S.CONFIRMED: "Confirmed", S.IN_PROGRESS: "Started", S.DONE: "Marked done", S.CANCELLED: "Cancelled", S.PLANNED: "Set to planned"}
+    summary = f"{verbs.get(new_status, label)}: {entry.get_kind_display()} {entry.job.job_number}"
+    return {"entry": entry, "warnings": warnings, "summary": summary, "undo": before}

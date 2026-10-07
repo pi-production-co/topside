@@ -132,6 +132,9 @@
   .sb-panel .status { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line-strong); }
   .sb-panel .notes { white-space: pre-wrap; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .sb-panel footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
+  .sb-panel .quick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--line); }
+  .sb-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--line-strong)); }
+  .sb-btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
   .sb-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
   .sb-btn.primary:hover { background: #1d4ed8; }
 </style>
@@ -141,7 +144,7 @@
 
 {% block content %}
 <div class="sb" id="sb-root" style="--days: {{ board.ndays }};"
-     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
+     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
      data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">
 
   <div class="sb-top">
@@ -298,7 +301,7 @@
   function doUndo(undo) {
     post(cfg.undo, undo).then(function (res) {
       if (!res.ok) { showToast(res.error || 'Could not undo that.', 'error'); return; }
-      refresh().then(function () { showToast('Move undone.', 'ok'); });
+      refresh().then(function () { showToast('Undone.', 'ok'); });
     });
   }
 
@@ -471,6 +474,11 @@
       row('Notes', v.notes ? '<div class="notes">' + esc(v.notes) + '</div>' : '') +
       (v.rescheduled_from ? row('History', 'Rescheduled after a rain-out') : '') +
       '</dl></div><footer>';
+    if (v.actions && v.actions.length) {
+      h += '<div class="quick">' + v.actions.map(function (a) {
+        return '<button type="button" class="sb-btn' + (a.danger ? ' danger' : '') + '" data-panel="status" data-status="' + esc(a.status) + '"' + (a.danger ? ' data-danger="1"' : '') + '>' + esc(a.label) + '</button>';
+      }).join('') + '</div>';
+    }
     if (v.can_edit) h += '<a class="sb-btn primary" href="' + esc(v.edit_url) + '">Edit visit</a>';
     h += '<a class="sb-btn" href="' + esc(v.job_url) + '">Open job</a>';
     if (v.rainable) h += '<button type="button" class="sb-btn" data-panel="rain">&#9730; Rain out</button>';
@@ -497,6 +505,20 @@
   panelBg.addEventListener('click', function (e) {
     var act = e.target.getAttribute('data-panel');
     if (e.target === panelBg || act === 'close') return closePanel();
+    if (act === 'status') {
+      var btn = e.target;
+      if (btn.dataset.danger === '1' && !btn.classList.contains('armed')) {            // destructive: ask once, inline
+        panel.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; });
+        btn.dataset.label = btn.textContent; btn.classList.add('armed'); btn.textContent = 'Really cancel? Click again';
+        return;
+      }
+      var id = +panel.dataset.entry; panelOpener = null; closePanel();
+      post(root.dataset.statusUrl, { entry: id, status: btn.dataset.status }).then(function (res) {
+        if (!res.ok) { showToast(res.error || 'Could not change the status.', 'error'); return; }
+        refresh().then(function () { showToast(res.summary, 'ok', res.warnings, res.undo); });
+      }).catch(function () { showToast('Could not reach the server. Nothing was changed.', 'error'); });
+      return;
+    }
     if (act === 'rain') {
       var s = panel.dataset.start, en = panel.dataset.end, d = rainCfg.today, id = +panel.dataset.entry;
       if (d < s) d = s; if (d > en) d = en;

@@ -926,3 +926,83 @@ class PipelineDetailTests(PipelineTestBase):
         viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_job"]))
         c2 = self.client_class(); c2.force_login(viewer)
         self.assertEqual(self.get(client=c2).json()["can_edit"], False)
+
+
+class StatusChangeTests(BoardTestBase):
+    def setUp(self):
+        self.boss = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
+        self.client.force_login(self.boss)
+
+    def post(self, payload, client=None):
+        return (client or self.client).post(reverse("schedule_status"), json.dumps(payload), content_type="application/json")
+
+    def test_allowed_transitions_and_summary(self):
+        v = self.visit(MONDAY, assigned_crew=self.crew)
+        for new, word in (("confirmed", "Confirmed"), ("in_progress", "Started"), ("done", "Marked done")):
+            r = moves.set_status(ScheduleEntry.objects.get(pk=v.pk), new)
+            self.assertTrue(r["summary"].startswith(word), r["summary"])
+            self.assertEqual(ScheduleEntry.objects.get(pk=v.pk).status, new)
+
+    def test_disallowed_transitions_are_refused(self):
+        v = self.visit(MONDAY)
+        for bad in ("rained_out", "bogus", "planned"):
+            with self.assertRaises(moves.MoveError):
+                moves.set_status(v, bad)
+        done = self.visit(MONDAY, status="done")
+        with self.assertRaises(moves.MoveError):
+            moves.set_status(done, "cancelled")
+        v.refresh_from_db()
+        self.assertEqual(v.status, "planned")
+
+    def test_cancel_restore_and_undo(self):
+        v = self.visit(MONDAY, assigned_crew=self.crew)
+        r = moves.set_status(v, "cancelled")
+        self.assertEqual(ScheduleEntry.objects.get(pk=v.pk).status, "cancelled")
+        moves.restore(r["undo"])
+        self.assertEqual(ScheduleEntry.objects.get(pk=v.pk).status, "planned")
+        moves.set_status(ScheduleEntry.objects.get(pk=v.pk), "cancelled")
+        moves.set_status(ScheduleEntry.objects.get(pk=v.pk), "planned")  # Restore
+        self.assertEqual(ScheduleEntry.objects.get(pk=v.pk).status, "planned")
+
+    def test_rained_out_can_only_be_cancelled(self):
+        v = self.visit(MONDAY, status="rained_out")
+        self.assertEqual([a["status"] for a in moves.status_actions(v)], ["cancelled"])
+
+    def test_warnings(self):
+        a = self.visit(MONDAY, assigned_crew=self.crew, status="cancelled")
+        self.visit(MONDAY, assigned_crew=self.crew)
+        r = moves.set_status(a, "planned")
+        self.assertTrue(any("Double-booked" in w for w in r["warnings"]))
+        nobody = self.visit(MONDAY + timedelta(days=1))
+        self.assertTrue(any("Nobody is assigned" in w for w in moves.set_status(nobody, "confirmed")["warnings"]))
+        delivery = self.visit(MONDAY + timedelta(days=1), kind="delivery")
+        self.assertEqual(moves.set_status(delivery, "confirmed")["warnings"], [])
+        future = self.visit(timezone.localdate() + timedelta(days=5), assigned_crew=self.crew)
+        self.assertTrue(any("future" in w for w in moves.set_status(future, "done")["warnings"]))
+
+    def test_endpoint_roundtrip_history_and_errors(self):
+        from django.contrib.admin.models import LogEntry
+        v = self.visit(MONDAY, assigned_crew=self.crew)
+        d = self.post({"entry": v.pk, "status": "confirmed"}).json()
+        self.assertTrue(d["ok"])
+        self.assertTrue(LogEntry.objects.filter(object_id=str(v.pk), change_message__contains="Confirmed").exists())
+        self.assertTrue(self.client.post(reverse("schedule_undo"), json.dumps(d["undo"]), content_type="application/json").json()["ok"])
+        v.refresh_from_db()
+        self.assertEqual(v.status, "planned")
+        for payload in ({}, {"entry": v.pk}, {"entry": v.pk, "status": 5}, {"entry": 9999, "status": "done"}, {"entry": v.pk, "status": "rained_out"}):
+            self.assertEqual(self.post(payload).status_code, 400, payload)
+        self.assertEqual(self.client.get(reverse("schedule_status")).status_code, 405)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_scheduleentry"]))
+        c = self.client_class(); c.force_login(viewer)
+        self.assertEqual(self.post({"entry": v.pk, "status": "done"}, c).status_code, 403)
+
+    def test_detail_lists_actions_only_for_editors(self):
+        v = self.visit(MONDAY)
+        d = self.client.get(reverse("schedule_entry_detail", args=[v.pk])).json()
+        self.assertEqual([a["status"] for a in d["actions"]], ["confirmed", "in_progress", "done", "cancelled"])
+        self.assertTrue(d["actions"][-1]["danger"])
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_scheduleentry"]))
+        c = self.client_class(); c.force_login(viewer)
+        self.assertEqual(c.get(reverse("schedule_entry_detail", args=[v.pk])).json()["actions"], [])
