@@ -1,0 +1,879 @@
+"""
+Roofing company CRM: core data model.
+
+Conventions
+-----------
+* Money is stored as integer cents. Never floats.
+* Rates and costs are *snapshotted* onto the rows that use them (time entries,
+  estimate lines, material order lines) so later price changes never rewrite
+  history.
+* There is no mutable "balance" column anywhere. Balances are computed from
+  invoices minus payments.
+* Single tenant on purpose: there is no company_id.
+"""
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+
+
+def cents(**kwargs):
+    """Integer-cents money column."""
+    kwargs.setdefault("default", 0)
+    return models.BigIntegerField(**kwargs)
+
+
+class Timestamped(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+# --------------------------------------------------------------------------
+# Lookups
+# --------------------------------------------------------------------------
+class StageDefinition(Timestamped):
+    """Editable job pipeline stages (no migration needed to add or reorder)."""
+
+    class AppliesTo(models.TextChoices):
+        RETAIL = "retail", "Retail"
+        INSURANCE = "insurance", "Insurance"
+        BOTH = "both", "Both"
+
+    key = models.SlugField(unique=True)
+    label = models.CharField(max_length=80)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    applies_to = models.CharField(max_length=10, choices=AppliesTo.choices, default=AppliesTo.BOTH)
+
+    class Meta:
+        ordering = ["sort_order"]
+
+    def __str__(self):
+        return self.label
+
+
+# --------------------------------------------------------------------------
+# People and places
+# --------------------------------------------------------------------------
+class Contact(Timestamped):
+    class Channel(models.TextChoices):
+        SMS = "sms", "Text"
+        CALL = "call", "Call"
+        EMAIL = "email", "Email"
+
+    name = models.CharField(max_length=200)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
+    source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
+
+    def __str__(self):
+        return self.name
+
+
+class Property(Timestamped):
+    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="properties")
+    address = models.CharField(max_length=200)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=2, blank=True)
+    zip_code = models.CharField(max_length=10, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    notes = models.TextField(blank=True, help_text="Gate code, dogs, access notes...")
+
+    class Meta:
+        verbose_name_plural = "properties"
+
+    def __str__(self):
+        return f"{self.address}, {self.city}".strip(", ")
+
+
+class Employee(Timestamped):
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        OFFICE = "office", "Office"
+        DISPATCHER = "dispatcher", "Dispatcher"
+        SALES = "sales", "Sales"
+        PROJECT_MANAGER = "pm", "Project manager"
+        CREW_LEAD = "crew_lead", "Crew lead"
+        LABORER = "laborer", "Laborer"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    name = models.CharField(max_length=200)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.LABORER)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    active = models.BooleanField(default=True)
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
+
+    def __str__(self):
+        return self.name
+
+    def rate_on(self, day):
+        """Hourly rate (cents) in effect on a given date."""
+        r = self.pay_rates.filter(effective_from__lte=day).order_by("-effective_from").first()
+        return r.hourly_rate_cents if r else 0
+
+
+class EmployeePayRate(Timestamped):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="pay_rates")
+    hourly_rate_cents = cents()
+    effective_from = models.DateField()
+
+    class Meta:
+        ordering = ["-effective_from"]
+
+    def __str__(self):
+        return f"{self.employee} ${self.hourly_rate_cents / 100:.2f}/hr from {self.effective_from}"
+
+
+class Crew(Timestamped):
+    name = models.CharField(max_length=100)
+    lead = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="led_crews")
+    members = models.ManyToManyField(Employee, blank=True, related_name="crews")
+    active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Subcontractor(Timestamped):
+    company = models.CharField(max_length=200)
+    trade = models.CharField(max_length=100, blank=True, help_text="Roofing, gutters, ...")
+    contact_name = models.CharField(max_length=200, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    default_rate_per_square_cents = cents()
+    w9_on_file = models.BooleanField(default=False)
+    coi_expires_on = models.DateField(null=True, blank=True, help_text="Certificate of insurance expiry")
+    active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.company
+
+
+# --------------------------------------------------------------------------
+# The job
+# --------------------------------------------------------------------------
+class Job(Timestamped):
+    class JobType(models.TextChoices):
+        RETAIL = "retail", "Retail"
+        INSURANCE = "insurance", "Insurance"
+        REPAIR = "repair", "Repair"
+        COMMERCIAL = "commercial", "Commercial"
+
+    job_number = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
+    site = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="jobs")
+    primary_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="jobs")
+    job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
+    stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
+    sales_rep = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
+    project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
+    lead_source = models.CharField(max_length=100, blank=True)
+    contract_total_cents = cents()
+    sold_at = models.DateField(null=True, blank=True)
+    completed_at = models.DateField(null=True, blank=True)
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.job_number or 'new'} {self.site}"
+
+    @property
+    def track(self):
+        """Which stage track applies: insurance jobs use extra stages."""
+        return "insurance" if self.job_type == self.JobType.INSURANCE else "retail"
+
+    def clean(self):
+        if self.stage_id and self.stage.applies_to not in ("both", self.track):
+            raise ValidationError({"stage": f"'{self.stage}' does not apply to {self.get_job_type_display()} jobs."})
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.job_number:
+            self.job_number = f"J{self.pk:05d}"
+            super().save(update_fields=["job_number"])
+
+    def cost_summary(self):
+        """True job cost and margin, computed live from source rows."""
+        collected = Payment.objects.filter(invoice__job=self).aggregate(t=Sum("amount_cents"))["t"] or 0
+
+        mat = (
+            MaterialOrderLine.objects.filter(order__job=self)
+            .exclude(order__status=MaterialOrder.Status.DRAFT)
+            .aggregate(
+                t=Sum(
+                    ExpressionWrapper(
+                        F("quantity") * F("unit_cost_cents"),
+                        output_field=DecimalField(max_digits=20, decimal_places=2),
+                    )
+                )
+            )["t"]
+            or Decimal(0)
+        )
+        materials = int(Decimal(mat).quantize(Decimal(1)))
+
+        entries = list(TimeEntry.objects.filter(job=self, clock_out__isnull=False))
+        in_house = sum(e.cost_cents for e in entries)
+        unapproved = sum(1 for e in entries if not e.approved_at)
+
+        sub_rows = SubPayment.objects.filter(work_order__job=self)
+        sub_paid = sub_rows.exclude(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
+        sub_back = sub_rows.filter(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
+        subs = sub_paid - sub_back
+
+        total_cost = materials + in_house + subs
+        margin = self.contract_total_cents - total_cost
+        pct = round(margin / self.contract_total_cents * 100, 1) if self.contract_total_cents else None
+        return {
+            "contract_total_cents": self.contract_total_cents,
+            "collected_cents": collected,
+            "materials_cents": materials,
+            "in_house_labor_cents": in_house,
+            "sub_labor_cents": subs,
+            "total_cost_cents": total_cost,
+            "margin_cents": margin,
+            "margin_pct": pct,
+            "unapproved_time_entries": unapproved,
+        }
+
+
+class JobStageHistory(models.Model):
+    """Append-only log of stage changes (pipeline analytics for free)."""
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="stage_history")
+    from_stage = models.ForeignKey(StageDefinition, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    to_stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="+")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["changed_at"]
+        verbose_name_plural = "job stage history"
+
+    def __str__(self):
+        return f"{self.job_id}: {self.from_stage} -> {self.to_stage}"
+
+
+# --------------------------------------------------------------------------
+# Inspections and measurements
+# --------------------------------------------------------------------------
+class Inspection(Timestamped):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="inspections")
+    inspector = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL)
+    scheduled_for = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    findings = models.TextField(blank=True)
+    damage_notes = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"Inspection for {self.job}"
+
+
+class MeasurementReport(Timestamped):
+    class Provider(models.TextChoices):
+        EAGLEVIEW = "eagleview", "EagleView"
+        ROOFR = "roofr", "Roofr"
+        HOVER = "hover", "Hover"
+        MANUAL = "manual", "Manual"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="measurement_reports")
+    provider = models.CharField(max_length=12, choices=Provider.choices, default=Provider.MANUAL)
+    file = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    ordered_at = models.DateField(null=True, blank=True)
+    total_squares = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    waste_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10)
+    predominant_pitch = models.CharField(max_length=10, blank=True, help_text="e.g. 6/12")
+    ridge_ft = models.DecimalField(max_digits=8, decimal_places=1, null=True, blank=True)
+    hip_ft = models.DecimalField(max_digits=8, decimal_places=1, null=True, blank=True)
+    valley_ft = models.DecimalField(max_digits=8, decimal_places=1, null=True, blank=True)
+    eave_ft = models.DecimalField(max_digits=8, decimal_places=1, null=True, blank=True)
+    rake_ft = models.DecimalField(max_digits=8, decimal_places=1, null=True, blank=True)
+    raw_json = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return f"{self.get_provider_display()} report for {self.job}"
+
+    @property
+    def squares_with_waste(self):
+        if self.total_squares is None:
+            return None
+        return (self.total_squares * (1 + self.waste_percent / 100)).quantize(Decimal("0.01"))
+
+
+class RoofSection(models.Model):
+    report = models.ForeignKey(MeasurementReport, on_delete=models.CASCADE, related_name="sections")
+    label = models.CharField(max_length=50)
+    squares = models.DecimalField(max_digits=7, decimal_places=2)
+    pitch = models.CharField(max_length=10, blank=True)
+    stories = models.PositiveSmallIntegerField(default=1)
+    notes = models.CharField(max_length=200, blank=True)
+
+    def __str__(self):
+        return f"{self.label} ({self.squares} sq)"
+
+
+# --------------------------------------------------------------------------
+# Estimates and pricing
+# --------------------------------------------------------------------------
+class PriceBookItem(Timestamped):
+    class Category(models.TextChoices):
+        SHINGLE = "shingle", "Shingles"
+        UNDERLAYMENT = "underlayment", "Underlayment"
+        FLASHING = "flashing", "Flashing"
+        VENTILATION = "ventilation", "Ventilation"
+        DECKING = "decking", "Decking"
+        ACCESSORY = "accessory", "Accessories"
+        LABOR = "labor", "Labor"
+        OTHER = "other", "Other"
+
+    class Unit(models.TextChoices):
+        SQUARE = "sq", "Square"
+        LINEAR_FT = "lf", "Linear ft"
+        EACH = "ea", "Each"
+        HOUR = "hr", "Hour"
+        BUNDLE = "bundle", "Bundle"
+
+    name = models.CharField(max_length=200)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
+    unit = models.CharField(max_length=10, choices=Unit.choices, default=Unit.EACH)
+    cost_cents = cents()
+    price_cents = cents()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["category", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Estimate(Timestamped):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SENT = "sent", "Sent"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    class Tier(models.TextChoices):
+        SINGLE = "single", "Single option"
+        GOOD = "good", "Good"
+        BETTER = "better", "Better"
+        BEST = "best", "Best"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="estimates")
+    version = models.PositiveSmallIntegerField(default=1)
+    tier = models.CharField(max_length=10, choices=Tier.choices, default=Tier.SINGLE)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0, help_text="0.0825 = 8.25%")
+    sent_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["job", "version", "tier"], name="uniq_estimate_version_tier")]
+
+    def __str__(self):
+        return f"Estimate v{self.version} ({self.get_tier_display()}) for {self.job}"
+
+    @property
+    def subtotal_cents(self):
+        return sum(line.total_cents for line in self.lines.all())
+
+    @property
+    def tax_cents(self):
+        return int((Decimal(self.subtotal_cents) * self.tax_rate).quantize(Decimal(1)))
+
+    @property
+    def total_cents(self):
+        return self.subtotal_cents + self.tax_cents
+
+    @property
+    def cost_cents(self):
+        return sum(line.cost_total_cents for line in self.lines.all())
+
+
+class EstimateLine(models.Model):
+    estimate = models.ForeignKey(Estimate, on_delete=models.CASCADE, related_name="lines")
+    price_book_item = models.ForeignKey(PriceBookItem, null=True, blank=True, on_delete=models.SET_NULL)
+    description = models.CharField(max_length=300)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit_price_cents = cents()
+    unit_cost_cents = cents(help_text="Snapshot of cost at quote time (for margin)")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.description
+
+    def save(self, *args, **kwargs):
+        if self.price_book_item_id and not self.unit_price_cents and not self.unit_cost_cents:
+            self.unit_price_cents = self.price_book_item.price_cents
+            self.unit_cost_cents = self.price_book_item.cost_cents
+        if self.price_book_item_id and not self.description:
+            self.description = self.price_book_item.name
+        super().save(*args, **kwargs)
+
+    @property
+    def total_cents(self):
+        return int((self.quantity * self.unit_price_cents).quantize(Decimal(1)))
+
+    @property
+    def cost_total_cents(self):
+        return int((self.quantity * self.unit_cost_cents).quantize(Decimal(1)))
+
+
+class Contract(Timestamped):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="contracts")
+    estimate = models.ForeignKey(Estimate, null=True, blank=True, on_delete=models.SET_NULL)
+    file = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    signed_at = models.DateTimeField(null=True, blank=True)
+    signer_name = models.CharField(max_length=200, blank=True)
+
+    def __str__(self):
+        return f"Contract for {self.job}"
+
+
+# --------------------------------------------------------------------------
+# Insurance (only used on insurance jobs)
+# --------------------------------------------------------------------------
+class InsuranceClaim(Timestamped):
+    class Status(models.TextChoices):
+        FILED = "filed", "Filed"
+        SCHEDULED = "scheduled", "Adjuster scheduled"
+        APPROVED = "approved", "Approved"
+        DENIED = "denied", "Denied"
+        SUPPLEMENTING = "supplementing", "Supplementing"
+
+    job = models.OneToOneField(Job, on_delete=models.CASCADE, related_name="claim")
+    carrier = models.CharField(max_length=200)
+    claim_number = models.CharField(max_length=100, blank=True)
+    policy_number = models.CharField(max_length=100, blank=True)
+    adjuster_name = models.CharField(max_length=200, blank=True)
+    adjuster_phone = models.CharField(max_length=40, blank=True)
+    date_of_loss = models.DateField(null=True, blank=True)
+    deductible_cents = cents()
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.FILED)
+
+    def __str__(self):
+        return f"{self.carrier} claim {self.claim_number}"
+
+
+class ClaimAmount(models.Model):
+    """Dated negotiation history: supplements are entries, not an overwritten total."""
+
+    class Kind(models.TextChoices):
+        INITIAL_RCV = "initial_rcv", "Initial RCV"
+        INITIAL_ACV = "initial_acv", "Initial ACV"
+        SUPPLEMENT = "supplement", "Supplement"
+        FINAL_RCV = "final_rcv", "Final RCV"
+        DEPRECIATION = "depreciation", "Depreciation holdback"
+
+    claim = models.ForeignKey(InsuranceClaim, on_delete=models.CASCADE, related_name="amounts")
+    kind = models.CharField(max_length=15, choices=Kind.choices)
+    amount_cents = cents()
+    recorded_at = models.DateField()
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["recorded_at", "id"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ${self.amount_cents / 100:,.2f}"
+
+
+# --------------------------------------------------------------------------
+# Materials
+# --------------------------------------------------------------------------
+class Supplier(Timestamped):
+    name = models.CharField(max_length=200)
+    contact_name = models.CharField(max_length=200, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    account_number = models.CharField(max_length=100, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class MaterialOrder(Timestamped):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PLACED = "placed", "Placed"
+        CONFIRMED = "confirmed", "Confirmed"
+        DELIVERED = "delivered", "Delivered"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="material_orders")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    placed_at = models.DateTimeField(null=True, blank=True)
+    delivery_date = models.DateField(null=True, blank=True)
+    delivery_window = models.CharField(max_length=50, blank=True, help_text="e.g. 7-10am")
+    delivery_address_override = models.CharField(max_length=300, blank=True)
+
+    def __str__(self):
+        return f"{self.supplier} order for {self.job}"
+
+
+class MaterialOrderLine(models.Model):
+    order = models.ForeignKey(MaterialOrder, on_delete=models.CASCADE, related_name="lines")
+    price_book_item = models.ForeignKey(PriceBookItem, null=True, blank=True, on_delete=models.SET_NULL)
+    description = models.CharField(max_length=300, blank=True)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit_cost_cents = cents()
+    color = models.CharField(max_length=100, blank=True, help_text="Color / spec selection. Wrong color = expensive mistake.")
+
+    def __str__(self):
+        return self.description or str(self.price_book_item)
+
+    def save(self, *args, **kwargs):
+        if self.price_book_item_id:
+            if not self.unit_cost_cents:
+                self.unit_cost_cents = self.price_book_item.cost_cents
+            if not self.description:
+                self.description = self.price_book_item.name
+        super().save(*args, **kwargs)
+
+
+# --------------------------------------------------------------------------
+# Scheduling and labor
+# --------------------------------------------------------------------------
+class ScheduleEntry(Timestamped):
+    """One visit. A job produces many entries; a multi-day install is several."""
+
+    class Kind(models.TextChoices):
+        INSPECTION = "inspection", "Inspection"
+        DELIVERY = "delivery", "Material delivery"
+        TEAROFF = "tearoff", "Tear-off"
+        INSTALL = "install", "Install"
+        CLEANUP = "cleanup", "Cleanup"
+        WALKTHROUGH = "walkthrough", "Final walkthrough"
+        PUNCH_LIST = "punch_list", "Punch list"
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Planned"
+        CONFIRMED = "confirmed", "Confirmed"
+        IN_PROGRESS = "in_progress", "In progress"
+        DONE = "done", "Done"
+        RAINED_OUT = "rained_out", "Rained out"
+        CANCELLED = "cancelled", "Cancelled"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="schedule_entries")
+    kind = models.CharField(max_length=15, choices=Kind.choices)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    assigned_crew = models.ForeignKey(Crew, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
+    assigned_subcontractor = models.ForeignKey(Subcontractor, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
+    employees = models.ManyToManyField(Employee, blank=True, related_name="schedule_entries", help_text="Individual overrides to the crew")
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.PLANNED)
+    rescheduled_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="rescheduled_to")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+        verbose_name_plural = "schedule entries"
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.starts_at:%b %d} ({self.job})"
+
+    def clean(self):
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "End must be after start."})
+        if self.assigned_crew_id and self.assigned_subcontractor_id:
+            raise ValidationError("Assign either an in-house crew or a subcontractor, not both.")
+
+    def conflicts(self):
+        """Other active entries overlapping this one for the same crew or sub.
+
+        Surfaced as a warning in the admin rather than blocked, because a
+        dispatcher can legitimately stack a short delivery on a busy crew.
+        """
+        if not (self.starts_at and self.ends_at):
+            return ScheduleEntry.objects.none()
+        qs = (
+            ScheduleEntry.objects.exclude(pk=self.pk)
+            .exclude(status__in=[self.Status.RAINED_OUT, self.Status.CANCELLED])
+            .filter(starts_at__lt=self.ends_at, ends_at__gt=self.starts_at)
+        )
+        if self.assigned_crew_id:
+            return qs.filter(assigned_crew_id=self.assigned_crew_id)
+        if self.assigned_subcontractor_id:
+            return qs.filter(assigned_subcontractor_id=self.assigned_subcontractor_id)
+        return qs.none()
+
+
+class TimeEntry(Timestamped):
+    """In-house hours. Crews clock in through Housecall Pro; rows arrive by import."""
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        HCP_IMPORT = "hcp_import", "Housecall Pro import"
+
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="time_entries")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="time_entries")
+    schedule_entry = models.ForeignKey(ScheduleEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="time_entries")
+    clock_in = models.DateTimeField()
+    clock_out = models.DateTimeField(null=True, blank=True)
+    break_minutes = models.PositiveSmallIntegerField(default=0)
+    hourly_rate_cents = cents(help_text="Snapshot. Filled from the employee's rate on the clock-in date if left at 0.")
+    approved_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="approved_time_entries")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    source = models.CharField(max_length=12, choices=Source.choices, default=Source.MANUAL)
+    external_id = models.CharField(max_length=100, blank=True, help_text="ID from the source system, to make re-imports idempotent")
+
+    class Meta:
+        ordering = ["-clock_in"]
+        verbose_name_plural = "time entries"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "external_id"],
+                condition=~Q(external_id=""),
+                name="uniq_time_entry_source_external_id",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.employee} {self.clock_in:%b %d}"
+
+    def save(self, *args, **kwargs):
+        if not self.hourly_rate_cents:
+            self.hourly_rate_cents = self.employee.rate_on(self.clock_in.date())
+        super().save(*args, **kwargs)
+
+    @property
+    def hours(self):
+        if not self.clock_out:
+            return Decimal(0)
+        secs = (self.clock_out - self.clock_in).total_seconds() - self.break_minutes * 60
+        return Decimal(max(secs, 0)) / Decimal(3600)
+
+    @property
+    def cost_cents(self):
+        return int((self.hours * self.hourly_rate_cents).quantize(Decimal(1)))
+
+
+class SubWorkOrder(Timestamped):
+    class Status(models.TextChoices):
+        OFFERED = "offered", "Offered"
+        ACCEPTED = "accepted", "Accepted"
+        IN_PROGRESS = "in_progress", "In progress"
+        COMPLETE = "complete", "Complete"
+        PAID = "paid", "Paid"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="sub_work_orders")
+    subcontractor = models.ForeignKey(Subcontractor, on_delete=models.PROTECT, related_name="work_orders")
+    scope = models.CharField(max_length=100, help_text="Tear-off, install, gutters...")
+    agreed_squares = models.DecimalField(max_digits=7, decimal_places=2)
+    rate_per_square_cents = cents()
+    final_squares = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, help_text="As-built. Payout follows this, not the report.")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OFFERED)
+
+    def __str__(self):
+        return f"{self.subcontractor} {self.scope} ({self.job})"
+
+    def save(self, *args, **kwargs):
+        if not self.rate_per_square_cents:
+            self.rate_per_square_cents = self.subcontractor.default_rate_per_square_cents
+        super().save(*args, **kwargs)
+
+    @property
+    def agreed_total_cents(self):
+        return int((self.agreed_squares * self.rate_per_square_cents).quantize(Decimal(1)))
+
+    @property
+    def final_total_cents(self):
+        sq = self.final_squares if self.final_squares is not None else self.agreed_squares
+        return int((sq * self.rate_per_square_cents).quantize(Decimal(1)))
+
+
+class SubPayment(Timestamped):
+    class Kind(models.TextChoices):
+        DRAW = "draw", "Draw"
+        FINAL = "final", "Final"
+        CHARGEBACK = "chargeback", "Chargeback (deducted)"
+
+    work_order = models.ForeignKey(SubWorkOrder, on_delete=models.CASCADE, related_name="payments")
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.DRAW)
+    amount_cents = cents(help_text="Always positive. Chargebacks are subtracted by kind.")
+    paid_at = models.DateField()
+    reference = models.CharField(max_length=100, blank=True)
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ${self.amount_cents / 100:,.2f}"
+
+
+# --------------------------------------------------------------------------
+# Money in
+# --------------------------------------------------------------------------
+class Invoice(Timestamped):
+    class Kind(models.TextChoices):
+        DEPOSIT = "deposit", "Deposit"
+        PROGRESS = "progress", "Progress"
+        FINAL = "final", "Final"
+        SUPPLEMENT = "supplement", "Supplement"
+        DEPRECIATION = "depreciation", "Depreciation release"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SENT = "sent", "Sent"
+        VOID = "void", "Void"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="invoices")
+    kind = models.CharField(max_length=15, choices=Kind.choices, default=Kind.FINAL)
+    status = models.CharField(max_length=6, choices=Status.choices, default=Status.DRAFT)
+    due_date = models.DateField(null=True, blank=True)
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.get_kind_display()} invoice for {self.job}"
+
+    @property
+    def subtotal_cents(self):
+        return sum(line.total_cents for line in self.lines.all())
+
+    @property
+    def total_cents(self):
+        sub = self.subtotal_cents
+        return sub + int((Decimal(sub) * self.tax_rate).quantize(Decimal(1)))
+
+    @property
+    def paid_cents(self):
+        return self.payments.aggregate(t=Sum("amount_cents"))["t"] or 0
+
+    @property
+    def balance_cents(self):
+        """Always computed, never stored."""
+        return self.total_cents - self.paid_cents
+
+
+class InvoiceLine(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="lines")
+    description = models.CharField(max_length=300)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit_price_cents = cents()
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def total_cents(self):
+        return int((self.quantity * self.unit_price_cents).quantize(Decimal(1)))
+
+
+class Payment(Timestamped):
+    class Method(models.TextChoices):
+        CARD = "card", "Card"
+        CHECK = "check", "Check"
+        ACH = "ach", "ACH"
+        INSURANCE_CHECK = "insurance_check", "Insurance check"
+        CASH = "cash", "Cash"
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="payments")
+    method = models.CharField(max_length=16, choices=Method.choices)
+    amount_cents = cents(help_text="Negative for refunds.")
+    received_at = models.DateField()
+    reference = models.CharField(max_length=100, blank=True, help_text="Check number, Stripe ID...")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+
+    def __str__(self):
+        return f"{self.get_method_display()} ${self.amount_cents / 100:,.2f}"
+
+
+# --------------------------------------------------------------------------
+# Files, permits, warranties, notes, comms
+# --------------------------------------------------------------------------
+class JobFile(Timestamped):
+    class Kind(models.TextChoices):
+        PHOTO = "photo", "Photo"
+        REPORT = "report", "Report"
+        CONTRACT = "contract", "Contract"
+        PERMIT = "permit", "Permit"
+        RECEIPT = "receipt", "Receipt"
+        OTHER = "other", "Other"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="files")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PHOTO)
+    file = models.FileField(upload_to="job_files/%Y/%m/")
+    caption = models.CharField(max_length=300, blank=True)
+    taken_at = models.DateTimeField(null=True, blank=True)
+    tags = models.CharField(max_length=200, blank=True, help_text="Comma separated: before, after, damage, install")
+
+    def __str__(self):
+        return self.caption or self.file.name
+
+
+class Permit(Timestamped):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="permits")
+    jurisdiction = models.CharField(max_length=200)
+    permit_number = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=50, blank=True)
+    applied_at = models.DateField(null=True, blank=True)
+    issued_at = models.DateField(null=True, blank=True)
+    inspection_date = models.DateField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.jurisdiction} {self.permit_number}".strip()
+
+
+class Warranty(Timestamped):
+    class Type(models.TextChoices):
+        WORKMANSHIP = "workmanship", "Workmanship"
+        MANUFACTURER = "manufacturer", "Manufacturer"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="warranties")
+    type = models.CharField(max_length=15, choices=Type.choices)
+    starts_on = models.DateField()
+    expires_on = models.DateField(null=True, blank=True)
+    file = models.ForeignKey(JobFile, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        verbose_name_plural = "warranties"
+
+    def __str__(self):
+        return f"{self.get_type_display()} warranty ({self.job})"
+
+
+class Note(Timestamped):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="notes")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    body = models.TextField()
+    pinned = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-pinned", "-created_at"]
+
+    def __str__(self):
+        return self.body[:60]
+
+
+class Communication(Timestamped):
+    class Channel(models.TextChoices):
+        SMS = "sms", "Text"
+        EMAIL = "email", "Email"
+        CALL = "call", "Call"
+
+    class Direction(models.TextChoices):
+        IN = "in", "Inbound"
+        OUT = "out", "Outbound"
+
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.SET_NULL, related_name="communications")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="communications")
+    channel = models.CharField(max_length=6, choices=Channel.choices)
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    body = models.TextField(blank=True)
+    sent_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-sent_at"]
+
+    def __str__(self):
+        return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
