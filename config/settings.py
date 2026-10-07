@@ -147,7 +147,8 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist")},
-                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("admin:core_scheduleentry_changelist")},
+                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board")},
+                    {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("admin:core_scheduleentry_changelist")},
                     {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist")},
                     {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist")},
                 ],

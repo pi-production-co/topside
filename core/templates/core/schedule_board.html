@@ -1,0 +1,180 @@
+{% extends "admin/base_site.html" %}
+{% load i18n tz %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sb {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827;
+    --bg: #ffffff; --bg-soft: #f9fafb; --weekend: #f6f7f9; --today: #f5f0ff; --today-line: #7c3aed;
+    --label-w: 200px; --day-min: 112px; --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
+    --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669;
+    --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777;
+    color: var(--text);
+  }
+  .dark .sb {
+    --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6;
+    --bg: #111827; --bg-soft: #161e2e; --weekend: #131a28; --today: #231a3d; --today-line: #a78bfa;
+    --danger: #f87171; --warn: #fbbf24; --warn-bg: #2b2210;
+  }
+  .sb * { box-sizing: border-box; }
+  .sb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 14px; }
+  .sb-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  .sb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+  .sb-btn, .sb-seg a {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; font-size: .85rem; font-weight: 500;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); text-decoration: none; cursor: pointer;
+  }
+  .sb-btn:hover, .sb-seg a:hover { background: var(--bg-soft); }
+  .sb-seg { display: inline-flex; }
+  .sb-seg a { border-radius: 0; margin-left: -1px; }
+  .sb-seg a:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .sb-seg a:last-child { border-radius: 0 8px 8px 0; }
+  .sb-seg a.on { background: var(--today-line); border-color: var(--today-line); color: #fff; position: relative; z-index: 1; }
+  .sb-date { padding: 5px 8px; font-size: .85rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .sb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .sb-chip { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .sb-chip.bad { color: var(--danger); border-color: var(--danger); }
+  .sb-chip.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+  .sb-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; font-size: .78rem; color: var(--muted); }
+  .sb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .sb-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .sb-inner { min-width: calc(var(--label-w) + var(--days) * var(--day-min)); }
+  .sb-head, .sb-lane { display: grid; grid-template-columns: var(--label-w) repeat(var(--days), minmax(0, 1fr)); }
+  .sb-head { position: sticky; top: 0; z-index: 5; background: var(--bg-soft); border-bottom: 1px solid var(--line-strong); }
+  .sb-corner { padding: 10px 14px; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; position: sticky; left: 0; background: var(--bg-soft); z-index: 6; }
+  .sb-dayh { padding: 8px 6px; text-align: center; border-left: 1px solid var(--line); font-size: .8rem; line-height: 1.25; }
+  .sb-dayh b { display: block; font-size: .95rem; }
+  .sb-dayh span { color: var(--muted); }
+  .sb-dayh.weekend { background: var(--weekend); }
+  .sb-dayh.today { background: var(--today); box-shadow: inset 0 -3px 0 var(--today-line); }
+  .sb-dayh.today b { color: var(--today-line); }
+
+  .sb-group { padding: 6px 14px; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); background: var(--bg-soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); position: sticky; left: 0; }
+  .sb-group.attention { color: var(--warn); background: var(--warn-bg); }
+
+  .sb-lane { grid-auto-rows: minmax(56px, auto); border-bottom: 1px solid var(--line); position: relative; }
+  .sb-lane:last-child { border-bottom: 0; }
+  .sb-label { grid-column: 1; padding: 10px 14px; position: sticky; left: 0; z-index: 3; background: var(--bg); border-right: 1px solid var(--line-strong); display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .sb-label b { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-label span { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-label .flag { color: var(--danger); font-weight: 600; }
+  .sb-cell { border-left: 1px solid var(--line); text-decoration: none; position: relative; }
+  .sb-cell.weekend { background: var(--weekend); }
+  .sb-cell.today { background: var(--today); }
+  .sb-cell:hover::after { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 1.4rem; background: color-mix(in srgb, var(--today-line) 8%, transparent); }
+
+  .sb-bar {
+    --k: var(--k-install);
+    z-index: 2; margin: 4px 3px; padding: 4px 8px; min-width: 0; text-decoration: none; color: var(--text);
+    background: color-mix(in srgb, var(--k) 16%, var(--bg)); border: 1px solid color-mix(in srgb, var(--k) 40%, var(--bg));
+    border-left: 4px solid var(--k); border-radius: 6px; display: flex; flex-direction: column; justify-content: center; gap: 1px;
+    overflow: hidden; font-size: .75rem; line-height: 1.25;
+  }
+  .sb-bar:hover { background: color-mix(in srgb, var(--k) 26%, var(--bg)); }
+  .sb-bar .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-bar .a, .sb-bar .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .sb-bar.k-inspection { --k: var(--k-inspection); } .sb-bar.k-delivery { --k: var(--k-delivery); }
+  .sb-bar.k-tearoff { --k: var(--k-tearoff); } .sb-bar.k-install { --k: var(--k-install); }
+  .sb-bar.k-cleanup { --k: var(--k-cleanup); } .sb-bar.k-walkthrough { --k: var(--k-walkthrough); }
+  .sb-bar.k-punch_list { --k: var(--k-punch_list); }
+  .sb-bar.cont-l { border-left-width: 1px; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+  .sb-bar.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+  .sb-bar.s-done { opacity: .55; }
+  .sb-bar.s-rained_out { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--k) 18%, transparent) 6px 12px), var(--bg); border-style: dashed; opacity: .8; }
+  .sb-bar.s-rained_out .t { text-decoration: line-through; }
+  .sb-bar.conflict { outline: 2px solid var(--danger); outline-offset: -1px; }
+  .sb-tag { font-weight: 700; }
+  .sb-tag.bad { color: var(--danger); }
+  .sb-empty { padding: 28px; text-align: center; color: var(--muted); font-size: .9rem; }
+  .sb-foot { margin-top: 10px; font-size: .78rem; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="sb" style="--days: {{ board.ndays }};">
+
+  <div class="sb-top">
+    <h1 class="sb-title">{{ title_range }}</h1>
+    <div class="sb-controls">
+      <a class="sb-btn" href="{{ nav.prev }}" title="Previous">&#8249; Prev</a>
+      <a class="sb-btn" href="{{ nav.today }}">Today</a>
+      <a class="sb-btn" href="{{ nav.next }}" title="Next">Next &#8250;</a>
+      <form method="get" action="" style="display:inline-flex;gap:6px;margin:0;">
+        <input class="sb-date" type="date" name="start" value="{{ board.start|date:'Y-m-d' }}" aria-label="Jump to date">
+        <input type="hidden" name="days" value="{{ days_choice }}">
+        <input type="hidden" name="mode" value="{{ mode }}">
+        <button class="sb-btn" type="submit">Go</button>
+      </form>
+      <span class="sb-seg" role="group" aria-label="Range">
+        <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}">1 week</a>
+        <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}">2 weeks</a>
+      </span>
+      <span class="sb-seg" role="group" aria-label="Lanes">
+        <a href="{{ nav.people }}" class="{% if mode == 'people' %}on{% endif %}" title="One lane per person; crew visits appear in every member's lane">People</a>
+        <a href="{{ nav.crews }}" class="{% if mode == 'crews' %}on{% endif %}" title="One lane per crew">Crews</a>
+      </span>
+    </div>
+  </div>
+
+  <div class="sb-chips">
+    <span class="sb-chip">{{ board.entry_count }} visit{{ board.entry_count|pluralize }}</span>
+    {% if board.conflict_pairs %}<span class="sb-chip bad">&#9888; {{ board.conflict_pairs }} double-booking{{ board.conflict_pairs|pluralize }}</span>{% endif %}
+    {% if needs_assignment %}<span class="sb-chip warn">{{ needs_assignment }} need{{ needs_assignment|pluralize:"s," }} assignment</span>{% endif %}
+  </div>
+
+  <div class="sb-legend">
+    {% for key, label in kinds %}<span><i style="background: var(--k-{{ key }})"></i>{{ label }}</span>{% endfor %}
+    <span><b style="color:var(--danger)">&#9888;</b> Double-booked</span>
+    <span>Click a visit to edit it &middot; click an empty day to add one</span>
+  </div>
+
+  <div class="sb-scroll">
+    <div class="sb-inner">
+      <div class="sb-head">
+        <div class="sb-corner">{% if mode == 'people' %}Person{% else %}Crew{% endif %}</div>
+        {% for day in board.days %}
+          <div class="sb-dayh{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}">
+            <b>{{ day.date|date:"D" }}</b><span>{{ day.date|date:"n/j" }}</span>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% for lane in board.lanes %}
+        {% ifchanged lane.group %}<div class="sb-group{% if lane.kind == 'attention' %} attention{% endif %}">{{ lane.group }}</div>{% endifchanged %}
+        <div class="sb-lane" style="--rows: {{ lane.rows }};">
+          <div class="sb-label" style="grid-row: 1 / span {{ lane.rows }};">
+            <b title="{{ lane.label }}">{{ lane.label }}</b>
+            <span>{{ lane.sublabel }}{% if lane.conflicts %} &middot; <span class="flag">&#9888; {{ lane.conflicts }} overlapping</span>{% endif %}</span>
+          </div>
+          {% for day in board.days %}
+            <a class="sb-cell{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}"
+               style="grid-column: {{ day.col|add:1 }}; grid-row: 1 / span {{ lane.rows }};"
+               href="{{ add_url }}?day={{ day.iso }}{% if lane.add_qs %}&amp;{{ lane.add_qs }}{% endif %}&amp;{{ board_qs }}"
+               title="Add a visit on {{ day.date|date:'D n/j' }}" aria-label="Add a visit for {{ lane.label }} on {{ day.date|date:'D n/j' }}"></a>
+          {% endfor %}
+          {% for bar in lane.bars %}
+            <a class="sb-bar k-{{ bar.entry.kind }} s-{{ bar.entry.status }}{% if bar.conflict %} conflict{% endif %}{% if bar.starts_before %} cont-l{% endif %}{% if bar.ends_after %} cont-r{% endif %}"
+               style="grid-column: {{ bar.col|add:1 }} / span {{ bar.span }}; grid-row: {{ bar.row|add:1 }};"
+               href="{% url 'admin:core_scheduleentry_change' bar.entry.pk %}?{{ board_qs }}"
+               title="{{ bar.tooltip }}">
+              <span class="t">{% if bar.conflict %}<span class="sb-tag bad">&#9888;</span> {% endif %}{{ bar.entry.get_kind_display }} &middot; {{ bar.entry.job.job_number }}</span>
+              <span class="a">{{ bar.entry.job.site.address }}</span>
+              <span class="m">{{ bar.time_label }}{% if bar.entry.status != 'planned' %} &middot; {{ bar.entry.get_status_display }}{% endif %}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% empty %}
+        <div class="sb-empty">No lanes yet. Add employees (crew leads, laborers, sales) or crews and they will appear here.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if not board.entry_count %}
+    <p class="sb-foot">Nothing is scheduled in this range. Click any day in a lane to add a visit.</p>
+  {% endif %}
+  <p class="sb-foot">{% get_current_timezone as tzname %}Times shown in {{ tzname }}. Cancelled visits are hidden; rained-out visits show struck through and do not count as double-bookings.</p>
+</div>
+{% endblock %}

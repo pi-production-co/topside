@@ -1,4 +1,8 @@
+from datetime import date, datetime, time
+
 from django.contrib import admin
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
@@ -290,6 +294,40 @@ class ScheduleEntryAdmin(ModelAdmin):
     date_hierarchy = "starts_at"
     filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
+
+    DEFAULT_START = time(7, 0)
+    DEFAULT_END = time(15, 0)
+
+    def get_changeform_initial_data(self, request):
+        """Board links pass ?day=YYYY-MM-DD; fill in a standard 7am-3pm visit."""
+        initial = super().get_changeform_initial_data(request)
+        initial.pop("day", None)
+        try:
+            day = date.fromisoformat(request.GET.get("day", ""))
+        except ValueError:
+            return initial
+        tz = timezone.get_current_timezone()
+        initial["starts_at"] = timezone.make_aware(datetime.combine(day, self.DEFAULT_START), tz)
+        initial["ends_at"] = timezone.make_aware(datetime.combine(day, self.DEFAULT_END), tz)
+        return initial
+
+    def _board_url(self, request):
+        if not request.GET.get("from_board"):
+            return None
+        from urllib.parse import urlencode
+
+        params = {
+            "start": request.GET.get("board_start", ""),
+            "days": request.GET.get("board_days", ""),
+            "mode": request.GET.get("board_mode", ""),
+        }
+        return f"{reverse('schedule_board')}?{urlencode({k: v for k, v in params.items() if v})}"
+
+    def response_post_save_add(self, request, obj):
+        return HttpResponseRedirect(self._board_url(request)) if self._board_url(request) else super().response_post_save_add(request, obj)
+
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(self._board_url(request)) if self._board_url(request) else super().response_post_save_change(request, obj)
 
     @admin.display(description="Conflicts")
     def conflict_count(self, obj):
