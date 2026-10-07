@@ -12,7 +12,9 @@ urlpatterns = [
     path("admin/schedule/undo/", admin.site.admin_view(views.schedule_undo), name="schedule_undo"),
     path("admin/schedule/rain/", admin.site.admin_view(views.schedule_rain), name="schedule_rain"),
     path("admin/pipeline/", admin.site.admin_view(views.pipeline_board), name="pipeline_board"),
+    path("admin/pipeline/job/<int:pk>/", admin.site.admin_view(views.pipeline_job_detail), name="pipeline_job_detail"),
     path("admin/pipeline/move/", admin.site.admin_view(views.pipeline_move), name="pipeline_move"),
     path("admin/pipeline/undo/", admin.site.admin_view(views.pipeline_undo), name="pipeline_undo"),
+    path("admin/schedule/entry/<int:pk>/", admin.site.admin_view(views.schedule_entry_detail), name="schedule_entry_detail"),
     path("admin/", admin.site.urls),
 ]

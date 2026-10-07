@@ -69,6 +69,7 @@ def schedule_board(request):
         "move_url": reverse("schedule_move"),
         "undo_url": reverse("schedule_undo"),
         "rain_url": reverse("schedule_rain"),
+        "detail_url": reverse("schedule_entry_detail", args=[0]),
         "can_rain": request.user.has_perm("core.change_scheduleentry") and request.user.has_perm("core.add_scheduleentry"),
         "today_iso": today.isoformat(),
         "days_choice": days,
@@ -208,6 +209,7 @@ def pipeline_board(request):
         "undo_url": reverse("pipeline_undo"),
         "add_url": reverse("admin:core_job_add"),
         "can_add": request.user.has_perm("core.add_job"),
+        "detail_url": reverse("pipeline_job_detail", args=[0]),
     }
     return render(request, "core/pipeline_board.html", context)
 
@@ -249,3 +251,118 @@ def pipeline_undo(request):
         return _fail(str(exc))
     admin.site._registry[Job].log_change(request, job, "Pipeline board: undid the last move.")
     return JsonResponse({"ok": True})
+
+
+def schedule_entry_detail(request, pk):
+    """Everything the board's side panel shows for one visit."""
+    if not (request.user.has_perm("core.view_scheduleentry") or request.user.has_perm("core.change_scheduleentry")):
+        return _fail("You don't have permission to view the schedule.", 403)
+    entry = (
+        ScheduleEntry.objects.select_related("job__site", "job__primary_contact", "job__stage", "job__sales_rep", "assigned_crew__lead", "assigned_subcontractor")
+        .prefetch_related("employees", "assigned_crew__members")
+        .filter(pk=pk).first()
+    )
+    if not entry:
+        return _fail("That visit no longer exists. Refresh the page.", 404)
+    job, site, contact = entry.job, entry.job.site, entry.job.primary_contact
+    start, end = timezone.localtime(entry.starts_at), timezone.localtime(entry.ends_at)
+    fmt = lambda d: d.strftime("%I:%M %p").lstrip("0")  # noqa: E731  (no %-I: Windows)
+    day = lambda d: f"{d:%A}, {d:%B} {d.day}"  # noqa: E731
+    when = f"{day(start)}, {fmt(start)} - {fmt(end)}" if start.date() == end.date() else f"{day(start)} {fmt(start)} to {day(end)} {fmt(end)}"
+    crew = entry.assigned_crew
+    people = [p.name for p in entry.employees.all()]
+    crew_members = []
+    if crew and not people:
+        crew_members = [m.name for m in crew.members.all()]
+        if crew.lead_id and crew.lead.name not in crew_members:
+            crew_members.insert(0, crew.lead.name)
+    address = ", ".join(x for x in [site.address, site.city, f"{site.state} {site.zip_code}".strip()] if x)
+    can_edit = request.user.has_perm("core.change_scheduleentry")
+    qs = request.GET.get("qs", "")
+    from .schedule import RAINABLE_STATUSES, WEATHER_KINDS
+    return JsonResponse({
+        "ok": True,
+        "id": entry.pk,
+        "kind": entry.get_kind_display(),
+        "kind_key": entry.kind,
+        "status": entry.get_status_display(),
+        "status_key": entry.status,
+        "when": when,
+        "job_number": job.job_number,
+        "job_type": job.get_job_type_display(),
+        "stage": job.stage.label,
+        "client": contact.name,
+        "phone": contact.phone,
+        "address": address,
+        "site_notes": site.notes,
+        "rep": job.sales_rep.name if job.sales_rep_id else "",
+        "crew": crew.name if crew else "",
+        "crew_members": crew_members,
+        "sub": entry.assigned_subcontractor.company if entry.assigned_subcontractor_id else "",
+        "people": people,
+        "notes": entry.notes,
+        "rescheduled_from": entry.rescheduled_from_id,
+        "edit_url": reverse("admin:core_scheduleentry_change", args=[entry.pk]) + (f"?{qs}" if qs else ""),
+        "job_url": reverse("admin:core_job_change", args=[job.pk]),
+        "can_edit": can_edit,
+        "rainable": can_edit and request.user.has_perm("core.add_scheduleentry") and entry.kind in WEATHER_KINDS and entry.status in RAINABLE_STATUSES,
+    })
+
+
+def pipeline_job_detail(request, pk):
+    """Everything the pipeline board's side panel shows for one job."""
+    from . import pipeline as pl
+    from .models import StageDefinition
+
+    if not (request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job")):
+        return _fail("You don't have permission to view jobs.", 403)
+    job = (
+        Job.objects.select_related("site", "primary_contact", "stage", "sales_rep", "project_manager")
+        .filter(pk=pk).first()
+    )
+    if not job:
+        return _fail("That job no longer exists. Refresh the page.", 404)
+    today = timezone.localdate()
+    contact, site = job.primary_contact, job.site
+    address = ", ".join(x for x in [site.address, site.city, f"{site.state} {site.zip_code}".strip()] if x)
+    last_move = job.stage_history.filter(to_stage=job.stage).order_by("-changed_at").first()
+    since = last_move.changed_at if last_move else job.created_at
+    history = [
+        {"from": h.from_stage.label if h.from_stage_id else "", "to": h.to_stage.label, "on": f"{timezone.localtime(h.changed_at):%b} {timezone.localtime(h.changed_at).day}"}
+        for h in job.stage_history.select_related("from_stage", "to_stage").order_by("-changed_at")[:5]
+    ]
+    fmt = lambda d: d.strftime("%I:%M %p").lstrip("0")  # noqa: E731  (no %-I: Windows)
+    visits = []
+    for v in job.schedule_entries.exclude(status__in=["cancelled", "rained_out", "done"]).filter(ends_at__gte=timezone.now()).order_by("starts_at")[:4]:
+        s0 = timezone.localtime(v.starts_at)
+        visits.append(f"{v.get_kind_display()}: {s0:%a} {s0.month}/{s0.day}, {fmt(s0)}")
+    notes = [n.body for n in job.notes.all()[:3]]
+    claim = getattr(job, "claim", None) if hasattr(job, "claim") else None
+    stages = [{"id": st.pk, "label": st.label} for st in StageDefinition.objects.all() if pl.stage_applies(st, job)]
+    return JsonResponse({
+        "ok": True,
+        "id": job.pk,
+        "job_number": job.job_number,
+        "client": contact.name,
+        "phone": contact.phone,
+        "email": contact.email,
+        "address": address,
+        "site_notes": site.notes,
+        "job_type": job.get_job_type_display(),
+        "type_key": job.job_type,
+        "stage": job.stage.label,
+        "stage_id": job.stage_id,
+        "stages": stages,
+        "days_in_stage": max((today - timezone.localtime(since).date()).days, 0),
+        "rep": job.sales_rep.name if job.sales_rep_id else "",
+        "pm": job.project_manager.name if job.project_manager_id else "",
+        "lead_source": job.lead_source,
+        "value": pl.whole_dollars(job.contract_total_cents) if job.contract_total_cents else "",
+        "sold_at": f"{job.sold_at:%b} {job.sold_at.day}, {job.sold_at.year}" if job.sold_at else "",
+        "claim": ({"carrier": claim.carrier, "number": claim.claim_number, "status": claim.get_status_display(), "adjuster": claim.adjuster_name} if claim else None),
+        "history": history,
+        "visits": visits,
+        "notes": notes,
+        "job_url": reverse("admin:core_job_change", args=[job.pk]),
+        "can_edit": request.user.has_perm("core.change_job"),
+    })

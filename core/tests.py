@@ -632,7 +632,7 @@ class RainOutTests(BoardTestBase):
 
 
 from . import pipeline as pl  # noqa: E402
-from .models import JobStageHistory  # noqa: E402
+from .models import JobStageHistory, Note  # noqa: E402
 
 
 class PipelineTestBase(TestCase):
@@ -839,3 +839,90 @@ class WholeDollarsTests(TestCase):
         self.assertEqual(pl.whole_dollars(1234549), "12,345")
         self.assertEqual(pl.whole_dollars(1234550), "12,346")
         self.assertEqual(pl.whole_dollars(-250000), "-2,500")
+
+
+class EntryDetailTests(BoardTestBase):
+    def setUp(self):
+        self.boss = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
+        self.client.force_login(self.boss)
+        self.job.primary_contact.phone = "501-555-0100"
+        self.job.primary_contact.save()
+        self.entry = self.visit(MONDAY, assigned_crew=self.crew, notes="Bring ladder")
+
+    def get(self, pk=None, client=None):
+        return (client or self.client).get(reverse("schedule_entry_detail", args=[pk or self.entry.pk]))
+
+    def test_returns_what_the_panel_shows(self):
+        d = self.get().json()
+        self.assertTrue(d["ok"])
+        self.assertEqual((d["kind"], d["status"], d["client"], d["phone"], d["crew"], d["notes"]),
+                         ("Install", "Planned", "Pat Customer", "501-555-0100", "Crew A", "Bring ladder"))
+        self.assertEqual(d["crew_members"], ["Lee Lead", "Al Laborer", "Bo Laborer"])
+        self.assertIn("12 Oak St", d["address"])
+        self.assertIn("Monday, October 5", d["when"])
+        self.assertIn("7:00 AM - 3:00 PM", d["when"])
+        self.assertTrue(d["rainable"] and d["can_edit"])
+        self.assertTrue(d["edit_url"].startswith("/admin/core/scheduleentry/"))
+
+    def test_unassigned_delivery_and_multi_day_labels(self):
+        dv = self.visit(MONDAY, kind="delivery")
+        d = self.get(dv.pk).json()
+        self.assertEqual((d["crew"], d["people"], d["rainable"]), ("", [], False))
+        multi = self.visit(MONDAY, days=2)
+        self.assertIn(" to Wednesday", self.get(multi.pk).json()["when"])
+
+    def test_missing_and_permissions(self):
+        self.assertEqual(self.get(99999).status_code, 404)
+        nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
+        c = self.client_class(); c.force_login(nobody)
+        self.assertEqual(self.get(client=c).status_code, 403)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_scheduleentry"]))
+        c2 = self.client_class(); c2.force_login(viewer)
+        d = self.get(client=c2).json()
+        self.assertEqual((d["ok"], d["can_edit"], d["rainable"]), (True, False, False))
+
+
+class PipelineDetailTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.j = self.job("estimate", name="Hayes", job_type="retail", contract_total_cents=1234500, sales_rep=self.rep)
+        Note.objects.create(job=self.j, body="Call after 4pm")
+        JobStageHistory.objects.create(job=self.j, from_stage=self.s["lead"], to_stage=self.s["estimate"])
+
+    def get(self, pk=None, client=None):
+        return (client or self.client).get(reverse("pipeline_job_detail", args=[pk or self.j.pk]))
+
+    def test_panel_data(self):
+        d = self.get().json()
+        self.assertTrue(d["ok"])
+        self.assertEqual((d["client"], d["stage"], d["value"], d["rep"], d["notes"]), ("Hayes", "Estimate", "12,345", "Sam Sales", ["Call after 4pm"]))
+        self.assertEqual(d["history"][0]["to"], "Estimate")
+        labels = [s["label"] for s in d["stages"]]
+        self.assertIn("Contracted", labels)
+        self.assertNotIn("Claim filed", labels)  # insurance-only stage is not offered for a retail job
+        self.assertIsNone(d["claim"])
+        self.assertTrue(d["can_edit"])
+
+    def test_insurance_job_offers_insurance_stages(self):
+        ins = self.job("lead", name="Ins", job_type="insurance")
+        self.assertIn("Claim filed", [s["label"] for s in self.get(ins.pk).json()["stages"]])
+
+    def test_upcoming_visits_listed_and_cancelled_hidden(self):
+        future = timezone.now() + timedelta(days=2)
+        ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=future, ends_at=future + timedelta(hours=8))
+        ScheduleEntry.objects.create(job=self.j, kind="tearoff", starts_at=future, ends_at=future + timedelta(hours=8), status="cancelled")
+        v = self.get().json()["visits"]
+        self.assertEqual(len(v), 1)
+        self.assertTrue(v[0].startswith("Install:"))
+
+    def test_missing_and_permissions(self):
+        self.assertEqual(self.get(99999).status_code, 404)
+        nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
+        c = self.client_class(); c.force_login(nobody)
+        self.assertEqual(self.get(client=c).status_code, 403)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_job"]))
+        c2 = self.client_class(); c2.force_login(viewer)
+        self.assertEqual(self.get(client=c2).json()["can_edit"], False)

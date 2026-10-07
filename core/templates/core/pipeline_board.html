@@ -58,6 +58,25 @@
   .pb-col.pb-drop { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 10%, var(--col)); }
   .pb-col.pb-nope { opacity: .35; }
   .pb-pending { opacity: .5; }
+  .pb-panel-bg { position: fixed; inset: 0; z-index: 1150; background: rgba(15,23,42,.35); }
+  .pb-panel-bg[hidden] { display: none; }
+  .pb-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--bg); color: var(--text); box-shadow: -12px 0 40px rgba(0,0,0,.3);
+              display: flex; flex-direction: column; animation: pb-slide .14s ease-out; }
+  @keyframes pb-slide { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+  .pb-panel header { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); border-top: 5px solid var(--t, var(--t-retail)); display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .pb-panel h2 { margin: 0; font-size: 1.1rem; }
+  .pb-panel h2 small { display: block; font-size: .8rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
+  .pb-panel .close { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+  .pb-panel .body { padding: 14px 18px; overflow-y: auto; flex: 1; font-size: .9rem; }
+  .pb-panel dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; }
+  .pb-panel dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .pb-panel dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .pb-panel a { color: var(--accent); }
+  .pb-panel small, .pb-panel .sub { color: var(--muted); }
+  .pb-panel ul { margin: 0; padding-left: 16px; }
+  .pb-panel .note { white-space: pre-wrap; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; margin-bottom: 6px; }
+  .pb-panel footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pb-panel footer select { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .85rem; flex: 1; min-width: 140px; }
   .pb-foot { margin-top: 8px; font-size: .78rem; color: var(--muted); }
 </style>
 {% endblock %}
@@ -65,7 +84,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="pb" id="pb-root" data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}" data-can-edit="{% if can_edit %}1{% else %}0{% endif %}">
+<div class="pb" id="pb-root" data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}" data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-detail-url="{{ detail_url }}">
   <div class="pb-top">
     <h1 class="pb-title">Pipeline</h1>
     <form class="pb-filters" method="get" id="pb-filter-form">
@@ -117,7 +136,10 @@
       </div>
     </div>
   </div>
-  <p class="pb-foot">{% if can_edit %}Drag a card to another stage to move it. {% endif %}Orange-red age = {{ stale_days }}+ days in the same stage. Stage changes are logged on the job.</p>
+  <p class="pb-foot">{% if can_edit %}Click a card for details; drag it to another stage to move it. {% endif %}Orange-red age = {{ stale_days }}+ days in the same stage. Stage changes are logged on the job.</p>
+<div id="pb-panel-bg" class="pb-panel-bg" hidden>
+  <aside class="pb-panel" role="dialog" aria-modal="true" aria-labelledby="pb-panel-title" id="pb-panel"></aside>
+</div>
 </div>
 {% include "core/_board_toast.html" %}
 
@@ -218,6 +240,58 @@
   }
   function onCancel() { if (drag && drag.started) swallow(); end(); drag = null; }
   function onKey(e) { if (e.key === 'Escape') onCancel(); }
+  /* ---------- job side panel ---------- */
+  var panelBg = document.getElementById('pb-panel-bg'), panel = document.getElementById('pb-panel'), opener = null;
+  var esc = Kit.esc;
+  function closePanel() { panelBg.hidden = true; panel.innerHTML = ''; if (opener) { try { opener.focus(); } catch (e) {} } opener = null; }
+  function row(label, html) { return html ? '<dt>' + label + '</dt><dd>' + html + '</dd>' : ''; }
+  function renderPanel(v) {
+    var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.address);
+    var h = '<header style="--t: var(--t-' + esc(v.type_key) + ')"><h2 id="pb-panel-title">' + esc(v.client) + '<small>' + esc(v.job_number) + ' &middot; ' + esc(v.job_type) + '</small></h2>' +
+            '<button type="button" class="close" data-panel="close" aria-label="Close">&times;</button></header><div class="body"><dl>' +
+      row('Stage', '<b>' + esc(v.stage) + '</b> <span class="sub">&middot; ' + v.days_in_stage + ' day' + (v.days_in_stage === 1 ? '' : 's') + '</span>') +
+      row('Value', v.value ? '<b>$' + esc(v.value) + '</b>' + (v.sold_at ? ' <span class="sub">&middot; sold ' + esc(v.sold_at) + '</span>' : '') : '<span class="sub">No contract total yet</span>') +
+      row('Customer', esc(v.client) + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '') + (v.email ? '<br><a href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '')) +
+      row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small>' + esc(v.site_notes) + '</small>' : '')) +
+      row('Sales rep', esc(v.rep)) + row('PM', esc(v.pm)) + row('Source', esc(v.lead_source)) +
+      (v.claim ? row('Claim', esc(v.claim.carrier) + (v.claim.number ? ' #' + esc(v.claim.number) : '') + '<br><small>' + esc(v.claim.status) + (v.claim.adjuster ? ' &middot; adjuster ' + esc(v.claim.adjuster) : '') + '</small>') : '') +
+      row('Schedule', v.visits.length ? '<ul>' + v.visits.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<span class="sub">Nothing upcoming</span>') +
+      row('Notes', v.notes.map(function (n) { return '<div class="note">' + esc(n) + '</div>'; }).join('')) +
+      row('Stage log', v.history.length ? '<ul>' + v.history.map(function (x) { return '<li>' + (x.from ? esc(x.from) + ' &rarr; ' : '') + esc(x.to) + ' <span class="sub">(' + esc(x.on) + ')</span></li>'; }).join('') + '</ul>' : '') +
+      '</dl></div><footer>';
+    if (v.can_edit) {
+      h += '<select aria-label="Move to stage">' + v.stages.map(function (s) { return '<option value="' + s.id + '"' + (s.id === v.stage_id ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join('') + '</select>' +
+           '<button type="button" class="pb-btn primary" data-panel="move">Move</button>';
+    }
+    h += '<a class="pb-btn" href="' + esc(v.job_url) + '">Open job</a></footer>';
+    panel.innerHTML = h; panel.dataset.job = v.id; panel.dataset.stage = v.stage_id;
+    panelBg.hidden = false; panel.querySelector('.close').focus();
+  }
+  root.addEventListener('click', function (e) {
+    var card = e.target.closest('.pb-card');
+    if (!card || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.target.closest('a')) { if (e.target.closest('.n a')) { e.preventDefault(); } else return; }   // the customer name opens the panel; other links behave normally
+    e.preventDefault();
+    opener = card;
+    fetch(root.dataset.detailUrl.replace(/0\/$/, card.dataset.job + '/'), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (v) {
+      if (!v.ok) return toast(v.error || 'Could not open that job.', 'error');
+      renderPanel(v);
+    }).catch(function () { toast('Could not reach the server.', 'error'); });
+  });
+  panelBg.addEventListener('click', function (e) {
+    var act = e.target.getAttribute('data-panel');
+    if (e.target === panelBg || act === 'close') return closePanel();
+    if (act === 'move') {
+      var sel = panel.querySelector('select'), stage = +sel.value, job = +panel.dataset.job;
+      if (stage === +panel.dataset.stage) return toast('It is already in that stage.', 'error');
+      opener = null; closePanel();
+      Kit.post(cfg.move, { job: job, stage: stage }).then(function (res) {
+        if (!res.ok) return toast(res.error || 'That move did not work.', 'error');
+        refresh().then(function () { toast(res.summary, 'ok', res.warnings, res.undo); });
+      });
+    }
+  });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panelBg.hidden) closePanel(); });
 })();
 </script>
 {% endblock %}
