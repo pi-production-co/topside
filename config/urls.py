@@ -17,5 +17,6 @@ urlpatterns = [
     path("admin/pipeline/move/", admin.site.admin_view(views.pipeline_move), name="pipeline_move"),
     path("admin/pipeline/undo/", admin.site.admin_view(views.pipeline_undo), name="pipeline_undo"),
     path("admin/schedule/entry/<int:pk>/", admin.site.admin_view(views.schedule_entry_detail), name="schedule_entry_detail"),
+    path("admin/customer/<int:pk>/", admin.site.admin_view(views.customer_page), name="customer_page"),
     path("admin/", admin.site.urls),
 ]

@@ -467,7 +467,7 @@
       row('Status', '<span class="status">' + esc(v.status) + '</span>') +
       row('When', esc(v.when)) +
       row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small style="color:var(--muted)">' + esc(v.site_notes) + '</small>' : '')) +
-      row('Customer', esc(v.client) + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '')) +
+      row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '')) +
       row('Assigned', who.length ? who.join('<br>') : '<span style="color:var(--warn);font-weight:600">Nobody yet</span>') +
       row('Job', '<a href="' + esc(v.job_url) + '">' + esc(v.job_number) + '</a> &middot; ' + esc(v.job_type) + ' &middot; ' + esc(v.stage)) +
       row('Sales rep', esc(v.rep)) +

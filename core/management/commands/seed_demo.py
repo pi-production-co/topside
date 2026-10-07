@@ -9,6 +9,7 @@ employees have an hcp_id starting "demo-"), so --clear removes only that and
 never touches records you entered yourself.
 """
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
@@ -16,7 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import (
-    Contact, Crew, Employee, EmployeePayRate, Job, JobStageHistory, Note, Property,
+    Communication, Contact, Crew, Employee, EmployeePayRate, Invoice, InvoiceLine, Job, JobStageHistory, Note, Payment, Property,
     ScheduleEntry, StageDefinition, Subcontractor,
 )
 
@@ -83,6 +84,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             jobs = Job.objects.filter(primary_contact__source=DEMO_SOURCE)
             n_jobs = jobs.count()
+            Communication.objects.filter(contact__source=DEMO_SOURCE).delete()
             ScheduleEntry.objects.filter(job__in=jobs).delete()
             jobs.delete()
             Contact.objects.filter(source=DEMO_SOURCE).delete()
@@ -127,6 +129,25 @@ class Command(BaseCommand):
             JobStageHistory.objects.filter(pk=h.pk).update(changed_at=timezone.now() - timedelta(days=days))
             jobs[name] = job
 
+        for name in ("Tran", "Kowalski", "Montgomery", "Anderson"):
+            prop = jobs[name].site
+            prop.latitude, prop.longitude = Decimal("34.7465") + Decimal(len(name)) / 1000, Decimal("-92.2896") - Decimal(len(name)) / 1000
+            prop.notes = "Gate code 4471. Park on the street, not the driveway." if name == "Tran" else ""
+            prop.save()
+        now = timezone.now()
+        for name, chan, direction, body, days_ago in [
+            ("Tran", "call", "out", "Confirmed start date, homeowner will move vehicles.", 3),
+            ("Tran", "sms", "in", "Can the crew start a little after 7? Neighbors have a baby.", 2),
+            ("Kowalski", "email", "out", "Sent signed contract copy and material color confirmation.", 6),
+            ("Hayes", "sms", "out", "Thanks for reaching out! We can inspect Thursday afternoon.", 1),
+        ]:
+            Communication.objects.create(job=jobs[name], contact=jobs[name].primary_contact, channel=chan, direction=direction, body=body, sent_at=now - timedelta(days=days_ago))
+        for name, kind, pct, paid_pct in [("Anderson", "final", 100, 100), ("Ibarra", "final", 100, 40), ("Tran", "deposit", 30, 30), ("Kowalski", "deposit", 30, 0)]:
+            job = jobs[name]
+            inv = Invoice.objects.create(job=job, kind=kind, status="sent", sent_at=now - timedelta(days=5))
+            InvoiceLine.objects.create(invoice=inv, description=f"{job.get_job_type_display()} roof replacement ({kind})", quantity=1, unit_price_cents=job.contract_total_cents * pct // 100)
+            if paid_pct:
+                Payment.objects.create(invoice=inv, method="check", amount_cents=job.contract_total_cents * paid_pct // 100, received_at=today - timedelta(days=2), reference="Check 1042")
         Note.objects.create(job=jobs["Delgado"], body="Adjuster meeting pending. Homeowner will be home after 4pm. Dog in backyard.", pinned=True)
         Note.objects.create(job=jobs["Foster"], body="Quoted twice, price shopping. Follow up with a call.")
         Note.objects.create(job=jobs["Tran"], body="Steep pitch on back slope; bring extra harnesses.")

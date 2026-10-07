@@ -1,0 +1,181 @@
+{% extends "admin/base_site.html" %}
+{% load i18n tz %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cp {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: #7c3aed; --danger: #dc2626; --warn: #b45309; --good: #047857;
+    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
+    color: var(--text); max-width: 1180px;
+  }
+  .dark .cp { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: #a78bfa; --danger: #f87171; --warn: #fbbf24; --good: #34d399; }
+  .cp * { box-sizing: border-box; }
+  .cp a { color: var(--accent); text-decoration: none; }
+  .cp a:hover { text-decoration: underline; }
+  .cp-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .cp-head h1 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 700; }
+  .cp-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); font-size: .9rem; }
+  .cp-meta b { color: var(--text); font-weight: 600; }
+  .cp-btn { display: inline-flex; align-items: center; padding: 6px 12px; font-size: .85rem; font-weight: 500; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text) !important; }
+  .cp-btn:hover { background: var(--bg-soft); text-decoration: none !important; }
+  .cp-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .cp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .cp-tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--bg); }
+  .cp-tile small { display: block; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .cp-tile b { font-size: 1.2rem; }
+  .cp-tile.bad b { color: var(--danger); } .cp-tile.good b { color: var(--good); }
+  .cp-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 960px) { .cp-grid { grid-template-columns: 1fr; } }
+  .cp-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin-bottom: 18px; overflow: hidden; }
+  .cp-card > h2 { margin: 0; padding: 10px 16px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; background: var(--bg-soft); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .cp-card .body { padding: 12px 16px; }
+  .cp-empty { color: var(--muted); font-size: .88rem; padding: 4px 0; }
+  .cp-prop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line); }
+  .cp-prop:first-of-type { border-top: 0; }
+  @media (max-width: 700px) { .cp-prop { grid-template-columns: 1fr; } }
+  .cp-prop .info { padding: 14px 16px; font-size: .9rem; }
+  .cp-prop .info h3 { margin: 0 0 4px; font-size: 1rem; }
+  .cp-prop .aerial { min-height: 220px; background: var(--bg-soft); border-left: 1px solid var(--line); position: relative; }
+  .cp-prop .aerial iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .cp-prop .aerial .none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; color: var(--muted); font-size: .85rem;
+                           background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line) 50%, transparent) 10px 20px); }
+  .cp-chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .cp-typ { font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+  .cp-typ.retail { color: var(--t-retail); } .cp-typ.insurance { color: var(--t-insurance); } .cp-typ.repair { color: var(--t-repair); } .cp-typ.commercial { color: var(--t-commercial); }
+  .cp table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .cp th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .cp td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .cp tr:last-child td { border-bottom: 0; }
+  .cp td.num, .cp th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .cp ul.plain { list-style: none; margin: 0; padding: 0; }
+  .cp ul.plain li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+  .cp ul.plain li:last-child { border-bottom: 0; }
+  .cp ul.plain small { color: var(--muted); display: block; }
+  .cp ul.plain li.msg-in { border-left: 3px solid var(--t-insurance); padding-left: 10px; } .cp ul.plain li.msg-out { border-left: 3px solid var(--line-strong); padding-left: 10px; }
+  .cp-note { white-space: pre-wrap; }
+  .cp-warn { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin-bottom: 16px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cp">
+  <div class="cp-head">
+    <div>
+      <h1>{{ contact.name }}</h1>
+      <div class="cp-meta">
+        {% if contact.phone %}<span>&#9990; <a href="tel:{{ contact.phone }}"><b>{{ contact.phone }}</b></a></span>{% endif %}
+        {% if contact.email %}<span>&#9993; <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></span>{% endif %}
+        <span>Prefers: <b>{{ contact.get_preferred_contact_display }}</b></span>
+        {% if contact.source %}<span>Source: <b>{{ contact.source }}</b></span>{% endif %}
+      </div>
+    </div>
+    <div class="cp-actions">
+      {% if can_edit %}<a class="cp-btn" href="{{ edit_url }}">Edit contact</a>{% endif %}
+      {% if can_add_job %}<a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ New job</a>{% endif %}
+    </div>
+  </div>
+
+  {% if tiles.balance > 0 %}<div class="cp-warn"><b>${{ tiles_fmt.balance }}</b> is outstanding across this customer's invoices.</div>{% endif %}
+
+  <div class="cp-tiles">
+    <div class="cp-tile"><small>Jobs</small><b>{{ tiles.jobs }}</b> <span class="cp-chip">{{ tiles.open }} open</span></div>
+    <div class="cp-tile"><small>Sold</small><b>${{ tiles_fmt.sold }}</b></div>
+    <div class="cp-tile"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></div>
+    <div class="cp-tile good"><small>Collected</small><b>${{ tiles_fmt.collected }}</b></div>
+    <div class="cp-tile{% if tiles.balance > 0 %} bad{% endif %}"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></div>
+  </div>
+
+  <div class="cp-grid">
+    <div>
+      <section class="cp-card">
+        <h2>Properties <span>{{ properties|length }}</span></h2>
+        {% for row in properties %}
+          <div class="cp-prop" id="property-{{ row.prop.pk }}">
+            <div class="info">
+              <h3>{{ row.address }}</h3>
+              {% if row.prop.notes %}<p class="cp-note" style="margin:6px 0;color:var(--muted)">{{ row.prop.notes }}</p>{% endif %}
+              {% if row.report %}
+                <p style="margin:6px 0"><span class="cp-chip">{{ row.report.get_provider_display }}</span>
+                  {% if row.report.total_squares %}<b>{{ row.report.total_squares }}</b> squares{% endif %}{% if row.report.predominant_pitch %} &middot; {{ row.report.predominant_pitch }} pitch{% endif %}</p>
+              {% endif %}
+              {% if row.jobs %}
+                <ul class="plain">{% for j in row.jobs %}
+                  <li><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a> <span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span> &middot; {{ j.stage.label }}</li>
+                {% endfor %}</ul>
+              {% else %}<div class="cp-empty">No jobs here yet.</div>{% endif %}
+              <p style="margin:8px 0 0"><a href="{% url 'admin:core_property_change' row.prop.pk %}">Edit property</a>{% if can_add_job %} &middot; <a href="{{ add_job_url }}?primary_contact={{ contact.pk }}&amp;site={{ row.prop.pk }}">+ Job at this address</a>{% endif %}</p>
+            </div>
+            <div class="aerial">
+              {% if row.aerial.embed_url %}
+                <iframe src="{{ row.aerial.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Aerial view of {{ row.address }}" allowfullscreen></iframe>
+              {% else %}
+                <div class="none">
+                  <span>Aerial view</span>
+                  <a class="cp-btn" href="{{ row.aerial.link }}" target="_blank" rel="noopener">Open satellite view &#8599;</a>
+                  {% if not row.aerial.exact %}<small>Searching by address. Add latitude/longitude on the property for an exact spot.</small>{% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% empty %}<div class="body"><div class="cp-empty">No properties on file.{% if can_edit %} <a href="{{ edit_url }}">Add one on the contact.</a>{% endif %}</div></div>{% endfor %}
+      </section>
+
+      <section class="cp-card">
+        <h2>Jobs <span>{{ jobs|length }}</span></h2>
+        <div class="body" style="padding:4px 8px">
+          {% if jobs %}
+          <table>
+            <thead><tr><th>Job</th><th>Property</th><th>Stage</th><th>Rep</th><th class="num">Value</th></tr></thead>
+            <tbody>{% for j in jobs %}
+              <tr>
+                <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span></td>
+                <td>{{ j.site.address }}</td>
+                <td>{{ j.stage.label }}</td>
+                <td>{{ j.sales_rep.name|default:"" }}</td>
+                <td class="num">{% if j.contract_total_cents %}${{ j.money }}{% endif %}</td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+          {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.</div>{% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="cp-card">
+        <h2>Schedule</h2>
+        <div class="body">
+          <ul class="plain">
+            {% for v in upcoming %}<li><b>{{ v.get_kind_display }}</b> &middot; {{ v.job.job_number }}<small>{{ v.starts_at|localtime|date:"D, M j" }}, {{ v.starts_at|localtime|time:"g:i A" }} &middot; {{ v.get_status_display }}</small></li>
+            {% empty %}<li class="cp-empty">Nothing upcoming.</li>{% endfor %}
+          </ul>
+          {% if past %}<p style="margin:12px 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700">Recent</p>
+          <ul class="plain">{% for v in past %}<li>{{ v.get_kind_display }} &middot; {{ v.job.job_number }}<small>{{ v.starts_at|localtime|date:"D, M j" }} &middot; {{ v.get_status_display }}</small></li>{% endfor %}</ul>{% endif %}
+        </div>
+      </section>
+
+      <section class="cp-card">
+        <h2>Notes</h2>
+        <div class="body">
+          <ul class="plain">{% for n in notes %}
+            <li><span class="cp-note">{{ n.body }}</span><small>{{ n.job.job_number }} &middot; {{ n.created_at|localtime|date:"M j" }}{% if n.author %} &middot; {{ n.author }}{% endif %}{% if n.pinned %} &middot; pinned{% endif %}</small></li>
+          {% empty %}<li class="cp-empty">No notes yet. Add notes on a job.</li>{% endfor %}</ul>
+        </div>
+      </section>
+
+      <section class="cp-card">
+        <h2>Messages &amp; calls</h2>
+        <div class="body">
+          <ul class="plain">{% for m in comms %}
+            <li class="msg-{{ m.direction }}"><b>{{ m.get_channel_display }}</b> &middot; {{ m.get_direction_display }}<small>{{ m.sent_at|localtime|date:"M j, g:i A" }}{% if m.job %} &middot; {{ m.job.job_number }}{% endif %}</small>{% if m.body %}<span class="cp-note">{{ m.body|truncatechars:180 }}</span>{% endif %}</li>
+          {% empty %}<li class="cp-empty">Nothing logged.</li>{% endfor %}</ul>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

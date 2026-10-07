@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
+from unfold.decorators import action
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
@@ -241,9 +242,19 @@ class JobAdmin(ModelAdmin):
 
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
-    list_display = ("name", "phone", "email", "source")
+    list_display = ("name", "phone", "email", "source", "page_link")
     search_fields = ("name", "phone", "email", "hcp_id")
     inlines = [PropertyInline]
+
+    @admin.display(description="")
+    def page_link(self, obj):
+        return format_html('<a href="{}" class="font-semibold text-primary-600 dark:text-primary-500">Customer page &rarr;</a>', reverse("customer_page", args=[obj.pk]))
+
+    actions_detail = ["open_customer_page"]
+
+    @action(description="Customer page", url_path="customer-page", icon="person")
+    def open_customer_page(self, request, object_id):
+        return HttpResponseRedirect(reverse("customer_page", args=[object_id]))
 
 
 @admin.register(m.Property)

@@ -1006,3 +1006,137 @@ class StatusChangeTests(BoardTestBase):
         viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_scheduleentry"]))
         c = self.client_class(); c.force_login(viewer)
         self.assertEqual(c.get(reverse("schedule_entry_detail", args=[v.pk])).json()["actions"], [])
+
+
+from decimal import Decimal  # noqa: E402
+
+from django.test import override_settings  # noqa: E402
+
+from . import customers as cu  # noqa: E402
+from .models import Communication, Invoice, InvoiceLine, MeasurementReport, Payment  # noqa: E402
+
+
+class CustomerPageTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.j = self.job("contracted", name="Hayes", address="12 Oak St", contract_total_cents=1000000, sold_at=date(2026, 9, 1))
+        self.contact = self.j.primary_contact
+        self.contact.phone = "501-555-0100"
+        self.contact.save()
+        self.site = self.j.site
+
+    def invoice(self, job, cents_, paid=0, status="sent"):
+        inv = Invoice.objects.create(job=job, kind="final", status=status)
+        InvoiceLine.objects.create(invoice=inv, description="Roof", quantity=1, unit_price_cents=cents_)
+        if paid:
+            Payment.objects.create(invoice=inv, method="check", amount_cents=paid, received_at=date(2026, 9, 5))
+        return inv
+
+    def test_money_formatting(self):
+        self.assertEqual([cu.money(x) for x in (0, 5, 1234500, 1234567, -250)], ["0.00", "0.05", "12,345.00", "12,345.67", "-2.50"])
+
+    def test_tiles_are_computed_from_invoices_and_payments(self):
+        self.invoice(self.j, 600000, paid=250000)
+        self.invoice(self.j, 999999, status="void")  # void invoices don't count
+        lost = self.job("lost", name="Hayes", address="12 Oak St", contract_total_cents=777700, sold_at=date(2026, 8, 1))
+        t = cu.build_customer(self.contact)["tiles"]
+        self.assertEqual((t["jobs"], t["open"], t["sold"], t["invoiced"], t["collected"], t["balance"]), (2, 1, 1000000, 600000, 250000, 350000))
+
+    def test_only_this_customers_data_is_included(self):
+        other = self.job("lead", name="Other Person", address="9 Elm")
+        self.invoice(other, 123400)
+        Communication.objects.create(job=other, contact=other.primary_contact, channel="sms", direction="in", body="x", sent_at=timezone.now())
+        d = cu.build_customer(self.contact)
+        self.assertEqual([j.pk for j in d["jobs"]], [self.j.pk])
+        self.assertEqual((d["tiles"]["invoiced"], d["comms"]), (0, []))
+
+    def test_properties_group_their_jobs_and_latest_report(self):
+        second = Property.objects.create(contact=self.contact, address="500 Lake Rd", city="Conway")
+        j2 = Job.objects.create(site=second, primary_contact=self.contact, stage=self.s["lead"])
+        MeasurementReport.objects.create(job=self.j, provider="eagleview", total_squares=Decimal("32.5"), predominant_pitch="6/12")
+        rows = {r["prop"].pk: r for r in cu.build_customer(self.contact)["properties"]}
+        self.assertEqual([j.pk for j in rows[self.site.pk]["jobs"]], [self.j.pk])
+        self.assertEqual([j.pk for j in rows[second.pk]["jobs"]], [j2.pk])
+        self.assertEqual(rows[self.site.pk]["report"].total_squares, Decimal("32.50"))
+        self.assertIsNone(rows[second.pk]["report"])
+
+    def test_schedule_splits_upcoming_and_past(self):
+        now = timezone.now()
+        ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=now + timedelta(days=2), ends_at=now + timedelta(days=2, hours=8))
+        ScheduleEntry.objects.create(job=self.j, kind="tearoff", starts_at=now - timedelta(days=3), ends_at=now - timedelta(days=3) + timedelta(hours=8), status="done")
+        ScheduleEntry.objects.create(job=self.j, kind="cleanup", starts_at=now + timedelta(days=4), ends_at=now + timedelta(days=4, hours=2), status="cancelled")
+        d = cu.build_customer(self.contact)
+        self.assertEqual([v.kind for v in d["upcoming"]], ["install"])
+        self.assertEqual([v.kind for v in d["past"]], ["tearoff"])
+
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    def test_aerial_without_key_is_a_satellite_link(self):
+        a = cu.aerial_for(self.site)
+        self.assertEqual(a["embed_url"], "")
+        self.assertIn("google.com/maps/search", a["link"])
+        self.assertFalse(a["exact"])
+        self.site.latitude, self.site.longitude = Decimal("34.746500"), Decimal("-92.289600")
+        a = cu.aerial_for(self.site)
+        self.assertIn("basemap=satellite", a["link"])
+        self.assertIn("34.746500", a["link"])
+        self.assertTrue(a["exact"])
+
+    @override_settings(GOOGLE_MAPS_API_KEY="TESTKEY")
+    def test_aerial_with_key_embeds_satellite(self):
+        a = cu.aerial_for(self.site)
+        self.assertIn("embed/v1/place", a["embed_url"])
+        self.assertIn("key=TESTKEY", a["embed_url"])
+        self.assertIn("maptype=satellite", a["embed_url"])
+        self.assertIn("12%20Oak%20St", a["embed_url"])
+
+    def test_page_renders_and_escapes(self):
+        self.contact.name = "<script>alert(1)</script> Hayes"
+        self.contact.save()
+        r = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<script>alert(1)</script>")
+        self.assertContains(r, "&lt;script&gt;")
+        self.assertContains(r, "12 Oak St")
+        self.assertContains(r, "Open satellite view")
+
+    def test_page_shows_balance_warning_and_links(self):
+        self.invoice(self.j, 600000, paid=250000)
+        r = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertContains(r, "3,500.00")
+        self.assertContains(r, "outstanding")
+        self.assertContains(r, f"primary_contact={self.contact.pk}")
+        self.assertContains(r, reverse("admin:core_job_change", args=[self.j.pk]))
+
+    def test_comms_do_not_leak_into_the_admin_messages_banner(self):
+        Communication.objects.create(job=self.j, contact=self.contact, channel="sms", direction="in", body="hi", sent_at=timezone.now())
+        r = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertEqual(list(r.context["messages"]), [])
+        self.assertEqual(len(r.context["comms"]), 1)
+
+    def test_missing_and_permissions(self):
+        self.assertEqual(self.client.get(reverse("customer_page", args=[99999])).status_code, 404)
+        nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
+        c = self.client_class(); c.force_login(nobody)
+        self.assertEqual(c.get(reverse("customer_page", args=[self.contact.pk])).status_code, 403)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_contact", "view_job", "view_property"]))
+        c2 = self.client_class(); c2.force_login(viewer)
+        r = c2.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "Edit contact")
+        self.assertNotContains(r, "+ New job")
+
+    def test_contact_list_and_change_page_link_to_it(self):
+        r = self.client.get(reverse("admin:core_contact_changelist"))
+        self.assertContains(r, reverse("customer_page", args=[self.contact.pk]))
+        r = self.client.get(reverse("admin:core_contact_change", args=[self.contact.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "customer-page")
+
+    def test_panels_link_to_the_customer_page(self):
+        d = self.client.get(reverse("pipeline_job_detail", args=[self.j.pk])).json()
+        self.assertEqual(d["customer_url"], reverse("customer_page", args=[self.contact.pk]))
+        v = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=at(MONDAY, 7), ends_at=at(MONDAY, 15))
+        d = self.client.get(reverse("schedule_entry_detail", args=[v.pk])).json()
+        self.assertEqual(d["customer_url"], reverse("customer_page", args=[self.contact.pk]))

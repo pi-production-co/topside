@@ -305,6 +305,7 @@ def schedule_entry_detail(request, pk):
         "rescheduled_from": entry.rescheduled_from_id,
         "edit_url": reverse("admin:core_scheduleentry_change", args=[entry.pk]) + (f"?{qs}" if qs else ""),
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
+        "customer_url": reverse("customer_page", args=[contact.pk]),
         "can_edit": can_edit,
         "actions": moves.status_actions(entry) if can_edit else [],
         "rainable": can_edit and request.user.has_perm("core.add_scheduleentry") and entry.kind in WEATHER_KINDS and entry.status in RAINABLE_STATUSES,
@@ -366,6 +367,7 @@ def pipeline_job_detail(request, pk):
         "visits": visits,
         "notes": notes,
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
+        "customer_url": reverse("customer_page", args=[contact.pk]),
         "can_edit": request.user.has_perm("core.change_job"),
     })
 
@@ -389,3 +391,33 @@ def schedule_status(request):
         return _fail(str(exc))
     admin.site._registry[ScheduleEntry].log_change(request, result["entry"], f"Schedule board: {result['summary']}.")
     return JsonResponse({"ok": True, "summary": result["summary"], "warnings": result["warnings"], "undo": result["undo"]})
+
+
+# --------------------------------------------------------------------------
+# Customer page
+# --------------------------------------------------------------------------
+def customer_page(request, pk):
+    from django.http import Http404
+    from . import customers as cu
+    from .models import Contact
+
+    if not (request.user.has_perm("core.view_contact") or request.user.has_perm("core.change_contact")):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    contact = Contact.objects.filter(pk=pk).first()
+    if not contact:
+        raise Http404("That customer doesn't exist.")
+    data = cu.build_customer(contact)
+    for row in data["jobs"]:
+        row.money = cu.money(row.contract_total_cents)
+    context = {
+        **admin.site.each_context(request),
+        "title": contact.name,
+        **data,
+        "tiles_fmt": {k: (cu.money(v) if k in ("sold", "invoiced", "collected", "balance") else v) for k, v in data["tiles"].items()},
+        "edit_url": reverse("admin:core_contact_change", args=[contact.pk]),
+        "add_job_url": reverse("admin:core_job_add"),
+        "can_edit": request.user.has_perm("core.change_contact"),
+        "can_add_job": request.user.has_perm("core.add_job"),
+    }
+    return render(request, "core/customer_page.html", context)
