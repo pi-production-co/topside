@@ -1,11 +1,14 @@
+import json
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import admin
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
+from . import moves
 from . import schedule as sched
 from .models import ScheduleEntry
 
@@ -62,8 +65,75 @@ def schedule_board(request):
             "people": link(mode=sched.PEOPLE),
             "crews": link(mode=sched.CREWS),
         },
+        "can_edit": request.user.has_perm("core.change_scheduleentry"),
+        "move_url": reverse("schedule_move"),
+        "undo_url": reverse("schedule_undo"),
         "days_choice": days,
         "mode": mode,
         "kinds": ScheduleEntry.Kind.choices,
     }
     return render(request, "core/schedule_board.html", context)
+
+
+# --------------------------------------------------------------------------
+# Drag to reschedule (called by the board's JavaScript)
+# --------------------------------------------------------------------------
+def _json_body(request):
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        raise moves.MoveError("The request was not understood. Refresh the page and try again.")
+    if not isinstance(data, dict):
+        raise moves.MoveError("The request was not understood. Refresh the page and try again.")
+    return data
+
+
+def _fail(message, status=400):
+    return JsonResponse({"ok": False, "error": message}, status=status)
+
+
+def schedule_move(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    if not request.user.has_perm("core.change_scheduleentry"):
+        return _fail("You don't have permission to change the schedule.", 403)
+    try:
+        data = _json_body(request)
+        entry = ScheduleEntry.objects.select_related("job", "assigned_crew", "assigned_subcontractor").filter(pk=data.get("entry")).first()
+        if not entry:
+            raise moves.MoveError("That visit no longer exists. Refresh the page.")
+        delta = data.get("delta_days", 0)
+        if isinstance(delta, bool) or not isinstance(delta, int):
+            raise moves.MoveError("That date is out of range.")
+        needs_add = entry.status == ScheduleEntry.Status.RAINED_OUT
+        if needs_add and not request.user.has_perm("core.add_scheduleentry"):
+            return _fail("Rescheduling a rained-out visit creates a new visit, which you don't have permission to add.", 403)
+        result = moves.apply_move(
+            entry,
+            delta_days=delta,
+            lane_key=data.get("lane") or None,
+            from_lane_key=data.get("from_lane") or None,
+            mode=data.get("mode") or sched.PEOPLE,
+        )
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+
+    model_admin = admin.site._registry[ScheduleEntry]
+    if result["created"]:
+        model_admin.log_addition(request, result["entry"], f"Created on the schedule board by rescheduling rained-out visit #{entry.pk}.")
+    else:
+        model_admin.log_change(request, result["entry"], f"Schedule board: {result['summary']}.")
+    return JsonResponse({"ok": True, "summary": result["summary"], "warnings": result["warnings"], "undo": result["undo"]})
+
+
+def schedule_undo(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    if not request.user.has_perm("core.change_scheduleentry"):
+        return _fail("You don't have permission to change the schedule.", 403)
+    try:
+        entry = moves.restore(_json_body(request))
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+    admin.site._registry[ScheduleEntry].log_change(request, entry, "Schedule board: undid the last move.")
+    return JsonResponse({"ok": True})

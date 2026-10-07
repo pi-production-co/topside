@@ -50,6 +50,8 @@ class Bar:
     col: int  # 1-based day column
     span: int
     row: int = 0
+    first: date = None  # true first / last local day of the visit (may lie outside the range)
+    last: date = None
     starts_before: bool = False  # continues from before the visible range
     ends_after: bool = False  # continues past the visible range
     conflict: bool = False
@@ -281,6 +283,8 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE) -> Board:
                     entry=entry,
                     col=c0 + 1,
                     span=c1 - c0 + 1,
+                    first=first,
+                    last=last,
                     starts_before=first < start,
                     ends_after=last >= end,
                 )

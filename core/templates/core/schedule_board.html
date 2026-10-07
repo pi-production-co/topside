@@ -88,13 +88,35 @@
   .sb-tag.bad { color: var(--danger); }
   .sb-empty { padding: 28px; text-align: center; color: var(--muted); font-size: .9rem; }
   .sb-foot { margin-top: 10px; font-size: .78rem; color: var(--muted); }
+
+  /* drag to reschedule */
+  .sb-bar.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .sb-dragging, .sb-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  .sb-dragging .sb-cell:hover::after { content: none; }
+  .sb-origin { opacity: .3; }
+  .sb-ghost { position: fixed !important; z-index: 1000; pointer-events: none; margin: 0 !important; grid-column: auto !important; grid-row: auto !important;
+              box-shadow: 0 12px 28px rgba(0,0,0,.28); opacity: .94; transform: rotate(-.8deg); }
+  .sb-cell.sb-drop { background: color-mix(in srgb, var(--today-line) 24%, transparent); outline: 2px dashed var(--today-line); outline-offset: -2px; z-index: 1; }
+  .sb-lane.sb-drop-lane .sb-label { box-shadow: inset 4px 0 0 var(--today-line); }
+  .sb-pending { opacity: .5; }
+  .sb-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1100; max-width: min(640px, calc(100vw - 32px));
+              background: #111827; color: #f9fafb; border-radius: 12px; padding: 12px 16px; font-size: .88rem; line-height: 1.4;
+              box-shadow: 0 14px 36px rgba(0,0,0,.35); display: flex; gap: 14px; align-items: flex-start; border-left: 5px solid #34d399; }
+  .sb-toast[hidden] { display: none; }
+  .sb-toast.error { border-left-color: #f87171; }
+  .sb-toast.warn { border-left-color: #fbbf24; }
+  .sb-toast ul { margin: 4px 0 0; padding-left: 18px; color: #fcd34d; }
+  .sb-toast button { background: transparent; color: #c4b5fd; border: 0; font-weight: 700; cursor: pointer; padding: 0; font-size: .88rem; white-space: nowrap; }
+  .sb-toast .x { color: #9ca3af; font-size: 1.1rem; line-height: 1; }
 </style>
 {% endblock %}
 
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="sb" style="--days: {{ board.ndays }};">
+<div class="sb" id="sb-root" style="--days: {{ board.ndays }};"
+     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}"
+     data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">
 
   <div class="sb-top">
     <h1 class="sb-title">{{ title_range }}</h1>
@@ -119,6 +141,7 @@
     </div>
   </div>
 
+  <div id="sb-live">
   <div class="sb-chips">
     <span class="sb-chip">{{ board.entry_count }} visit{{ board.entry_count|pluralize }}</span>
     {% if board.conflict_pairs %}<span class="sb-chip bad">&#9888; {{ board.conflict_pairs }} double-booking{{ board.conflict_pairs|pluralize }}</span>{% endif %}
@@ -128,7 +151,7 @@
   <div class="sb-legend">
     {% for key, label in kinds %}<span><i style="background: var(--k-{{ key }})"></i>{{ label }}</span>{% endfor %}
     <span><b style="color:var(--danger)">&#9888;</b> Double-booked</span>
-    <span>Click a visit to edit it &middot; click an empty day to add one</span>
+    <span>Click a visit to edit &middot; click an empty day to add{% if can_edit %} &middot; <b>drag a visit to move it</b>{% endif %}</span>
   </div>
 
   <div class="sb-scroll">
@@ -136,7 +159,7 @@
       <div class="sb-head">
         <div class="sb-corner">{% if mode == 'people' %}Person{% else %}Crew{% endif %}</div>
         {% for day in board.days %}
-          <div class="sb-dayh{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}">
+          <div class="sb-dayh{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}" data-date="{{ day.iso }}">
             <b>{{ day.date|date:"D" }}</b><span>{{ day.date|date:"n/j" }}</span>
           </div>
         {% endfor %}
@@ -144,19 +167,20 @@
 
       {% for lane in board.lanes %}
         {% ifchanged lane.group %}<div class="sb-group{% if lane.kind == 'attention' %} attention{% endif %}">{{ lane.group }}</div>{% endifchanged %}
-        <div class="sb-lane" style="--rows: {{ lane.rows }};">
+        <div class="sb-lane" data-lane="{{ lane.key }}" style="--rows: {{ lane.rows }};">
           <div class="sb-label" style="grid-row: 1 / span {{ lane.rows }};">
             <b title="{{ lane.label }}">{{ lane.label }}</b>
             <span>{{ lane.sublabel }}{% if lane.conflicts %} &middot; <span class="flag">&#9888; {{ lane.conflicts }} overlapping</span>{% endif %}</span>
           </div>
           {% for day in board.days %}
-            <a class="sb-cell{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}"
+            <a class="sb-cell{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}" data-date="{{ day.iso }}"
                style="grid-column: {{ day.col|add:1 }}; grid-row: 1 / span {{ lane.rows }};"
                href="{{ add_url }}?day={{ day.iso }}{% if lane.add_qs %}&amp;{{ lane.add_qs }}{% endif %}&amp;{{ board_qs }}"
                title="Add a visit on {{ day.date|date:'D n/j' }}" aria-label="Add a visit for {{ lane.label }} on {{ day.date|date:'D n/j' }}"></a>
           {% endfor %}
           {% for bar in lane.bars %}
-            <a class="sb-bar k-{{ bar.entry.kind }} s-{{ bar.entry.status }}{% if bar.conflict %} conflict{% endif %}{% if bar.starts_before %} cont-l{% endif %}{% if bar.ends_after %} cont-r{% endif %}"
+            <a draggable="false" data-entry="{{ bar.entry.pk }}" data-start="{{ bar.first|date:'Y-m-d' }}" data-end="{{ bar.last|date:'Y-m-d' }}"
+               class="sb-bar{% if can_edit %} can-drag{% endif %} k-{{ bar.entry.kind }} s-{{ bar.entry.status }}{% if bar.conflict %} conflict{% endif %}{% if bar.starts_before %} cont-l{% endif %}{% if bar.ends_after %} cont-r{% endif %}"
                style="grid-column: {{ bar.col|add:1 }} / span {{ bar.span }}; grid-row: {{ bar.row|add:1 }};"
                href="{% url 'admin:core_scheduleentry_change' bar.entry.pk %}?{{ board_qs }}"
                title="{{ bar.tooltip }}">
@@ -175,6 +199,203 @@
   {% if not board.entry_count %}
     <p class="sb-foot">Nothing is scheduled in this range. Click any day in a lane to add a visit.</p>
   {% endif %}
+  </div>
   <p class="sb-foot">{% get_current_timezone as tzname %}Times shown in {{ tzname }}. Cancelled visits are hidden; rained-out visits show struck through and do not count as double-bookings.</p>
 </div>
+<div id="sb-toast" class="sb-toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  var root = document.getElementById('sb-root');
+  if (!root) return;
+  var cfg = { move: root.dataset.moveUrl, undo: root.dataset.undoUrl, csrf: root.dataset.csrf,
+              canEdit: root.dataset.canEdit === '1', mode: root.dataset.mode };
+  var toast = document.getElementById('sb-toast'), toastTimer = null;
+  var drag = null, raf = null, lastEvent = null;
+
+  /* ---------- helpers ---------- */
+  function addDays(iso, n) {                       // ISO date string + n days -> ISO date string
+    var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    return d.toISOString().slice(0, 10);
+  }
+  function dayIndexAt(x) {                         // which day column is under screen x (or null)
+    var heads = root.querySelectorAll('.sb-dayh[data-date]');
+    for (var i = 0; i < heads.length; i++) {
+      var r = heads[i].getBoundingClientRect();
+      if (x >= r.left && x < r.right) return i;
+    }
+    return null;
+  }
+  function dateOfIndex(i) { return root.querySelectorAll('.sb-dayh[data-date]')[i].dataset.date; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  /* ---------- toast ---------- */
+  function showToast(message, kind, warnings, undo) {
+    clearTimeout(toastTimer);
+    var html = '<div><div>' + esc(message) + '</div>';
+    if (warnings && warnings.length) {
+      html += '<ul>' + warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+    }
+    html += '</div>';
+    if (undo) html += '<button type="button" data-act="undo">Undo</button>';
+    html += '<button type="button" class="x" data-act="close" aria-label="Dismiss">&times;</button>';
+    toast.innerHTML = html;
+    toast.className = 'sb-toast' + (kind === 'error' ? ' error' : (warnings && warnings.length ? ' warn' : ''));
+    toast.hidden = false;
+    toast.onclick = function (e) {
+      var act = e.target.getAttribute('data-act');
+      if (act === 'close') toast.hidden = true;
+      if (act === 'undo') doUndo(undo);
+    };
+    toastTimer = setTimeout(function () { toast.hidden = true; }, undo ? 14000 : 8000);
+  }
+
+  /* ---------- talking to the server ---------- */
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cfg.csrf },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; });
+    });
+  }
+  function refresh() {                             // re-render the board without a full page reload
+    var scroller = root.querySelector('.sb-scroll');
+    var left = scroller ? scroller.scrollLeft : 0, top = window.scrollY;
+    return fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var fresh = doc.getElementById('sb-live');
+      if (!fresh) { location.reload(); return; }
+      document.getElementById('sb-live').innerHTML = fresh.innerHTML;
+      var s = root.querySelector('.sb-scroll'); if (s) s.scrollLeft = left;
+      window.scrollTo(window.scrollX, top);
+    }).catch(function () { location.reload(); });
+  }
+  function doMove(payload, bar) {
+    if (bar) bar.classList.add('sb-pending');
+    post(cfg.move, payload).then(function (res) {
+      if (!res.ok) { if (bar) bar.classList.remove('sb-pending'); showToast(res.error || 'That move did not work.', 'error'); return; }
+      refresh().then(function () { showToast(res.summary, 'ok', res.warnings, res.undo); });
+    }).catch(function () {
+      if (bar) bar.classList.remove('sb-pending');
+      showToast('Could not reach the server. Nothing was changed.', 'error');
+    });
+  }
+  function doUndo(undo) {
+    post(cfg.undo, undo).then(function (res) {
+      if (!res.ok) { showToast(res.error || 'Could not undo that.', 'error'); return; }
+      refresh().then(function () { showToast('Move undone.', 'ok'); });
+    });
+  }
+
+  /* ---------- dragging ---------- */
+  function clearHighlights() {
+    root.querySelectorAll('.sb-drop').forEach(function (el) { el.classList.remove('sb-drop'); });
+    root.querySelectorAll('.sb-drop-lane').forEach(function (el) { el.classList.remove('sb-drop-lane'); });
+  }
+  function endDrag() {
+    cancelAnimationFrame(raf); raf = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('keydown', onKey);
+    if (drag) {
+      if (drag.ghost) drag.ghost.remove();
+      drag.bar.classList.remove('sb-origin');
+    }
+    root.classList.remove('sb-dragging');
+    clearHighlights();
+  }
+
+  root.addEventListener('pointerdown', function (e) {
+    if (!cfg.canEdit || e.button !== 0 || e.pointerType === 'touch') return;   // mouse / pen only
+    var bar = e.target.closest('.sb-bar');
+    if (!bar || !bar.dataset.entry) return;
+    var lane = bar.closest('.sb-lane');
+    drag = { bar: bar, laneKey: lane.dataset.lane, x0: e.clientX, y0: e.clientY, started: false,
+             grabIdx: dayIndexAt(e.clientX), target: null, ghost: null };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+  });
+
+  function startDrag(e) {
+    drag.started = true;
+    var rect = drag.bar.getBoundingClientRect();
+    var g = drag.bar.cloneNode(true);
+    g.removeAttribute('href'); g.removeAttribute('style');
+    g.classList.add('sb-ghost');
+    g.style.width = rect.width + 'px'; g.style.height = rect.height + 'px';
+    drag.offX = e.clientX - rect.left; drag.offY = e.clientY - rect.top;
+    root.appendChild(g);
+    drag.ghost = g;
+    drag.bar.classList.add('sb-origin');
+    root.classList.add('sb-dragging');
+  }
+
+  function updateTarget(x, y) {
+    clearHighlights();
+    drag.target = null;
+    var el = document.elementFromPoint(x, y);
+    if (!el || el.closest('.sb-label')) return;
+    var lane = el.closest('.sb-lane');
+    var idx = dayIndexAt(x);
+    if (!lane || idx === null || drag.grabIdx === null) return;
+    var delta = idx - drag.grabIdx;
+    var first = addDays(drag.bar.dataset.start, delta), last = addDays(drag.bar.dataset.end, delta);
+    lane.classList.add('sb-drop-lane');
+    lane.querySelectorAll('.sb-cell').forEach(function (c) {
+      if (c.dataset.date >= first && c.dataset.date <= last) c.classList.add('sb-drop');
+    });
+    drag.target = { laneKey: lane.dataset.lane, delta: delta };
+  }
+
+  function frame() {                               // keeps edge auto-scroll going while the pointer rests
+    raf = null;
+    if (!drag || !drag.started || !lastEvent) return;
+    var s = root.querySelector('.sb-scroll'), r = s.getBoundingClientRect(), x = lastEvent.clientX, step = 0;
+    if (x < r.left + 56) step = -16; else if (x > r.right - 56) step = 16;
+    if (step) {
+      s.scrollLeft += step;
+      updateTarget(lastEvent.clientX, lastEvent.clientY);
+      raf = requestAnimationFrame(frame);
+    }
+  }
+
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;     // small wiggles are still clicks
+      startDrag(e);
+    }
+    lastEvent = e;
+    drag.ghost.style.left = (e.clientX - drag.offX) + 'px';
+    drag.ghost.style.top = (e.clientY - drag.offY) + 'px';
+    updateTarget(e.clientX, e.clientY);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  function swallowNextClick() {                    // a finished drag must not also open the visit
+    function stop(ev) { ev.preventDefault(); ev.stopPropagation(); window.removeEventListener('click', stop, true); }
+    window.addEventListener('click', stop, true);
+    setTimeout(function () { window.removeEventListener('click', stop, true); }, 80);
+  }
+
+  function onUp() {
+    var d = drag;
+    if (!d) return;
+    if (!d.started) { endDrag(); drag = null; return; }       // it was just a click: let the link open
+    var target = d.target, bar = d.bar;
+    swallowNextClick();
+    endDrag(); drag = null;
+    if (!target) return;                                      // dropped outside the grid: cancel
+    if (target.delta === 0 && target.laneKey === d.laneKey) return;
+    doMove({ entry: +bar.dataset.entry, delta_days: target.delta, lane: target.laneKey, from_lane: d.laneKey, mode: cfg.mode }, bar);
+  }
+  function onCancel() { if (drag && drag.started) swallowNextClick(); endDrag(); drag = null; }
+  function onKey(e) { if (e.key === 'Escape') onCancel(); }
+})();
+</script>
 {% endblock %}
