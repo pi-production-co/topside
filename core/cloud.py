@@ -66,7 +66,7 @@ def test_connection():
         return False, "Cloud storage is not switched on (the R2 settings are missing), so files are saved on the server's disk."
     st = storage()
     name = f"_checks/{uuid.uuid4().hex}.txt"
-    payload = b"roofing crm connection check"
+    payload = b"topside connection check"
     saved = None
     try:
         saved = st.save(name, ContentFile(payload))

@@ -6,7 +6,7 @@ Everything here is read at request time from one settings record
 once: sidebar, buttons, links, boards, browser tab. Nothing is baked into files.
 
 Stock branding (what you get before anyone changes anything) is a roof icon in
-violet with the name "Roofing CRM". Uploading a logo, picking a color or
+violet with the name "Topside". Uploading a logo, picking a color or
 renaming the company replaces that part only; clearing it brings the stock
 version back.
 
@@ -24,7 +24,14 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
-STOCK_NAME = "Roofing CRM"
+STOCK_NAME = "Topside"
+LEGACY_NAMES = {"Roofing CRM"}     # the name before the app was called Topside
+
+
+def is_stock_name(name):
+    """True when no company name has been entered yet (so the stock app name must not appear on customer paperwork)."""
+    n = (name or "").strip()
+    return not n or n == STOCK_NAME or n in LEGACY_NAMES
 STOCK_COLOR = "#7c3aed"
 STOCK_SYMBOL = "roofing"           # Material Symbols icon shown in the sidebar until a logo is uploaded
 MIN_CONTRAST = 4.5                 # white text on the brand color must stay readable (WCAG AA)

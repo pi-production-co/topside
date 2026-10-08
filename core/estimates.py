@@ -83,8 +83,9 @@ def build(estimate, request=None, only=False):
         logo_url = logo.url if logo else ""
     except ValueError:
         logo_url = ""
+    company = "" if branding.is_stock_name(brand.company_name) else brand.company_name.strip()
     return {
-        "company": brand.company_name, "color": brand.primary_color or branding.STOCK_COLOR,
+        "company": company, "color": brand.primary_color or branding.STOCK_COLOR,
         "phone": brand.company_phone, "company_email": brand.company_email, "company_address": brand.company_address,
         "license": brand.license_number, "terms": brand.estimate_terms.strip(), "logo_url": logo_url,
         "number": number(estimate), "date": f"{when:%B} {when.day}, {when.year}",
@@ -99,14 +100,14 @@ def build(estimate, request=None, only=False):
 
 
 def default_subject(doc):
-    return f"Your roof estimate from {doc['company']}"
+    return f"Your roof estimate from {doc['company']}" if doc["company"] else "Your roof estimate"
 
 
 def default_message(doc):
     first = (doc["customer"] or "").split(" ")[0] or "there"
     contact = f"call {doc['phone']} or " if doc["phone"] else ""
     return (f"Hi {first},\n\nThank you for the chance to look at your roof at {doc['address']}. "
-            f"Your estimate is below.\n\nIf you have any questions, {contact}just reply to this email.\n\nThank you,\n{doc['company']}")
+            f"Your estimate is below.\n\nIf you have any questions, {contact}just reply to this email.\n\nThank you" + (f",\n{doc['company']}" if doc["company"] else "."))
 
 
 def _text_version(doc, message):
@@ -150,7 +151,7 @@ def send_email(estimate, to, subject, message, user=None, request=None, only=Fal
     html = render_to_string("core/estimate_email.html", {"doc": doc, "message": message, "logo": logo})
     brand = branding.current(request)
     name, addr = parseaddr(settings.DEFAULT_FROM_EMAIL)
-    msg = EmailMultiAlternatives(subject, _text_version(doc, message), formataddr((doc["company"], addr or settings.DEFAULT_FROM_EMAIL)), [to],
+    msg = EmailMultiAlternatives(subject, _text_version(doc, message), formataddr((doc["company"], addr or settings.DEFAULT_FROM_EMAIL)) if doc["company"] else (addr or settings.DEFAULT_FROM_EMAIL), [to],
                                  reply_to=[brand.company_email] if brand.company_email else None)
     msg.attach_alternative(html, "text/html")
     try:

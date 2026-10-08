@@ -1845,7 +1845,7 @@ class BrandSettingsTests(PipelineTestBase):
 
     def test_stock_defaults_before_anything_is_saved(self):
         self.assertFalse(BrandSettings.objects.exists())
-        self.assertEqual((branding.site_title(), branding.site_icon(), branding.site_logo()), ("Roofing CRM", None, None))
+        self.assertEqual((branding.site_title(), branding.site_icon(), branding.site_logo()), ("Topside", None, None))
         self.assertEqual(branding.primary_palette()["600"], branding.STOCK_COLOR)
         self.assertIn("brand/favicon.svg", branding.site_favicons()[0]["href"])
         page = self.client.get(reverse("admin:index"))
@@ -1862,7 +1862,7 @@ class BrandSettingsTests(PipelineTestBase):
         self.save_brand(company_name="Ridgeline Roofing")
         page = self.client.get(reverse("admin:index"))
         self.assertContains(page, "Ridgeline Roofing")
-        self.assertNotContains(page, "Roofing CRM")
+        self.assertNotContains(page, "Topside")
 
     def test_uploaded_icon_and_logo_show_up(self):
         self.save_brand(icon=self.png("mark.png"))
@@ -4177,3 +4177,27 @@ class MailSettingsTests(TestCase):
         _, opts, sender = self.ask(CRM_SMTP_HOST="h", CRM_SMTP_PORT="465", CRM_SMTP_TLS="0", CRM_SMTP_USER="u", CRM_EMAIL_FROM="estimates@acme.test")
         self.assertEqual(opts, "h 465 u False")
         self.assertEqual(sender, "estimates@acme.test")
+
+
+class TopsideNameTests(EstimateBase):
+    def test_the_stock_app_name_never_appears_on_customer_paperwork(self):
+        b = BrandSettings.objects.get(pk=1)
+        b.company_name = "Topside"
+        b.save()
+        r = self.page()
+        self.assertNotContains(r, "Topside")
+        doc = r.context["doc"]
+        self.assertEqual(doc["company"], "")
+        self.assertEqual(est_mod.default_subject(doc), "Your roof estimate")
+        self.assertTrue(est_mod.default_message(doc).endswith("Thank you."))
+        with override_settings(MAILERS=LOCMEM, DEFAULT_FROM_EMAIL="crm@acme.test"):
+            self.client.post(reverse("estimate_email", args=[self.est.pk]), {"to": "pat@example.com", "subject": "", "message": "Hi"})
+            m = _mail.outbox[0]
+            self.assertEqual(m.from_email, "crm@acme.test")
+            self.assertNotIn("Topside", m.subject + m.body + m.alternatives[0].content)
+
+    def test_the_old_name_counts_as_the_stock_name_too(self):
+        self.assertTrue(branding.is_stock_name("Roofing CRM"))
+        self.assertTrue(branding.is_stock_name("  topside ".title().strip()))
+        self.assertTrue(branding.is_stock_name(""))
+        self.assertFalse(branding.is_stock_name("Acme Roofing"))

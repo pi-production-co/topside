@@ -901,7 +901,7 @@ class BrandSettings(models.Model):
     (id 1); the admin sends you straight to it. See core/branding.py.
     """
 
-    company_name = models.CharField(max_length=60, default=branding.STOCK_NAME, help_text="Shown in the sidebar and the browser tab.")
+    company_name = models.CharField(max_length=60, default=branding.STOCK_NAME, help_text="Your company's name. Shown in the sidebar and the browser tab, and printed on estimates you give customers.")
     primary_color = models.CharField(
         max_length=7, default=branding.STOCK_COLOR, validators=[branding.validate_brand_color],
         help_text="Your main brand color. It colors buttons, links, active menu items and the boards, and the shades are worked out for you.",

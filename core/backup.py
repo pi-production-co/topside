@@ -187,7 +187,7 @@ def make_backup(include_media=False, prefix=AUTO, now=None, prune=True, portable
                     if f.is_file():
                         z.write(f, "media/" + f.relative_to(media_root).as_posix())
                         media_files += 1
-            z.writestr("info.txt", f"Roofing CRM backup ({'portable JSON' if portable else 'SQLite'})\nmade: {now:%Y-%m-%d %H:%M:%S}\ntables: {tables}\nrows: {rows}\nmedia files: {media_files}\n")
+            z.writestr("info.txt", f"Topside backup ({'portable JSON' if portable else 'SQLite'})\nmade: {now:%Y-%m-%d %H:%M:%S}\ntables: {tables}\nrows: {rows}\nmedia files: {media_files}\n")
         part.replace(final)
     # prove the finished zip reads back
     verify_zip(final)
