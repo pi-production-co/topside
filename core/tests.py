@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from . import directory as dir_
 from . import schedule as sched
 from .models import (
     Contact,
@@ -1401,3 +1402,141 @@ class LogEntryTests(PipelineTestBase):
             page = self.client.get(reverse(name))
             self.assertContains(page, 'id="bk-log"')
             self.assertContains(page, "Call - they called us")
+
+
+class DirectoryTests(PipelineTestBase):
+    """Customers page: parent/child rows and the smart search."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.hayes = self.job("estimate", name="Pat Hayes", address="12 Oak St")
+        self.hayes.primary_contact.phone = "(501) 555-0142"
+        self.hayes.primary_contact.email = "pat@example.com"
+        self.hayes.primary_contact.save()
+        self.hayes2 = self.job("contracted", name="Pat Hayes", address="40 Elm Ct")
+        self.lee = self.job("lead", name="Dana Lee", address="9 Oak St")
+        self.old = self.job("paid", name="Old Timer", address="1 Pine Rd")
+
+    def names(self, **kw):
+        return [c.name for c in dir_.build_directory(**kw).customers]
+
+    def test_customers_are_parents_with_their_jobs_as_children(self):
+        d = dir_.build_directory()
+        hayes = next(c for c in d.customers if c.name == "Pat Hayes")
+        self.assertEqual(sorted(j.number for j in hayes.jobs), sorted([self.hayes.job_number, self.hayes2.job_number]))
+        self.assertEqual(d.total, 3)
+        self.assertEqual(hayes.open_count, 2)
+        self.assertEqual(next(c for c in d.customers if c.name == "Old Timer").open_count, 0)
+
+    def test_search_by_name_address_job_number_email(self):
+        self.assertEqual(self.names(q="hayes"), ["Pat Hayes"])
+        self.assertEqual(sorted(self.names(q="oak")), ["Dana Lee", "Pat Hayes"])
+        self.assertEqual(self.names(q=self.lee.job_number.lower()), ["Dana Lee"])
+        self.assertEqual(self.names(q="pat@example"), ["Pat Hayes"])
+        self.assertEqual(self.names(q="zzz"), [])
+
+    def test_phone_matches_whatever_the_formatting(self):
+        for q in ("5015550142", "501-555-0142", "555 0142", "(501) 555"):
+            self.assertEqual(self.names(q=q), ["Pat Hayes"], q)
+        self.assertEqual(self.names(q="99"), [])          # too short to count as a phone fragment, and nothing else has it
+
+    def test_all_words_must_match_somewhere_on_the_customer(self):
+        self.assertEqual(self.names(q="hayes elm"), ["Pat Hayes"])
+        self.assertEqual(self.names(q="lee elm"), [])
+        self.assertEqual(self.names(q="HAYES   oak"), ["Pat Hayes"])   # case and spacing don't matter
+
+    def test_claim_number_finds_the_customer_and_marks_the_job(self):
+        from .models import InsuranceClaim
+        InsuranceClaim.objects.create(job=self.lee, carrier="State Farm", claim_number="CL-778899")
+        d = dir_.build_directory(q="778899")
+        self.assertEqual([c.name for c in d.customers], ["Dana Lee"])
+        self.assertTrue(d.customers[0].jobs[0].hit)
+
+    def test_matching_job_is_highlighted_and_customer_opens(self):
+        d = dir_.build_directory(q="elm")
+        c = d.customers[0]
+        self.assertEqual([j.number for j in c.jobs if j.hit], [self.hayes2.job_number])
+        self.assertTrue(c.child_hit and c.expanded)
+
+    def test_name_only_match_is_collapsed_when_there_are_many_results(self):
+        for i in range(12):
+            self.job("lead", name=f"Smith {i}", address=f"{i} Birch Ln")
+        d = dir_.build_directory(q="smith")
+        self.assertEqual(d.total, 12)
+        self.assertFalse(d.all_open)
+        self.assertFalse(any(c.expanded for c in d.customers))
+        self.assertTrue(dir_.build_directory(q="hayes").all_open)   # few results: open them all
+
+    def test_best_matches_rank_first(self):
+        church = self.job("lead", name="Oak Ridge Church", address="500 Main")
+        long_ago = timezone.now() - timedelta(days=700)          # least recent, so only the ranking can put it first
+        Job.objects.filter(pk=church.pk).update(created_at=long_ago)
+        Contact.objects.filter(pk=church.primary_contact_id).update(created_at=long_ago)
+        self.assertEqual(self.names(q="oak")[0], "Oak Ridge Church")    # name starts with it, beats an address hit
+        self.assertEqual(self.names(q="oak")[1:], ["Dana Lee", "Pat Hayes"])   # then the rest, most recent first
+
+    def test_upcoming_visits_listed_under_the_job_and_filter_works(self):
+        stamp = timezone.now() + timedelta(days=2)
+        ScheduleEntry.objects.create(job=self.hayes, kind="install", starts_at=stamp, ends_at=stamp + timedelta(hours=6))
+        ScheduleEntry.objects.create(job=self.lee, kind="tearoff", status="done", starts_at=stamp, ends_at=stamp + timedelta(hours=6))
+        past = timezone.now() - timedelta(days=3)
+        ScheduleEntry.objects.create(job=self.lee, kind="inspection", starts_at=past, ends_at=past + timedelta(hours=1))
+        d = dir_.build_directory()
+        hayes = next(c for c in d.customers if c.name == "Pat Hayes")
+        job = next(j for j in hayes.jobs if j.id == self.hayes.pk)
+        self.assertEqual([v.kind for v in job.visits], ["Install"])
+        self.assertTrue(hayes.next_visit)
+        self.assertEqual(next(c for c in d.customers if c.name == "Dana Lee").next_visit, "")   # done/past visits don't count
+        self.assertEqual(self.names(upcoming_only=True), ["Pat Hayes"])
+
+    def test_open_filter_hides_customers_with_only_closed_jobs(self):
+        self.assertNotIn("Old Timer", self.names(open_only=True))
+        self.assertIn("Old Timer", self.names())
+
+    def test_property_without_a_job_still_shows(self):
+        Property.objects.create(contact=self.lee.primary_contact, address="77 Spare Ln", city="Little Rock")
+        c = next(c for c in dir_.build_directory().customers if c.name == "Dana Lee")
+        self.assertEqual(c.empty_properties, ["77 Spare Ln, Little Rock"])
+        self.assertEqual(self.names(q="spare"), ["Dana Lee"])
+
+    def test_customer_with_nothing_yet(self):
+        Contact.objects.create(name="Brand New")
+        self.assertIn("Brand New", self.names(q="brand"))
+
+    def test_paging_and_sorting(self):
+        for i in range(5):
+            Contact.objects.create(name=f"Zed {i}")
+        d = dir_.build_directory(per_page=3, sort="name")
+        self.assertEqual((d.total, d.pages, len(d.customers)), (8, 3, 3))
+        self.assertEqual([c.name for c in d.customers], sorted(c.name for c in d.customers))
+        self.assertEqual(dir_.build_directory(per_page=3, page=99).page, 3)       # out-of-range page is clamped
+        self.assertEqual(dir_.build_directory(per_page=3, page=-4).page, 1)
+
+    def test_view_renders_and_is_permissioned(self):
+        r = self.client.get(reverse("customer_directory"), {"q": "oak", "page": "abc"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Pat Hayes")
+        self.assertContains(r, 'class="cd-job hit"')
+        self.assertContains(r, 'id="cd-live"')
+        nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
+        self.client.force_login(nobody)
+        self.assertEqual(self.client.get(reverse("customer_directory")).status_code, 403)
+
+    def test_html_in_data_is_escaped(self):
+        Contact.objects.create(name="<script>alert(1)</script>")
+        r = self.client.get(reverse("customer_directory"), {"q": "script"})
+        self.assertNotContains(r, "<script>alert(1)</script>")
+
+    def test_admin_searches_reach_addresses_and_job_numbers(self):
+        r = self.client.get(reverse("admin:core_contact_changelist"), {"q": "Elm Ct"})
+        self.assertContains(r, "Pat Hayes")
+        r = self.client.get(reverse("admin:core_contact_changelist"), {"q": self.lee.job_number})
+        self.assertContains(r, "Dana Lee")
+        stamp = timezone.now() + timedelta(days=1)
+        ScheduleEntry.objects.create(job=self.lee, kind="install", starts_at=stamp, ends_at=stamp + timedelta(hours=4))
+        r = self.client.get(reverse("admin:core_scheduleentry_changelist"), {"q": "9 Oak"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, self.lee.job_number)
+        r = self.client.get(reverse("admin:core_scheduleentry_changelist"), {"q": "Hayes"})
+        self.assertNotContains(r, self.lee.job_number)

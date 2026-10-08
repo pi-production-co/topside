@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import logs, moves
+from . import directory, logs, moves
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -482,3 +482,44 @@ def customer_page(request, pk):
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }
     return render(request, "core/customer_page.html", context)
+
+
+# --------------------------------------------------------------------------
+# Customer directory (customers -> jobs -> upcoming visits)
+# --------------------------------------------------------------------------
+def customer_directory(request):
+    from django.core.exceptions import PermissionDenied
+
+    if not (request.user.has_perm("core.view_contact") or request.user.has_perm("core.change_contact")):
+        raise PermissionDenied
+    q = request.GET.get("q", "").strip()[:100]
+    try:
+        page = int(request.GET.get("page", 1))
+    except ValueError:
+        page = 1
+    d = directory.build_directory(
+        q=q, sort=request.GET.get("sort", "recent"), open_only=request.GET.get("open") == "1",
+        upcoming_only=request.GET.get("upcoming") == "1", page=page,
+    )
+    def link(**over):
+        params = {"q": d.q, "sort": d.sort, "open": "1" if d.open_only else "", "upcoming": "1" if d.upcoming_only else "", "page": d.page}
+        params.update(over)
+        return f"{reverse('customer_directory')}?{urlencode({k: v for k, v in params.items() if v not in ('', None)})}"
+    for c in d.customers:
+        c.url = reverse("customer_page", args=[c.id])
+        for j in c.jobs:
+            j.url = reverse("admin:core_job_change", args=[j.id])
+            j.money = f"{j.value_cents // 100:,}" if j.value_cents else ""
+            for v in j.visits:
+                v.url = f"{reverse('schedule_board')}?{urlencode({'start': v.day})}"
+    context = {
+        **admin.site.each_context(request),
+        "title": "Customers",
+        "d": d,
+        "sorts": directory.SORTS,
+        "prev_url": link(page=d.page - 1) if d.page > 1 else "",
+        "next_url": link(page=d.page + 1) if d.page < d.pages else "",
+        "can_add": request.user.has_perm("core.add_contact"),
+        "add_url": reverse("admin:core_contact_add"),
+    }
+    return render(request, "core/customer_directory.html", context)

@@ -256,7 +256,7 @@ def _geocode_and_report(request, prop, changed_fields):
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
     list_display = ("name", "phone", "email", "source", "page_link")
-    search_fields = ("name", "phone", "email", "hcp_id")
+    search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
 
     @admin.display(description="")
@@ -326,6 +326,7 @@ class StageDefinitionAdmin(ModelAdmin):
 class ScheduleEntryAdmin(ModelAdmin):
     list_display = ("starts_at", "ends_at", "kind", "job", "assigned_crew", "assigned_subcontractor", "status", "conflict_count")
     list_filter = ("kind", "status", "assigned_crew", "assigned_subcontractor")
+    search_fields = ("job__job_number", "job__primary_contact__name", "job__primary_contact__phone", "job__site__address", "job__site__city", "assigned_crew__name", "assigned_subcontractor__company")
     date_hierarchy = "starts_at"
     filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
