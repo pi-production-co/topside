@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import moves
+from . import logs, moves
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -70,6 +70,7 @@ def schedule_board(request):
         "undo_url": reverse("schedule_undo"),
         "rain_url": reverse("schedule_rain"),
         "detail_url": reverse("schedule_entry_detail", args=[0]),
+        "log_cfg": log_cfg_for(request.user),
         "status_url": reverse("schedule_status"),
         "can_rain": request.user.has_perm("core.change_scheduleentry") and request.user.has_perm("core.add_scheduleentry"),
         "today_iso": today.isoformat(),
@@ -211,6 +212,7 @@ def pipeline_board(request):
         "add_url": reverse("admin:core_job_add"),
         "can_add": request.user.has_perm("core.add_job"),
         "detail_url": reverse("pipeline_job_detail", args=[0]),
+        "log_cfg": log_cfg_for(request.user),
     }
     return render(request, "core/pipeline_board.html", context)
 
@@ -306,6 +308,9 @@ def schedule_entry_detail(request, pk):
         "edit_url": reverse("admin:core_scheduleentry_change", args=[entry.pk]) + (f"?{qs}" if qs else ""),
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
         "customer_url": reverse("customer_page", args=[contact.pk]),
+        "job_id": job.pk,
+        "contact_id": contact.pk,
+        "log": logs.job_log(job, 4),
         "can_edit": can_edit,
         "actions": moves.status_actions(entry) if can_edit else [],
         "rainable": can_edit and request.user.has_perm("core.add_scheduleentry") and entry.kind in WEATHER_KINDS and entry.status in RAINABLE_STATUSES,
@@ -368,6 +373,9 @@ def pipeline_job_detail(request, pk):
         "notes": notes,
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
         "customer_url": reverse("customer_page", args=[contact.pk]),
+        "job_id": job.pk,
+        "contact_id": contact.pk,
+        "log": logs.job_log(job, 4),
         "can_edit": request.user.has_perm("core.change_job"),
     })
 
@@ -391,6 +399,57 @@ def schedule_status(request):
         return _fail(str(exc))
     admin.site._registry[ScheduleEntry].log_change(request, result["entry"], f"Schedule board: {result['summary']}.")
     return JsonResponse({"ok": True, "summary": result["summary"], "warnings": result["warnings"], "undo": result["undo"]})
+
+
+# --------------------------------------------------------------------------
+# Logging notes and calls
+# --------------------------------------------------------------------------
+def log_types_for(user):
+    """The entry types this person may add (notes and calls have separate permissions)."""
+    can_note, can_comm = user.has_perm("core.add_note"), user.has_perm("core.add_communication")
+    return [(v, label) for v, label in logs.ENTRY_TYPES if (can_note if v == "note" else can_comm)]
+
+
+def log_cfg_for(user):
+    """Settings the shared log form needs on the page (rendered with json_script)."""
+    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo")}
+
+
+def log_add(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    try:
+        data = _json_body(request)
+        entry_type = data.get("type")
+        allowed = {v for v, _ in log_types_for(request.user)}
+        if entry_type in {v for v, _ in logs.ENTRY_TYPES} and entry_type not in allowed:
+            return _fail("You don't have permission to add that.", 403)
+        result = logs.add_entry(request.user, entry_type, data.get("body"), data.get("job"), data.get("contact"))
+    except (moves.MoveError, logs.LogError) as exc:
+        return _fail(str(exc))
+    from .models import Communication, Note
+    model = Note if result["kind"] == "note" else Communication
+    admin.site._registry[model].log_addition(request, result["obj"], [{"added": {}}])
+    return JsonResponse({
+        "ok": True, "summary": result["summary"],
+        "undo": {"kind": result["kind"], "id": result["id"]},
+    })
+
+
+def log_undo(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    try:
+        data = _json_body(request)
+        perm = {"note": "core.delete_note", "comm": "core.delete_communication"}.get(data.get("kind"))
+        # undoing your own just-added entry needs the add permission, not delete
+        perm = perm and perm.replace("delete_", "add_")
+        if perm and not request.user.has_perm(perm):
+            return _fail("You don't have permission to do that.", 403)
+        logs.undo_entry(data.get("kind"), data.get("id"))
+    except (moves.MoveError, logs.LogError) as exc:
+        return _fail(str(exc))
+    return JsonResponse({"ok": True})
 
 
 # --------------------------------------------------------------------------
@@ -419,5 +478,7 @@ def customer_page(request, pk):
         "add_job_url": reverse("admin:core_job_add"),
         "can_edit": request.user.has_perm("core.change_contact"),
         "can_add_job": request.user.has_perm("core.add_job"),
+        "log_cfg": log_cfg_for(request.user),
+        "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }
     return render(request, "core/customer_page.html", context)

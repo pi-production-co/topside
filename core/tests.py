@@ -1279,3 +1279,125 @@ class GeocodeCommandTests(PipelineTestBase):
         out = StringIO()
         call_command("geocode_properties", stdout=out)
         self.assertIn("already has coordinates", out.getvalue())
+
+
+class LogEntryTests(PipelineTestBase):
+    """Logging notes and calls from the customer page and the side panels."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.j = self.job("estimate", name="Hayes", address="12 Oak St")
+        self.contact = self.j.primary_contact
+        self.url = reverse("log_add")
+
+    def post(self, data, url=None):
+        import json as _json
+        return self.client.post(url or self.url, _json.dumps(data), content_type="application/json")
+
+    def test_add_note(self):
+        from .models import Note
+        r = self.post({"type": "note", "body": "  Dog in back yard.  ", "job": self.j.pk})
+        self.assertTrue(r.json()["ok"])
+        n = Note.objects.get()
+        self.assertEqual((n.body, n.job_id, n.author_id), ("Dog in back yard.", self.j.pk, self.boss.pk))
+        self.assertEqual(r.json()["undo"], {"kind": "note", "id": n.pk})
+
+    def test_note_needs_job_and_text(self):
+        self.assertIn("job", self.post({"type": "note", "body": "x", "contact": self.contact.pk}).json()["error"].lower())
+        self.assertIn("Write something", self.post({"type": "note", "body": "   ", "job": self.j.pk}).json()["error"])
+
+    def test_calls_texts_emails_record_channel_direction_and_time(self):
+        for typ, ch, d in [("call:in", "call", "in"), ("call:out", "call", "out"), ("sms:in", "sms", "in"), ("email:out", "email", "out")]:
+            self.assertTrue(self.post({"type": typ, "body": "hi", "job": self.j.pk}).json()["ok"], typ)
+            c = Communication.objects.latest("pk")
+            self.assertEqual((c.channel, c.direction, c.contact_id, c.job_id), (ch, d, self.contact.pk, self.j.pk))
+            self.assertLess(abs((timezone.now() - c.sent_at).total_seconds()), 30)
+
+    def test_call_with_customer_only_and_empty_body_is_fine(self):
+        self.assertTrue(self.post({"type": "call:out", "body": "", "contact": self.contact.pk, "job": None}).json()["ok"])
+        c = Communication.objects.get()
+        self.assertEqual((c.job_id, c.contact_id, c.body), (None, self.contact.pk, ""))
+
+    def test_job_must_belong_to_the_customer(self):
+        other = self.job("lead", name="Other", address="9 Elm")
+        r = self.post({"type": "call:in", "body": "x", "contact": self.contact.pk, "job": other.pk})
+        self.assertFalse(r.json()["ok"])
+        self.assertEqual(Communication.objects.count(), 0)
+
+    def test_bad_input_is_rejected_not_crashed(self):
+        for data in [{}, {"type": "bogus"}, {"type": "note", "body": "x", "job": 99999}, {"type": "note", "body": "x", "job": True},
+                     {"type": "note", "body": "x", "job": "1"}, {"type": "call:in", "contact": 99999}, {"type": "call:in"},
+                     {"type": "note", "body": "x" * 5001, "job": self.j.pk}, {"type": "note", "body": 5, "job": self.j.pk}]:
+            r = self.post(data)
+            self.assertEqual(r.status_code, 400, data)
+            self.assertFalse(r.json()["ok"])
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_permissions_are_per_kind(self):
+        from django.contrib.auth.models import Permission
+        clerk = get_user_model().objects.create_user("clerk", password="pw", is_staff=True)
+        clerk.user_permissions.add(*Permission.objects.filter(codename__in=["add_note", "view_contact"]))
+        self.client.force_login(clerk)
+        self.assertTrue(self.post({"type": "note", "body": "ok", "job": self.j.pk}).json()["ok"])
+        r = self.post({"type": "call:in", "body": "no", "job": self.j.pk})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(Communication.objects.count(), 0)
+        page = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertIn(b'"note"', page.content)
+        self.assertNotIn(b"call:in", page.content)
+
+    def test_no_permissions_means_no_form_offered(self):
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        from django.contrib.auth.models import Permission
+        viewer.user_permissions.add(Permission.objects.get(codename="view_contact"))
+        self.client.force_login(viewer)
+        page = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertNotContains(page, "Log a note or call")
+        self.assertEqual(self.post({"type": "note", "body": "x", "job": self.j.pk}).status_code, 403)
+
+    def test_undo_removes_only_recent_entries(self):
+        from .models import Note
+        n = self.post({"type": "note", "body": "oops", "job": self.j.pk}).json()["undo"]
+        self.assertTrue(self.post(n, reverse("log_undo")).json()["ok"])
+        self.assertEqual(Note.objects.count(), 0)
+        self.assertTrue(self.post(n, reverse("log_undo")).json()["ok"])  # twice is harmless
+        old = Note.objects.create(job=self.j, body="old")
+        Note.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(hours=2))
+        r = self.post({"kind": "note", "id": old.pk}, reverse("log_undo"))
+        self.assertFalse(r.json()["ok"])
+        self.assertEqual(Note.objects.count(), 1)
+        self.assertFalse(self.post({"kind": "x", "id": 1}, reverse("log_undo")).json()["ok"])
+
+    def test_entries_show_in_the_admin_history(self):
+        from django.contrib.admin.models import LogEntry
+        self.post({"type": "note", "body": "hello", "job": self.j.pk})
+        self.assertEqual(LogEntry.objects.count(), 1)
+
+    def test_panels_return_ids_and_a_merged_log_newest_first(self):
+        from .models import Note
+        Note.objects.create(job=self.j, body="first")
+        Communication.objects.create(job=self.j, contact=self.contact, channel="call", direction="in", body="second", sent_at=timezone.now() + timedelta(minutes=1))
+        v = self.client.get(reverse("pipeline_job_detail", args=[self.j.pk])).json()
+        self.assertEqual((v["job_id"], v["contact_id"]), (self.j.pk, self.contact.pk))
+        self.assertEqual([(i["type"], i["text"]) for i in v["log"]], [("Call", "second"), ("Note", "first")])
+        self.assertEqual(v["log"][0]["dir"], "in")
+        # the visit panel gets the same
+        stamp = timezone.now() + timedelta(days=1)
+        e = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=stamp, ends_at=stamp + timedelta(hours=4))
+        v2 = self.client.get(reverse("schedule_entry_detail", args=[e.pk])).json()
+        self.assertEqual((v2["job_id"], v2["contact_id"], len(v2["log"])), (self.j.pk, self.contact.pk, 2))
+
+    def test_new_entries_appear_on_the_customer_page(self):
+        self.post({"type": "sms:out", "body": "Crew arrives 8am", "job": self.j.pk})
+        self.post({"type": "note", "body": "Gate code 4411", "job": self.j.pk})
+        page = self.client.get(reverse("customer_page", args=[self.contact.pk]))
+        self.assertContains(page, "Crew arrives 8am")
+        self.assertContains(page, "Gate code 4411")
+        self.assertContains(page, 'id="cp-live"')
+
+    def test_boards_carry_the_log_settings(self):
+        for name in ("schedule_board", "pipeline_board"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, 'id="bk-log"')
+            self.assertContains(page, "Call - they called us")

@@ -133,6 +133,7 @@
   .sb-panel .notes { white-space: pre-wrap; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .sb-panel footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
   .sb-panel .quick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--line); }
+  .sb-panel .sb-sec { margin: 16px 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .sb-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--line-strong)); }
   .sb-btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
   .sb-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
@@ -471,9 +472,10 @@
       row('Assigned', who.length ? who.join('<br>') : '<span style="color:var(--warn);font-weight:600">Nobody yet</span>') +
       row('Job', '<a href="' + esc(v.job_url) + '">' + esc(v.job_number) + '</a> &middot; ' + esc(v.job_type) + ' &middot; ' + esc(v.stage)) +
       row('Sales rep', esc(v.rep)) +
-      row('Notes', v.notes ? '<div class="notes">' + esc(v.notes) + '</div>' : '') +
+      row('Visit notes', v.notes ? '<div class="notes">' + esc(v.notes) + '</div>' : '') +
+      row('Activity', Kit.logItems(v.log || [])) +
       (v.rescheduled_from ? row('History', 'Rescheduled after a rain-out') : '') +
-      '</dl></div><footer>';
+      '</dl>' + (Kit.canLog ? '<h3 class="sb-sec">Log a note or call</h3>' + Kit.logForm({ job: v.job_id, contact: v.contact_id }) : '') + '</div><footer>';
     if (v.actions && v.actions.length) {
       h += '<div class="quick">' + v.actions.map(function (a) {
         return '<button type="button" class="sb-btn' + (a.danger ? ' danger' : '') + '" data-panel="status" data-status="' + esc(a.status) + '"' + (a.danger ? ' data-danger="1"' : '') + '>' + esc(a.label) + '</button>';
@@ -484,6 +486,7 @@
     if (v.rainable) h += '<button type="button" class="sb-btn" data-panel="rain">&#9730; Rain out</button>';
     h += '</footer>';
     panel.innerHTML = h;
+    panel.dataset.detail = root.dataset.detailUrl.replace(/0\/$/, v.id + '/') + '?qs=' + encodeURIComponent(root.dataset.boardQs); panel.dataset.bar = bar.dataset.entry;
     panel.dataset.entry = v.id; panel.dataset.start = bar.dataset.start; panel.dataset.end = bar.dataset.end;
     panelBg.hidden = false;
     panel.querySelector('.close').focus();
@@ -496,6 +499,16 @@
       renderPanel(v, bar);
     }).catch(function () { showToast('Could not reach the server.', 'error'); });
   }
+  function reloadPanel() {
+    var bar = root.querySelector('.sb-bar[data-entry="' + panel.dataset.bar + '"]');
+    if (!bar) return Promise.resolve();
+    return fetch(panel.dataset.detail, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (v) { if (v.ok && !panelBg.hidden) renderPanel(v, bar); });
+  }
+  Kit.wireLog(panel, function (res) {
+    reloadPanel().then(function () {
+      Kit.show(res.summary, 'ok', null, function () { Kit.undoLog(res.undo).then(function (r) { if (!r.ok) return showToast(r.error || 'Could not undo that.', 'error'); reloadPanel().then(function () { showToast('Removed.', 'ok'); }); }); });
+    });
+  });
   root.addEventListener('click', function (e) {
     var bar = e.target.closest('.sb-bar');
     if (!bar || !bar.dataset.entry || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // modified clicks keep the normal link

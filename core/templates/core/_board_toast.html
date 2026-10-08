@@ -1,6 +1,6 @@
 {# Shared by the schedule and pipeline boards: toast styles, element, and a tiny helper (window.BoardKit). #}
 <style>
-  .sb-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1100; max-width: min(640px, calc(100vw - 32px));
+  .sb-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1200; max-width: min(640px, calc(100vw - 32px));
               background: #111827; color: #f9fafb; border-radius: 12px; padding: 12px 16px; font-size: .88rem; line-height: 1.4;
               box-shadow: 0 14px 36px rgba(0,0,0,.35); display: flex; gap: 14px; align-items: flex-start; border-left: 5px solid #34d399; }
   .sb-toast[hidden] { display: none; }
@@ -9,7 +9,21 @@
   .sb-toast ul { margin: 4px 0 0; padding-left: 18px; color: #fcd34d; }
   .sb-toast button { background: transparent; color: #c4b5fd; border: 0; font-weight: 700; cursor: pointer; padding: 0; font-size: .88rem; white-space: nowrap; }
   .sb-toast .x { color: #9ca3af; font-size: 1.1rem; line-height: 1; }
+  /* log a note / call form (panels and customer page) */
+  .lg { display: grid; gap: 8px; }
+  .lg select, .lg textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line-strong, #d1d5db); border-radius: 8px; background: var(--bg, #fff); color: var(--text, #111827); font: inherit; font-size: .88rem; }
+  .lg textarea { min-height: 70px; resize: vertical; }
+  .lg .lg-row { display: flex; gap: 8px; align-items: center; }
+  .lg .lg-row small { color: var(--muted, #6b7280); flex: 1; }
+  .lg button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent, #7c3aed); background: var(--accent, #7c3aed); color: #fff; font-weight: 600; font-size: .85rem; cursor: pointer; }
+  .lg button[disabled] { opacity: .55; cursor: default; }
+  .lg-item { border-left: 3px solid var(--line-strong, #d1d5db); padding: 2px 0 2px 9px; margin-bottom: 8px; }
+  .lg-item.in { border-left-color: var(--t-insurance, #2563eb); }
+  .lg-item b { font-size: .8rem; }
+  .lg-item small { color: var(--muted, #6b7280); }
+  .lg-item div { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
+{{ log_cfg|json_script:"bk-log" }}
 <div id="sb-toast" class="sb-toast" role="status" aria-live="polite" hidden></div>
 <script>
 window.BoardKit = (function () {
@@ -41,6 +55,45 @@ window.BoardKit = (function () {
       return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; });
     });
   }
-  return { show: show, post: post, esc: esc, setCsrf: function (t) { csrf = t; } };
+  var logCfg = (function () { try { return JSON.parse(document.getElementById('bk-log').textContent); } catch (e) { return { types: [] }; } })();
+  /* Form markup for logging a note/call. ctx: {job, contact, jobs:[[id,label],...]} */
+  function logForm(ctx) {
+    if (!logCfg.types.length) return '';
+    var h = '<form class="lg" data-lg data-job="' + (ctx.job || '') + '" data-contact="' + (ctx.contact || '') + '">' +
+      '<select name="type" aria-label="What are you logging?">' + logCfg.types.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('') + '</select>';
+    if (ctx.jobs) h += '<select name="job" aria-label="Which job?">' + ctx.jobs.map(function (j) { return '<option value="' + j[0] + '">' + esc(j[1]) + '</option>'; }).join('') + '<option value="">No specific job</option></select>';
+    h += '<textarea name="body" placeholder="What happened?" aria-label="Details" maxlength="5000"></textarea>' +
+         '<div class="lg-row"><small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
+    return h;
+  }
+  /* Wire submit handling for any .lg form inside container. afterSave(res) runs on success. */
+  function wireLog(container, afterSave) {
+    function submit(form) {
+      var body = form.elements.body.value.trim(), type = form.elements.type.value, btn = form.querySelector('button');
+      var jobSel = form.elements.job, job = jobSel ? (jobSel.value ? +jobSel.value : null) : (form.dataset.job ? +form.dataset.job : null);
+      var contact = form.dataset.contact ? +form.dataset.contact : null;
+      if (type === 'note' && !body) { show('Write something first.', 'error'); return; }
+      btn.disabled = true;
+      post(logCfg.url, { type: type, body: body, job: job, contact: contact }).then(function (res) {
+        btn.disabled = false;
+        if (!res.ok) return show(res.error || 'That did not save.', 'error');
+        afterSave(res);
+      }).catch(function () { btn.disabled = false; show('Could not reach the server. Nothing was saved.', 'error'); });
+    }
+    container.addEventListener('submit', function (e) { var f = e.target.closest('[data-lg]'); if (!f) return; e.preventDefault(); submit(f); });
+    container.addEventListener('keydown', function (e) {
+      var f = e.target.closest && e.target.closest('[data-lg]');
+      if (f && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(f); }
+    });
+  }
+  function undoLog(undo) { return post(logCfg.undo, undo); }
+  /* A log entry as panel markup. */
+  function logItems(items) {
+    return items.map(function (i) {
+      return '<div class="lg-item ' + esc(i.dir) + '"><b>' + esc(i.type) + (i.dir ? (i.dir === 'in' ? ' &middot; in' : ' &middot; out') : '') + '</b> <small>' + esc(i.when) + (i.who ? ' &middot; ' + esc(i.who) : '') + '</small>' +
+             (i.text ? '<div>' + esc(i.text) + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  return { show: show, post: post, esc: esc, setCsrf: function (t) { csrf = t; }, logForm: logForm, wireLog: wireLog, undoLog: undoLog, logItems: logItems, canLog: logCfg.types.length > 0 };
 })();
 </script>

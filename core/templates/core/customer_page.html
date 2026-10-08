@@ -62,7 +62,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="cp">
+<div class="cp" id="cp-root" data-csrf="{{ csrf_token }}">
   <div class="cp-head">
     <div>
       <h1>{{ contact.name }}</h1>
@@ -158,12 +158,20 @@
         </div>
       </section>
 
+      {% if log_cfg.types %}
+      <section class="cp-card">
+        <h2>Log a note or call</h2>
+        <div class="body" id="cp-logform"></div>
+      </section>
+      {% endif %}
+
+      <div id="cp-live">
       <section class="cp-card">
         <h2>Notes</h2>
         <div class="body">
           <ul class="plain">{% for n in notes %}
             <li><span class="cp-note">{{ n.body }}</span><small>{{ n.job.job_number }} &middot; {{ n.created_at|localtime|date:"M j" }}{% if n.author %} &middot; {{ n.author }}{% endif %}{% if n.pinned %} &middot; pinned{% endif %}</small></li>
-          {% empty %}<li class="cp-empty">No notes yet. Add notes on a job.</li>{% endfor %}</ul>
+          {% empty %}<li class="cp-empty">No notes yet.</li>{% endfor %}</ul>
         </div>
       </section>
 
@@ -175,7 +183,37 @@
           {% empty %}<li class="cp-empty">Nothing logged.</li>{% endfor %}</ul>
         </div>
       </section>
+      </div>
     </div>
   </div>
 </div>
+{{ log_jobs|json_script:"cp-jobs" }}
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('cp-root'), Kit = window.BoardKit, box = document.getElementById('cp-logform');
+  Kit.setCsrf(root.dataset.csrf);
+  if (!box || !Kit.canLog) return;
+  var jobs = JSON.parse(document.getElementById('cp-jobs').textContent);
+  box.innerHTML = Kit.logForm({ contact: {{ contact.pk }}, jobs: jobs.length ? jobs : null });
+  function refresh() {
+    return fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('cp-live');
+      if (!fresh) { location.reload(); return; }
+      document.getElementById('cp-live').innerHTML = fresh.innerHTML;
+    }).catch(function () { location.reload(); });
+  }
+  Kit.wireLog(box, function (res) {
+    box.querySelector('textarea').value = '';
+    refresh().then(function () {
+      Kit.show(res.summary, 'ok', null, function () {
+        Kit.undoLog(res.undo).then(function (r) {
+          if (!r.ok) return Kit.show(r.error || 'Could not undo that.', 'error');
+          refresh().then(function () { Kit.show('Removed.', 'ok'); });
+        });
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
