@@ -1,0 +1,129 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}
+{% include "core/_tree_styles.html" %}
+<style>
+  .cd { --k-inspection: #7c3aed; --k-delivery: #0891b2; --k-tearoff: #dc2626; --k-install: #2563eb; --k-cleanup: #ca8a04; --k-walkthrough: #059669; --k-punch_list: #db2777; }
+  .cd-chip.warn { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--bg)); }
+  .cd-jobhead { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 10px 8px 4px; font-size: .88rem; }
+  .cd-jobhead .num { font-weight: 700; }
+  .vl-visit { display: grid; grid-template-columns: 240px 150px minmax(0, 1fr) auto; gap: 3px 14px; align-items: baseline; padding: 6px 8px 6px 14px; border-left: 4px solid var(--k, var(--line-strong)); margin: 3px 0 3px 8px; background: var(--bg); border-radius: 0 8px 8px 0; font-size: .86rem; }
+  .vl-visit .when { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .vl-visit .kind b { font-weight: 650; }
+  .vl-visit .st { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .vl-visit .st.done, .vl-visit .st.confirmed { color: var(--good); }
+  .vl-visit .st.rained_out, .vl-visit .st.cancelled { color: var(--muted); text-decoration: line-through; }
+  .vl-visit .who.none { color: var(--warn); font-weight: 600; }
+  .vl-visit .go { display: flex; gap: 10px; white-space: nowrap; font-size: .8rem; }
+  .vl-visit .note { grid-column: 2 / -1; color: var(--muted); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .vl-visit.off { opacity: .6; }
+  @media (max-width: 900px) {
+    .vl-visit { grid-template-columns: 1fr auto; }
+    .vl-visit .who, .vl-visit .note { grid-column: 1 / -1; }
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cd" id="cd-root">
+  <div class="cd-top">
+    <h1 class="cd-title">Visit list</h1>
+    <form class="cd-filters" method="get" id="cd-form">
+      <input type="search" name="q" value="{{ v.q }}" placeholder="Customer, address, job #, crew, person, kind" aria-label="Search visits" autocomplete="off" autofocus>
+      <select name="when" aria-label="When">{% for key, label in whens %}<option value="{{ key }}"{% if v.when == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="status" aria-label="Status">{% for key, label in statuses %}<option value="{{ key }}"{% if v.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="kind" aria-label="Kind of visit"><option value="">All kinds</option>{% for key, label in kinds %}<option value="{{ key }}"{% if v.kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="sort" aria-label="Sort customers">{% for key, label in sorts %}<option value="{{ key }}"{% if v.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label><input type="checkbox" name="unassigned" value="1"{% if v.needs_assignment %} checked{% endif %}> Needs assignment</label>
+      {% if can_add %}<a class="cd-btn primary" href="{{ add_url }}">+ New visit</a>{% endif %}
+    </form>
+  </div>
+
+  <div id="cd-live">
+    <div class="cd-bar">
+      <span><b>{{ v.total_visits }}</b> visit{{ v.total_visits|pluralize }} for <b>{{ v.total_customers }}</b> customer{{ v.total_customers|pluralize }}{% if v.q %} matching &ldquo;{{ v.q }}&rdquo;{% endif %}</span>
+      {% if v.unassigned_total %}<span class="cd-chip warn">{{ v.unassigned_total }} need{{ v.unassigned_total|pluralize:"s," }} someone assigned</span>{% endif %}
+      <span class="sp"></span>
+      <a class="cd-btn" href="{{ table_url }}">Table view</a>
+      <button type="button" class="cd-btn" data-cd="open">Expand all</button>
+      <button type="button" class="cd-btn" data-cd="close">Collapse all</button>
+    </div>
+    {% if v.customers %}
+    <div class="cd-list">
+      {% for c in v.customers %}
+      <details class="cd-cust"{% if c.expanded %} open{% endif %}>
+        <summary>
+          <span class="cd-caret" aria-hidden="true">&#9656;</span>
+          <span class="cd-name"><a href="{{ c.url }}">{{ c.name }}</a></span>
+          <span class="cd-sub contact">{{ c.phone }}</span>
+          <span class="cd-chip count">{{ c.visit_count }} visit{{ c.visit_count|pluralize }}{% if c.unassigned_count %} &middot; <span style="color:var(--warn)">{{ c.unassigned_count }} unassigned</span>{% endif %}</span>
+          <span class="cd-chip next" title="{% if v.when == 'past' %}Latest{% else %}Next{% endif %} visit">&#128197; {{ c.next_when }}</span>
+        </summary>
+        <div class="cd-kids">
+          {% for j in c.jobs %}
+          <div class="cd-jobhead">
+            <a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span>
+            <span>{{ j.address }}</span><span class="cd-sub">{{ j.stage }}</span>
+          </div>
+          {% for i in j.visits %}
+          <div class="vl-visit{% if i.status_key == 'cancelled' or i.status_key == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ i.kind_key }})">
+            <span class="when">{{ i.when }}</span>
+            <span class="kind"><b>{{ i.kind }}</b> <span class="st {{ i.status_key }}">{{ i.status }}</span></span>
+            <span class="who{% if i.unassigned %} none{% endif %}">{% if i.who %}{{ i.who }}{% elif i.unassigned %}Nobody assigned{% else %}<span class="cd-sub">Supplier delivery</span>{% endif %}</span>
+            <span class="go"><a href="{{ i.board_url }}" title="Show that week on the schedule board">Schedule</a>{% if can_edit %}<a href="{{ i.edit_url }}">Edit</a>{% endif %}</span>
+            {% if i.notes %}<span class="note">{{ i.notes }}</span>{% endif %}
+          </div>
+          {% endfor %}
+          {% endfor %}
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+    {% if v.pages > 1 %}
+    <div class="cd-pager">
+      {% if prev_url %}<a class="cd-btn" href="{{ prev_url }}">&larr; Previous</a>{% endif %}
+      <span>Page {{ v.page }} of {{ v.pages }}</span>
+      {% if next_url %}<a class="cd-btn" href="{{ next_url }}">Next &rarr;</a>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="cd-list"><div class="cd-empty">No visits match these filters{% if v.q %} and &ldquo;{{ v.q }}&rdquo;{% endif %}. Try &ldquo;All time&rdquo; or &ldquo;Every status&rdquo;.</div></div>
+    {% endif %}
+  </div>
+  <p class="cd-hint">Customers are sorted by their soonest visit (most recent first under &ldquo;Past&rdquo;). Search narrows the visits themselves, so &ldquo;hayes install&rdquo; shows only Hayes&rsquo;s installs and &ldquo;unassigned&rdquo; shows visits nobody is on. Deliveries don&rsquo;t need a crew, so they are never flagged.</p>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('cd-root'), form = document.getElementById('cd-form'), input = form.elements.q, timer = null, seq = 0;
+  function url() {
+    var p = new URLSearchParams(new FormData(form));
+    ['unassigned', 'q', 'kind'].forEach(function (k) { if (!p.get(k)) p.delete(k); });
+    var s = p.toString(); return location.pathname + (s ? '?' + s : '');
+  }
+  function swap(html, u) {
+    var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('cd-live');
+    if (!fresh) { location.href = u; return false; }
+    document.getElementById('cd-live').innerHTML = fresh.innerHTML; history.replaceState(null, '', u); return true;
+  }
+  function load() {
+    var u = url(), mine = ++seq;
+    fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (mine === seq) swap(html, u); }).catch(function () {});
+  }
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 220); });
+  form.addEventListener('change', load);
+  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(); });
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cd]');
+    if (b) { var open = b.dataset.cd === 'open'; root.querySelectorAll('.cd-cust').forEach(function (d) { d.open = open; }); return; }
+    var a = e.target.closest('.cd-pager a');
+    if (!a) return;
+    e.preventDefault();
+    fetch(a.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (swap(html, a.href)) window.scrollTo(0, 0); });
+  });
+})();
+</script>
+{% endblock %}

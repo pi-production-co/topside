@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import directory as dir_
+from . import visit_list as vl
 from . import schedule as sched
 from .models import (
     Contact,
@@ -1540,3 +1541,169 @@ class DirectoryTests(PipelineTestBase):
         self.assertContains(r, self.lee.job_number)
         r = self.client.get(reverse("admin:core_scheduleentry_changelist"), {"q": "Hayes"})
         self.assertNotContains(r, self.lee.job_number)
+
+
+class VisitListTests(PipelineTestBase):
+    """Visit list: customers -> jobs -> visits."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.crew_a = Crew.objects.create(name="Crew A")
+        self.crew_b = Crew.objects.create(name="Crew B")
+        self.hayes = self.job("contracted", name="Pat Hayes", address="12 Oak St")
+        self.hayes.primary_contact.phone = "(501) 555-0142"
+        self.hayes.primary_contact.save()
+        self.hayes2 = self.job("scheduled", name="Pat Hayes", address="40 Elm Ct")
+        self.lee = self.job("scheduled", name="Dana Lee", address="9 Oak St")
+        self.n = timezone.now().replace(hour=12, minute=0, second=0, microsecond=0)
+
+    def visit(self, job, kind="install", days=1, hours=6, crew=None, **kw):
+        s = self.n + timedelta(days=days)
+        return ScheduleEntry.objects.create(job=job, kind=kind, starts_at=s, ends_at=s + timedelta(hours=hours), assigned_crew=crew, **kw)
+
+    def build(self, **kw):
+        return vl.build_visit_list(**kw)
+
+    def names(self, **kw):
+        return [c.name for c in self.build(**kw).customers]
+
+    def test_visits_group_under_job_under_customer(self):
+        self.visit(self.hayes, "tearoff", 1, crew=self.crew_a)
+        self.visit(self.hayes, "install", 2, crew=self.crew_a)
+        self.visit(self.hayes2, "inspection", 3, crew=self.crew_b)
+        self.visit(self.lee, "install", 4, crew=self.crew_b)
+        v = self.build()
+        self.assertEqual((v.total_customers, v.total_visits), (2, 4))
+        hayes = next(c for c in v.customers if c.name == "Pat Hayes")
+        self.assertEqual((hayes.visit_count, len(hayes.jobs)), (3, 2))
+        j1 = next(j for j in hayes.jobs if j.id == self.hayes.pk)
+        self.assertEqual([i.kind for i in j1.visits], ["Tear-off", "Install"])        # oldest first inside a job
+
+    def test_default_hides_done_cancelled_and_past(self):
+        self.visit(self.hayes, "tearoff", 1, crew=self.crew_a, status="done")
+        self.visit(self.hayes, "install", 2, crew=self.crew_a, status="cancelled")
+        self.visit(self.hayes, "cleanup", -3, crew=self.crew_a)
+        keep = self.visit(self.hayes, "walkthrough", 5, crew=self.crew_a, status="confirmed")
+        v = self.build()
+        self.assertEqual([i.id for c in v.customers for j in c.jobs for i in j.visits], [keep.pk])
+
+    def test_when_and_status_filters(self):
+        past = self.visit(self.hayes, "cleanup", -3, crew=self.crew_a)
+        done = self.visit(self.hayes, "tearoff", 1, crew=self.crew_a, status="done")
+        rained = self.visit(self.hayes, "install", 2, crew=self.crew_a, status="rained_out")
+        ids = lambda **kw: sorted(i.id for c in self.build(**kw).customers for j in c.jobs for i in j.visits)
+        self.assertEqual(ids(when="past", status="all"), [past.pk])
+        self.assertEqual(ids(when="all", status="all"), sorted([past.pk, done.pk, rained.pk]))
+        self.assertEqual(ids(when="upcoming", status="done"), [done.pk])
+        self.assertEqual(ids(when="upcoming", status="rained_out"), [rained.pk])
+        self.assertEqual(ids(when="nonsense", status="nonsense"), ids())      # bad values fall back to defaults
+
+    def test_kind_filter(self):
+        self.visit(self.hayes, "tearoff", 1, crew=self.crew_a)
+        self.visit(self.lee, "install", 2, crew=self.crew_a)
+        self.assertEqual(self.names(kind="install"), ["Dana Lee"])
+        self.assertEqual(len(self.names(kind="bogus")), 2)
+
+    def test_unassigned_flag_and_filter(self):
+        self.visit(self.hayes, "install", 1)                                   # nobody on it
+        self.visit(self.hayes, "delivery", 1)                                  # deliveries never need a crew
+        self.visit(self.lee, "install", 2, crew=self.crew_a)
+        emp = Employee.objects.create(name="Solo Sam", role="laborer")
+        e = self.visit(self.hayes2, "cleanup", 3)
+        e.employees.add(emp)                                                    # an individual counts as assigned
+        v = self.build()
+        hayes = next(c for c in v.customers if c.name == "Pat Hayes")
+        self.assertEqual((v.unassigned_total, hayes.unassigned_count), (1, 1))
+        self.assertEqual(self.names(needs_assignment=True), ["Pat Hayes"])
+        only = self.build(needs_assignment=True)
+        self.assertEqual(only.total_visits, 1)
+
+    def test_sub_and_people_show_in_who(self):
+        sub = Subcontractor.objects.create(company="Ace Roofing")
+        self.visit(self.lee, "install", 1, assigned_subcontractor=sub)
+        emp = Employee.objects.create(name="Pat Nolan", role="crew_lead")
+        e = self.visit(self.hayes, "cleanup", 2, crew=self.crew_a)
+        e.employees.add(emp)
+        v = self.build()
+        who = {i.kind: i.who for c in v.customers for j in c.jobs for i in j.visits}
+        self.assertEqual(who["Install"], "Ace Roofing (sub)")
+        self.assertEqual(who["Cleanup"], "Crew A + Pat Nolan")
+
+    def test_search_narrows_visits_not_just_customers(self):
+        self.visit(self.hayes, "tearoff", 1, crew=self.crew_a)
+        self.visit(self.hayes, "install", 2, crew=self.crew_b)
+        self.visit(self.lee, "install", 3, crew=self.crew_a)
+        got = lambda q: sorted((c.name, i.kind) for c in self.build(q=q).customers for j in c.jobs for i in j.visits)
+        self.assertEqual(got("hayes install"), [("Pat Hayes", "Install")])
+        self.assertEqual(got("crew b"), [("Pat Hayes", "Install")])
+        self.assertEqual(got("crew a tear"), [("Pat Hayes", "Tear-off")])
+        self.assertEqual(got("oak"), sorted([("Pat Hayes", "Tear-off"), ("Pat Hayes", "Install"), ("Dana Lee", "Install")]))
+        self.assertEqual(got("elm"), [])
+        self.assertEqual(got("5015550142"), sorted([("Pat Hayes", "Tear-off"), ("Pat Hayes", "Install")]))
+        self.assertEqual(got(self.lee.job_number.lower()), [("Dana Lee", "Install")])
+
+    def test_search_unassigned_word_finds_open_visits(self):
+        self.visit(self.hayes, "install", 1)
+        self.visit(self.lee, "install", 2, crew=self.crew_a)
+        self.assertEqual(self.names(q="unassigned"), ["Pat Hayes"])
+
+    def test_sorting(self):
+        self.visit(self.lee, "install", 1, crew=self.crew_a)
+        self.visit(self.hayes, "install", 5, crew=self.crew_a)
+        self.assertEqual(self.names(), ["Dana Lee", "Pat Hayes"])                       # soonest first
+        self.assertEqual(self.names(sort="name"), ["Dana Lee", "Pat Hayes"])
+        ScheduleEntry.objects.filter(job=self.hayes).update(created_at=timezone.now() + timedelta(hours=1))
+        self.assertEqual(self.names(sort="added"), ["Pat Hayes", "Dana Lee"])
+        self.visit(self.lee, "cleanup", -9, crew=self.crew_a)
+        self.visit(self.hayes, "cleanup", -2, crew=self.crew_a)
+        self.assertEqual(self.names(when="past"), ["Pat Hayes", "Dana Lee"])            # looking back: most recent first
+
+    def test_multi_day_visit_text_and_paging(self):
+        self.visit(self.lee, "install", 1, hours=30, crew=self.crew_a)
+        t = self.build().customers[0].jobs[0].visits[0].when
+        self.assertIn(" to ", t)
+        for i in range(5):
+            self.visit(self.job("lead", name=f"Zed {i}", address=f"{i} Birch"), "inspection", 10 + i, crew=self.crew_a)
+        d = self.build(per_page=2)
+        self.assertEqual((d.total_customers, d.pages, len(d.customers)), (6, 3, 2))
+        self.assertEqual(self.build(per_page=2, page=99).page, 3)
+
+    def test_few_customers_open_automatically(self):
+        self.visit(self.lee, "install", 1, crew=self.crew_a)
+        self.assertTrue(self.build().customers[0].expanded)
+        for i in range(12):
+            self.visit(self.job("lead", name=f"Zed {i}", address=f"{i} Birch"), "inspection", 10 + i, crew=self.crew_a)
+        self.assertFalse(any(c.expanded for c in self.build().customers))
+
+    def test_view_renders_and_is_permissioned(self):
+        self.visit(self.hayes, "install", 1)
+        r = self.client.get(reverse("visit_list"), {"q": "hayes", "page": "x", "when": "zzz"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Nobody assigned")
+        self.assertContains(r, 'id="cd-live"')
+        self.assertContains(r, reverse("admin:core_scheduleentry_changelist"))          # table view stays one click away
+        nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
+        self.client.force_login(nobody)
+        self.assertEqual(self.client.get(reverse("visit_list")).status_code, 403)
+
+    def test_view_hides_edit_links_without_change_permission(self):
+        from django.contrib.auth.models import Permission
+        self.visit(self.hayes, "install", 1, crew=self.crew_a)
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
+        self.client.force_login(viewer)
+        r = self.client.get(reverse("visit_list"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, ">Edit<")
+        self.assertContains(r, ">Schedule<")
+
+    def test_sidebar_visit_list_points_at_the_new_page(self):
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, 'href="' + reverse("visit_list") + '"')
+
+    def test_html_in_notes_and_names_is_escaped(self):
+        self.visit(self.lee, "install", 1, crew=self.crew_a, notes="<b>gate</b>")
+        r = self.client.get(reverse("visit_list"))
+        self.assertNotContains(r, "<b>gate</b>")
+        self.assertContains(r, "&lt;b&gt;gate&lt;/b&gt;")

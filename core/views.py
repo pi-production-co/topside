@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import directory, logs, moves
+from . import directory, logs, moves, visit_list
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -523,3 +523,50 @@ def customer_directory(request):
         "add_url": reverse("admin:core_contact_add"),
     }
     return render(request, "core/customer_directory.html", context)
+
+
+# --------------------------------------------------------------------------
+# Visit list (customers -> jobs -> visits)
+# --------------------------------------------------------------------------
+def visit_list_page(request):
+    if not (request.user.has_perm("core.view_scheduleentry") or request.user.has_perm("core.change_scheduleentry")):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    g = request.GET
+    try:
+        page = int(g.get("page", 1))
+    except ValueError:
+        page = 1
+    v = visit_list.build_visit_list(
+        q=g.get("q", "").strip()[:100], sort=g.get("sort", "soonest"), when=g.get("when", "upcoming"),
+        status=g.get("status", "active"), kind=g.get("kind", ""), needs_assignment=g.get("unassigned") == "1", page=page,
+    )
+
+    def link(**over):
+        params = {"q": v.q, "sort": v.sort, "when": v.when, "status": v.status, "kind": v.kind,
+                  "unassigned": "1" if v.needs_assignment else "", "page": v.page}
+        params.update(over)
+        return f"{reverse('visit_list')}?{urlencode({k: x for k, x in params.items() if x not in ('', None)})}"
+
+    can_edit = request.user.has_perm("core.change_scheduleentry")
+    for c in v.customers:
+        c.url = reverse("customer_page", args=[c.id])
+        for j in c.jobs:
+            j.url = reverse("admin:core_job_change", args=[j.id])
+            for item in j.visits:
+                item.board_url = f"{reverse('schedule_board')}?{urlencode({'start': item.day})}"
+                item.edit_url = reverse("admin:core_scheduleentry_change", args=[item.id])
+    context = {
+        **admin.site.each_context(request),
+        "title": "Visit list",
+        "v": v,
+        "sorts": visit_list.SORTS, "whens": visit_list.WHENS, "statuses": visit_list.STATUS_FILTERS,
+        "kinds": ScheduleEntry.Kind.choices,
+        "prev_url": link(page=v.page - 1) if v.page > 1 else "",
+        "next_url": link(page=v.page + 1) if v.page < v.pages else "",
+        "can_add": request.user.has_perm("core.add_scheduleentry"),
+        "can_edit": can_edit,
+        "add_url": reverse("admin:core_scheduleentry_add"),
+        "table_url": reverse("admin:core_scheduleentry_changelist"),
+    }
+    return render(request, "core/visit_list.html", context)
