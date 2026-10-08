@@ -138,6 +138,10 @@ MAILERS = {
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Backups: a folder for the dated zips, and an optional second folder (a USB drive, Dropbox, ...) that gets a copy too.
+BACKUP_DIR = os.environ.get('CRM_BACKUP_DIR') or BASE_DIR / 'backups'
+BACKUP_EXTRA_DIR = os.environ.get('CRM_BACKUP_EXTRA_DIR', '')
+
 
 # --- Admin theme (django-unfold) ---------------------------------------------
 from django.urls import reverse_lazy  # noqa: E402
@@ -169,51 +173,53 @@ UNFOLD = {
                 "title": "Pipeline",
                 "separator": True,
                 "items": [
-                    {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board")},
-                    {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist")},
-                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board")},
-                    {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list")},
-                    {"title": "Customers", "icon": "groups", "link": reverse_lazy("customer_directory")},
-                    {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist")},
-                    {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist")},
+                    {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
+                    {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
+                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Customers", "icon": "groups", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
+                    {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist"), "permission": "core.roles.sees_contact"},
+                    {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist"), "permission": "core.roles.sees_property"},
                 ],
             },
             {
                 "title": "Sales & money",
                 "separator": True,
                 "items": [
-                    {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist")},
-                    {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist")},
-                    {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("admin:core_insuranceclaim_changelist")},
-                    {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist")},
+                    {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
+                    {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
+                    {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("admin:core_insuranceclaim_changelist"), "permission": "core.roles.sees_claim"},
+                    {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist"), "permission": "core.roles.sees_measurement"},
                 ],
             },
             {
                 "title": "Crews & labor",
                 "separator": True,
                 "items": [
-                    {"title": "Time entries", "icon": "schedule", "link": reverse_lazy("admin:core_timeentry_changelist")},
-                    {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist")},
-                    {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist")},
-                    {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist")},
-                    {"title": "Sub work orders", "icon": "assignment", "link": reverse_lazy("admin:core_subworkorder_changelist")},
+                    {"title": "Time entries", "icon": "schedule", "link": reverse_lazy("admin:core_timeentry_changelist"), "permission": "core.roles.sees_timeentry"},
+                    {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist"), "permission": "core.roles.sees_employee"},
+                    {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist"), "permission": "core.roles.sees_crew"},
+                    {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist"), "permission": "core.roles.sees_sub"},
+                    {"title": "Sub work orders", "icon": "assignment", "link": reverse_lazy("admin:core_subworkorder_changelist"), "permission": "core.roles.sees_workorder"},
                 ],
             },
             {
                 "title": "Materials",
                 "separator": True,
                 "items": [
-                    {"title": "Material orders", "icon": "local_shipping", "link": reverse_lazy("admin:core_materialorder_changelist")},
-                    {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist")},
-                    {"title": "Price book", "icon": "sell", "link": reverse_lazy("admin:core_pricebookitem_changelist")},
+                    {"title": "Material orders", "icon": "local_shipping", "link": reverse_lazy("admin:core_materialorder_changelist"), "permission": "core.roles.sees_order"},
+                    {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist"), "permission": "core.roles.sees_supplier"},
+                    {"title": "Price book", "icon": "sell", "link": reverse_lazy("admin:core_pricebookitem_changelist"), "permission": "core.roles.sees_pricebook"},
                 ],
             },
             {
                 "title": "Setup",
                 "separator": True,
                 "items": [
-                    {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist")},
-                    {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist")},
+                    {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
+                    {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
+                    {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
+                    {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                 ],
             },

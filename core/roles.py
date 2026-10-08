@@ -1,0 +1,178 @@
+"""
+Roles: who may see and change what.
+
+Each job role on an Employee (Owner, Office, Dispatcher, Sales, Project manager,
+Crew lead, Laborer) has a matching permission group named "Role - <name>".
+Linking a login to an employee puts that login in the matching group, so the
+person sees only what their role needs. Crew leads and laborers get no admin
+permissions at all: they work from "My day".
+
+The permission table below is the single place to change the defaults. Groups
+are created once (at migrate, or with `manage.py setup_roles`) and are never
+overwritten afterwards, so you can fine-tune a role under Setup > Roles and it
+stays that way. `manage.py setup_roles --reset` puts every role back to these
+defaults.
+
+Pure Python (no HTML) so it can be unit-tested.
+"""
+from django.contrib.auth.models import Group, Permission
+
+from .models import Employee
+
+PREFIX = "Role - "
+OPS = {"v": "view", "a": "add", "c": "change", "d": "delete"}
+
+# Related records edited inside their parent's page must travel with it.
+FAMILIES = {
+    "customers": ["contact", "property"],
+    "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection"],
+    "money": ["invoice", "invoiceline", "payment", "contract"],
+    "claims": ["insuranceclaim", "claimamount"],
+    "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem"],
+    "subs": ["subcontractor", "subworkorder", "subpayment"],
+    "paperwork": ["permit", "warranty"],
+    "jobfiles": ["jobfile", "note", "communication"],
+}
+
+ALL_CORE = [
+    "stagedefinition", "contact", "property", "employee", "employeepayrate", "crew", "subcontractor", "job", "jobstagehistory",
+    "inspection", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
+    "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "timeentry", "subworkorder", "subpayment",
+    "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
+]
+
+
+def _expand(spec):
+    """{'customers': 'vac', 'job': 'v'} -> {'contact': 'vac', 'property': 'vac', 'job': 'v'}"""
+    out = {}
+    for key, ops in spec.items():
+        for model in FAMILIES.get(key, [key]):
+            out[model] = "".join(sorted(set(out.get(model, "")) | set(ops), key="vacd".index))
+    return out
+
+
+# role key (Employee.Role value) -> {model or family: operations}.  v=view a=add c=change d=delete
+ROLE_TABLE = {
+    "owner": {m: "vacd" for m in ALL_CORE},
+    "office": {
+        "customers": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "money": "vac", "claims": "vac",
+        "scheduleentry": "vac", "timeentry": "vac", "employee": "v", "crew": "v", "materials": "vac", "subs": "vac", "paperwork": "vac",
+        "stagedefinition": "v",
+    },
+    "dispatcher": {
+        "scheduleentry": "vacd", "contact": "vac", "property": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
+        "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
+        "materialorder": "v", "materialorderline": "v", "stagedefinition": "v",
+    },
+    "sales": {
+        "customers": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "claims": "vac",
+        "scheduleentry": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
+    },
+    "pm": {
+        "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "contact": "v", "property": "v", "estimate": "v",
+        "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
+        "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
+    },
+    "crew_lead": {},      # My day only
+    "laborer": {},        # My day only
+}
+
+# Extra (non-core) permissions for the owner role: managing logins and roles.
+OWNER_AUTH = {"user": "vacd", "group": "vacd"}
+
+MANAGED = [PREFIX + dict(Employee.Role.choices)[k] for k in ROLE_TABLE]
+
+
+def group_name(role):
+    return PREFIX + dict(Employee.Role.choices)[role]
+
+
+def codenames(role):
+    """Set of (app_label, codename) the role is granted."""
+    out = set()
+    for model, ops in _expand(ROLE_TABLE[role]).items():
+        out |= {("core", f"{OPS[o]}_{model}") for o in ops}
+    if role == "owner":
+        out |= {("auth", f"{OPS[o]}_{m}") for m, ops in OWNER_AUTH.items() for o in ops}
+    return out
+
+
+def _perm_objects(role):
+    pairs = codenames(role)
+    perms = list(Permission.objects.filter(content_type__app_label__in={a for a, _ in pairs}).select_related("content_type"))
+    found = [p for p in perms if (p.content_type.app_label, p.codename) in pairs]
+    return found, pairs
+
+
+def ensure_groups(reset=False):
+    """
+    Create the role groups. Existing groups keep any changes made by hand unless
+    reset=True. Returns {group name: 'created' | 'kept' | 'reset'}.
+    """
+    result = {}
+    for role in ROLE_TABLE:
+        name = group_name(role)
+        group, created = Group.objects.get_or_create(name=name)
+        if created or reset:
+            found, pairs = _perm_objects(role)
+            missing = pairs - {(p.content_type.app_label, p.codename) for p in found}
+            if missing:
+                raise RuntimeError(f"Role table names permissions that do not exist: {sorted(missing)}")
+            group.permissions.set(found)
+            result[name] = "created" if created else "reset"
+        else:
+            result[name] = "kept"
+    return result
+
+
+# --------------------------------------------------------------------------
+# Keep a login's group in step with its employee record
+# --------------------------------------------------------------------------
+def sync_user(user, role, active=True):
+    """Put the user in the group for `role` (and no other role group). Employees with logins use the admin site."""
+    managed = Group.objects.filter(name__in=MANAGED)
+    user.groups.remove(*managed)
+    if active and role in ROLE_TABLE:
+        group, _ = Group.objects.get_or_create(name=group_name(role))
+        if not group.permissions.exists() and ROLE_TABLE[role]:
+            ensure_groups()
+            group.refresh_from_db()
+        user.groups.add(group)
+    if not user.is_staff:
+        user.is_staff = True
+        user.save(update_fields=["is_staff"])
+
+
+def unlink_user(user):
+    user.groups.remove(*Group.objects.filter(name__in=MANAGED))
+
+
+# --------------------------------------------------------------------------
+# Sidebar visibility (Unfold calls these with the request)
+# --------------------------------------------------------------------------
+def _sees(*models, app="core"):
+    def check(request):
+        u = request.user
+        return any(u.has_perm(f"{app}.view_{m}") or u.has_perm(f"{app}.change_{m}") for m in models)
+    return check
+
+
+sees_job = _sees("job")
+sees_schedule = _sees("scheduleentry")
+sees_contact = _sees("contact")
+sees_property = _sees("property")
+sees_estimate = _sees("estimate")
+sees_invoice = _sees("invoice")
+sees_claim = _sees("insuranceclaim")
+sees_measurement = _sees("measurementreport")
+sees_timeentry = _sees("timeentry")
+sees_employee = _sees("employee")
+sees_crew = _sees("crew")
+sees_sub = _sees("subcontractor")
+sees_workorder = _sees("subworkorder")
+sees_order = _sees("materialorder")
+sees_supplier = _sees("supplier")
+sees_pricebook = _sees("pricebookitem")
+sees_stage = _sees("stagedefinition")
+sees_user = _sees("user", app="auth")
+sees_group = _sees("group", app="auth")

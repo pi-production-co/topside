@@ -2792,3 +2792,365 @@ class CrewDaysTests(MyDayBase):
         html = self.client.get(reverse("crew_days")).content.decode()
         self.assertNotIn("<i>Cy</i>", html)
         self.assertIn("&lt;i&gt;Cy&lt;/i&gt;", html)
+
+
+# ---------------------------------------------------------------------------
+# Roles
+# ---------------------------------------------------------------------------
+class RoleTests(TestCase):
+    def login_as(self, role, name=None, **emp):
+        User = get_user_model()
+        name = name or f"u_{role}"
+        u = User.objects.create_user(name, password="pw")
+        e = Employee.objects.create(name=name, role=role, user=u, **emp)
+        self.client.force_login(u)
+        return u, e
+
+    def code(self, url):
+        return self.client.get(url).status_code
+
+    def test_every_role_has_a_group_after_migrate(self):
+        from django.contrib.auth.models import Group
+        from . import roles
+        for r in roles.ROLE_TABLE:
+            self.assertTrue(Group.objects.filter(name=roles.group_name(r)).exists(), r)
+
+    def test_table_names_only_real_permissions(self):
+        from . import roles
+        for r in roles.ROLE_TABLE:
+            found, pairs = roles._perm_objects(r)
+            self.assertEqual(len(found), len(pairs), r)
+
+    def test_linking_login_sets_group_and_staff(self):
+        u, _ = self.login_as("dispatcher")
+        u.refresh_from_db()
+        self.assertTrue(u.is_staff)
+        self.assertEqual([g.name for g in u.groups.all()], ["Role - Dispatcher"])
+
+    def test_role_change_swaps_group_and_keeps_other_groups(self):
+        from django.contrib.auth.models import Group
+        u, e = self.login_as("dispatcher")
+        other = Group.objects.create(name="Custom")
+        u.groups.add(other)
+        e.role = "sales"
+        e.save()
+        self.assertEqual(sorted(g.name for g in u.groups.all()), ["Custom", "Role - Sales"])
+
+    def test_unlinking_login_removes_role_group(self):
+        u, e = self.login_as("office")
+        e.user = None
+        e.save()
+        self.assertFalse(u.groups.exists())
+
+    def test_switching_to_another_login_cleans_old_one(self):
+        u, e = self.login_as("office")
+        v = get_user_model().objects.create_user("v", password="pw")
+        e.user = v
+        e.save()
+        self.assertFalse(u.groups.exists())
+        self.assertEqual(v.groups.count(), 1)
+
+    def test_inactive_employee_loses_role_group(self):
+        u, e = self.login_as("office")
+        e.active = False
+        e.save()
+        self.assertFalse(u.groups.exists())
+        e.active = True
+        e.save()
+        self.assertEqual(u.groups.count(), 1)
+
+    def test_crew_roles_have_no_admin_permissions(self):
+        for r in ("crew_lead", "laborer"):
+            u, _ = self.login_as(r)
+            self.assertFalse(any(p.startswith("core.") for p in u.get_all_permissions()), r)
+            self.assertEqual(self.code(reverse("admin:core_job_changelist")), 403, r)
+            self.assertEqual(self.code(reverse("myday")), 200, r)
+
+    def test_dispatcher_runs_schedule_but_not_money(self):
+        self.login_as("dispatcher")
+        self.assertEqual(self.code(reverse("schedule_board")), 200)
+        self.assertEqual(self.code(reverse("admin:core_invoice_changelist")), 403)
+        self.assertEqual(self.code(reverse("admin:core_estimate_changelist")), 403)
+        self.assertEqual(self.code(reverse("admin:auth_user_changelist")), 403)
+
+    def test_sales_works_estimates_but_not_invoices_or_time(self):
+        self.login_as("sales")
+        self.assertEqual(self.code(reverse("admin:core_estimate_changelist")), 200)
+        self.assertEqual(self.code(reverse("admin:core_job_changelist")), 200)
+        u = get_user_model().objects.get(username="u_sales")
+        self.assertFalse(u.has_perm("core.add_payment"))
+        self.assertFalse(u.has_perm("core.change_invoice"))
+        self.assertEqual(self.code(reverse("admin:core_timeentry_changelist")), 403)
+
+    def test_office_handles_money_not_pay_rates_or_branding(self):
+        u, _ = self.login_as("office")
+        self.assertEqual(self.code(reverse("admin:core_invoice_changelist")), 200)
+        self.assertFalse(u.has_perm("core.view_employeepayrate"))
+        self.assertFalse(u.has_perm("core.change_brandsettings"))
+        self.assertFalse(u.has_perm("auth.view_user"))
+
+    def test_pm_edits_jobs_but_cannot_delete_them(self):
+        u, _ = self.login_as("pm")
+        self.assertTrue(u.has_perm("core.change_job"))
+        self.assertFalse(u.has_perm("core.delete_job"))
+        self.assertFalse(u.has_perm("core.change_invoice"))
+
+    def test_owner_has_everything_including_users(self):
+        u, _ = self.login_as("owner")
+        for p in ("core.delete_job", "core.change_brandsettings", "auth.add_user", "auth.change_group", "core.view_employeepayrate"):
+            self.assertTrue(u.has_perm(p), p)
+        self.assertEqual(self.code(reverse("admin:auth_group_changelist")), 200)
+
+    def test_ensure_groups_keeps_hand_edits_and_reset_restores(self):
+        from django.contrib.auth.models import Group, Permission
+        from . import roles
+        g = Group.objects.get(name=roles.group_name("dispatcher"))
+        g.permissions.add(Permission.objects.get(codename="view_invoice"))
+        roles.ensure_groups()
+        self.assertTrue(g.permissions.filter(codename="view_invoice").exists())
+        self.assertEqual(set(roles.ensure_groups().values()), {"kept"})
+        roles.ensure_groups(reset=True)
+        self.assertFalse(g.permissions.filter(codename="view_invoice").exists())
+        self.assertEqual(g.permissions.count(), len(roles.codenames("dispatcher")))
+
+    def test_sidebar_hides_what_a_role_cannot_open(self):
+        u, _ = self.login_as("dispatcher")
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("schedule_board"), html)
+        self.assertNotIn(reverse("admin:core_invoice_changelist"), html)
+        self.assertNotIn(reverse("admin:auth_group_changelist"), html)
+        self.assertNotIn("Branding", html)
+
+    def test_sidebar_for_crew_shows_my_day_only(self):
+        self.login_as("laborer")
+        html = self.client.get(reverse("myday")).content.decode()
+        self.assertNotIn(reverse("pipeline_board"), html)
+        self.assertNotIn(reverse("admin:core_job_changelist"), html)
+
+    def test_setup_roles_command(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("setup_roles", stdout=out)
+        self.assertIn("kept", out.getvalue())
+        call_command("setup_roles", "--reset", stdout=out)
+        self.assertIn("reset", out.getvalue())
+
+
+# ---------------------------------------------------------------------------
+# Backups
+# ---------------------------------------------------------------------------
+import shutil as _shutil
+import sqlite3 as _sqlite3
+import tempfile as _tempfile
+import zipfile as _zipfile
+from pathlib import Path as _Path
+
+from django.test import TransactionTestCase, override_settings
+
+from . import backup as bk
+
+
+class BackupPlanTests(TestCase):
+    NOW = datetime(2026, 10, 8, 12, 0)
+
+    def plan(self, days_ago_list):
+        items = [(f"crm-backup-{(self.NOW - timedelta(days=d)):%Y%m%d-%H%M%S}.zip", self.NOW - timedelta(days=d)) for d in days_ago_list]
+        return bk.plan_prune(items, self.NOW), items
+
+    def test_everything_recent_is_kept(self):
+        doomed, _ = self.plan(range(0, 14))
+        self.assertEqual(doomed, set())
+
+    def test_weekly_thinning_keeps_newest_per_week(self):
+        # Sep 18 (a Friday) back to Sep 12: ISO weeks Sep 14-20 and Sep 7-13
+        doomed, items = self.plan(range(20, 27))
+        kept = sorted(when for n, when in items if n not in doomed)
+        self.assertEqual([(w.month, w.day) for w in kept], [(9, 13), (9, 18)])
+
+    def test_monthly_thinning_and_expiry(self):
+        # 100, 101, 102 days ago are all in late June; 400 days is past a year
+        doomed, items = self.plan([100, 101, 102, 400])
+        kept = [when for n, when in items if n not in doomed]
+        self.assertEqual(kept, [self.NOW - timedelta(days=100)])
+
+    def test_newest_is_never_deleted_even_if_ancient(self):
+        doomed, items = self.plan([500, 600])
+        self.assertNotIn(items[0][0], doomed)
+        self.assertIn(items[1][0], doomed)
+
+    def test_valid_name_blocks_tricks(self):
+        self.assertTrue(bk.valid_name("crm-backup-20261008-120000.zip"))
+        for bad in ("../x.zip", "crm-backup-20261008-120000.zip/../../x", "db.sqlite3", "", None, "crm-backup-1.zip", "a/crm-backup-20261008-120000.zip"):
+            self.assertFalse(bk.valid_name(bad), bad)
+
+
+class BackupTests(TransactionTestCase):
+    def setUp(self):
+        self.tmp = _Path(_tempfile.mkdtemp())
+        self.media = self.tmp / "media"
+        self.media.mkdir()
+        self.ov = override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR="", MEDIA_ROOT=self.media)
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def db_rows(self, zip_path, table="core_contact"):
+        with _tempfile.TemporaryDirectory() as t:
+            with _zipfile.ZipFile(zip_path) as z:
+                z.extract("db.sqlite3", t)
+            c = _sqlite3.connect(str(_Path(t) / "db.sqlite3"))
+            try:
+                return c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            finally:
+                c.close()
+
+    def test_backup_contains_current_data_and_info(self):
+        Contact.objects.create(name="Pat")
+        r = bk.make_backup()
+        self.assertEqual(self.db_rows(r.path), 1)
+        self.assertIn("info.txt", _zipfile.ZipFile(r.path).namelist())
+        self.assertGreater(r.rows, 0)
+        self.assertTrue(r.path.name.startswith("crm-backup-"))
+
+    def test_media_only_when_asked(self):
+        (self.media / "a.txt").write_text("hi")
+        plain = bk.make_backup(now=datetime(2026, 1, 1, 1, 0, 0))
+        withm = bk.make_backup(include_media=True, now=datetime(2026, 1, 1, 1, 0, 5))
+        self.assertNotIn("media/a.txt", _zipfile.ZipFile(plain.path).namelist())
+        self.assertIn("media/a.txt", _zipfile.ZipFile(withm.path).namelist())
+
+    def test_second_copy_and_its_failure_is_only_a_warning(self):
+        extra = self.tmp / "usb"
+        with override_settings(BACKUP_EXTRA_DIR=str(extra)):
+            r = bk.make_backup()
+            self.assertTrue((extra / r.path.name).exists())
+        blocker = self.tmp / "afile"
+        blocker.write_text("x")
+        with override_settings(BACKUP_EXTRA_DIR=str(blocker / "sub")):
+            r = bk.make_backup(now=datetime(2026, 1, 1, 1, 0, 0))
+            self.assertTrue(r.path.exists())
+            self.assertEqual(len(r.warnings), 1)
+
+    def test_no_part_files_left_behind(self):
+        bk.make_backup()
+        self.assertEqual([f.name for f in (self.tmp / "b").iterdir() if f.name.endswith(".part")], [])
+
+    def test_restore_brings_back_old_data_and_saves_a_safety_copy(self):
+        Contact.objects.create(name="Keep")
+        r = bk.make_backup(now=datetime(2026, 1, 1, 1, 0, 0))
+        Contact.objects.create(name="Added later")
+        self.assertEqual(Contact.objects.count(), 2)
+        safety = bk.restore_backup(r.path, now=datetime(2026, 1, 1, 2, 0, 0))
+        self.assertEqual(list(Contact.objects.values_list("name", flat=True)), ["Keep"])
+        self.assertTrue(safety.path.name.startswith("before-restore-"))
+        self.assertEqual(self.db_rows(safety.path), 2)       # nothing is lost by restoring
+
+    def test_restore_refuses_garbage_and_changes_nothing(self):
+        Contact.objects.create(name="Keep")
+        junk = self.tmp / "junk.zip"
+        junk.write_text("not a zip")
+        with self.assertRaises(bk.BackupError):
+            bk.restore_backup(junk)
+        empty = self.tmp / "nodb.zip"
+        with _zipfile.ZipFile(empty, "w") as z:
+            z.writestr("hello.txt", "x")
+        with self.assertRaises(bk.BackupError):
+            bk.restore_backup(empty)
+        bad = self.tmp / "baddb.zip"
+        with _zipfile.ZipFile(bad, "w") as z:
+            z.writestr("db.sqlite3", "this is not sqlite at all" * 50)
+        with self.assertRaises(bk.BackupError):
+            bk.restore_backup(bad)
+        self.assertEqual(Contact.objects.count(), 1)
+
+    def test_prune_removes_old_and_keeps_three_safety_copies(self):
+        now = datetime(2026, 10, 8, 12, 0, 0)
+        d = bk.backup_dir()
+        for days in (0, 1, 500):
+            t = now - timedelta(days=days)
+            (d / f"crm-backup-{t:%Y%m%d-%H%M%S}.zip").write_bytes(b"x")
+        for i in range(5):
+            (d / f"before-restore-20261008-12000{i}.zip").write_bytes(b"x")
+        gone = bk.prune_old(now)
+        left = {b["name"] for b in bk.list_backups()}
+        self.assertEqual(len([n for n in left if n.startswith("before-restore")]), 3)
+        self.assertNotIn(f"crm-backup-{now - timedelta(days=500):%Y%m%d-%H%M%S}.zip", left)
+        self.assertEqual(len([n for n in left if n.startswith("crm-backup")]), 2)
+        self.assertEqual(len(gone), 3)
+
+    def test_status_none_ok_stale(self):
+        now = datetime(2026, 10, 8, 12, 0, 0)
+        self.assertEqual(bk.status(now)[0], "none")
+        bk.make_backup(now=now - timedelta(hours=2))
+        self.assertEqual(bk.status(now)[0], "ok")
+        self.assertEqual(bk.status(now + timedelta(hours=40))[0], "stale")
+
+    def test_command_runs(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("backup_db", stdout=out)
+        self.assertIn("Backup saved", out.getvalue())
+
+
+class BackupPageTests(TestCase):
+    def setUp(self):
+        self.tmp = _Path(_tempfile.mkdtemp())
+        self.ov = override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR="", MEDIA_ROOT=self.tmp / "m")
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def as_role(self, role):
+        u = get_user_model().objects.create_user(f"x_{role}", password="pw")
+        Employee.objects.create(name=role, role=role, user=u)
+        self.client.force_login(u)
+
+    def test_only_owner_may_open_post_or_download(self):
+        r = bk.make_backup()
+        for role in ("office", "dispatcher", "pm", "sales", "laborer"):
+            self.as_role(role)
+            self.assertEqual(self.client.get(reverse("backups")).status_code, 403, role)
+            self.assertEqual(self.client.post(reverse("backups")).status_code, 403, role)
+            self.assertEqual(self.client.get(reverse("backup_download", args=[r.path.name])).status_code, 403, role)
+            self.client.logout()
+        self.as_role("owner")
+        self.assertEqual(self.client.get(reverse("backups")).status_code, 200)
+
+    def test_back_up_now_button_makes_a_backup(self):
+        self.as_role("owner")
+        resp = self.client.post(reverse("backups"), follow=True)
+        self.assertEqual(len(bk.list_backups()), 1)
+        self.assertIn("Backup saved", resp.content.decode())
+        self.assertIn(bk.list_backups()[0]["name"], resp.content.decode())
+
+    def test_download_serves_only_our_files(self):
+        self.as_role("owner")
+        r = bk.make_backup()
+        ok = self.client.get(reverse("backup_download", args=[r.path.name]))
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(b"".join(ok.streaming_content)[:2], b"PK")
+        (self.tmp / "secret.zip").write_bytes(b"x")
+        for bad in ("secret.zip", "..%2Fsecret.zip", "crm-backup-20200101-000000.zip"):
+            self.assertEqual(self.client.get(f"/admin/backups/download/{bad}/").status_code, 404, bad)
+
+    def test_dashboard_nudges_owner_only(self):
+        self.as_role("owner")
+        self.assertIn("no backups of your data", self.client.get(reverse("dashboard")).content.decode())
+        bk.make_backup()
+        self.assertNotIn("db-backup-warning", self.client.get(reverse("dashboard")).content.decode())
+        self.client.logout()
+        self.as_role("office")
+        self.assertNotIn("db-backup-warning", self.client.get(reverse("dashboard")).content.decode())
+
+    def test_sidebar_shows_backups_to_owner_only(self):
+        self.as_role("owner")
+        self.assertIn(reverse("backups"), self.client.get(reverse("dashboard")).content.decode())
+        self.client.logout()
+        self.as_role("office")
+        self.assertNotIn(reverse("backups"), self.client.get(reverse("dashboard")).content.decode())

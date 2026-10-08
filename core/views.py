@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import branding, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import backup, branding, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -602,6 +602,18 @@ def _may(user, model):
     return user.has_perm(f"core.view_{model}") or user.has_perm(f"core.change_{model}")
 
 
+def _backup_warning(request):
+    """Owners see a nudge if there is no recent backup; everyone else sees nothing."""
+    if not (backup.can_manage(request) and backup.is_sqlite()):
+        return ""
+    state, last = backup.status()
+    if state == "none":
+        return "There are no backups of your data yet."
+    if state == "stale":
+        return f"The last backup was {last['when']:%b} {last['when'].day} at {last['when']:%I:%M %p}. Backups may have stopped."
+    return ""
+
+
 def dashboard(request):
     u = request.user
     show = {
@@ -639,6 +651,8 @@ def dashboard(request):
             "jobs": reverse("admin:core_job_changelist"), "invoices": reverse("admin:core_invoice_changelist"),
             "apps": reverse("apps_index"),
         },
+        "backup_warning": _backup_warning(request),
+        "backups_url": reverse("backups"),
         "can_add_customer": u.has_perm("core.add_contact"),
         "can_add_job": u.has_perm("core.add_job"),
         "add_customer_url": reverse("admin:core_contact_add"),
@@ -757,3 +771,54 @@ def crew_days(request):
         "employees_url": reverse("admin:core_employee_changelist"),
     }
     return render(request, "core/crew_days.html", context)
+
+
+def backups_page(request):
+    """Owner-only: see the backups, make one now, download one."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.http import HttpResponseRedirect
+
+    if not backup.can_manage(request):
+        raise PermissionDenied
+    if request.method == "POST":
+        try:
+            r = backup.make_backup(include_media=request.POST.get("media") == "1")
+            messages.success(request, f"Backup saved: {r.path.name} ({backup.human_size(r.size)}).")
+            for w in r.warnings:
+                messages.warning(request, w)
+        except backup.BackupError as e:
+            messages.error(request, str(e))
+        return HttpResponseRedirect(reverse("backups"))
+    state, last = backup.status()
+    rows = backup.list_backups()
+    for b in rows:
+        b["size_text"] = backup.human_size(b["size"])
+        b["url"] = reverse("backup_download", args=[b["name"]])
+    extra = backup.extra_dir()
+    context = {
+        **admin.site.each_context(request),
+        "title": "Backups",
+        "rows": rows,
+        "state": state,
+        "last": last,
+        "folder": str(backup.backup_dir()),
+        "extra": str(extra) if extra else "",
+        "sqlite": backup.is_sqlite(),
+        "media_exists": backup.has_media(),
+    }
+    return render(request, "core/backups.html", context)
+
+
+def backup_download(request, name):
+    from django.core.exceptions import PermissionDenied
+    from django.http import FileResponse, Http404
+
+    if not backup.can_manage(request):
+        raise PermissionDenied
+    if not backup.valid_name(name):
+        raise Http404
+    path = backup.backup_dir() / name
+    if not path.is_file():
+        raise Http404
+    return FileResponse(open(path, "rb"), as_attachment=True, filename=name)

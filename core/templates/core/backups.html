@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bk { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:860px; }
+  .dark .bk { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .bk h1 { margin:0; font-size:1.5rem; font-weight:750; }
+  .bk-sub { color:var(--muted); margin:2px 0 16px; }
+  .bk-banner { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; background:var(--bg-soft); }
+  .bk-banner.ok { border-color:var(--good); } .bk-banner.stale { border-color:var(--warn); } .bk-banner.none { border-color:var(--bad); }
+  .bk-banner b.ok { color:var(--good); } .bk-banner b.stale { color:var(--warn); } .bk-banner b.none { color:var(--bad); }
+  .bk-now { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:18px; }
+  .bk-btn { background:var(--color-primary-600,#7c3aed); color:#fff; border:0; border-radius:8px; padding:8px 16px; font-weight:700; cursor:pointer; }
+  .bk table { width:100%; border-collapse:collapse; }
+  .bk th, .bk td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:.9rem; }
+  .bk th { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
+  .bk-chip { font-size:.7rem; font-weight:800; text-transform:uppercase; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .bk details { margin-top:22px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
+  .bk code { background:var(--bg-soft); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  .bk pre { background:var(--bg-soft); padding:10px; border-radius:8px; overflow-x:auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bk">
+  <h1>Backups</h1>
+  <p class="bk-sub">A backup is a dated zip of everything in the CRM. Keep copies somewhere other than this computer too.</p>
+
+  {% if not sqlite %}
+    <div class="bk-banner none">This CRM isn't using the SQLite database, so backups here are switched off. Use your database's own backup tool.</div>
+  {% else %}
+  <div class="bk-banner {{ state }}">
+    {% if state == "none" %}<b class="none">No backups yet.</b> Press the button below to make the first one.
+    {% elif state == "stale" %}<b class="stale">Last backup is over a day and a half old</b> ({{ last.when|date:"M j, g:i A" }}). Is the daily schedule running?
+    {% else %}<b class="ok">Backups are current.</b> Last one {{ last.when|date:"M j, g:i A" }}.{% endif %}
+  </div>
+
+  <form method="post" class="bk-now">{% csrf_token %}
+    <button class="bk-btn" type="submit">Back up now</button>
+    {% if media_exists %}<label><input type="checkbox" name="media" value="1"> Include uploaded files</label>{% endif %}
+  </form>
+
+  <table>
+    <thead><tr><th>Made</th><th>Size</th><th>Kind</th><th></th></tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr><td>{{ b.when|date:"D M j, Y g:i A" }}</td><td>{{ b.size_text }}</td>
+        <td>{% if b.kind == "safety" %}<span class="bk-chip">Before a restore</span>{% else %}<span class="bk-chip">Backup</span>{% endif %}</td>
+        <td><a href="{{ b.url }}">Download</a></td></tr>
+    {% empty %}<tr><td colspan="4" style="color:var(--muted)">Nothing here yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="bk-sub" style="margin-top:10px">Saved in <code>{{ folder }}</code>{% if extra %}, with a second copy in <code>{{ extra }}</code>{% endif %}. Every backup is kept for 2 weeks, then one a week for 2 months, then one a month for a year.</p>
+
+  <details>
+    <summary><b>Restoring a backup</b></summary>
+    <p>Restoring replaces everything with the contents of the backup, so it's done from the command line with the CRM stopped (a copy of the current data is saved first):</p>
+    <pre>.venv\Scripts\python.exe manage.py restore_db crm-backup-YYYYMMDD-HHMMSS.zip</pre>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

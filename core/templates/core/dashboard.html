@@ -95,6 +95,12 @@
     {% endif %}
   </div>
 
+  {% if backup_warning %}
+  <div class="db-card" id="db-backup-warning" style="border-color:var(--warn,#b45309);margin-bottom:12px">
+    <b>{{ backup_warning }}</b> <a href="{{ backups_url }}">Open Backups</a>
+  </div>
+  {% endif %}
+
   <div class="db-quick">
     {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
     {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
