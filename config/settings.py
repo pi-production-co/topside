@@ -221,6 +221,10 @@ CRM_AUTO_BACKUP = os.environ.get('CRM_AUTO_BACKUP', '0') == '1'   # on the web h
 # --- Admin theme (django-unfold) ---------------------------------------------
 from django.urls import reverse_lazy  # noqa: E402
 
+# The search box asks for fresh results every time (a customer added a minute ago must be findable),
+# and nothing else in the app uses a cache, so there is nothing to store.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
+
 UNFOLD = {
     # Branding is edited in the app (Setup > Branding) and read at request time by core/branding.py.
     "SITE_TITLE": "core.branding.site_title",
@@ -230,6 +234,8 @@ UNFOLD = {
     "SITE_SYMBOL": "roofing",
     "SITE_FAVICONS": "core.branding.site_favicons",
     "COLORS": {"primary": "core.branding.primary_palette"},
+    # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
+    "COMMAND": {"search_callback": "core.search.command_results"},
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": False,

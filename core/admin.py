@@ -411,7 +411,7 @@ class ScheduleEntryAdmin(ModelAdmin):
 @admin.register(m.TimeEntry)
 class TimeEntryAdmin(ModelAdmin):
     list_display = ("employee", "job", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
-    list_filter = ("source", "employee", ("approved_at", admin.EmptyFieldListFilter))
+    list_filter = ("source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
     date_hierarchy = "clock_in"
     autocomplete_fields = ("job",)
     actions = ["approve_selected"]

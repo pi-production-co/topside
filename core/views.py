@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import backup, branding, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import attention, backup, branding, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -641,6 +641,19 @@ def dashboard(request):
         a["url"] = reverse("admin:core_job_change", args=[a["job_id"]]) if a["job_id"] else ""
     name = (u.first_name or u.get_username()).strip()
     today = d.today
+    may_time = _may(u, "timeentry")
+    sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
+    needs = attention.build_attention(
+        d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time,
+        urls={
+            "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
+            "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
+            "pipeline": reverse("pipeline_board"), "estimates": admin_url("estimate") + "?status__exact=sent",
+            "invoices": admin_url("invoice") + "?status__exact=sent",
+            "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
+        },
+    ) if (any(show.values()) or may_time) else []
+    checked = any(show.values()) or may_time
     context = {
         **admin.site.each_context(request),
         "title": "Dashboard",
@@ -667,6 +680,7 @@ def dashboard(request):
         "can_schedule": show["schedule"],
         "can_customers": _may(u, "contact"),
         "clocked_in": myday.clocked_in_now() if _may(u, "timeentry") else None,
+        "needs": needs, "needs_checked": checked,
         "myday_url": reverse("myday") if myday.employee_for(u) else "",
     }
     return render(request, "core/dashboard.html", context)

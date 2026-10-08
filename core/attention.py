@@ -1,0 +1,108 @@
+"""
+"Needs attention": the short list of things on the dashboard that are quietly going wrong and
+need a person. Every item is a count, a plain sentence and a link to where it gets fixed.
+
+Only the groups the viewer may see are checked, and an item with nothing wrong is left out, so an
+empty list means "all clear". Pure data layer (no HTML) so it can be unit-tested.
+"""
+from datetime import timedelta
+
+from django.utils import timezone
+
+from .dashboard import ACTIVE_VISIT
+from .models import Estimate, ScheduleEntry, TimeEntry
+
+LOOKAHEAD_DAYS = 14          # same window as the dashboard's "nobody assigned" count
+MISSED_DAYS = 14             # visits that ended in the last two weeks and were never closed out
+ESTIMATE_WAIT_DAYS = 7
+FORGOT_CLOCK_OUT_HOURS = 14
+NAMES_SHOWN = 3
+
+
+def _item(key, level, count, text, url, names=()):
+    names = [n for n in names if n]
+    more = max(len(names) - NAMES_SHOWN, 0)
+    return {"key": key, "level": level, "count": count, "text": text, "url": url,
+            "names": ", ".join(names[:NAMES_SHOWN]) + (f" and {more} more" if more else "")}
+
+
+def _plural(n, one, many):
+    return one if n == 1 else many
+
+
+def double_booked(now, horizon):
+    """[(who, customer A, customer B, day)] for crews, subs and people on two overlapping visits."""
+    visits = {
+        r["id"]: r for r in ScheduleEntry.objects.filter(status__in=ACTIVE_VISIT, ends_at__gt=now, starts_at__lt=horizon).values(
+            "id", "starts_at", "ends_at", "job__primary_contact__name", "assigned_crew__name", "assigned_subcontractor__company")
+    }
+    lanes = {}
+    for r in visits.values():
+        if r["assigned_crew__name"]:
+            lanes.setdefault(r["assigned_crew__name"], []).append(r)
+        if r["assigned_subcontractor__company"]:
+            lanes.setdefault(r["assigned_subcontractor__company"] + " (sub)", []).append(r)
+    for link in ScheduleEntry.employees.through.objects.filter(scheduleentry_id__in=list(visits)).values("scheduleentry_id", "employee__name"):
+        lanes.setdefault(link["employee__name"], []).append(visits[link["scheduleentry_id"]])
+    out = []
+    for who, lane in sorted(lanes.items()):
+        lane = sorted(lane, key=lambda r: r["starts_at"])
+        furthest = None
+        for r in lane:
+            if furthest and r["starts_at"] < furthest["ends_at"]:
+                day = timezone.localtime(r["starts_at"])
+                out.append((who, furthest["job__primary_contact__name"], r["job__primary_contact__name"], f"{day:%a} {day.month}/{day.day}"))
+            if furthest is None or r["ends_at"] > furthest["ends_at"]:
+                furthest = r
+    return out
+
+
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, urls=None, now=None):
+    """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
+    now = now or timezone.now()
+    urls = urls or {}
+    items = []
+
+    if schedule:
+        n = (d.schedule or {}).get("unassigned_count", 0)
+        if n:
+            items.append(_item("unassigned", "bad", n, f"{_plural(n, 'visit has', 'visits have')} nobody assigned in the next {LOOKAHEAD_DAYS // 7} weeks", urls.get("unassigned", "")))
+        clashes = double_booked(now, now + timedelta(days=LOOKAHEAD_DAYS))
+        if clashes:
+            n = len(clashes)
+            items.append(_item("double_booked", "bad", n, f"{_plural(n, 'double-booking', 'double-bookings')} in the next {LOOKAHEAD_DAYS // 7} weeks",
+                               urls.get("schedule", ""), [f"{w}: {a} / {b}, {day}" for w, a, b, day in clashes]))
+        missed = ScheduleEntry.objects.filter(status__in=ACTIVE_VISIT, ends_at__lt=now, ends_at__gte=now - timedelta(days=MISSED_DAYS))
+        n = missed.count()
+        if n:
+            items.append(_item("not_closed", "warn", n, f"{_plural(n, 'visit has', 'visits have')} come and gone without being marked done, rained out or cancelled", urls.get("past_visits", "")))
+
+    if pipeline:
+        stale = (d.pipeline or {}).get("stale_count", 0)
+        if stale:
+            days = d.pipeline["stale_days"]
+            items.append(_item("stale", "warn", stale, f"{_plural(stale, 'job has', 'jobs have')} sat in the same stage for {days}+ days", urls.get("pipeline", "")))
+        old = Estimate.objects.filter(status=Estimate.Status.SENT, sent_at__lt=now - timedelta(days=ESTIMATE_WAIT_DAYS))
+        waiting = {(e["job_id"], e["version"]): e["job__primary_contact__name"] for e in old.values("job_id", "version", "job__primary_contact__name")}
+        if waiting:
+            n = len(waiting)
+            items.append(_item("estimates", "warn", n, f"{_plural(n, 'estimate has', 'estimates have')} had no answer for {ESTIMATE_WAIT_DAYS}+ days", urls.get("estimates", ""), sorted(waiting.values())))
+
+    if money:
+        r = d.receivables or {}
+        if r.get("overdue_count"):
+            n = r["overdue_count"]
+            items.append(_item("overdue", "bad", n, f"{_plural(n, 'invoice is', 'invoices are')} past due", urls.get("invoices", "")))
+
+    if time_clock:
+        cutoff = now - timedelta(hours=FORGOT_CLOCK_OUT_HOURS)
+        open_rows = list(TimeEntry.objects.filter(clock_out__isnull=True, clock_in__lt=cutoff).values_list("employee__name", flat=True))
+        if open_rows:
+            n = len(open_rows)
+            items.append(_item("forgot_clock_out", "bad", n, f"{_plural(n, 'person has', 'people have')} been clocked in for {FORGOT_CLOCK_OUT_HOURS}+ hours (forgot to clock out?)", urls.get("open_clock", ""), sorted(open_rows)))
+        waiting_hours = TimeEntry.objects.filter(clock_out__isnull=False, approved_at__isnull=True).count()
+        if waiting_hours:
+            items.append(_item("approve_hours", "warn", waiting_hours, f"{_plural(waiting_hours, 'time entry is', 'time entries are')} waiting for approval", urls.get("approve_hours", "")))
+
+    items.sort(key=lambda i: 0 if i["level"] == "bad" else 1)
+    return items

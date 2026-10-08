@@ -4270,3 +4270,194 @@ class QuickLinkTests(VisitListBase):
         d = self.client.get(reverse("schedule_entry_detail", args=[v.pk])).json()
         for key in ("phone", "address", "job_url", "customer_url", "edit_url", "when", "notes", "can_edit"):
             self.assertIn(key, d)
+
+
+from . import attention as att  # noqa: E402
+from . import search as gsearch  # noqa: E402
+from .models import InsuranceClaim  # noqa: E402
+
+
+class NeedsAttentionTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.now = timezone.now()
+        self.crew = Crew.objects.create(name="Crew A")
+        self.crew2 = Crew.objects.create(name="Crew B")
+        self.hayes = self.job("scheduled", name="Hayes", address="1 Main")
+        self.lee = self.job("scheduled", name="Lee", address="2 Elm")
+
+    def visit(self, job, start_h, hours=4, **kw):
+        s = self.now + timedelta(hours=start_h)
+        return ScheduleEntry.objects.create(job=job, kind=kw.pop("kind", "install"), starts_at=s, ends_at=s + timedelta(hours=hours), **kw)
+
+    def items(self, **flags):
+        d = dash.build_dashboard("month", today=timezone.localdate())
+        base = dict(schedule=True, pipeline=True, money=True, time_clock=True, now=self.now)
+        base.update(flags)
+        return {i["key"]: i for i in att.build_attention(d, **base)}
+
+    def test_all_clear_when_nothing_is_wrong(self):
+        self.visit(self.hayes, 24, assigned_crew=self.crew)
+        self.assertEqual(self.items(), {})
+
+    def test_unassigned_visit_is_flagged_but_deliveries_are_not(self):
+        self.visit(self.hayes, 24)
+        self.visit(self.lee, 30, kind="delivery")
+        self.assertEqual(self.items()["unassigned"]["count"], 1)
+
+    def test_double_booked_crew_and_person(self):
+        self.visit(self.hayes, 24, assigned_crew=self.crew)
+        self.visit(self.lee, 26, assigned_crew=self.crew)               # overlaps the first
+        self.visit(self.lee, 60, assigned_crew=self.crew2)
+        self.visit(self.hayes, 64, assigned_crew=self.crew2, status="cancelled")   # a cancelled visit never clashes
+        item = self.items()["double_booked"]
+        self.assertEqual(item["count"], 1)
+        self.assertIn("Crew A", item["names"])
+        emp = Employee.objects.create(name="Marcus", role="crew")
+        a, b = self.visit(self.hayes, 100, assigned_crew=self.crew), self.visit(self.lee, 101, assigned_crew=self.crew2)
+        a.employees.add(emp)
+        b.employees.add(emp)
+        self.assertEqual(self.items()["double_booked"]["count"], 2)
+
+    def test_back_to_back_visits_are_not_double_booked(self):
+        self.visit(self.hayes, 24, hours=4, assigned_crew=self.crew)
+        self.visit(self.lee, 28, hours=4, assigned_crew=self.crew)
+        self.assertNotIn("double_booked", self.items())
+
+    def test_visits_that_passed_without_being_closed_out(self):
+        old = self.visit(self.hayes, -30, assigned_crew=self.crew)
+        self.visit(self.lee, -50, assigned_crew=self.crew, status="done")
+        self.visit(self.lee, -24 * 40, assigned_crew=self.crew)         # ancient history is not nagged about
+        self.assertEqual(self.items()["not_closed"]["count"], 1)
+        old.status = "done"
+        old.save()
+        self.assertNotIn("not_closed", self.items())
+
+    def test_old_unanswered_estimates_count_once_per_estimate_not_per_tier(self):
+        for tier in ("good", "better"):
+            Estimate.objects.create(job=self.hayes, version=1, tier=tier, status="sent", sent_at=self.now - timedelta(days=9))
+        Estimate.objects.create(job=self.lee, version=1, status="sent", sent_at=self.now - timedelta(days=2))
+        item = self.items()["estimates"]
+        self.assertEqual((item["count"], item["names"]), (1, "Hayes"))
+
+    def test_overdue_invoice_and_stale_jobs(self):
+        self.invoice(self.hayes, 100000, due=timezone.localdate() - timedelta(days=3))
+        self.invoice(self.lee, 100000, due=timezone.localdate() + timedelta(days=3))
+        self.assertEqual(self.items()["overdue"]["count"], 1)
+
+    def test_forgot_to_clock_out_and_hours_waiting(self):
+        emp = Employee.objects.create(name="Dee", role="crew")
+        entry = TimeEntry.objects.create(employee=emp, job=self.hayes, clock_in=self.now - timedelta(hours=20))
+        item = self.items()["forgot_clock_out"]
+        self.assertEqual((item["count"], item["names"]), (1, "Dee"))
+        entry.clock_in = self.now - timedelta(hours=3)
+        entry.save()
+        self.assertNotIn("forgot_clock_out", self.items())
+        emp2 = Employee.objects.create(name="Jo", role="crew")
+        TimeEntry.objects.create(employee=emp2, job=self.hayes, clock_in=self.now - timedelta(hours=9), clock_out=self.now - timedelta(hours=1))
+        self.assertEqual(self.items()["approve_hours"]["count"], 1)
+
+    def test_groups_the_viewer_cannot_see_are_not_checked(self):
+        self.visit(self.hayes, 24)
+        self.invoice(self.hayes, 100000, due=timezone.localdate() - timedelta(days=3))
+        self.assertEqual(sorted(self.items(schedule=False, time_clock=False, pipeline=False)), ["overdue"])
+        self.assertEqual(sorted(self.items(money=False, time_clock=False, pipeline=False)), ["unassigned"])
+
+    def test_dashboard_shows_the_card_and_its_links(self):
+        self.visit(self.hayes, 24)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn('id="db-need"', html)
+        self.assertIn('data-need="unassigned"', html)
+        self.assertIn("unassigned=1", html)
+
+    def test_dashboard_says_all_clear(self):
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("All clear", html)
+
+    def test_every_link_on_the_card_opens(self):
+        emp = Employee.objects.create(name="Dee", role="crew")
+        TimeEntry.objects.create(employee=emp, job=self.hayes, clock_in=self.now - timedelta(hours=20))
+        TimeEntry.objects.create(employee=Employee.objects.create(name="Jo", role="crew"), job=self.hayes, clock_in=self.now - timedelta(hours=9), clock_out=self.now - timedelta(hours=1))
+        self.visit(self.hayes, 24)
+        self.visit(self.hayes, -30, assigned_crew=self.crew)
+        Estimate.objects.create(job=self.hayes, status="sent", sent_at=self.now - timedelta(days=9))
+        self.invoice(self.hayes, 100000, due=timezone.localdate() - timedelta(days=3))
+        import re
+        html = self.client.get(reverse("dashboard")).content.decode()
+        hrefs = re.findall(r'<a class="row [a-z]+" href="([^"]+)"', html)
+        self.assertGreaterEqual(len(hrefs), 6)
+        for h in hrefs:
+            self.assertEqual(self.client.get(h).status_code, 200, h)
+
+    def test_limited_user_only_sees_their_own_groups(self):
+        self.visit(self.hayes, 24)
+        self.limited_user("view_job", "view_contact")
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertNotIn('data-need="unassigned"', html)
+
+
+class GlobalSearchTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.hayes = self.job("contracted", name="Pat Hayes", address="12 Oak St")
+        self.hayes.primary_contact.phone = "(501) 555-0142"
+        self.hayes.primary_contact.email = "pat@example.com"
+        self.hayes.primary_contact.save()
+        self.lee = self.job("scheduled", name="Dana Lee", address="9 Oak St")
+
+    def titles(self, q, **kw):
+        r = gsearch.search(q, **kw)
+        return [x["title"] for x in r["customers"]], [x["title"] for x in r["jobs"]]
+
+    def test_finds_by_name_phone_email_address_and_job_number(self):
+        n = self.hayes.job_number
+        for q in ("hayes", "555 0142", "5550142", "pat@example", "12 oak", n):
+            c, j = self.titles(q)
+            self.assertIn("Pat Hayes", c, q)
+            self.assertTrue(any(t.startswith(n) for t in j), q)
+
+    def test_every_word_must_match(self):
+        self.assertEqual(self.titles("oak")[0], ["Dana Lee", "Pat Hayes"])
+        self.assertEqual(self.titles("dana oak")[0], ["Dana Lee"])
+        self.assertEqual(self.titles("dana elm"), ([], []))
+
+    def test_short_or_blank_queries_return_nothing(self):
+        for q in ("", " ", "a", None):
+            self.assertEqual(self.titles(q), ([], []))
+
+    def test_claim_number_finds_the_job(self):
+        InsuranceClaim.objects.create(job=self.hayes, carrier="State Farm", claim_number="CLM-77881")
+        c, j = self.titles("77881")
+        self.assertEqual(c, ["Pat Hayes"])
+        self.assertEqual(len(j), 1)
+
+    def test_a_group_is_left_out_when_not_allowed(self):
+        self.assertEqual(self.titles("hayes", customers=False)[0], [])
+        self.assertEqual(self.titles("hayes", jobs=False)[1], [])
+
+    def test_exact_job_number_ranks_first(self):
+        c, j = self.titles(self.lee.job_number)
+        self.assertTrue(j[0].startswith(self.lee.job_number))
+
+    def test_palette_endpoint_returns_customers_and_jobs_with_links(self):
+        r = self.client.get(reverse("admin:search") + "?s=hayes")
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn(reverse("customer_page", args=[self.hayes.primary_contact_id]), html)
+        self.assertIn(reverse("admin:core_job_change", args=[self.hayes.pk]), html)
+
+    def test_palette_finds_a_customer_added_a_moment_ago(self):
+        self.client.get(reverse("admin:search") + "?s=zed")
+        self.job("lead", name="Zed Newperson", address="1 New St")
+        self.assertIn("Zed Newperson", self.client.get(reverse("admin:search") + "?s=zed").content.decode())
+
+    def test_palette_hides_what_the_user_may_not_see(self):
+        u = get_user_model().objects.create_user("nojobs", password="pw", is_staff=True)
+        u.user_permissions.set(Permission.objects.filter(content_type__app_label="core", codename__in=["view_contact"]))
+        self.client.force_login(u)
+        html = self.client.get(reverse("admin:search") + "?s=hayes").content.decode()
+        self.assertIn(reverse("customer_page", args=[self.hayes.primary_contact_id]), html)
+        self.assertNotIn(reverse("admin:core_job_change", args=[self.hayes.pk]), html)
+        u.user_permissions.clear()
+        self.assertNotIn("Pat Hayes", self.client.get(reverse("admin:search") + "?s=hayes").content.decode())
