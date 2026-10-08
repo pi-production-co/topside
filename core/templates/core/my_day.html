@@ -74,7 +74,7 @@
   </div>
 
   {% if can_peek %}
-  <form class="md-peek" method="get"><label for="md-as">Look at someone&rsquo;s day:</label>
+  <form class="md-peek" method="get"><a href="{% url 'crew_days' %}" style="font-weight:700">&larr; All crew</a><label for="md-as">Look at someone&rsquo;s day:</label>
     <select id="md-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == viewing %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
   </form>
   {% endif %}

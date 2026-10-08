@@ -737,3 +737,23 @@ def my_day_visit(request):
         return _fail(str(exc))
     admin.site._registry[ScheduleEntry].log_change(request, res["entry"], f"My day: {res['summary']}.")
     return JsonResponse({"ok": True, "summary": res["summary"]})
+
+
+def crew_days(request):
+    """Everyone's day at a glance; each person opens their My day page, read-only."""
+    from django.core.exceptions import PermissionDenied
+
+    if not myday.can_peek(request):
+        raise PermissionDenied
+    rows = myday.crew_overview()
+    for r in rows:
+        r["url"] = f"{reverse('myday')}?as={r['id']}"
+    context = {
+        **admin.site.each_context(request),
+        "title": "Crew days",
+        "rows": rows,
+        "working": sum(1 for r in rows if r["visit_count"]),
+        "clocked": sum(1 for r in rows if r["clocked_in"]),
+        "employees_url": reverse("admin:core_employee_changelist"),
+    }
+    return render(request, "core/crew_days.html", context)

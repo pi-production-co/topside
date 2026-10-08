@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cw {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309;
+    color: var(--text); max-width: 980px;
+  }
+  .dark .cw { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; }
+  .cw * { box-sizing: border-box; }
+  .cw h1 { margin: 0; font-size: 1.5rem; font-weight: 750; }
+  .cw-sub { color: var(--muted); margin: 2px 0 16px; }
+  .cw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .cw-card { display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 14px; color: var(--text) !important; text-decoration: none !important; }
+  .cw-card:hover { border-color: var(--accent); background: var(--bg-soft); }
+  .cw-card.idle { opacity: .72; }
+  .cw-name { font-weight: 700; font-size: 1.02rem; }
+  .cw-role { color: var(--muted); font-size: .82rem; }
+  .cw-line { margin-top: 6px; font-size: .86rem; overflow-wrap: anywhere; }
+  .cw-chip { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .cw-chip.on { color: var(--good); border-color: var(--good); }
+  .cw-chip.warn { color: var(--warn); border-color: var(--warn); }
+  .cw-none { color: var(--muted); }
+  .cw-hint { font-size: .8rem; color: var(--muted); margin-top: 14px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cw">
+  <h1>Crew days</h1>
+  <p class="cw-sub"><b>{{ working }}</b> with visits today &middot; <b>{{ clocked }}</b> on the clock. Open anyone to see their day exactly as they do (read-only).</p>
+  <div class="cw-grid">
+    {% for r in rows %}
+    <a class="cw-card{% if not r.visit_count and not r.clocked_in %} idle{% endif %}" href="{{ r.url }}">
+      <div class="cw-name">{{ r.name }}</div>
+      <div class="cw-role">{{ r.role }}</div>
+      <div class="cw-line">{% if r.visit_count %}<b>{{ r.visit_count }}</b> visit{{ r.visit_count|pluralize }} today &middot; {{ r.next }}{% else %}<span class="cw-none">Nothing scheduled today</span>{% endif %}</div>
+      <div class="cw-line">
+        {% if r.clocked_in %}<span class="cw-chip on">Clocked in</span> {{ r.on_job }} since {{ r.since }} ({{ r.running }}){% else %}<span class="cw-chip">Not clocked in</span>{% endif %}
+        {% if not r.linked %}<span class="cw-chip warn" title="No login linked, so they can't use My day yet">No login</span>{% endif %}
+      </div>
+    </a>
+    {% empty %}<div class="cw-none">No active employees yet. Add people under <a href="{{ employees_url }}">Employees</a>.</div>{% endfor %}
+  </div>
+  <p class="cw-hint">&ldquo;No login&rdquo; means that person isn&rsquo;t linked to a user account yet. Link one on their Employees page so they can clock in.</p>
+</div>
+{% endblock %}

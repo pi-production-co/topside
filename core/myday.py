@@ -56,6 +56,25 @@ def has_employee(request):
     return employee_for(request.user) is not None
 
 
+def can_peek(request):
+    """Sidebar rule: managers who can change the schedule may look at anyone's day."""
+    return request.user.has_perm("core.change_scheduleentry")
+
+
+def people_on(entry):
+    """Employee ids on a visit: people named replace the crew; otherwise the crew's lead and members."""
+    named = {p.pk for p in entry.employees.all()}
+    if named:
+        return named
+    crew = entry.assigned_crew
+    if not crew:
+        return set()
+    ids = {p.pk for p in crew.members.all()}
+    if crew.lead_id:
+        ids.add(crew.lead_id)
+    return ids
+
+
 def is_mine(emp, entry):
     named = set(entry.employees.values_list("pk", flat=True))
     if named:
@@ -314,3 +333,37 @@ def build_my_day(emp, today=None, now=None):
         name=emp.name, today=today, clock=clock, today_visits=todays, upcoming=upcoming, entries_today=today_rows,
         week=week, week_total=fmt_hours(sum(per_day.values())), today_total=fmt_hours(per_day.get(today, 0.0)), job_groups=groups,
     )
+
+
+def crew_overview(today=None, now=None):
+    """Everyone active, with today's visits and whether they are clocked in. Working people first."""
+    from .models import Employee
+
+    now = now or timezone.now()
+    today = today or timezone.localdate(now)
+    lo, hi = _day_bounds(today)
+    visits = (
+        ScheduleEntry.objects.filter(starts_at__lt=hi, ends_at__gte=lo, status__in=LIVE)
+        .select_related("job__primary_contact", "assigned_crew")
+        .prefetch_related("employees", "assigned_crew__members")
+        .order_by("starts_at")
+    )
+    per_person = {}
+    for v in visits:
+        for pid in people_on(v):
+            per_person.setdefault(pid, []).append(v)
+    open_by_emp = {t.employee_id: t for t in TimeEntry.objects.filter(clock_out__isnull=True).select_related("job")}
+    rows = []
+    for e in Employee.objects.filter(active=True).order_by("name"):
+        mine = per_person.get(e.pk, [])
+        t = open_by_emp.get(e.pk)
+        first = mine[0] if mine else None
+        rows.append({
+            "id": e.pk, "name": e.name, "role": e.get_role_display(), "linked": e.user_id is not None,
+            "visit_count": len(mine),
+            "next": (f"{_clock_label(first.starts_at)} {first.get_kind_display()} - {first.job.primary_contact.name}" if first else ""),
+            "clocked_in": bool(t), "since": _clock_label(t.clock_in) if t else "", "on_job": t.job.job_number if t else "",
+            "running": fmt_hours(_elapsed(t, now) / 3600) if t else "",
+        })
+    rows.sort(key=lambda r: (not r["visit_count"] and not r["clocked_in"], r["name"].lower()))
+    return rows

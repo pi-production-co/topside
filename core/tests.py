@@ -2741,3 +2741,54 @@ class BoardPagePermissionTests(PipelineTestBase):
         u = get_user_model().objects.get(pk=u.pk)
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("pipeline_board")).status_code, 200)
+
+
+class CrewDaysTests(MyDayBase):
+    def test_overview_counts_visits_clock_status_and_orders_working_people_first(self):
+        self.visit(kind="tearoff")                                   # Crew A: lead, Al, Bo
+        self.visit(job=self.job2, kind="install", crew=None, named=[self.cy])
+        myday.clock_in(self.bo, self.job1.pk)
+        rows = {r["name"]: r for r in myday.crew_overview()}
+        self.assertEqual([rows[n]["visit_count"] for n in ("Al Laborer", "Bo Laborer", "Lee Lead", "Cy Other")], [1, 1, 1, 1])
+        self.assertTrue(rows["Bo Laborer"]["clocked_in"])
+        self.assertFalse(rows["Al Laborer"]["clocked_in"])
+        self.assertIn("Tear-off", rows["Al Laborer"]["next"])
+        self.assertTrue(rows["Al Laborer"]["linked"] and not rows["Bo Laborer"]["linked"])
+        self.assertEqual(rows["Cy Other"]["next"].split(" - ")[-1], "Lee")        # the customer on that job
+
+    def test_people_with_nothing_today_sort_last_and_cancelled_visits_do_not_count(self):
+        self.visit(status="cancelled")
+        self.visit(job=self.job2, crew=None, named=[self.cy])
+        names = [r["name"] for r in myday.crew_overview()]
+        self.assertEqual(names[0], "Cy Other")
+        self.assertEqual({r["name"]: r["visit_count"] for r in myday.crew_overview()}["Al Laborer"], 0)
+
+    def test_inactive_employees_are_left_out(self):
+        self.cy.active = False
+        self.cy.save()
+        self.assertNotIn("Cy Other", [r["name"] for r in myday.crew_overview()])
+
+    def test_page_and_sidebar_link_for_managers_only(self):
+        self.visit()
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("crew_days"))
+        self.assertContains(r, "Crew days")
+        self.assertContains(r, f"?as={self.al.pk}")
+        self.assertContains(self.client.get(reverse("admin:index")), reverse("crew_days"))     # sidebar button
+        self.client.force_login(self.al_user)                                                   # a crew member
+        self.assertEqual(self.client.get(reverse("crew_days")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("myday")), 'href="' + reverse("crew_days") + '"')
+
+    def test_clicking_a_person_opens_their_day_read_only(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(f"{reverse('myday')}?as={self.bo.pk}")
+        self.assertContains(r, "Bo Laborer&rsquo;s day")
+        self.assertContains(r, reverse("crew_days"))              # way back to the list
+
+    def test_names_are_escaped(self):
+        self.cy.name = "<i>Cy</i>"
+        self.cy.save()
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("crew_days")).content.decode()
+        self.assertNotIn("<i>Cy</i>", html)
+        self.assertIn("&lt;i&gt;Cy&lt;/i&gt;", html)
