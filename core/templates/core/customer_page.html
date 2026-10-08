@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load links %}
 {% load i18n tz %}
 
 {% block extrastyle %}{{ block.super }}
@@ -67,8 +68,8 @@
     <div>
       <h1>{{ contact.name }}</h1>
       <div class="cp-meta">
-        {% if contact.phone %}<span>&#9990; <a href="tel:{{ contact.phone }}"><b>{{ contact.phone }}</b></a></span>{% endif %}
-        {% if contact.email %}<span>&#9993; <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></span>{% endif %}
+        {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}
+        {% if contact.email %}<span>&#9993; {% if contact.email|mail_href %}<a href="{{ contact.email|mail_href }}">{{ contact.email }}</a>{% else %}{{ contact.email }}{% endif %}</span>{% endif %}
         <span>Prefers: <b>{{ contact.get_preferred_contact_display }}</b></span>
         {% if contact.source %}<span>Source: <b>{{ contact.source }}</b></span>{% endif %}
       </div>
@@ -96,7 +97,7 @@
         {% for row in properties %}
           <div class="cp-prop" id="property-{{ row.prop.pk }}">
             <div class="info">
-              <h3>{{ row.address }}</h3>
+              <h3>{% if row.address|maps_href %}<a href="{{ row.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ row.address }}</a>{% else %}{{ row.address }}{% endif %}</h3>
               {% if row.prop.notes %}<p class="cp-note" style="margin:6px 0;color:var(--muted)">{{ row.prop.notes }}</p>{% endif %}
               {% if row.report %}
                 <p style="margin:6px 0"><span class="cp-chip">{{ row.report.get_provider_display }}</span>
@@ -133,7 +134,7 @@
             <tbody>{% for j in jobs %}
               <tr>
                 <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span></td>
-                <td>{{ j.site.address }}</td>
+                <td>{% if j.site.address|maps_href %}<a href="{{ j.site.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.site.address }}</a>{% else %}{{ j.site.address }}{% endif %}</td>
                 <td>{{ j.stage.label }}</td>
                 <td>{{ j.sales_rep.name|default:"" }}</td>
                 <td class="num">{% if j.contract_total_cents %}${{ j.money }}{% endif %}</td>

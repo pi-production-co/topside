@@ -10,7 +10,7 @@ from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
-from . import branding, geocoding
+from . import branding, geocoding, links
 from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
@@ -171,11 +171,22 @@ class PropertyInline(TabularInline):
 # --------------------------------------------------------------------------
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
-    list_display = ("job_number", "site", "job_type", "stage", "sales_rep", "contract_total", "sold_at")
+    list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at")
+    list_display_links = ("job_number", "site")            # job number or address opens the job
+    list_select_related = ("site", "primary_contact", "stage", "sales_rep")
     list_filter = ("job_type", "stage", "sales_rep")
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
     readonly_fields = ("job_number", "cost_summary_display", "photos_link")
+
+    @admin.display(description="Customer", ordering="primary_contact__name")
+    def customer_link(self, obj):
+        c = obj.primary_contact
+        return format_html('<a href="{}" class="font-semibold text-primary-600 dark:text-primary-500">{}</a>', reverse("customer_page", args=[c.pk]), c.name)
+
+    @admin.display(description="Phone")
+    def customer_phone(self, obj):
+        return links.phone_html(obj.primary_contact.phone, with_text=False) or "-"
     fieldsets = (
         (
             "Details",
@@ -272,9 +283,17 @@ def _geocode_and_report(request, prop, changed_fields):
 
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
-    list_display = ("name", "phone", "email", "source", "page_link")
+    list_display = ("name", "call_link", "email_link", "source", "page_link")
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
+
+    @admin.display(description="Phone", ordering="phone")
+    def call_link(self, obj):
+        return links.phone_html(obj.phone) or "-"
+
+    @admin.display(description="Email", ordering="email")
+    def email_link(self, obj):
+        return links.email_html(obj.email) or "-"
 
     @admin.display(description="")
     def page_link(self, obj):

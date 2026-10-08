@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n links %}
 
 {% block extrastyle %}{{ block.super }}
 {% include "core/_tree_styles.html" %}
@@ -27,6 +27,19 @@
   .vl-act.danger.armed { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); color: #fff; }
   .vl-act[disabled] { opacity: .5; cursor: default; }
   .vl-visit.busy { opacity: .55; }
+  .vl-visit { cursor: pointer; }
+  .vl-visit:hover { background: var(--bg-soft); }
+  .vl-visit .when a { color: inherit; text-decoration: none; }
+  .vl-pop-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .vl-pop { background: var(--bg, #fff); color: var(--text, #111); border-radius: 12px; max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); font-size: .92rem; }
+  .vl-pop h2 { margin: 0 0 2px; font-size: 1.15rem; }
+  .vl-pop .sub { color: var(--muted); margin-bottom: 10px; }
+  .vl-pop dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 8px 0; }
+  .vl-pop dt { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
+  .vl-pop dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .vl-pop .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .vl-pop .btns a, .vl-pop .btns button { padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--accent); font-weight: 600; font-size: .85rem; text-decoration: none; cursor: pointer; }
+  .vl-pop .btns .x { margin-left: auto; color: var(--text); }
   @media (max-width: 900px) {
     .vl-visit { grid-template-columns: 1fr auto; }
     .vl-visit .who, .vl-visit .note { grid-column: 1 / -1; }
@@ -37,7 +50,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="cd" id="cd-root" data-csrf="{{ csrf_token }}" data-status-url="{{ status_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}">
+<div class="cd" id="cd-root" data-csrf="{{ csrf_token }}" data-status-url="{{ status_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}">
   <div class="cd-top">
     <h1 class="cd-title">Visit list</h1>
     <form class="cd-filters" method="get" id="cd-form">
@@ -67,7 +80,7 @@
         <summary>
           <span class="cd-caret" aria-hidden="true">&#9656;</span>
           <span class="cd-name"><a href="{{ c.url }}">{{ c.name }}</a></span>
-          <span class="cd-sub contact">{{ c.phone }}</span>
+          <span class="cd-sub contact">{% if c.phone|tel_href %}<a href="{{ c.phone|tel_href }}" title="Call">{{ c.phone }}</a> <a href="{{ c.phone|sms_href }}" title="Send a text">Text</a>{% else %}{{ c.phone }}{% endif %}</span>
           <span class="cd-chip count">{{ c.visit_count }} visit{{ c.visit_count|pluralize }}{% if c.unassigned_count %} &middot; <span style="color:var(--warn)">{{ c.unassigned_count }} unassigned</span>{% endif %}</span>
           <span class="cd-chip next" title="{% if v.when == 'past' %}Latest{% else %}Next{% endif %} visit">&#128197; {{ c.next_when }}</span>
         </summary>
@@ -75,11 +88,11 @@
           {% for j in c.jobs %}
           <div class="cd-jobhead">
             <a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span>
-            <span>{{ j.address }}</span><span class="cd-sub">{{ j.stage }}</span>
+            <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}</span><span class="cd-sub">{{ j.stage }}</span>
           </div>
           {% for i in j.visits %}
           <div class="vl-visit{% if i.status_key == 'cancelled' or i.status_key == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ i.kind_key }})">
-            <span class="when">{{ i.when }}</span>
+            <span class="when"><a href="#" class="vl-open" data-id="{{ i.id }}" title="Show details">{{ i.when }}</a></span>
             <span class="kind"><b>{{ i.kind }}</b> <span class="st {{ i.status_key }}">{{ i.status }}</span></span>
             <span class="who{% if i.unassigned %} none{% endif %}">{% if i.who %}{{ i.who }}{% elif i.unassigned %}Nobody assigned{% else %}<span class="cd-sub">Supplier delivery</span>{% endif %}</span>
             <span class="go"><a href="{{ i.board_url }}" title="Show that week on the schedule board">Schedule</a>{% if can_edit %}<a href="{{ i.edit_url }}">Edit</a>{% endif %}</span>
@@ -176,6 +189,49 @@
     }).catch(function () { btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
   }
   function disarm() { root.querySelectorAll('.vl-act.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
+
+
+  // Details pop-up: click (or tap) a visit
+  var detailBase = root.dataset.detailUrl;
+  function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function digitsOf(t) { return (t || '').replace(/\D/g, ''); }
+  function closePop() { var p = document.getElementById('vl-pop-back'); if (p) p.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e) { if (e.key === 'Escape') closePop(); }
+  function row(label, html) { return html ? '<dt>' + label + '</dt><dd>' + html + '</dd>' : ''; }
+  function showPop(d) {
+    closePop();
+    var ph = digitsOf(d.phone), tel = ph.length >= 7 ? (String(d.phone).trim().charAt(0) === '+' ? '+' : '') + ph : '';
+    var maps = d.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.address) : '';
+    var who = [d.crew, d.sub ? d.sub + ' (sub)' : '', (d.people || []).join(', ') || (d.crew_members || []).join(', ')].filter(Boolean).join(' \u00b7 ');
+    var html = '<div class="vl-pop" role="dialog" aria-modal="true"><h2>' + esc(d.kind) + ' \u00b7 ' + esc(d.status) + '</h2>' +
+      '<div class="sub">' + esc(d.when) + '</div><dl>' +
+      row('Customer', '<a href="' + esc(d.customer_url) + '">' + esc(d.client) + '</a>') +
+      row('Phone', tel ? '<a href="tel:' + tel + '">' + esc(d.phone) + '</a>' : esc(d.phone)) +
+      row('Address', maps ? '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(d.address) + '</a>' : '') +
+      row('Job', '<a href="' + esc(d.job_url) + '">' + esc(d.job_number) + '</a> \u00b7 ' + esc(d.job_type) + ' \u00b7 ' + esc(d.stage)) +
+      row('Who', esc(who) || '<span style="color:var(--warn)">Nobody assigned</span>') +
+      row('Sales rep', esc(d.rep)) + row('Visit notes', esc(d.notes)) + row('Site notes', esc(d.site_notes)) + '</dl><div class="btns">' +
+      (tel ? '<a href="tel:' + tel + '">Call</a><a href="sms:' + tel + '">Text</a>' : '') +
+      (maps ? '<a href="' + maps + '" target="_blank" rel="noopener">Directions</a>' : '') +
+      '<a href="' + esc(d.job_url) + '">Open job</a>' + (d.can_edit ? '<a href="' + esc(d.edit_url) + '">Edit visit</a>' : '') +
+      '<button type="button" class="x">Close</button></div></div>';
+    var back = document.createElement('div'); back.className = 'vl-pop-back'; back.id = 'vl-pop-back'; back.innerHTML = html;
+    back.addEventListener('click', function (e) { if (e.target === back || e.target.closest('.x')) closePop(); });
+    document.body.appendChild(back); document.addEventListener('keydown', onKey);
+    var first = back.querySelector('.btns a, .btns button'); if (first) first.focus();
+  }
+  function openPop(id) {
+    fetch(detailBase.replace(/0\/$/, id + '/'), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) return Kit.show(d.error || 'Could not load that visit.', 'error');
+      showPop(d);
+    }).catch(function () { Kit.show('Could not reach the server.', 'error'); });
+  }
+  root.addEventListener('click', function (e) {
+    var line = e.target.closest('.vl-visit');
+    if (!line || e.target.closest('a:not(.vl-open), button, .acts')) return;
+    e.preventDefault();
+    var box = line.querySelector('[data-id]'); if (box) openPop(box.dataset.id);
+  });
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cd]');

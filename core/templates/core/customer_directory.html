@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n links %}
 
 {% block extrastyle %}{{ block.super }}
 {% include "core/_tree_styles.html" %}
@@ -34,7 +34,7 @@
         <summary>
           <span class="cd-caret" aria-hidden="true">&#9656;</span>
           <span class="cd-name"><a href="{{ c.url }}">{{ c.name }}</a></span>
-          <span class="cd-sub contact">{{ c.phone }}{% if c.phone and c.email %} &middot; {% endif %}{{ c.email }}</span>
+          <span class="cd-sub contact">{% if c.phone|tel_href %}<a href="{{ c.phone|tel_href }}" title="Call">{{ c.phone }}</a> <a href="{{ c.phone|sms_href }}" title="Send a text">Text</a>{% else %}{{ c.phone }}{% endif %}{% if c.phone and c.email %} &middot; {% endif %}{% if c.email|mail_href %}<a href="{{ c.email|mail_href }}" title="Email">{{ c.email }}</a>{% else %}{{ c.email }}{% endif %}</span>
           <span class="cd-chip count">{{ c.jobs|length }} job{{ c.jobs|length|pluralize }}{% if c.open_count %} &middot; {{ c.open_count }} open{% endif %}</span>
           {% if c.next_visit %}<span class="cd-chip next" title="Next visit">&#128197; {{ c.next_visit }}</span>{% else %}<span></span>{% endif %}
         </summary>
@@ -42,7 +42,7 @@
           {% for j in c.jobs %}
           <div class="cd-job{% if j.hit %} hit{% endif %}{% if not j.is_open %} closed{% endif %}">
             <span><a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span></span>
-            <span>{{ j.address }}<br><span class="cd-sub">{{ j.stage }}</span></span>
+            <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}<br><span class="cd-sub">{{ j.stage }}</span></span>
             <span class="rep cd-sub">{{ j.rep }}</span>
             <span class="val">{% if j.money %}${{ j.money }}{% endif %}</span>
             {% if j.visits %}<div class="cd-visits">{% for v in j.visits %}<a href="{{ v.url }}" title="Open the schedule for that week"><b>{{ v.kind }}</b> {{ v.when }}{% if v.status != "Planned" %} ({{ v.status }}){% endif %}</a>{% endfor %}</div>{% endif %}

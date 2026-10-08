@@ -578,6 +578,7 @@ def visit_list_page(request):
         "status_url": reverse("schedule_status"),
         "undo_url": reverse("schedule_undo"),
         "rain_url": reverse("schedule_rain"),
+        "detail_url": reverse("schedule_entry_detail", args=[0]),
         "can_rain": can_edit and request.user.has_perm("core.add_scheduleentry"),   # same rule as the rain endpoint
     }
     return render(request, "core/visit_list.html", context)

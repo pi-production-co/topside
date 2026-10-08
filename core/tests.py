@@ -4201,3 +4201,72 @@ class TopsideNameTests(EstimateBase):
         self.assertTrue(branding.is_stock_name("  topside ".title().strip()))
         self.assertTrue(branding.is_stock_name(""))
         self.assertFalse(branding.is_stock_name("Acme Roofing"))
+
+
+class QuickLinkTests(VisitListBase):
+    """Tap-to-call/text/email/Maps links and the clickable Jobs list."""
+
+    def test_link_builders(self):
+        from . import links
+        self.assertEqual(links.tel("(501) 555-0142"), "tel:5015550142")
+        self.assertEqual(links.tel("+1 501 555 0142"), "tel:+15015550142")
+        self.assertEqual(links.sms("501-555-0142"), "sms:5015550142")
+        self.assertEqual((links.tel("12"), links.tel(""), links.tel(None), links.sms("n/a")), ("", "", "", ""))
+        self.assertEqual((links.mail("a@b.com"), links.mail("nope"), links.mail("")), ("mailto:a@b.com", "", ""))
+        self.assertIn("query=12%20Oak%20St%2C%20Little%20Rock", links.maps("12 Oak St,  Little Rock"))
+        self.assertEqual(links.maps(" "), "")
+        self.assertEqual(str(links.phone_html("")), "")
+        self.assertEqual(str(links.phone_html("call me")), "call me")        # no digits: plain text, no broken link
+        self.assertIn("sms:5015550142", links.phone_html("501-555-0142"))
+
+    def test_jobs_list_links_job_and_customer(self):
+        r = self.client.get(reverse("admin:core_job_changelist"))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn(reverse("customer_page", args=[self.hayes.primary_contact_id]), html)
+        self.assertIn(reverse("admin:core_job_change", args=[self.hayes.pk]), html)
+        self.assertIn("tel:5015550142", html)
+        self.assertEqual(html.count(f'href="{reverse("admin:core_job_change", args=[self.hayes.pk])}"') >= 2, True)   # number and address
+
+    def test_jobs_list_sorts_by_customer(self):
+        r = self.client.get(reverse("admin:core_job_changelist") + "?o=3")
+        self.assertEqual(r.status_code, 200)
+
+    def test_contacts_list_has_call_text_email(self):
+        c = self.hayes.primary_contact
+        c.email = "pat@example.com"
+        c.save()
+        html = self.client.get(reverse("admin:core_contact_changelist")).content.decode()
+        for needle in ("tel:5015550142", "sms:5015550142", "mailto:pat@example.com"):
+            self.assertIn(needle, html)
+
+    def test_contacts_list_survives_blank_and_odd_values(self):
+        Contact.objects.create(name="No Details")
+        Contact.objects.create(name="Odd", phone="ext 5", email="not-an-email")
+        r = self.client.get(reverse("admin:core_contact_changelist"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn('href="mailto:not-an-email"', r.content.decode())
+
+    def test_directory_and_customer_page_links(self):
+        c = self.hayes.primary_contact
+        c.email = "pat@example.com"
+        c.save()
+        d = self.client.get(reverse("customer_directory")).content.decode()
+        for needle in ("tel:5015550142", "sms:5015550142", "mailto:pat@example.com", "google.com/maps/search"):
+            self.assertIn(needle, d)
+        p = self.client.get(reverse("customer_page", args=[c.pk])).content.decode()
+        for needle in ("tel:5015550142", "sms:5015550142", "mailto:pat@example.com", "google.com/maps/search"):
+            self.assertIn(needle, p)
+
+    def test_visit_list_has_popup_hooks_and_links(self):
+        v = self.visit(self.hayes, "install", 2, crew=self.crew_a)
+        r = self.client.get(reverse("visit_list"))
+        html = r.content.decode()
+        self.assertIn(f'data-detail-url="{reverse("schedule_entry_detail", args=[0])}"', html)
+        self.assertIn(f'class="vl-open" data-id="{v.pk}"', html)
+        self.assertIn("tel:5015550142", html)
+        self.assertIn("google.com/maps/search", html)
+        # the pop-up reads the existing detail endpoint, which has what it shows
+        d = self.client.get(reverse("schedule_entry_detail", args=[v.pk])).json()
+        for key in ("phone", "address", "job_url", "customer_url", "edit_url", "when", "notes", "can_edit"):
+            self.assertIn(key, d)
