@@ -4218,6 +4218,9 @@ class QuickLinkTests(VisitListBase):
         self.assertEqual(str(links.phone_html("")), "")
         self.assertEqual(str(links.phone_html("call me")), "call me")        # no digits: plain text, no broken link
         self.assertIn("sms:5015550142", links.phone_html("501-555-0142"))
+        for html in (links.phone_html("501-555-0142"), links.email_html("a@b.com"), links.maps_html("12 Oak St")):
+            self.assertNotIn("&quot;", html)                    # the styling attributes are real attributes, not escaped text
+            self.assertIn('class="text-primary-600', html)
 
     def test_jobs_list_links_job_and_customer(self):
         r = self.client.get(reverse("admin:core_job_changelist"))

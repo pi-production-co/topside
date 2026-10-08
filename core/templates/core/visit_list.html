@@ -30,15 +30,19 @@
   .vl-visit { cursor: pointer; }
   .vl-visit:hover { background: var(--bg-soft); }
   .vl-visit .when a { color: inherit; text-decoration: none; }
+  .vl-pop-back { --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb; --accent: var(--color-primary-600, #7c3aed); --warn: #b45309; }
+  .dark .vl-pop-back { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --warn: #fbbf24; }
+  .vl-pop a { color: var(--accent); text-decoration: none; }
   .vl-pop-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; }
-  .vl-pop { background: var(--bg, #fff); color: var(--text, #111); border-radius: 12px; max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); font-size: .92rem; }
+  .vl-pop { background: var(--bg); color: var(--text); border-radius: 12px; max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); font-size: .92rem; }
   .vl-pop h2 { margin: 0 0 2px; font-size: 1.15rem; }
   .vl-pop .sub { color: var(--muted); margin-bottom: 10px; }
   .vl-pop dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 8px 0; }
   .vl-pop dt { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
   .vl-pop dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   .vl-pop .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .vl-pop .btns a, .vl-pop .btns button { padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--accent); font-weight: 600; font-size: .85rem; text-decoration: none; cursor: pointer; }
+  .vl-pop .btns a, .vl-pop .btns button { padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--accent); font-weight: 600; font-size: .85rem; text-decoration: none; cursor: pointer; font-family: inherit; }
+  .vl-pop .btns a:hover, .vl-pop .btns button:hover { background: var(--bg-soft); }
   .vl-pop .btns .x { margin-left: auto; color: var(--text); }
   @media (max-width: 900px) {
     .vl-visit { grid-template-columns: 1fr auto; }

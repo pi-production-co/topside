@@ -4,7 +4,8 @@ A phone with no usable digits gets no link, and nothing here ever raises.
 """
 from urllib.parse import quote, urlencode
 
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 from .directory import digits
 
@@ -31,7 +32,7 @@ def maps(address):
     return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": address}, quote_via=quote) if address else ""
 
 
-_CLS = 'class="text-primary-600 dark:text-primary-500"'
+_CLS = mark_safe('class="text-primary-600 dark:text-primary-500" style="white-space:nowrap"')
 
 
 def phone_html(phone, with_text=True):
