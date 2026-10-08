@@ -568,5 +568,7 @@ def visit_list_page(request):
         "can_edit": can_edit,
         "add_url": reverse("admin:core_scheduleentry_add"),
         "table_url": reverse("admin:core_scheduleentry_changelist"),
+        "status_url": reverse("schedule_status"),
+        "undo_url": reverse("schedule_undo"),
     }
     return render(request, "core/visit_list.html", context)

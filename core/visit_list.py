@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 
 from .directory import digits, tokens_of
+from .moves import actions_for_status
 from .models import Job, ScheduleEntry
 from .schedule import UNASSIGNED_OK_KINDS
 
@@ -37,6 +38,7 @@ class VisitItem:
     who: str
     unassigned: bool
     notes: str
+    actions: list = field(default_factory=list)
 
 
 @dataclass
@@ -168,6 +170,7 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
             id=r["id"], kind=kind_labels.get(r["kind"], r["kind"]), kind_key=r["kind"], status=status_labels.get(r["status"], r["status"]),
             status_key=r["status"], when=_span(r["starts_at"], r["ends_at"]), day=timezone.localtime(r["starts_at"]).date().isoformat(),
             who=" + ".join(who_parts), unassigned=unassigned, notes=r["notes"],
+            actions=actions_for_status(r["status"]),
         ))
         cust.visit_count += 1
         cust.unassigned_count += unassigned

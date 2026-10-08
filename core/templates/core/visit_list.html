@@ -18,6 +18,13 @@
   .vl-visit .go { display: flex; gap: 10px; white-space: nowrap; font-size: .8rem; }
   .vl-visit .note { grid-column: 2 / -1; color: var(--muted); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .vl-visit.off { opacity: .6; }
+  .vl-visit .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .vl-act { padding: 2px 10px; font-size: .76rem; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .vl-act:hover { background: var(--bg-soft); border-color: var(--accent); }
+  .vl-act.danger { color: var(--danger, #dc2626); }
+  .vl-act.danger.armed { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); color: #fff; }
+  .vl-act[disabled] { opacity: .5; cursor: default; }
+  .vl-visit.busy { opacity: .55; }
   @media (max-width: 900px) {
     .vl-visit { grid-template-columns: 1fr auto; }
     .vl-visit .who, .vl-visit .note { grid-column: 1 / -1; }
@@ -28,7 +35,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="cd" id="cd-root">
+<div class="cd" id="cd-root" data-csrf="{{ csrf_token }}" data-status-url="{{ status_url }}" data-undo-url="{{ undo_url }}">
   <div class="cd-top">
     <h1 class="cd-title">Visit list</h1>
     <form class="cd-filters" method="get" id="cd-form">
@@ -54,7 +61,7 @@
     {% if v.customers %}
     <div class="cd-list">
       {% for c in v.customers %}
-      <details class="cd-cust"{% if c.expanded %} open{% endif %}>
+      <details class="cd-cust" data-cust="{{ c.id }}"{% if c.expanded %} open{% endif %}>
         <summary>
           <span class="cd-caret" aria-hidden="true">&#9656;</span>
           <span class="cd-name"><a href="{{ c.url }}">{{ c.name }}</a></span>
@@ -75,6 +82,7 @@
             <span class="who{% if i.unassigned %} none{% endif %}">{% if i.who %}{{ i.who }}{% elif i.unassigned %}Nobody assigned{% else %}<span class="cd-sub">Supplier delivery</span>{% endif %}</span>
             <span class="go"><a href="{{ i.board_url }}" title="Show that week on the schedule board">Schedule</a>{% if can_edit %}<a href="{{ i.edit_url }}">Edit</a>{% endif %}</span>
             {% if i.notes %}<span class="note">{{ i.notes }}</span>{% endif %}
+            {% if can_edit and i.actions %}<span class="acts" data-visit="{{ i.id }}">{% for a in i.actions %}<button type="button" class="vl-act{% if a.danger %} danger{% endif %}" data-status="{{ a.status }}"{% if a.danger %} data-danger="1"{% endif %}>{{ a.label }}</button>{% endfor %}</span>{% endif %}
           </div>
           {% endfor %}
           {% endfor %}
@@ -96,33 +104,72 @@
   <p class="cd-hint">Customers are sorted by their soonest visit (most recent first under &ldquo;Past&rdquo;). Search narrows the visits themselves, so &ldquo;hayes install&rdquo; shows only Hayes&rsquo;s installs and &ldquo;unassigned&rdquo; shows visits nobody is on. Deliveries don&rsquo;t need a crew, so they are never flagged.</p>
 </div>
 
+{% include "core/_board_toast.html" %}
 <script>
 (function () {
-  var root = document.getElementById('cd-root'), form = document.getElementById('cd-form'), input = form.elements.q, timer = null, seq = 0;
+  var root = document.getElementById('cd-root'), form = document.getElementById('cd-form'), input = form.elements.q, timer = null, seq = 0, Kit = window.BoardKit;
+  Kit.setCsrf(root.dataset.csrf);
   function url() {
     var p = new URLSearchParams(new FormData(form));
     ['unassigned', 'q', 'kind'].forEach(function (k) { if (!p.get(k)) p.delete(k); });
     var s = p.toString(); return location.pathname + (s ? '?' + s : '');
   }
-  function swap(html, u) {
+  function openState() { var m = {}; root.querySelectorAll('.cd-cust').forEach(function (d) { m[d.dataset.cust] = d.open; }); return m; }
+  function swap(html, u, keep) {
     var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('cd-live');
     if (!fresh) { location.href = u; return false; }
-    document.getElementById('cd-live').innerHTML = fresh.innerHTML; history.replaceState(null, '', u); return true;
+    var was = keep ? openState() : null, y = window.scrollY;
+    document.getElementById('cd-live').innerHTML = fresh.innerHTML;
+    if (was) root.querySelectorAll('.cd-cust').forEach(function (d) { if (d.dataset.cust in was) d.open = was[d.dataset.cust]; });
+    if (keep) window.scrollTo(window.scrollX, y); else history.replaceState(null, '', u);
+    return true;
   }
-  function load() {
-    var u = url(), mine = ++seq;
-    fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (mine === seq) swap(html, u); }).catch(function () {});
+  function load(keep) {
+    var u = keep ? location.pathname + location.search : url(), mine = ++seq;
+    return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (mine === seq) swap(html, u, keep); }).catch(function () {});
   }
-  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 220); });
-  form.addEventListener('change', load);
-  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(); });
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { load(false); }, 220); });
+  form.addEventListener('change', function () { load(false); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(false); });
+
+  function undo(payload) {
+    Kit.post(root.dataset.undoUrl, payload).then(function (res) {
+      if (!res.ok) return Kit.show(res.error || 'Could not undo that.', 'error');
+      load(true).then(function () { Kit.show('Undone.', 'ok'); });
+    });
+  }
+  function setStatus(btn) {
+    var box = btn.closest('[data-visit]'), line = btn.closest('.vl-visit');
+    line.classList.add('busy'); box.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    Kit.post(root.dataset.statusUrl, { entry: +box.dataset.visit, status: btn.dataset.status }).then(function (res) {
+      if (!res.ok) {
+        line.classList.remove('busy'); box.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+        return Kit.show(res.error || 'Could not change the status.', 'error');
+      }
+      load(true).then(function () { Kit.show(res.summary, 'ok', res.warnings, function () { undo(res.undo); }); });
+    }).catch(function () {
+      line.classList.remove('busy'); box.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+      Kit.show('Could not reach the server. Nothing was changed.', 'error');
+    });
+  }
+  function disarm() { root.querySelectorAll('.vl-act.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
+
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cd]');
     if (b) { var open = b.dataset.cd === 'open'; root.querySelectorAll('.cd-cust').forEach(function (d) { d.open = open; }); return; }
+    var act = e.target.closest('.vl-act');
+    if (act) {
+      if (act.dataset.danger === '1' && !act.classList.contains('armed')) {       // destructive: ask once, inline
+        disarm(); act.dataset.label = act.textContent; act.classList.add('armed'); act.textContent = 'Really cancel? Click again';
+        setTimeout(disarm, 5000); return;
+      }
+      return setStatus(act);
+    }
+    disarm();
     var a = e.target.closest('.cd-pager a');
     if (!a) return;
     e.preventDefault();
-    fetch(a.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (swap(html, a.href)) window.scrollTo(0, 0); });
+    fetch(a.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) { if (swap(html, a.href, false)) { history.replaceState(null, '', a.href); window.scrollTo(0, 0); } });
   });
 })();
 </script>

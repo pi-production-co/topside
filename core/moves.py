@@ -406,8 +406,12 @@ STATUS_ACTIONS = {
 }
 
 
+def actions_for_status(status):
+    return [{"status": new, "label": label, "danger": danger} for new, label, danger in STATUS_ACTIONS.get(status, [])]
+
+
 def status_actions(entry):
-    return [{"status": new, "label": label, "danger": danger} for new, label, danger in STATUS_ACTIONS.get(entry.status, [])]
+    return actions_for_status(entry.status)
 
 
 def set_status(entry, new_status):

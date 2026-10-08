@@ -1543,8 +1543,8 @@ class DirectoryTests(PipelineTestBase):
         self.assertNotContains(r, self.lee.job_number)
 
 
-class VisitListTests(PipelineTestBase):
-    """Visit list: customers -> jobs -> visits."""
+class VisitListBase(PipelineTestBase):
+    """Shared setup and helpers for the visit list tests."""
 
     def setUp(self):
         super().setUp()
@@ -1567,6 +1567,10 @@ class VisitListTests(PipelineTestBase):
 
     def names(self, **kw):
         return [c.name for c in self.build(**kw).customers]
+
+
+class VisitListTests(VisitListBase):
+    """Visit list: customers -> jobs -> visits."""
 
     def test_visits_group_under_job_under_customer(self):
         self.visit(self.hayes, "tearoff", 1, crew=self.crew_a)
@@ -1707,3 +1711,55 @@ class VisitListTests(PipelineTestBase):
         r = self.client.get(reverse("visit_list"))
         self.assertNotContains(r, "<b>gate</b>")
         self.assertContains(r, "&lt;b&gt;gate&lt;/b&gt;")
+
+
+class VisitListStatusButtonTests(VisitListBase):
+    """Quick status buttons on visit lines (reuse the schedule board's status rules and endpoint)."""
+
+    def test_each_visit_carries_the_actions_its_status_allows(self):
+        self.visit(self.hayes, "install", 1, crew=self.crew_a)
+        self.visit(self.hayes, "tearoff", 2, crew=self.crew_a, status="confirmed")
+        self.visit(self.lee, "install", 3, crew=self.crew_a, status="in_progress")
+        got = {i.status_key: [a["status"] for a in i.actions] for c in self.build().customers for j in c.jobs for i in j.visits}
+        self.assertEqual(got["planned"], ["confirmed", "in_progress", "done", "cancelled"])
+        self.assertEqual(got["confirmed"], ["in_progress", "done", "planned", "cancelled"])
+        self.assertEqual(got["in_progress"], ["done", "confirmed", "cancelled"])
+        self.visit(self.lee, "cleanup", 4, crew=self.crew_a, status="done")
+        self.visit(self.lee, "punch_list", 5, crew=self.crew_a, status="rained_out")
+        self.visit(self.lee, "walkthrough", 6, crew=self.crew_a, status="cancelled")
+        every = {i.status_key: [(a["status"], a["label"]) for a in i.actions] for c in self.build(status="all").customers for j in c.jobs for i in j.visits}
+        self.assertEqual(every["done"], [("in_progress", "Reopen")])
+        self.assertEqual(every["cancelled"], [("planned", "Restore")])
+        self.assertEqual(every["rained_out"], [("cancelled", "Cancel visit")])      # rained out only via the rain-out flow
+
+    def test_buttons_render_for_editors_only(self):
+        from django.contrib.auth.models import Permission
+        e = self.visit(self.hayes, "install", 1, crew=self.crew_a)
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, f'data-visit="{e.pk}"')
+        self.assertContains(r, 'data-status="confirmed"')
+        self.assertContains(r, 'data-danger="1"')
+        self.assertContains(r, reverse("schedule_status"))
+        viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
+        self.client.force_login(viewer)
+        r = self.client.get(reverse("visit_list"))
+        self.assertNotContains(r, "data-visit=")
+        self.assertNotContains(r, "vl-act\"")
+
+    def test_status_endpoint_round_trip_from_the_list(self):
+        import json as _json
+        e = self.visit(self.hayes, "install", 1)          # nobody assigned
+        r = self.client.post(reverse("schedule_status"), _json.dumps({"entry": e.pk, "status": "confirmed"}), content_type="application/json").json()
+        self.assertTrue(r["ok"])
+        self.assertIn("Nobody is assigned to this visit yet.", r["warnings"])
+        e.refresh_from_db()
+        self.assertEqual(e.status, "confirmed")
+        r2 = self.client.post(reverse("schedule_undo"), _json.dumps(r["undo"]), content_type="application/json").json()
+        self.assertTrue(r2["ok"])
+        e.refresh_from_db()
+        self.assertEqual(e.status, "planned")
+
+    def test_page_works_without_the_logging_settings(self):
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, 'id="bk-log"')

@@ -55,7 +55,7 @@ window.BoardKit = (function () {
       return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; });
     });
   }
-  var logCfg = (function () { try { return JSON.parse(document.getElementById('bk-log').textContent); } catch (e) { return { types: [] }; } })();
+  var logCfg = (function () { try { var c = JSON.parse(document.getElementById('bk-log').textContent); return c && c.types ? c : { types: [] }; } catch (e) { return { types: [] }; } })();
   /* Form markup for logging a note/call. ctx: {job, contact, jobs:[[id,label],...]} */
   function logForm(ctx) {
     if (!logCfg.types.length) return '';
