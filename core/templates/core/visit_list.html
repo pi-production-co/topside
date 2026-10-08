@@ -21,6 +21,8 @@
   .vl-visit .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .vl-act { padding: 2px 10px; font-size: .76rem; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--text); cursor: pointer; }
   .vl-act:hover { background: var(--bg-soft); border-color: var(--accent); }
+  .vl-act.rain { color: var(--accent); }
+  .vl-act.rain.armed { background: var(--accent); border-color: var(--accent); color: #fff; }
   .vl-act.danger { color: var(--danger, #dc2626); }
   .vl-act.danger.armed { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); color: #fff; }
   .vl-act[disabled] { opacity: .5; cursor: default; }
@@ -35,7 +37,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="cd" id="cd-root" data-csrf="{{ csrf_token }}" data-status-url="{{ status_url }}" data-undo-url="{{ undo_url }}">
+<div class="cd" id="cd-root" data-csrf="{{ csrf_token }}" data-status-url="{{ status_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}">
   <div class="cd-top">
     <h1 class="cd-title">Visit list</h1>
     <form class="cd-filters" method="get" id="cd-form">
@@ -82,7 +84,7 @@
             <span class="who{% if i.unassigned %} none{% endif %}">{% if i.who %}{{ i.who }}{% elif i.unassigned %}Nobody assigned{% else %}<span class="cd-sub">Supplier delivery</span>{% endif %}</span>
             <span class="go"><a href="{{ i.board_url }}" title="Show that week on the schedule board">Schedule</a>{% if can_edit %}<a href="{{ i.edit_url }}">Edit</a>{% endif %}</span>
             {% if i.notes %}<span class="note">{{ i.notes }}</span>{% endif %}
-            {% if can_edit and i.actions %}<span class="acts" data-visit="{{ i.id }}">{% for a in i.actions %}<button type="button" class="vl-act{% if a.danger %} danger{% endif %}" data-status="{{ a.status }}"{% if a.danger %} data-danger="1"{% endif %}>{{ a.label }}</button>{% endfor %}</span>{% endif %}
+            {% if can_edit and i.actions or can_rain and i.rain_day %}<span class="acts" data-visit="{{ i.id }}">{% if can_edit %}{% for a in i.actions %}<button type="button" class="vl-act{% if a.danger %} danger{% endif %}" data-status="{{ a.status }}"{% if a.danger %} data-danger="1"{% endif %}>{{ a.label }}</button>{% endfor %}{% endif %}{% if can_rain and i.rain_day %}<button type="button" class="vl-act rain" data-rain-day="{{ i.rain_day }}" data-rain-label="{{ i.rain_label }}">&#9730; Rain out</button>{% endif %}</span>{% endif %}
           </div>
           {% endfor %}
           {% endfor %}
@@ -152,12 +154,34 @@
       Kit.show('Could not reach the server. Nothing was changed.', 'error');
     });
   }
+  function rainOut(btn) {
+    var box = btn.closest('[data-visit]'), line = btn.closest('.vl-visit'), id = +box.dataset.visit, day = btn.dataset.rainDay;
+    function lock(on) { line.classList.toggle('busy', on); box.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+    lock(true);
+    Kit.post(root.dataset.rainUrl, { day: day, entries: [id] }).then(function (res) {
+      if (!res.ok) { lock(false); return Kit.show(res.error || 'Could not rain that out.', 'error'); }
+      load(true).then(function () { Kit.show(res.summary, 'ok', res.warnings, function () { undo(res.undo); }); });
+    }).catch(function () { lock(false); Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
+  }
+  function armRain(btn) {                                    // ask once, saying exactly what will change
+    var box = btn.closest('[data-visit]');
+    disarm(); btn.disabled = true;
+    Kit.post(root.dataset.rainUrl, { day: btn.dataset.rainDay, entries: [+box.dataset.visit], dry_run: true }).then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) return Kit.show(res.error || 'Could not rain that out.', 'error');
+      var v = res.visits[0] || {};
+      btn.dataset.label = btn.textContent; btn.classList.add('armed');
+      btn.textContent = v.split ? 'Rain out only ' + btn.dataset.rainLabel + '? Click again' : 'Rain out ' + btn.dataset.rainLabel + '? Click again';
+      setTimeout(disarm, 6000);
+    }).catch(function () { btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
+  }
   function disarm() { root.querySelectorAll('.vl-act.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cd]');
     if (b) { var open = b.dataset.cd === 'open'; root.querySelectorAll('.cd-cust').forEach(function (d) { d.open = open; }); return; }
     var act = e.target.closest('.vl-act');
+    if (act && act.classList.contains('rain')) { return act.classList.contains('armed') ? rainOut(act) : armRain(act); }
     if (act) {
       if (act.dataset.danger === '1' && !act.classList.contains('armed')) {       // destructive: ask once, inline
         disarm(); act.dataset.label = act.textContent; act.classList.add('armed'); act.textContent = 'Really cancel? Click again';

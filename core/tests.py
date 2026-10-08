@@ -2270,3 +2270,75 @@ class DashboardPermissionTests(DashboardBase):
     def test_hidden_groups_are_not_queried(self):
         d = dash.build_dashboard("month", schedule=False, pipeline=False, money=False, activity=False, today=TODAY)
         self.assertEqual((d.stats, d.schedule, d.receivables, d.pipeline, d.activity, d.history), ([], None, None, None, [], []))
+
+
+class VisitListRainButtonTests(VisitListBase):
+    """Rain out from the visit list (same endpoint and rules as the schedule board)."""
+
+    def items(self, **kw):
+        return {i.id: i for c in self.build(**kw).customers for j in c.jobs for i in j.visits}
+
+    def post(self, name, payload):
+        import json as _json
+        return self.client.post(reverse(name), _json.dumps(payload), content_type="application/json").json()
+
+    def test_only_weather_sensitive_live_visits_get_a_rain_day(self):
+        inst = self.visit(self.hayes, "install", 1, crew=self.crew_a)
+        deliv = self.visit(self.hayes, "delivery", 2)
+        clean = self.visit(self.hayes, "walkthrough", 3, crew=self.crew_a)
+        done = self.visit(self.lee, "tearoff", 4, crew=self.crew_a, status="done")
+        rain = self.visit(self.lee, "install", 5, crew=self.crew_a, status="rained_out")
+        got = self.items(status="all")
+        self.assertTrue(got[inst.pk].rain_day)
+        for e in (deliv, clean, done, rain):
+            self.assertEqual(got[e.pk].rain_day, "", e.kind)
+
+    def test_rain_day_is_start_day_for_future_and_today_for_a_multiday_visit_under_way(self):
+        future = self.visit(self.hayes, "install", 3, crew=self.crew_a)
+        got = self.items()[future.pk]
+        self.assertEqual(got.rain_day, timezone.localtime(future.starts_at).date().isoformat())
+        today = timezone.localtime().replace(hour=7, minute=0, second=0, microsecond=0)
+        multi = ScheduleEntry.objects.create(job=self.lee, kind="install", starts_at=today - timedelta(days=1), ends_at=today + timedelta(days=2, hours=9), assigned_crew=self.crew_a, status="in_progress")
+        self.assertEqual(self.items()[multi.pk].rain_day, timezone.localdate().isoformat())
+
+    def test_button_renders_for_people_who_may_rain_out_only(self):
+        from django.contrib.auth.models import Permission
+        e = self.visit(self.hayes, "install", 1, crew=self.crew_a)
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, "data-rain-day=")
+        self.assertContains(r, reverse("schedule_rain"))
+        editor = get_user_model().objects.create_user("ed", "e@example.com", "pw", is_staff=True)
+        editor.user_permissions.add(*Permission.objects.filter(codename__in=["view_scheduleentry", "change_scheduleentry"]))
+        self.client.force_login(editor)                       # may change but not add: the rain endpoint refuses, so no button
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, 'data-status="confirmed"')
+        self.assertNotContains(r, "data-rain-day=")
+
+    def test_dry_run_then_rain_out_then_undo(self):
+        e = self.visit(self.hayes, "install", 2, crew=self.crew_a)
+        day = self.items()[e.pk].rain_day
+        dry = self.post("schedule_rain", {"day": day, "entries": [e.pk], "dry_run": True})
+        self.assertTrue(dry["ok"])
+        self.assertEqual([v["split"] for v in dry["visits"]], [False])
+        e.refresh_from_db()
+        self.assertEqual(e.status, "planned")                 # a dry run changes nothing
+        res = self.post("schedule_rain", {"day": day, "entries": [e.pk]})
+        self.assertTrue(res["ok"])
+        e.refresh_from_db()
+        self.assertEqual(e.status, "rained_out")
+        self.assertNotIn(e.pk, self.items())                  # drops off the default (active) list
+        self.assertIn(e.pk, self.items(status="rained_out"))
+        self.assertTrue(self.post("schedule_undo", res["undo"])["ok"])
+        e.refresh_from_db()
+        self.assertEqual(e.status, "planned")
+
+    def test_multiday_visit_only_rains_out_the_chosen_day(self):
+        s = self.n.replace(hour=7) + timedelta(days=2)
+        e = ScheduleEntry.objects.create(job=self.hayes, kind="install", starts_at=s, ends_at=s + timedelta(days=2, hours=9), assigned_crew=self.crew_a)
+        day = self.items()[e.pk].rain_day
+        dry = self.post("schedule_rain", {"day": day, "entries": [e.pk], "dry_run": True})
+        self.assertTrue(dry["visits"][0]["split"])            # the button says "only <day>"
+        self.assertEqual(ScheduleEntry.objects.filter(job=self.hayes, status="rained_out").count(), 0)
+        self.post("schedule_rain", {"day": day, "entries": [e.pk]})
+        self.assertEqual(ScheduleEntry.objects.filter(job=self.hayes, status="rained_out").count(), 1)
+        self.assertGreaterEqual(ScheduleEntry.objects.filter(job=self.hayes).exclude(status="rained_out").count(), 1)

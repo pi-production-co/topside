@@ -10,13 +10,14 @@ when at least one of their visits survives.
 Pure data layer (no HTML) so it can be unit-tested.
 """
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 from django.utils import timezone
 
 from .directory import digits, tokens_of
-from .moves import actions_for_status
+from .moves import _entry_days, actions_for_status
 from .models import Job, ScheduleEntry
-from .schedule import UNASSIGNED_OK_KINDS
+from .schedule import RAINABLE_STATUSES, UNASSIGNED_OK_KINDS, WEATHER_KINDS
 
 PER_PAGE = 40
 AUTO_OPEN_AT = 10
@@ -39,6 +40,8 @@ class VisitItem:
     unassigned: bool
     notes: str
     actions: list = field(default_factory=list)
+    rain_day: str = ""       # ISO date a Rain out click applies to; empty when the visit can't be rained out
+    rain_label: str = ""
 
 
 @dataclass
@@ -166,11 +169,16 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
             job = JobGroup(id=r["job_id"], number=r["job__job_number"] or f"#{r['job_id']}", type_key=r["job__job_type"],
                            type_label=type_labels.get(r["job__job_type"], r["job__job_type"]), stage=r["job__stage__label"], address=address)
             cust.jobs.append(job)
+        rain_day = rain_label = ""
+        if r["kind"] in WEATHER_KINDS and r["status"] in RAINABLE_STATUSES:
+            first, last = _entry_days(SimpleNamespace(starts_at=r["starts_at"], ends_at=r["ends_at"]))
+            d = min(max(timezone.localdate(), first), last)      # a visit under way rains out today; a future one on its first day
+            rain_day, rain_label = d.isoformat(), f"{d:%a} {d.month}/{d.day}"
         job.visits.append(VisitItem(
             id=r["id"], kind=kind_labels.get(r["kind"], r["kind"]), kind_key=r["kind"], status=status_labels.get(r["status"], r["status"]),
             status_key=r["status"], when=_span(r["starts_at"], r["ends_at"]), day=timezone.localtime(r["starts_at"]).date().isoformat(),
             who=" + ".join(who_parts), unassigned=unassigned, notes=r["notes"],
-            actions=actions_for_status(r["status"]),
+            actions=actions_for_status(r["status"]), rain_day=rain_day, rain_label=rain_label,
         ))
         cust.visit_count += 1
         cust.unassigned_count += unassigned
