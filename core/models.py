@@ -617,6 +617,7 @@ class TimeEntry(Timestamped):
     class Source(models.TextChoices):
         MANUAL = "manual", "Manual"
         HCP_IMPORT = "hcp_import", "Housecall Pro import"
+        CLOCK = "clock", "Time clock"
 
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="time_entries")
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="time_entries")
@@ -638,7 +639,13 @@ class TimeEntry(Timestamped):
                 fields=["source", "external_id"],
                 condition=~Q(external_id=""),
                 name="uniq_time_entry_source_external_id",
-            )
+            ),
+            # Nobody can be clocked in twice at once (also stops a double-tap on the time clock).
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=Q(clock_out__isnull=True),
+                name="one_open_time_entry_per_employee",
+            ),
         ]
 
     def __str__(self):

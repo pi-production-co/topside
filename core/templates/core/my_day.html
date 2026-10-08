@@ -1,0 +1,209 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .md {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --accent-soft: var(--color-primary-100, #ede9fe);
+    --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    --k-inspection: #7c3aed; --k-delivery: #0891b2; --k-tearoff: #dc2626; --k-install: #2563eb; --k-cleanup: #ca8a04; --k-walkthrough: #059669; --k-punch_list: #db2777;
+    color: var(--text); max-width: 760px; margin: 0 auto;
+  }
+  .dark .md { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --accent-soft: var(--color-primary-950, #2e1065); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .md * { box-sizing: border-box; }
+  .md a { color: var(--accent); text-decoration: none; }
+  .md-top { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+  .md-hi { margin: 0; font-size: 1.5rem; font-weight: 750; }
+  .md-date { color: var(--muted); }
+  .md-peek { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: .88rem; }
+  .md-peek select { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .md-banner { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--bg)); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: .88rem; }
+  .md-card { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 14px 16px; margin-bottom: 14px; }
+  .md-h { margin: 22px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .md-clock { border-width: 2px; }
+  .md-clock.on { border-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--bg)); }
+  .md-clock .st { font-size: 1.15rem; font-weight: 750; }
+  .md-clock .big { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .md-clock .sub { color: var(--muted); font-size: .88rem; margin-top: 2px; overflow-wrap: anywhere; }
+  .md-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+  .md select.md-in { flex: 1 1 220px; min-height: 46px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); font-size: .95rem; max-width: 100%; }
+  .md-btn { min-height: 46px; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-size: .95rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none !important; }
+  .md-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .md-btn.out { background: var(--bad); border-color: var(--bad); color: #fff !important; }
+  .md-btn.sm { min-height: 40px; padding: 6px 14px; font-size: .88rem; }
+  .md-btn.armed { background: var(--good); border-color: var(--good); color: #fff !important; }
+  .md-btn[disabled] { opacity: .5; cursor: default; }
+  .md-warn { color: var(--warn); font-weight: 650; font-size: .88rem; margin-top: 8px; }
+  .md-brk { display: flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--muted); }
+  .md-brk select { min-height: 46px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); }
+
+  .md-visit { border-left: 6px solid var(--k, var(--line-strong)); }
+  .md-visit.off { opacity: .6; }
+  .md-vh { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .md-kind { font-weight: 800; font-size: 1.05rem; }
+  .md-when { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .md-st { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .md-st.in_progress, .md-st.done, .md-st.confirmed { color: var(--good); }
+  .md-cust { margin-top: 4px; font-weight: 650; }
+  .md-addr a { font-weight: 600; }
+  .md-meta { font-size: .86rem; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+  .md-note { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg-soft); font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .md-note b { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .md-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .md-small { font-size: .9rem; }
+  .md-up { padding: 8px 0; border-top: 1px solid var(--line); }
+  .md-up:first-of-type { border-top: 0; }
+  .md-up b { font-size: .8rem; color: var(--muted); display: block; }
+  .md-week { display: grid; grid-template-columns: 38px minmax(0, 1fr) 72px; gap: 4px 10px; align-items: center; font-size: .86rem; }
+  .md-week .bar { height: 12px; border-radius: 6px; background: var(--accent-soft); overflow: hidden; }
+  .md-week .bar i { display: block; height: 100%; background: var(--accent); }
+  .md-week .t { text-align: right; font-variant-numeric: tabular-nums; }
+  .md-week .today { font-weight: 800; }
+  .md-tot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-weight: 700; }
+  .md-ent { display: flex; justify-content: space-between; gap: 10px; font-size: .88rem; padding: 3px 0; }
+  .md-empty { color: var(--muted); padding: 6px 0; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="md" id="md-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-visit-url="{{ visit_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
+  <div class="md-top">
+    <div><h1 class="md-hi">{% if emp %}{% if read_only %}{{ emp.name }}&rsquo;s day{% else %}My day{% endif %}{% else %}My day{% endif %}</h1>{% if emp %}<div class="md-date">{{ date_line }}</div>{% endif %}</div>
+  </div>
+
+  {% if can_peek %}
+  <form class="md-peek" method="get"><label for="md-as">Look at someone&rsquo;s day:</label>
+    <select id="md-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == viewing %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  </form>
+  {% endif %}
+
+  {% if not emp %}
+  <div class="md-card">Your login isn&rsquo;t linked to an employee yet, so there is no day to show. Ask the office to link it: open the person in <a href="{{ employees_url }}">Employees</a> and choose your user account.</div>
+  {% else %}
+  {% if read_only %}<div class="md-banner">You are looking at {{ emp.name }}&rsquo;s day. This view is read-only.</div>{% endif %}
+
+  <div id="md-live">
+    <div class="md-card md-clock{% if day.clock.open %} on{% endif %}" id="md-clock">
+      {% if day.clock.open %}
+      <div class="st">Clocked in</div>
+      <div class="big" data-since="{{ day.clock.since_iso }}">{{ day.clock.running }}</div>
+      <div class="sub">since {{ day.clock.since }} on {{ day.clock.job }}</div>
+      {% if day.clock.from_before_today %}<div class="md-warn">You have been clocked in since before today. Clock out, and tell the office if your hours need fixing.</div>{% endif %}
+      {% if not read_only %}
+      <div class="md-row">
+        <label class="md-brk">Unpaid break
+          <select id="md-break" aria-label="Unpaid break minutes"><option value="0">none</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>
+        </label>
+        <button type="button" class="md-btn out" data-clock="out">Clock out</button>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="st">Not clocked in</div>
+      {% if not read_only %}
+      <div class="md-row">
+        <select class="md-in" id="md-job" aria-label="Which job">
+          {% for label, jobs in day.job_groups %}<optgroup label="{{ label }}">{% for jid, jl in jobs %}<option value="{{ jid }}">{{ jl }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+        <button type="button" class="md-btn primary" data-clock="in"{% if not day.job_groups %} disabled{% endif %}>Clock in</button>
+      </div>
+      {% endif %}
+      {% endif %}
+      <div class="sub" style="margin-top:10px">Today: <b>{{ day.today_total }}</b> &middot; This week: <b>{{ day.week_total }}</b></div>
+    </div>
+
+    <div class="md-h">Today&rsquo;s visits</div>
+    {% for v in day.today_visits %}
+    <div class="md-card md-visit{% if not v.live %} off{% endif %}" style="--k: var(--k-{{ v.kind_key }})" data-visit="{{ v.id }}">
+      <div class="md-vh"><span class="md-kind">{{ v.kind }}</span><span class="md-when">{{ v.when }}</span></div>
+      <div class="md-st {{ v.status }}">{{ v.status_label }}</div>
+      <div class="md-cust">{{ v.customer }} <span class="md-meta">&middot; {{ v.job_number }}</span></div>
+      <div class="md-addr"><a href="{{ v.maps_url }}" target="_blank" rel="noopener">{{ v.address }} &rarr; Directions</a></div>
+      {% if v.phone %}<div class="md-meta"><a href="tel:{{ v.tel }}">{{ v.phone }}</a></div>{% endif %}
+      {% if v.team %}<div class="md-meta">With: {{ v.team|join:", " }}</div>{% endif %}
+      {% if v.visit_notes %}<div class="md-note"><b>Visit notes</b>{{ v.visit_notes }}</div>{% endif %}
+      {% if v.site_notes %}<div class="md-note"><b>Property notes</b>{{ v.site_notes }}</div>{% endif %}
+      {% if not read_only and v.live %}
+      <div class="md-acts">
+        {% if not day.clock.open and v.can_clock_in %}<button type="button" class="md-btn primary sm" data-clock="in" data-job="{{ v.job_id }}" data-visit="{{ v.id }}">Clock in here</button>{% endif %}
+        {% if day.clock.open and day.clock.job_id == v.job_id %}<span class="md-small" style="color:var(--good);font-weight:700;align-self:center">&#10003; Clocked in on this job</span>{% endif %}
+        {% if v.can_start %}<button type="button" class="md-btn sm" data-status="in_progress">Start visit</button>{% endif %}
+        {% if v.can_done %}<button type="button" class="md-btn sm" data-status="done" data-confirm="1">Mark done</button>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}<div class="md-card md-empty">Nothing on your schedule today.</div>{% endfor %}
+
+    {% if day.upcoming %}
+    <div class="md-h">Coming up</div>
+    <div class="md-card">
+      {% for u in day.upcoming %}<div class="md-up"><b>{{ u.label }}</b>
+        {% for v in u.visits %}<div class="md-small"><b style="display:inline;color:var(--text)">{{ v.when }}</b> &middot; {{ v.kind }} &middot; {{ v.customer }}<div class="md-meta">{{ v.address }}</div></div>{% endfor %}
+      </div>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="md-h">My hours</div>
+    <div class="md-card" id="md-hours">
+      {% for e in day.entries_today %}<div class="md-ent"><span>{{ e.job }} &middot; {{ e.span }}</span><b>{{ e.hours }}{% if e.open %} so far{% endif %}</b></div>{% endfor %}
+      {% if day.entries_today %}<div style="height:8px"></div>{% endif %}
+      <div class="md-week">{% for w in day.week %}<span class="{% if w.today %}today{% endif %}">{{ w.label }}</span><span class="bar"><i style="width:{{ w.pct }}%"></i></span><span class="t {% if w.today %}today{% endif %}">{{ w.hours }}</span>{% endfor %}</div>
+      <div class="md-tot"><span>This week</span><span>{{ day.week_total }}</span></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('md-root'), Kit = window.BoardKit;
+  if (!root || !Kit) return;
+  Kit.setCsrf(root.dataset.csrf);
+  function swap() {
+    return fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('md-live');
+      if (fresh) { document.getElementById('md-live').innerHTML = fresh.innerHTML; tick(); }
+    }).catch(function () {});
+  }
+  function send(url, body, btn) {
+    if (btn) btn.disabled = true;
+    return Kit.post(url, body).then(function (res) {
+      if (!res.ok) { if (btn) btn.disabled = false; Kit.show(res.error || 'That did not work.', 'error'); return null; }
+      return res;
+    }).catch(function () { if (btn) btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); return null; });
+  }
+  function undo(payload) {
+    send(root.dataset.clockUrl, payload).then(function (r) { if (r) swap().then(function () { Kit.show('Undone.', 'ok'); }); });
+  }
+  function disarm() { root.querySelectorAll('[data-confirm].armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
+  function tick() {                                       // keep the running timer honest between refreshes
+    var el = root.querySelector('[data-since]'); if (!el) return;
+    var mins = Math.max(Math.floor((Date.now() - new Date(el.dataset.since).getTime()) / 60000), 0), h = Math.floor(mins / 60), m = mins % 60;
+    el.textContent = h ? h + 'h ' + (m < 10 ? '0' : '') + m + 'm' : m + 'm';
+  }
+  setInterval(tick, 30000);
+
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || root.dataset.readOnly === '1') return;
+    if (b.dataset.clock === 'in') {
+      var job = b.dataset.job ? +b.dataset.job : +(document.getElementById('md-job') || {}).value;
+      var body = { action: 'in', job: job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
+      return send(root.dataset.clockUrl, body, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
+    }
+    if (b.dataset.clock === 'out') {
+      return send(root.dataset.clockUrl, { action: 'out', break_minutes: +document.getElementById('md-break').value }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
+    }
+    if (b.dataset.status) {
+      if (b.dataset.confirm === '1' && !b.classList.contains('armed')) {      // finishing a visit: ask once
+        disarm(); b.dataset.label = b.textContent; b.classList.add('armed'); b.textContent = 'Tap again to finish'; setTimeout(disarm, 5000); return;
+      }
+      var card = b.closest('[data-visit]');
+      return send(root.dataset.visitUrl, { visit: +card.dataset.visit, status: b.dataset.status }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok'); }); });
+    }
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('[data-confirm]')) disarm(); });
+})();
+</script>
+{% endblock %}

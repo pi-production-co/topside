@@ -96,6 +96,7 @@
   </div>
 
   <div class="db-quick">
+    {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
     {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
     {% if can_add_job %}<a class="db-btn{% if not can_add_customer %} primary{% endif %}" href="{{ add_job_url }}">+ New job</a>{% endif %}
     {% if can_schedule %}<a class="db-btn" href="{{ links.schedule }}">Schedule</a><a class="db-btn" href="{{ links.visits }}">Visit list</a>{% endif %}
@@ -176,6 +177,14 @@
       <div class="db-row"><span class="nm">{{ s.label }}</span><span class="db-bar"><i style="width:{{ s.pct }}%"></i></span><span class="num">{{ s.count }}</span></div>
       {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
     </div>
+  </div>
+  {% endif %}
+
+  {% if clocked_in is not None %}
+  <div class="db-h">On the clock</div>
+  <div class="db-card" id="db-clocked">
+    {% for c in clocked_in %}<div class="db-visit" style="grid-template-columns:minmax(0,1fr) auto"><span><b>{{ c.name }}</b> &middot; {{ c.job }} {{ c.customer }}<div class="s">since {{ c.since }}</div></span><span class="who">{{ c.running }}</span></div>
+    {% empty %}<div class="db-empty">Nobody is clocked in right now.</div>{% endfor %}
   </div>
   {% endif %}
 

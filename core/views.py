@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import branding, dashboard as dash, directory, logs, moves, visit_list
+from . import branding, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -22,6 +22,9 @@ def _parse_date(value, default):
 
 def schedule_board(request):
     """Lane-style schedule: one lane per person (or crew), days across the top."""
+    if not _may(request.user, "scheduleentry"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
     today = timezone.localdate()
     start = sched.snap_to_monday(_parse_date(request.GET.get("start"), today))
     days = 14 if request.GET.get("days") == "14" else 7
@@ -186,6 +189,10 @@ def schedule_rain(request):
 # --------------------------------------------------------------------------
 def pipeline_board(request):
     from . import pipeline as pl
+
+    if not _may(request.user, "job"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
 
     job_type = request.GET.get("type", "")
     job_type = job_type if job_type in dict(Job.JobType.choices) else ""
@@ -603,6 +610,9 @@ def dashboard(request):
         "money": _may(u, "invoice") and _may(u, "payment"),
     }
     show["activity"] = show["pipeline"]
+    if not any(show.values()) and myday.employee_for(u):
+        from django.shortcuts import redirect
+        return redirect("myday")                    # crew members have no company numbers: their day is their home page
     d = dash.build_dashboard(
         request.GET.get("range", "month"),
         schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], activity=show["activity"],
@@ -636,5 +646,94 @@ def dashboard(request):
         "can_pipeline": show["pipeline"],
         "can_schedule": show["schedule"],
         "can_customers": _may(u, "contact"),
+        "clocked_in": myday.clocked_in_now() if _may(u, "timeentry") else None,
+        "myday_url": reverse("myday") if myday.employee_for(u) else "",
     }
     return render(request, "core/dashboard.html", context)
+
+
+# --------------------------------------------------------------------------
+# My day (crew page + time clock)
+# --------------------------------------------------------------------------
+def _myday_target(request):
+    """(employee to show, read_only). Managers may look at anybody's day, read-only."""
+    from .models import Employee
+
+    me = myday.employee_for(request.user)
+    can_peek = request.user.has_perm("core.change_scheduleentry")
+    asked = request.GET.get("as", "")
+    if can_peek and asked.isdigit():
+        other = Employee.objects.filter(pk=int(asked), active=True).first()
+        if other and (not me or other.pk != me.pk):
+            return other, True
+    return me, False
+
+
+def my_day(request):
+    emp, read_only = _myday_target(request)
+    can_peek = request.user.has_perm("core.change_scheduleentry")
+    from .models import Employee
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "My day",
+        "emp": emp, "read_only": read_only, "can_peek": can_peek,
+        "people": Employee.objects.filter(active=True).order_by("name") if can_peek else [],
+        "viewing": emp.pk if emp else "",
+        "employees_url": reverse("admin:core_employee_changelist"),
+    }
+    if emp:
+        context["day"] = myday.build_my_day(emp)
+        context["date_line"] = f"{context['day'].today:%A}, {context['day'].today:%B} {context['day'].today.day}"
+        context["clock_url"] = reverse("myday_clock")
+        context["visit_url"] = reverse("myday_visit")
+    return render(request, "core/my_day.html", context)
+
+
+def _myday_post(request):
+    """Shared checks for the crew endpoints. Returns (employee, data) or a JsonResponse."""
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    emp = myday.employee_for(request.user)
+    if not emp:
+        return _fail("Your login isn't linked to an employee yet. Ask the office.", 403)
+    try:
+        return emp, _json_body(request)
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+
+
+def my_day_clock(request):
+    got = _myday_post(request)
+    if isinstance(got, JsonResponse):
+        return got
+    emp, data = got
+    action = data.get("action")
+    try:
+        if action == "in":
+            res = myday.clock_in(emp, data.get("job"), data.get("visit"))
+            return JsonResponse({"ok": True, "summary": res["summary"] + (" Visit started." if res["started_visit"] else ""), "undo": {"action": "undo", "kind": "in", "entry": res["entry"].pk}})
+        if action == "out":
+            res = myday.clock_out(emp, data.get("break_minutes", 0))
+            return JsonResponse({"ok": True, "summary": res["summary"], "undo": {"action": "undo", "kind": "out", "entry": res["entry"].pk}})
+        if action == "undo":
+            kind = myday.undo_clock(emp, data.get("kind"), data.get("entry"))
+            return JsonResponse({"ok": True, "summary": "Undone." if kind else "Already gone."})
+        return _fail("The request was not understood. Refresh the page and try again.")
+    except myday.ClockError as exc:
+        return _fail(str(exc))
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+
+
+def my_day_visit(request):
+    got = _myday_post(request)
+    if isinstance(got, JsonResponse):
+        return got
+    emp, data = got
+    try:
+        res = myday.set_visit_status(emp, data.get("visit"), data.get("status"))
+    except myday.ClockError as exc:
+        return _fail(str(exc))
+    admin.site._registry[ScheduleEntry].log_change(request, res["entry"], f"My day: {res['summary']}.")
+    return JsonResponse({"ok": True, "summary": res["summary"]})

@@ -1690,6 +1690,8 @@ class VisitListTests(VisitListBase):
         nobody = get_user_model().objects.create_user("n", "n@example.com", "pw", is_staff=True)
         self.client.force_login(nobody)
         self.assertEqual(self.client.get(reverse("visit_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("schedule_board")).status_code, 403)       # the boards list every customer and visit
+        self.assertEqual(self.client.get(reverse("pipeline_board")).status_code, 403)
 
     def test_view_hides_edit_links_without_change_permission(self):
         from django.contrib.auth.models import Permission
@@ -2394,3 +2396,348 @@ class PlacesWidgetTests(PipelineTestBase):
             html = self.client.get(reverse("admin:core_contact_change", args=[self.contact.pk])).content.decode()
         self.assertIn("properties-__prefix__-address", html)
         self.assertGreaterEqual(html.count("data-places-key"), 1)
+
+
+# ==========================================================================
+# My day (crew page + time clock)
+# ==========================================================================
+from django.db import IntegrityError  # noqa: E402
+
+from . import myday  # noqa: E402
+from .models import EmployeePayRate, TimeEntry  # noqa: E402
+
+
+class MyDayBase(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        User = get_user_model()
+        self.lead = Employee.objects.create(name="Lee Lead", role="crew_lead")
+        self.al = Employee.objects.create(name="Al Laborer", role="laborer")
+        self.bo = Employee.objects.create(name="Bo Laborer", role="laborer")
+        self.cy = Employee.objects.create(name="Cy Other", role="laborer")
+        self.crew = Crew.objects.create(name="Crew A", lead=self.lead)
+        self.crew.members.set([self.al, self.bo])
+        self.other_crew = Crew.objects.create(name="Crew B")
+        self.other_crew.members.set([self.cy])
+        for e in (self.lead, self.al, self.bo, self.cy):
+            EmployeePayRate.objects.create(employee=e, hourly_rate_cents=2500, effective_from=date(2020, 1, 1))
+        self.al_user = User.objects.create_user("al", password="pw", is_staff=True)
+        self.al.user = self.al_user
+        self.al.save()
+        self.job1 = self.job("scheduled", name="Hayes", address="12 Oak St")
+        self.job2 = self.job("scheduled", name="Lee", address="9 Elm Ct")
+        self.n = timezone.localtime().replace(hour=7, minute=0, second=0, microsecond=0)
+
+    def visit(self, job=None, days=0, hours=8, kind="install", crew="crew", named=None, **kw):
+        s = self.n + timedelta(days=days)
+        e = ScheduleEntry.objects.create(job=job or self.job1, kind=kind, starts_at=s, ends_at=s + timedelta(hours=hours),
+                                         assigned_crew=self.crew if crew == "crew" else crew, **kw)
+        if named:
+            e.employees.set(named)
+        return e
+
+    def post(self, name, payload, client=None):
+        import json as _json
+        return (client or self.client).post(reverse(name), _json.dumps(payload), content_type="application/json")
+
+
+class MyDayVisitsTests(MyDayBase):
+    def ids(self, emp, days=0):
+        lo, hi = myday._day_bounds(timezone.localdate() + timedelta(days=days))
+        return [e.pk for e, _ in myday.visits_for(emp, lo, hi)]
+
+    def test_crew_members_and_lead_see_the_crews_visits_others_do_not(self):
+        v = self.visit()
+        for emp in (self.al, self.bo, self.lead):
+            self.assertEqual(self.ids(emp), [v.pk])
+        self.assertEqual(self.ids(self.cy), [])
+
+    def test_people_named_on_a_visit_replace_the_crew(self):
+        v = self.visit(named=[self.al])
+        self.assertEqual(self.ids(self.al), [v.pk])
+        self.assertEqual(self.ids(self.bo), [])               # crew member not named: not on it
+        self.assertEqual(self.ids(self.lead), [])
+        extra = self.visit(job=self.job2, crew=None, named=[self.cy])
+        self.assertEqual(self.ids(self.cy), [extra.pk])         # works with no crew at all
+
+    def test_today_upcoming_and_cancelled(self):
+        today = self.visit()
+        self.visit(job=self.job2, days=2, kind="tearoff")
+        self.visit(days=9, kind="cleanup")                       # beyond the look-ahead
+        gone = self.visit(days=0, kind="inspection", status="cancelled")
+        d = myday.build_my_day(self.al)
+        self.assertEqual([v["id"] for v in d.today_visits], [today.pk])
+        self.assertEqual([[v["kind"] for v in u["visits"]] for u in d.upcoming], [["Tear-off"]])
+        self.assertNotIn(gone.pk, [v["id"] for v in d.today_visits])
+
+    def test_card_has_directions_phone_notes_and_teammates(self):
+        self.job1.primary_contact.phone = "(501) 555-0142"
+        self.job1.primary_contact.save()
+        self.job1.site.notes = "Gate code 4411"
+        self.job1.site.latitude, self.job1.site.longitude = "35.088100", "-92.442100"
+        self.job1.site.save()
+        self.visit(notes="Bring the long ladder")
+        c = myday.build_my_day(self.al).today_visits[0]
+        self.assertEqual((c["customer"], c["tel"], c["site_notes"], c["visit_notes"]), ("Hayes", "5015550142", "Gate code 4411", "Bring the long ladder"))
+        self.assertIn("query=35.088100,-92.442100", c["maps_url"])
+        self.assertEqual(c["team"], ["Bo Laborer", "Lee Lead"])      # not "Al" himself
+
+    def test_maps_link_falls_back_to_the_address(self):
+        self.visit()
+        self.assertIn("12+Oak+St", myday.build_my_day(self.al).today_visits[0]["maps_url"])
+
+
+class MyDayClockTests(MyDayBase):
+    def test_clock_in_creates_an_entry_with_rate_snapshot(self):
+        r = myday.clock_in(self.al, self.job1.pk)
+        t = r["entry"]
+        self.assertEqual((t.employee, t.job, t.source, t.clock_out, t.hourly_rate_cents), (self.al, self.job1, "clock", None, 2500))
+
+    def test_cannot_clock_in_twice_or_on_a_missing_job(self):
+        myday.clock_in(self.al, self.job1.pk)
+        with self.assertRaisesMessage(myday.ClockError, "Clock out first"):
+            myday.clock_in(self.al, self.job2.pk)
+        for bad in (None, 999999, "5", True):
+            with self.assertRaises(myday.ClockError):
+                myday.clock_in(self.bo, bad)
+
+    def test_database_refuses_two_open_entries(self):
+        TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=timezone.now())
+        from django.db import transaction
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TimeEntry.objects.create(employee=self.al, job=self.job2, clock_in=timezone.now())
+        TimeEntry.objects.create(employee=self.bo, job=self.job1, clock_in=timezone.now())      # someone else is fine
+
+    def test_clock_in_from_todays_visit_starts_it(self):
+        v = self.visit()
+        r = myday.clock_in(self.al, self.job1.pk, v.pk)
+        v.refresh_from_db()
+        self.assertEqual((v.status, r["started_visit"], r["entry"].schedule_entry), ("in_progress", True, v))
+
+    def test_clock_in_from_a_future_visit_does_not_start_it(self):
+        v = self.visit(days=2)
+        myday.clock_in(self.al, self.job1.pk, v.pk)
+        v.refresh_from_db()
+        self.assertEqual(v.status, "planned")
+
+    def test_visit_must_be_mine_and_match_the_job(self):
+        mine = self.visit()
+        theirs = self.visit(job=self.job2, crew=self.other_crew)
+        with self.assertRaisesMessage(myday.ClockError, "isn't on your schedule"):
+            myday.clock_in(self.al, self.job2.pk, theirs.pk)
+        with self.assertRaisesMessage(myday.ClockError, "isn't on your schedule"):
+            myday.clock_in(self.al, self.job2.pk, mine.pk)            # right visit, wrong job
+        self.assertFalse(TimeEntry.objects.exists())
+
+    def test_clock_out_computes_hours_and_cost(self):
+        t0 = timezone.now() - timedelta(hours=8, minutes=30)
+        myday.clock_in(self.al, self.job1.pk, now=t0)
+        r = myday.clock_out(self.al, 30, now=t0 + timedelta(hours=8, minutes=30))
+        self.assertEqual((float(r["entry"].hours), r["entry"].cost_cents, r["entry"].break_minutes), (8.0, 20000, 30))
+        self.assertIn("8h 00m", r["summary"])
+
+    def test_clock_out_validation(self):
+        with self.assertRaisesMessage(myday.ClockError, "not clocked in"):
+            myday.clock_out(self.al)
+        myday.clock_in(self.al, self.job1.pk)
+        for bad in (-1, 241, "30", 1.5, True):
+            with self.assertRaises(myday.ClockError):
+                myday.clock_out(self.al, bad)
+        with self.assertRaisesMessage(myday.ClockError, "longer than"):
+            myday.clock_out(self.al, 60)                               # clocked in seconds ago
+        self.assertIsNone(myday.open_entry(self.al).clock_out)
+
+    def test_undo_clock_in_and_out_within_the_window(self):
+        t = myday.clock_in(self.al, self.job1.pk)["entry"]
+        self.assertEqual(myday.undo_clock(self.al, "in", t.pk), "in")
+        self.assertFalse(TimeEntry.objects.exists())
+        t = myday.clock_in(self.al, self.job1.pk, now=timezone.now() - timedelta(hours=2))["entry"]
+        myday.clock_out(self.al, 15)
+        self.assertEqual(myday.undo_clock(self.al, "out", t.pk), "out")
+        t.refresh_from_db()
+        self.assertEqual((t.clock_out, t.break_minutes), (None, 0))
+        self.assertIsNone(myday.undo_clock(self.al, "in", 424242))     # already gone: harmless
+
+    def test_undo_windows_ownership_and_source(self):
+        old = timezone.now() - timedelta(minutes=30)
+        t = myday.clock_in(self.al, self.job1.pk, now=old)["entry"]
+        with self.assertRaisesMessage(myday.ClockError, "can't be undone"):
+            myday.undo_clock(self.al, "in", t.pk)
+        self.assertIsNone(myday.undo_clock(self.bo, "in", t.pk))       # someone else's entry is invisible
+        self.assertTrue(TimeEntry.objects.filter(pk=t.pk).exists())
+        t.delete()
+        manual = TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=timezone.now(), source="manual")
+        with self.assertRaisesMessage(myday.ClockError, "time clock"):
+            myday.undo_clock(self.al, "in", manual.pk)
+        with self.assertRaises(myday.ClockError):
+            myday.undo_clock(self.al, "sideways", manual.pk)
+
+    def test_undo_clock_out_refused_when_clocked_in_elsewhere(self):
+        t = myday.clock_in(self.al, self.job1.pk, now=timezone.now() - timedelta(hours=1))["entry"]
+        myday.clock_out(self.al)
+        myday.clock_in(self.al, self.job2.pk)
+        with self.assertRaisesMessage(myday.ClockError, "somewhere else"):
+            myday.undo_clock(self.al, "out", t.pk)
+
+
+class MyDayHoursAndStatusTests(MyDayBase):
+    def test_week_and_today_totals_include_a_running_clock(self):
+        now = timezone.now()
+        TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=now - timedelta(hours=10), clock_out=now - timedelta(hours=6), source="clock")
+        TimeEntry.objects.create(employee=self.al, job=self.job2, clock_in=now - timedelta(hours=2), source="clock")
+        TimeEntry.objects.create(employee=self.bo, job=self.job2, clock_in=now - timedelta(hours=9), clock_out=now - timedelta(hours=1), source="clock")   # not mine
+        d = myday.build_my_day(self.al, now=now)
+        if timezone.localtime(now - timedelta(hours=10)).date() == timezone.localdate(now):
+            self.assertEqual(d.today_total, "6h 00m")
+        self.assertTrue(d.clock["open"])
+        self.assertEqual(len(d.week), 7)
+        self.assertEqual(sum(1 for w in d.week if w["today"]), 1)
+
+    def test_job_picker_lists_todays_jobs_first_and_skips_closed_jobs(self):
+        self.visit(job=self.job2)
+        done = self.job("paid", name="Closed", address="1 Done Way")
+        groups = dict(myday.build_my_day(self.al).job_groups)
+        self.assertEqual([j for j, _ in groups["On your schedule today"]], [self.job2.pk])
+        self.assertIn(self.job1.pk, [j for j, _ in groups["Other open jobs"]])
+        self.assertNotIn(done.pk, [j for g in groups.values() for j, _ in g])
+
+    def test_start_and_finish_my_visit_but_nothing_else(self):
+        v = self.visit()
+        myday.set_visit_status(self.al, v.pk, "in_progress")
+        myday.set_visit_status(self.al, v.pk, "done")
+        v.refresh_from_db()
+        self.assertEqual(v.status, "done")
+        v2 = self.visit(job=self.job2)
+        for bad in ("cancelled", "rained_out", "planned", "nonsense"):
+            with self.assertRaises(myday.ClockError):
+                myday.set_visit_status(self.al, v2.pk, bad)
+        theirs = self.visit(job=self.job2, crew=self.other_crew)
+        with self.assertRaisesMessage(myday.ClockError, "isn't on your schedule"):
+            myday.set_visit_status(self.al, theirs.pk, "done")
+        with self.assertRaises(myday.ClockError):
+            myday.set_visit_status(self.al, 999999, "done")
+
+
+class MyDayPageTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.al_user)
+
+    def test_crew_member_sees_their_day_and_the_sidebar_link(self):
+        self.visit(notes="Bring the long ladder")
+        r = self.client.get(reverse("myday"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Bring the long ladder")
+        self.assertContains(r, 'data-clock="in"')
+        self.assertContains(r, reverse("myday"))                      # sidebar entry
+
+    def test_crew_login_lands_on_my_day_not_an_empty_dashboard(self):
+        r = self.client.get("/admin/")
+        self.assertRedirects(r, reverse("myday"))
+
+    def test_login_not_linked_to_an_employee_gets_a_friendly_message(self):
+        u = get_user_model().objects.create_user("nolink", password="pw", is_staff=True)
+        self.client.force_login(u)
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, "isn&rsquo;t linked to an employee")
+        self.assertNotContains(self.client.get(reverse("admin:index")), "My day</span>")
+        r = self.post("myday_clock", {"action": "in", "job": self.job1.pk})
+        self.assertEqual(r.status_code, 403)
+
+    def test_inactive_employee_cannot_use_it(self):
+        self.al.active = False
+        self.al.save()
+        self.assertEqual(self.post("myday_clock", {"action": "in", "job": self.job1.pk}).status_code, 403)
+
+    def test_manager_can_look_at_someones_day_read_only(self):
+        self.visit()
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("myday") + f"?as={self.al.pk}")
+        self.assertContains(r, "Al Laborer&rsquo;s day")
+        self.assertContains(r, "read-only")
+        self.assertNotContains(r, 'data-clock="in"')
+        self.assertNotContains(r, 'data-status=')
+
+    def test_ordinary_crew_member_cannot_peek_at_a_coworker(self):
+        self.visit(crew=self.other_crew, notes="SECRET-COWORKER-NOTE")
+        r = self.client.get(reverse("myday") + f"?as={self.cy.pk}")
+        self.assertNotContains(r, "SECRET-COWORKER-NOTE")
+        self.assertNotContains(r, "Cy Other")
+
+    def test_notes_are_escaped(self):
+        self.visit(notes="<script>alert(1)</script>")
+        self.assertNotContains(self.client.get(reverse("myday")), "<script>alert(1)</script>")
+
+    def test_crew_login_cannot_open_the_rest_of_the_admin(self):
+        self.assertEqual(self.client.get(reverse("admin:core_job_changelist")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("customer_directory")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("visit_list")).status_code, 403)
+
+    def test_clock_endpoints_round_trip_with_undo(self):
+        v = self.visit()
+        r = self.post("myday_clock", {"action": "in", "job": self.job1.pk, "visit": v.pk}).json()
+        self.assertTrue(r["ok"])
+        self.assertIn("Visit started", r["summary"])
+        self.assertTrue(TimeEntry.objects.filter(employee=self.al, clock_out__isnull=True).exists())
+        self.assertFalse(self.post("myday_clock", {"action": "in", "job": self.job1.pk}).json()["ok"])     # already in
+        self.assertTrue(self.post("myday_clock", r["undo"]).json()["ok"])
+        self.assertFalse(TimeEntry.objects.exists())
+        self.assertFalse(self.post("myday_clock", {"action": "bogus"}).json()["ok"])
+
+    def test_clock_out_endpoint_and_visit_endpoint(self):
+        v = self.visit()
+        TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=timezone.now() - timedelta(hours=3), source="clock")
+        out = self.post("myday_clock", {"action": "out", "break_minutes": 30}).json()
+        self.assertTrue(out["ok"])
+        self.assertEqual(TimeEntry.objects.get().break_minutes, 30)
+        self.assertTrue(self.post("myday_visit", {"visit": v.pk, "status": "in_progress"}).json()["ok"])
+        self.assertFalse(self.post("myday_visit", {"visit": v.pk, "status": "cancelled"}).json()["ok"])
+        v.refresh_from_db()
+        self.assertEqual(v.status, "in_progress")
+
+    def test_endpoints_need_login_post_and_json(self):
+        self.assertEqual(self.client.get(reverse("myday_clock")).status_code, 405)
+        self.assertEqual(self.client.get(reverse("myday_visit")).status_code, 405)
+        bad = self.client.post(reverse("myday_clock"), "not json", content_type="application/json")
+        self.assertEqual(bad.status_code, 400)
+        self.client.logout()
+        self.assertEqual(self.client.post(reverse("myday_clock"), "{}", content_type="application/json").status_code, 302)
+
+    def test_a_visit_change_is_written_to_the_history(self):
+        from django.contrib.admin.models import LogEntry
+        v = self.visit()
+        self.post("myday_visit", {"visit": v.pk, "status": "in_progress"})
+        self.assertTrue(LogEntry.objects.filter(object_id=str(v.pk), change_message__contains="My day").exists())
+
+
+class MyDayDashboardTests(MyDayBase):
+    def test_manager_dashboard_shows_who_is_clocked_in(self):
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get("/admin/"), "Nobody is clocked in right now")
+        myday.clock_in(self.al, self.job1.pk)
+        r = self.client.get("/admin/")
+        self.assertContains(r, "Al Laborer")
+        self.assertContains(r, 'id="db-clocked"')
+
+    def test_clocked_in_card_hidden_without_time_entry_permission(self):
+        from django.contrib.auth.models import Permission
+        u = get_user_model().objects.create_user("sched", password="pw", is_staff=True)
+        u.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
+        self.client.force_login(u)
+        self.assertNotContains(self.client.get("/admin/"), 'id="db-clocked"')
+
+
+class BoardPagePermissionTests(PipelineTestBase):
+    def test_boards_open_for_people_with_view_rights_only(self):
+        from django.contrib.auth.models import Permission
+        u = get_user_model().objects.create_user("v", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual((self.client.get(reverse("schedule_board")).status_code, self.client.get(reverse("pipeline_board")).status_code), (403, 403))
+        u.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
+        u = get_user_model().objects.get(pk=u.pk)
+        self.client.force_login(u)
+        self.assertEqual((self.client.get(reverse("schedule_board")).status_code, self.client.get(reverse("pipeline_board")).status_code), (200, 403))
+        u.user_permissions.add(Permission.objects.get(codename="view_job"))
+        u = get_user_model().objects.get(pk=u.pk)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("pipeline_board")).status_code, 200)

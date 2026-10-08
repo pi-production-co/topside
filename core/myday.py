@@ -1,0 +1,316 @@
+"""
+"My day": what a crew member sees on their phone - today's visits, what's coming,
+and a time clock.
+
+Who is on a visit follows the same rule as the schedule board: people named on
+the visit replace the crew; with nobody named, the crew's lead and members are
+on it.
+
+Clocking in always names a job (job costs are built from these hours). Clocking in
+from a visit card also starts that visit. Nobody can be clocked in twice. An
+accidental tap can be undone for 10 minutes.
+
+Pure data layer (no HTML) so it can be unit-tested.
+"""
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from urllib.parse import quote_plus
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from . import moves
+from .models import Job, ScheduleEntry, TimeEntry
+from .pipeline import CLOSED_KEYS
+
+SOURCE = TimeEntry.Source.CLOCK
+UNDO_WINDOW = timedelta(minutes=10)
+MAX_BREAK = 240
+LOOKAHEAD_DAYS = 6
+OTHER_JOBS = 80
+LIVE = ("planned", "confirmed", "in_progress")
+CREW_STATUSES = ("in_progress", "done")          # what a crew member may set on their own visit
+
+
+class ClockError(Exception):
+    """Something the person can fix; the message is shown to them."""
+
+
+# --------------------------------------------------------------------------
+# Who is this?
+# --------------------------------------------------------------------------
+def employee_for(user):
+    """The active employee linked to this login, or None."""
+    try:
+        emp = user.employee
+    except (ObjectDoesNotExist, AttributeError):
+        return None
+    return emp if emp.active else None
+
+
+def has_employee(request):
+    """Sidebar rule: show 'My day' only to people with an employee record."""
+    return employee_for(request.user) is not None
+
+
+def is_mine(emp, entry):
+    named = set(entry.employees.values_list("pk", flat=True))
+    if named:
+        return emp.pk in named
+    crew = entry.assigned_crew
+    return bool(crew) and (crew.lead_id == emp.pk or crew.members.filter(pk=emp.pk).exists())
+
+
+# --------------------------------------------------------------------------
+# Result shapes
+# --------------------------------------------------------------------------
+@dataclass
+class MyDay:
+    name: str
+    today: object
+    clock: dict
+    today_visits: list = field(default_factory=list)
+    upcoming: list = field(default_factory=list)
+    entries_today: list = field(default_factory=list)
+    week: list = field(default_factory=list)
+    week_total: str = ""
+    today_total: str = ""
+    job_groups: list = field(default_factory=list)      # [(group label, [(job id, label)])]
+
+
+def fmt_hours(hours):
+    mins = round(float(hours) * 60)
+    h, m = divmod(mins, 60)
+    return f"{h}h {m:02d}m" if h else f"{m}m"
+
+
+def _clock_label(dt):
+    return timezone.localtime(dt).strftime("%I:%M %p").lstrip("0")      # no %-I: Windows
+
+
+def _day_bounds(day):
+    tz = timezone.get_current_timezone()
+    return (timezone.make_aware(datetime.combine(day, time.min), tz),
+            timezone.make_aware(datetime.combine(day + timedelta(days=1), time.min), tz))
+
+
+def job_label(job):
+    return f"{job.job_number} - {job.primary_contact.name} - {job.site.address}"
+
+
+# --------------------------------------------------------------------------
+# Visits
+# --------------------------------------------------------------------------
+def visits_for(emp, lo, hi):
+    qs = (
+        ScheduleEntry.objects.filter(starts_at__lt=hi, ends_at__gte=lo)
+        .filter(Q(employees=emp) | Q(assigned_crew__members=emp) | Q(assigned_crew__lead=emp))
+        .select_related("job__primary_contact", "job__site", "assigned_crew__lead")
+        .prefetch_related("employees", "assigned_crew__members")
+        .distinct()
+        .order_by("starts_at")
+    )
+    out = []
+    for e in qs:
+        named = list(e.employees.all())
+        if named and emp.pk not in {p.pk for p in named}:
+            continue                                    # a per-visit list replaces the crew
+        out.append((e, named))
+    return out
+
+
+def _teammates(emp, entry, named):
+    people = list(named)
+    if not people and entry.assigned_crew:
+        people = list(entry.assigned_crew.members.all())
+        if entry.assigned_crew.lead:
+            people.append(entry.assigned_crew.lead)
+    seen, names = set(), []
+    for p in people:
+        if p.pk != emp.pk and p.pk not in seen:
+            seen.add(p.pk)
+            names.append(p.name)
+    return sorted(names)
+
+
+def _card(emp, entry, named, today_open):
+    job, site = entry.job, entry.job.site
+    s, e = timezone.localtime(entry.starts_at), timezone.localtime(entry.ends_at)
+    address = ", ".join(x for x in [site.address, site.city, site.state, site.zip_code] if x)
+    if site.latitude is not None and site.longitude is not None:
+        maps = f"https://www.google.com/maps/search/?api=1&query={site.latitude},{site.longitude}"
+    else:
+        maps = f"https://www.google.com/maps/search/?api=1&query={quote_plus(address)}"
+    phone = job.primary_contact.phone or ""
+    return {
+        "id": entry.pk, "job_id": job.pk, "job_number": job.job_number, "kind": entry.get_kind_display(), "kind_key": entry.kind,
+        "status": entry.status, "status_label": entry.get_status_display(),
+        "when": f"{_clock_label(entry.starts_at)} - {_clock_label(entry.ends_at)}" if s.date() == e.date()
+                else f"{s:%a} {_clock_label(entry.starts_at)} to {e:%a} {_clock_label(entry.ends_at)}",
+        "day": s.date(), "customer": job.primary_contact.name,
+        "address": address, "maps_url": maps,
+        "phone": phone, "tel": "".join(ch for ch in phone if ch.isdigit() or ch == "+"),
+        "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
+        "live": entry.status in LIVE,
+        "can_start": entry.status in ("planned", "confirmed"),
+        "can_done": entry.status in LIVE,
+        "can_clock_in": entry.status in LIVE and today_open,
+    }
+
+
+# --------------------------------------------------------------------------
+# The time clock
+# --------------------------------------------------------------------------
+def open_entry(emp):
+    return TimeEntry.objects.filter(employee=emp, clock_out__isnull=True).select_related("job__primary_contact", "job__site").first()
+
+
+def _elapsed(entry, now):
+    return max((now - entry.clock_in).total_seconds(), 0)
+
+
+def clock_in(emp, job_id, visit_id=None, now=None):
+    now = now or timezone.now()
+    job = Job.objects.select_related("primary_contact", "site").filter(pk=job_id).first() if isinstance(job_id, int) and not isinstance(job_id, bool) else None
+    if not job:
+        raise ClockError("Pick the job you are working on first.")
+    current = open_entry(emp)
+    if current:
+        raise ClockError(f"You are already clocked in on {current.job.job_number} since {_clock_label(current.clock_in)}. Clock out first.")
+    visit = None
+    if visit_id not in (None, ""):
+        visit = ScheduleEntry.objects.select_related("assigned_crew").filter(pk=visit_id).first() if isinstance(visit_id, int) and not isinstance(visit_id, bool) else None
+        if not visit or visit.job_id != job.pk or not is_mine(emp, visit):
+            raise ClockError("That visit isn't on your schedule. Refresh the page.")
+    try:
+        with transaction.atomic():
+            entry = TimeEntry.objects.create(employee=emp, job=job, schedule_entry=visit, clock_in=now, source=SOURCE)
+    except IntegrityError:
+        raise ClockError("You are already clocked in. Refresh the page.")
+    started = False
+    if visit and visit.status in ("planned", "confirmed") and timezone.localtime(visit.starts_at).date() <= timezone.localtime(now).date():
+        moves.set_status(visit, "in_progress")
+        started = True
+    return {"entry": entry, "visit": visit, "started_visit": started, "summary": f"Clocked in at {_clock_label(now)} on {job.job_number}."}
+
+
+def clock_out(emp, break_minutes=0, now=None):
+    now = now or timezone.now()
+    if isinstance(break_minutes, bool) or not isinstance(break_minutes, int) or not 0 <= break_minutes <= MAX_BREAK:
+        raise ClockError(f"Break must be a whole number of minutes from 0 to {MAX_BREAK}.")
+    entry = open_entry(emp)
+    if not entry:
+        raise ClockError("You are not clocked in.")
+    if break_minutes * 60 > _elapsed(entry, now):
+        raise ClockError("That break is longer than the time you have been clocked in.")
+    entry.clock_out, entry.break_minutes = now, break_minutes
+    entry.save()
+    return {"entry": entry, "summary": f"Clocked out at {_clock_label(now)}: {fmt_hours(entry.hours)} on {entry.job.job_number}."}
+
+
+def undo_clock(emp, kind, entry_id, now=None):
+    """Take back a clock in (deletes it) or a clock out (reopens it), only for a few minutes."""
+    now = now or timezone.now()
+    entry = TimeEntry.objects.filter(pk=entry_id, employee=emp).first() if isinstance(entry_id, int) and not isinstance(entry_id, bool) else None
+    if kind not in ("in", "out"):
+        raise ClockError("The request was not understood. Refresh the page and try again.")
+    if not entry:
+        return None                                   # already gone; undoing twice is harmless
+    if entry.source != SOURCE:
+        raise ClockError("Only entries made on the time clock can be undone here.")
+    if kind == "in":
+        if entry.clock_out is not None or now - entry.clock_in > UNDO_WINDOW:
+            raise ClockError("That clock-in can't be undone any more. Ask the office to fix it.")
+        entry.delete()
+        return "in"
+    if entry.clock_out is None or now - entry.clock_out > UNDO_WINDOW:
+        raise ClockError("That clock-out can't be undone any more. Ask the office to fix it.")
+    if open_entry(emp):
+        raise ClockError("You are clocked in somewhere else already.")
+    entry.clock_out, entry.break_minutes = None, 0
+    entry.save()
+    return "out"
+
+
+def set_visit_status(emp, visit_id, status):
+    """Start or finish your own visit."""
+    visit = ScheduleEntry.objects.select_related("job", "assigned_crew").filter(pk=visit_id).first() if isinstance(visit_id, int) and not isinstance(visit_id, bool) else None
+    if not visit or not is_mine(emp, visit):
+        raise ClockError("That visit isn't on your schedule. Refresh the page.")
+    if status not in CREW_STATUSES:
+        raise ClockError("You can start or finish a visit here. Ask the office for anything else.")
+    try:
+        return moves.set_status(visit, status)
+    except moves.MoveError as exc:
+        raise ClockError(str(exc))
+
+
+def clocked_in_now():
+    """Everyone clocked in right now, for the dashboard."""
+    now = timezone.now()
+    rows = TimeEntry.objects.filter(clock_out__isnull=True).select_related("employee", "job__primary_contact").order_by("clock_in")
+    return [{"name": r.employee.name, "job": r.job.job_number, "customer": r.job.primary_contact.name,
+             "since": _clock_label(r.clock_in), "running": fmt_hours(_elapsed(r, now) / 3600)} for r in rows]
+
+
+# --------------------------------------------------------------------------
+# The page
+# --------------------------------------------------------------------------
+def build_my_day(emp, today=None, now=None):
+    now = now or timezone.now()
+    today = today or timezone.localdate(now)
+    lo, hi = _day_bounds(today)
+
+    current = open_entry(emp)
+    clock = {"open": False}
+    if current:
+        local = timezone.localtime(current.clock_in)
+        clock = {
+            "open": True, "entry_id": current.pk, "job_id": current.job_id, "job": job_label(current.job),
+            "since": _clock_label(current.clock_in), "since_iso": current.clock_in.isoformat(),
+            "running": fmt_hours(_elapsed(current, now) / 3600), "from_before_today": local.date() < today,
+        }
+
+    todays = [_card(emp, e, named, True) for e, named in visits_for(emp, lo, hi) if e.status != "cancelled"]
+    upcoming_days = {}
+    far = _day_bounds(today + timedelta(days=LOOKAHEAD_DAYS))[1]
+    for e, named in visits_for(emp, hi, far):
+        if e.status in LIVE:
+            c = _card(emp, e, named, False)
+            upcoming_days.setdefault(c["day"], []).append(c)
+    upcoming = [{"label": f"{d:%A} {d.month}/{d.day}", "visits": v} for d, v in sorted(upcoming_days.items())]
+
+    # hours: this week (Monday on), grouped by the day each entry started
+    monday = today - timedelta(days=today.weekday())
+    week_lo = _day_bounds(monday)[0]
+    entries = list(TimeEntry.objects.filter(employee=emp, clock_in__gte=week_lo, clock_in__lt=_day_bounds(monday + timedelta(days=6))[1]).select_related("job"))
+    per_day = {monday + timedelta(days=i): 0.0 for i in range(7)}
+    today_rows = []
+    for t in entries:
+        d = timezone.localtime(t.clock_in).date()
+        hrs = float(t.hours) if t.clock_out else _elapsed(t, now) / 3600
+        per_day[d] = per_day.get(d, 0.0) + hrs
+        if d == today:
+            span = f"{_clock_label(t.clock_in)} - {_clock_label(t.clock_out) if t.clock_out else 'now'}"
+            today_rows.append({"job": t.job.job_number, "span": span, "hours": fmt_hours(hrs), "open": t.clock_out is None, "when": t.clock_in})
+    today_rows.sort(key=lambda r: r["when"])
+    top = max(per_day.values() or [0]) or 1
+    week = [{"label": f"{d:%a}", "hours": fmt_hours(h), "pct": max(round(h / top * 100), 3) if h else 0, "today": d == today} for d, h in sorted(per_day.items())]
+
+    # job picker: jobs on today's visits first, then other open jobs
+    seen, first = set(), []
+    for c in todays:
+        if c["job_id"] not in seen:
+            seen.add(c["job_id"])
+            first.append((c["job_id"], f"{c['job_number']} - {c['customer']} - {c['address'].split(',')[0]}"))
+    others = [(j.pk, job_label(j)) for j in Job.objects.exclude(stage__key__in=CLOSED_KEYS).exclude(pk__in=seen)
+              .select_related("primary_contact", "site").order_by("-created_at")[:OTHER_JOBS]]
+    groups = [g for g in [("On your schedule today", first), ("Other open jobs", others)] if g[1]]
+
+    return MyDay(
+        name=emp.name, today=today, clock=clock, today_visits=todays, upcoming=upcoming, entries_today=today_rows,
+        week=week, week_total=fmt_hours(sum(per_day.values())), today_total=fmt_hours(per_day.get(today, 0.0)), job_groups=groups,
+    )

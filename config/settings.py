@@ -159,6 +159,7 @@ UNFOLD = {
                 "title": "Home",
                 "separator": False,
                 "items": [
+                    {"title": "My day", "icon": "today", "link": reverse_lazy("myday"), "permission": "core.myday.has_employee"},
                     {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
