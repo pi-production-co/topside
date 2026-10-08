@@ -1978,3 +1978,295 @@ class BrandSettingsTests(PipelineTestBase):
         self.save_brand(company_name="<b>Hi</b> & Sons")
         page = self.client.get(reverse("admin:index"))
         self.assertNotContains(page, "<b>Hi</b>")
+
+
+# ==========================================================================
+# Dashboard
+# ==========================================================================
+from django.contrib.auth.models import Permission  # noqa: E402
+
+from . import dashboard as dash  # noqa: E402
+from .models import Note, JobStageHistory  # noqa: E402
+
+TODAY = date(2026, 10, 15)
+
+
+class DashboardBase(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+
+    def invoice(self, job, cents, status="sent", due=None, paid=0):
+        inv = Invoice.objects.create(job=job, status=status, due_date=due)
+        InvoiceLine.objects.create(invoice=inv, description="Roof", quantity=1, unit_price_cents=cents)
+        if paid:
+            Payment.objects.create(invoice=inv, method="check", amount_cents=paid, received_at=TODAY)
+        return inv
+
+    def limited_user(self, *codenames):
+        u = get_user_model().objects.create_user("limited", password="pw", is_staff=True)
+        u.user_permissions.set(Permission.objects.filter(content_type__app_label="core", codename__in=codenames))
+        self.client.force_login(u)
+        return u
+
+
+class DashboardPeriodTests(DashboardBase):
+    def test_month_compares_same_span_of_last_month(self):
+        s, e, ps, pe, *_ = dash.period_bounds("month", TODAY)
+        self.assertEqual((s, e, ps, pe), (date(2026, 10, 1), TODAY, date(2026, 9, 1), date(2026, 9, 15)))
+
+    def test_month_clamps_short_previous_month(self):
+        _s, _e, ps, pe, *_ = dash.period_bounds("month", date(2026, 3, 31))
+        self.assertEqual((ps, pe), (date(2026, 2, 1), date(2026, 2, 28)))
+
+    def test_january_looks_back_into_december(self):
+        _s, _e, ps, pe, *_ = dash.period_bounds("month", date(2026, 1, 20))
+        self.assertEqual((ps, pe), (date(2025, 12, 1), date(2025, 12, 20)))
+
+    def test_last30_and_year(self):
+        s, e, ps, pe, *_ = dash.period_bounds("last30", TODAY)
+        self.assertEqual((s, e, ps, pe), (date(2026, 9, 16), TODAY, date(2026, 8, 17), date(2026, 9, 15)))
+        self.assertEqual((e - s).days, (pe - ps).days)
+        s, e, ps, pe, *_ = dash.period_bounds("year", date(2024, 2, 29))
+        self.assertEqual((s, ps, pe), (date(2024, 1, 1), date(2023, 1, 1), date(2023, 2, 28)))
+
+    def test_unknown_range_falls_back_to_month(self):
+        self.assertEqual(dash.build_dashboard("bogus", today=TODAY).range_key, "month")
+
+
+class DashboardNumbersTests(DashboardBase):
+    def stat(self, d, key):
+        return next(s for s in d.stats if s.key == key)
+
+    def test_sold_and_collected_with_previous_period(self):
+        a = self.job("contracted", name="A", contract_total_cents=1000000, sold_at=date(2026, 10, 3))
+        self.job("contracted", name="B", contract_total_cents=500000, sold_at=date(2026, 10, 20))   # after 'today': not counted
+        self.job("contracted", name="C", contract_total_cents=400000, sold_at=date(2026, 9, 10))     # previous period
+        self.job("contracted", name="D", contract_total_cents=900000, sold_at=date(2026, 9, 20))     # prev month, but after 9/15
+        inv = self.invoice(a, 1000000)
+        Payment.objects.create(invoice=inv, method="check", amount_cents=300000, received_at=date(2026, 10, 5))
+        Payment.objects.create(invoice=inv, method="check", amount_cents=-50000, received_at=date(2026, 10, 6))   # refund
+        Payment.objects.create(invoice=inv, method="check", amount_cents=70000, received_at=date(2026, 9, 2))
+        d = dash.build_dashboard("month", today=TODAY)
+        sold, got = self.stat(d, "sold"), self.stat(d, "collected")
+        self.assertEqual((sold.value, sold.prev, sold.sub), (1000000, 400000, "1 job"))
+        self.assertEqual((got.value, got.prev), (250000, 70000))
+        self.assertEqual((sold.change, sold.direction), (150, "up"))
+
+    def test_change_is_none_when_nothing_before_and_down_is_negative(self):
+        self.assertIsNone(dash.Stat("x", "X", 5, 0).change)
+        s = dash.Stat("x", "X", 50, 100)
+        self.assertEqual((s.change, s.direction), (-50, "down"))
+        self.assertEqual(dash.Stat("x", "X", 7, 7).direction, "same")
+
+    def test_completed_and_new_counts(self):
+        self.job("complete", name="A", completed_at=date(2026, 10, 2))
+        self.job("complete", name="B", completed_at=date(2026, 9, 2))
+        d = dash.build_dashboard("month", today=timezone.localdate())
+        self.assertEqual(self.stat(d, "new_jobs").value, 2)           # created just now, within this month
+        self.assertEqual(self.stat(d, "new_customers").value, 2)
+
+    def test_pipeline_numbers_ignore_closed_stages(self):
+        self.job("estimate", name="A", contract_total_cents=500000)
+        self.job("paid", name="B", contract_total_cents=900000)
+        d = dash.build_dashboard("month", today=TODAY)
+        self.assertEqual((d.pipeline["open_jobs"], d.pipeline["open_value_cents"]), (1, 500000))
+        self.assertNotIn("Paid", [s["label"] for s in d.stages])
+        self.assertEqual(next(s for s in d.stages if s["label"] == "Estimate")["count"], 1)
+
+    def test_receivables_use_real_balances(self):
+        j = self.job("invoiced", name="A")
+        self.invoice(j, 100000, due=date(2026, 10, 1), paid=40000)         # owes 600.00, overdue
+        self.invoice(j, 50000, due=date(2026, 11, 1))                       # owes 500.00, not due
+        self.invoice(j, 80000, due=date(2026, 9, 1), paid=80000)            # fully paid: ignored
+        self.invoice(j, 70000, status="draft")                              # draft: counted separately
+        self.invoice(j, 60000, status="void")                               # void: ignored
+        r = dash.build_dashboard("month", today=TODAY).receivables
+        self.assertEqual((r["owed_cents"], r["owed_count"]), (60000 + 50000, 2))
+        self.assertEqual((r["overdue_cents"], r["overdue_count"], r["draft_count"]), (60000, 1, 1))
+
+    def test_history_has_six_months_oldest_first_and_scales_bars(self):
+        j = self.job("contracted", name="A", contract_total_cents=800000, sold_at=date(2026, 10, 2))
+        self.job("contracted", name="B", contract_total_cents=400000, sold_at=date(2026, 5, 2))   # outside window
+        inv = self.invoice(j, 800000)
+        Payment.objects.create(invoice=inv, method="check", amount_cents=200000, received_at=date(2026, 8, 10))
+        h = dash.build_dashboard("month", today=TODAY).history
+        self.assertEqual(len(h), 6)
+        self.assertEqual(h[0]["label"], "May")
+        self.assertEqual((h[-1]["sold_cents"], h[-1]["sold_pct"]), (800000, 100))
+        self.assertEqual((h[3]["collected_cents"], h[3]["collected_pct"]), (200000, 25))
+        self.assertEqual(h[0]["sold_cents"], 400000)
+
+    def test_rep_and_type_breakdown(self):
+        self.job("contracted", name="A", contract_total_cents=600000, sold_at=date(2026, 10, 2), sales_rep=self.rep, job_type="retail")
+        self.job("contracted", name="B", contract_total_cents=300000, sold_at=date(2026, 10, 3), job_type="insurance")
+        d = dash.build_dashboard("month", today=TODAY)
+        self.assertEqual([(r["name"], r["value_cents"], r["pct"]) for r in d.reps], [("Sam Sales", 600000, 100), ("No rep", 300000, 50)])
+        self.assertEqual([(t["key"], t["count"]) for t in d.types], [("retail", 1), ("insurance", 1)])
+
+
+class DashboardScheduleTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.crew = Crew.objects.create(name="Crew A")
+        self.j = self.job("scheduled", name="Hayes", address="1 Main")
+        self.now = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)   # local, so "today" is today at any hour
+
+    def visit(self, days=0, kind="install", hours=3, **kw):
+        s = timezone.localtime(self.now).replace(hour=9) + timedelta(days=days)
+        return ScheduleEntry.objects.create(job=self.j, kind=kind, starts_at=s, ends_at=s + timedelta(hours=hours), **kw)
+
+    def sched(self):
+        return dash.build_dashboard("month").schedule
+
+    def test_today_list_skips_cancelled_and_done(self):
+        keep = self.visit(0, assigned_crew=self.crew)
+        self.visit(0, kind="cleanup", assigned_crew=self.crew, status="cancelled")
+        self.visit(0, kind="tearoff", assigned_crew=self.crew, status="done")
+        self.visit(1, kind="inspection", assigned_crew=self.crew)
+        s = self.sched()
+        self.assertEqual([v["id"] for v in s["today"]], [keep.pk])
+        self.assertEqual((s["today_count"], s["week_count"]), (1, 2))
+        self.assertEqual(s["today"][0]["customer"], "Hayes")
+
+    def test_unassigned_count_matches_visit_list_rules(self):
+        self.visit(1, assigned_crew=self.crew)
+        self.visit(2, kind="tearoff")                                  # nobody: counts
+        self.visit(3, kind="delivery")                                 # deliveries need nobody
+        self.visit(30, kind="install")                                 # beyond two weeks
+        self.visit(4, kind="cleanup", status="cancelled")              # cancelled
+        s = self.sched()
+        self.assertEqual(s["unassigned_count"], 1)
+        listed = vl.build_visit_list(needs_assignment=True).total_visits
+        self.assertEqual(listed - 1, s["unassigned_count"])            # the list also shows the one 30 days out
+
+    def test_person_counts_as_assigned_and_is_not_double_counted(self):
+        v = self.visit(2, kind="tearoff")
+        v.employees.add(Employee.objects.create(name="A", role="laborer"), Employee.objects.create(name="B", role="laborer"))
+        self.visit(3, kind="install")
+        self.assertEqual(self.sched()["unassigned_count"], 1)
+
+    def test_more_today_when_over_limit(self):
+        for i in range(dash.TODAY_LIMIT + 2):
+            self.visit(0, assigned_crew=self.crew)
+        s = self.sched()
+        self.assertEqual((len(s["today"]), s["more_today"], s["today_count"]), (dash.TODAY_LIMIT, 2, dash.TODAY_LIMIT + 2))
+
+
+class DashboardActivityTests(DashboardBase):
+    def test_mixed_newest_first_and_capped(self):
+        j = self.job("lead", name="Kim")
+        JobStageHistory.objects.create(job=j, from_stage=self.s["lead"], to_stage=self.s["estimate"])
+        Note.objects.create(job=j, body="Left a voicemail")
+        Communication.objects.create(contact=j.primary_contact, job=j, channel="call", direction="in", body="asked about hail", sent_at=timezone.now())
+        a = dash.build_dashboard("month").activity
+        kinds = [i["kind"] for i in a]
+        self.assertEqual(sorted(kinds), ["Call", "Note", "Stage"])
+        self.assertEqual(next(i for i in a if i["kind"] == "Stage")["text"], "Lead → Estimate")
+        for _ in range(12):
+            Note.objects.create(job=j, body="more")
+        self.assertEqual(len(dash.build_dashboard("month").activity), dash.ACTIVITY_LIMIT)
+
+    def test_new_job_history_without_from_stage(self):
+        j = self.job("lead", name="Kim")
+        JobStageHistory.objects.create(job=j, from_stage=None, to_stage=self.s["lead"])
+        self.assertEqual(dash.build_dashboard("month").activity[0]["text"], "started in Lead")
+
+
+class DashboardPageTests(DashboardBase):
+    def test_landing_page_is_the_dashboard_and_greets_by_name(self):
+        self.boss.first_name = "Sarah"
+        self.boss.save()
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "core/dashboard.html")
+        self.assertRegex(r.content.decode(), r"Good (morning|afternoon|evening), Sarah")
+        self.assertEqual(reverse("admin:index"), "/admin/")
+
+    def test_falls_back_to_username_and_old_index_moved(self):
+        self.assertContains(self.client.get("/admin/"), ", boss")
+        r = self.client.get("/admin/apps/")
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateNotUsed(r, "core/dashboard.html")
+
+    def test_login_lands_on_dashboard(self):
+        self.client.logout()
+        r = self.client.post("/admin/login/?next=/admin/", {"username": "boss", "password": "pw"}, follow=True)
+        self.assertTemplateUsed(r, "core/dashboard.html")
+
+    def test_anonymous_is_sent_to_login(self):
+        self.client.logout()
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/admin/login/", r["Location"])
+
+    def test_shows_numbers_in_dollars(self):
+        self.job("estimate", name="A", contract_total_cents=1234500, sold_at=timezone.localdate())
+        html = self.client.get("/admin/").content.decode()
+        self.assertIn("$12,345", html)
+        self.assertIn('data-stat="sold"', html)
+
+    def test_range_switch_and_bad_range(self):
+        self.assertContains(self.client.get("/admin/?range=year"), "so far")
+        self.assertEqual(self.client.get("/admin/?range=<script>").status_code, 200)
+        self.assertNotContains(self.client.get("/admin/?range=<script>"), "<script>alert")
+
+    def test_names_are_escaped(self):
+        j = self.job("lead", name="<b>Evil</b>")
+        Note.objects.create(job=j, body="<script>alert(1)</script>")
+        html = self.client.get("/admin/").content.decode()
+        self.assertNotIn("<b>Evil</b>", html)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("&lt;b&gt;Evil&lt;/b&gt;", html)
+
+    def test_company_name_comes_from_branding(self):
+        BrandSettings(company_name="Pauli Roofing").save()
+        self.assertContains(self.client.get("/admin/"), "Pauli Roofing")
+
+    def test_empty_database_renders(self):
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Nothing scheduled today")
+
+
+class DashboardPermissionTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        j = self.job("estimate", name="Secret Customer", contract_total_cents=777700, sold_at=timezone.localdate())
+        self.invoice(j, 123400)
+
+    def test_schedule_only_user_sees_no_money_or_pipeline(self):
+        self.limited_user("view_scheduleentry")
+        html = self.client.get("/admin/").content.decode()
+        self.assertIn('id="db-today"', html)
+        for hidden in ("$7,777", "db-owed", "db-pipeline", "db-activity", "data-stat="):
+            self.assertNotIn(hidden, html)
+
+    def test_job_viewer_without_invoice_rights_sees_no_money(self):
+        self.limited_user("view_job")
+        html = self.client.get("/admin/").content.decode()
+        self.assertIn('id="db-pipeline"', html)
+        self.assertNotIn("db-owed", html)
+        self.assertNotIn("db-history", html)
+        self.assertNotIn('data-stat="collected"', html)
+        self.assertIn('data-stat="sold"', html)
+
+    def test_money_viewer_sees_collected_and_owed(self):
+        self.limited_user("view_job", "view_invoice", "view_payment")
+        html = self.client.get("/admin/").content.decode()
+        self.assertIn("db-owed", html)
+        self.assertIn('data-stat="collected"', html)
+        self.assertIn("$1,234", html)
+
+    def test_user_with_nothing_gets_friendly_welcome_not_numbers(self):
+        self.limited_user()
+        r = self.client.get("/admin/")
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn("doesn&rsquo;t have any company numbers", html)
+        self.assertNotIn("Secret Customer", html)
+        self.assertNotIn("data-stat=", html)
+
+    def test_hidden_groups_are_not_queried(self):
+        d = dash.build_dashboard("month", schedule=False, pipeline=False, money=False, activity=False, today=TODAY)
+        self.assertEqual((d.stats, d.schedule, d.receivables, d.pipeline, d.activity, d.history), ([], None, None, None, [], []))

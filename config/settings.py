@@ -154,6 +154,14 @@ UNFOLD = {
         "show_all_applications": False,
         "navigation": [
             {
+                "title": "Home",
+                "separator": False,
+                "items": [
+                    {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
+                    {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
+                ],
+            },
+            {
                 "title": "Pipeline",
                 "separator": True,
                 "items": [

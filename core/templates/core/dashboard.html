@@ -1,0 +1,233 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .db {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --accent-soft: var(--color-primary-100, #ede9fe); --accent-2: var(--color-primary-300, #c4b5fd);
+    --good: #047857; --bad: #b91c1c; --warn: #b45309;
+    color: var(--text); max-width: 1180px;
+  }
+  .dark .db { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --accent-soft: var(--color-primary-950, #2e1065); --accent-2: var(--color-primary-700, #6d28d9); --good: #34d399; --bad: #f87171; --warn: #fbbf24; }
+  .db * { box-sizing: border-box; }
+  .db a { color: var(--accent); text-decoration: none; }
+  .db a:hover { text-decoration: underline; }
+  .db-hero { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .db-hello { margin: 0; font-size: 1.7rem; font-weight: 750; line-height: 1.2; }
+  .db-date { color: var(--muted); margin-top: 2px; }
+  .db-range { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .db-range a { padding: 6px 14px; font-size: .85rem; font-weight: 600; color: var(--text); }
+  .db-range a:hover { background: var(--bg-soft); text-decoration: none; }
+  .db-range a.on { background: var(--accent); color: #fff; }
+  .db-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .db-btn { display: inline-flex; align-items: center; padding: 7px 14px; font-size: .86rem; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg); color: var(--text) !important; }
+  .db-btn:hover { background: var(--bg-soft); text-decoration: none !important; }
+  .db-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .db-h { margin: 26px 0 10px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: baseline; }
+  .db-h small { font-weight: 500; text-transform: none; letter-spacing: 0; font-size: .82rem; }
+
+  .db-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .db-tile { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; border-top: 3px solid var(--accent); }
+  .db-tile .lbl { font-size: .8rem; color: var(--muted); font-weight: 600; }
+  .db-tile .val { font-size: 1.75rem; font-weight: 750; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .db-tile .sub { font-size: .8rem; color: var(--muted); }
+  .db-tile.warn { border-top-color: var(--warn); }
+  .db-tile.bad { border-top-color: var(--bad); }
+  .db-delta { font-size: .78rem; font-weight: 650; }
+  .db-delta.up { color: var(--good); } .db-delta.down { color: var(--bad); } .db-delta.same, .db-delta.none { color: var(--muted); }
+
+  .db-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .db-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; min-width: 0; }
+  .db-card h3 { margin: 0 0 10px; font-size: 1rem; font-weight: 700; }
+  .db-empty { color: var(--muted); font-size: .88rem; padding: 6px 0; }
+  .db-row { display: grid; grid-template-columns: minmax(80px, 140px) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 0; font-size: .86rem; }
+  .db-row .nm { overflow-wrap: anywhere; }
+  .db-row .num { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; white-space: nowrap; }
+  .db-bar { height: 12px; border-radius: 6px; background: var(--accent-soft); overflow: hidden; }
+  .db-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+  .db-bar.alt i { background: var(--accent-2); }
+  .db-legend { display: flex; gap: 14px; font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
+  .db-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); margin-right: 5px; vertical-align: -1px; }
+  .db-legend span.b::before { background: var(--accent-2); }
+  .db-hist { display: grid; grid-template-columns: 38px minmax(0, 1fr) 150px; gap: 4px 10px; align-items: center; font-size: .84rem; }
+  .db-hist .m { color: var(--muted); font-weight: 600; }
+  .db-hist .bars { display: grid; gap: 3px; }
+  .db-hist .nums { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .db-hist .nums small { color: var(--muted); display: block; }
+
+  .db-visit { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .87rem; }
+  .db-visit:first-of-type { border-top: 0; }
+  .db-visit .t { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .db-visit .s { color: var(--muted); font-size: .8rem; }
+  .db-visit .who { color: var(--muted); font-size: .82rem; text-align: right; }
+  .db-visit .who.none { color: var(--warn); font-weight: 650; }
+  .db-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .86rem; }
+  .db-facts b { font-variant-numeric: tabular-nums; }
+  .db-facts .warn { color: var(--warn); font-weight: 650; }
+  .db-act { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .86rem; }
+  .db-act:first-of-type { border-top: 0; }
+  .db-act .k { font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); padding-top: 2px; }
+  .db-act .w { color: var(--muted); font-size: .8rem; }
+  .db-act .tx { overflow-wrap: anywhere; }
+  .db-none { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
+  @media (max-width: 640px) {
+    .db-grid { grid-template-columns: 1fr; }
+    .db-hist { grid-template-columns: 34px minmax(0, 1fr); }
+    .db-hist .nums { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="db" id="db-root">
+  <div class="db-hero">
+    <div>
+      <h1 class="db-hello" id="db-hello">{{ hello }}</h1>
+      <div class="db-date">{{ date_line }} &middot; {{ company }}</div>
+    </div>
+    {% if show.pipeline or show.money %}
+    <nav class="db-range" aria-label="Time period">
+      {% for key, label in ranges %}<a href="?range={{ key }}"{% if d.range_key == key %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+
+  <div class="db-quick">
+    {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
+    {% if can_add_job %}<a class="db-btn{% if not can_add_customer %} primary{% endif %}" href="{{ add_job_url }}">+ New job</a>{% endif %}
+    {% if can_schedule %}<a class="db-btn" href="{{ links.schedule }}">Schedule</a><a class="db-btn" href="{{ links.visits }}">Visit list</a>{% endif %}
+    {% if can_pipeline %}<a class="db-btn" href="{{ links.pipeline }}">Pipeline</a>{% endif %}
+    {% if can_customers %}<a class="db-btn" href="{{ links.customers }}">Customers</a>{% endif %}
+    <a class="db-btn" href="{{ links.apps }}">All records</a>
+  </div>
+
+  {% if not any_section %}
+  <div class="db-none">Welcome! Your account doesn&rsquo;t have any company numbers to show yet. Use the menu on the left to get to your work.</div>
+  {% endif %}
+
+  {% if d.stats %}
+  <div class="db-h">Results <small>{{ d.label }}, compared with {{ d.prev_label }}</small></div>
+  <div class="db-tiles" id="db-stats">
+    {% for s in d.stats %}
+    <div class="db-tile" data-stat="{{ s.key }}">
+      <div class="lbl">{{ s.label }}</div>
+      <div class="val">{% if s.money %}{{ s.value|dollars }}{% else %}{{ s.value }}{% endif %}</div>
+      {% if s.sub %}<div class="sub">{{ s.sub }}</div>{% endif %}
+      <div class="db-delta {% if s.change is None %}none{% else %}{{ s.direction }}{% endif %}">
+        {% if s.change is None %}{% if s.value %}&#9650; new vs. {% if s.money %}$0{% else %}0{% endif %} before{% else %}&mdash; nothing yet{% endif %}
+        {% elif s.direction == "up" %}&#9650; {{ s.change }}% (was {% if s.money %}{{ s.prev|dollars }}{% else %}{{ s.prev }}{% endif %})
+        {% elif s.direction == "down" %}&#9660; {{ s.change|cut:"-" }}% (was {% if s.money %}{{ s.prev|dollars }}{% else %}{{ s.prev }}{% endif %})
+        {% else %}&#9644; same as before{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if d.schedule %}
+  <div class="db-h">Right now</div>
+  <div class="db-grid">
+    <div class="db-card" id="db-today">
+      <h3>Today&rsquo;s visits</h3>
+      {% for v in d.schedule.today %}
+      <div class="db-visit">
+        <span class="t">{{ v.time }}</span>
+        <span><a href="{{ v.url }}"><b>{{ v.kind }}</b></a> &middot; {{ v.customer }}<div class="s">{{ v.address }}</div></span>
+        <span class="who{% if not v.who and v.kind_key != "delivery" %} none{% endif %}">{% if v.who %}{{ v.who }}{% elif v.kind_key != "delivery" %}Needs a crew{% endif %}</span>
+      </div>
+      {% empty %}<div class="db-empty">Nothing scheduled today.</div>{% endfor %}
+      {% if d.schedule.more_today %}<div class="db-empty"><a href="{{ links.schedule }}">+ {{ d.schedule.more_today }} more on the schedule</a></div>{% endif %}
+      <div class="db-facts">
+        <span><b>{{ d.schedule.today_count }}</b> today</span>
+        <span><b>{{ d.schedule.week_count }}</b> in the next 7 days</span>
+        {% if d.schedule.unassigned_count %}<a class="warn" href="{{ links.unassigned }}" id="db-unassigned">{{ d.schedule.unassigned_count }} visit{{ d.schedule.unassigned_count|pluralize }} in the next 2 weeks with nobody assigned &rarr;</a>{% else %}<span>Every upcoming visit has someone assigned.</span>{% endif %}
+      </div>
+    </div>
+
+    {% if d.pipeline %}
+    <div class="db-card" id="db-pipeline">
+      <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
+      <div class="db-facts" style="margin:0 0 8px;padding:0;border:0">
+        <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
+        <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
+        {% if d.pipeline.stale_count %}<a class="warn" href="{{ links.pipeline }}">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</a>{% endif %}
+        {% if d.estimates_waiting %}<span><b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer</span>{% endif %}
+      </div>
+      {% for s in d.stages %}
+      <div class="db-row"><span class="nm">{{ s.label }}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{{ s.count }}</span></div>
+      {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% elif d.pipeline %}
+  <div class="db-h">Pipeline</div>
+  <div class="db-grid">
+    <div class="db-card" id="db-pipeline">
+      <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
+      <div class="db-facts" style="margin:0 0 8px;padding:0;border:0">
+        <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
+        <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
+        {% if d.pipeline.stale_count %}<span class="warn">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</span>{% endif %}
+      </div>
+      {% for s in d.stages %}
+      <div class="db-row"><span class="nm">{{ s.label }}</span><span class="db-bar"><i style="width:{{ s.pct }}%"></i></span><span class="num">{{ s.count }}</span></div>
+      {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if d.receivables %}
+  <div class="db-h">Money</div>
+  <div class="db-tiles" id="db-owed">
+    <div class="db-tile{% if d.receivables.owed_cents %} warn{% endif %}"><div class="lbl">Owed to you</div><div class="val">{{ d.receivables.owed_cents|dollars }}</div><div class="sub">{{ d.receivables.owed_count }} sent invoice{{ d.receivables.owed_count|pluralize }} unpaid</div></div>
+    <div class="db-tile{% if d.receivables.overdue_cents %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date</div></div>
+    <div class="db-tile"><div class="lbl">Drafts not sent</div><div class="val">{{ d.receivables.draft_count }}</div><div class="sub"><a href="{{ links.invoices }}">open invoices</a></div></div>
+  </div>
+  {% endif %}
+
+  {% if d.history or d.reps or d.types %}
+  <div class="db-grid" style="margin-top:14px">
+    {% if d.history %}
+    <div class="db-card" id="db-history">
+      <h3>Sold vs. collected, last 6 months</h3>
+      <div class="db-legend"><span>Sold</span><span class="b">Collected</span></div>
+      <div class="db-hist">
+        {% for m in d.history %}
+        <span class="m">{{ m.label }}</span>
+        <span class="bars"><span class="db-bar"><i style="width:{{ m.sold_pct }}%"></i></span><span class="db-bar alt"><i style="width:{{ m.collected_pct }}%"></i></span></span>
+        <span class="nums">{{ m.sold_cents|dollars }}<small>{{ m.collected_cents|dollars }} in</small></span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if d.reps or d.types %}
+    <div class="db-card" id="db-breakdown">
+      <h3>Sold {{ d.label }}</h3>
+      {% if d.reps %}
+      <div class="db-legend"><span>By salesperson</span></div>
+      {% for r in d.reps %}<div class="db-row"><span class="nm">{{ r.name }}</span><span class="db-bar"><i style="width:{{ r.pct }}%"></i></span><span class="num">{{ r.value_cents|dollars }}</span></div>{% endfor %}
+      {% endif %}
+      {% if d.types %}
+      <div class="db-legend" style="margin-top:12px"><span class="b">By job type</span></div>
+      {% for r in d.types %}<div class="db-row"><span class="nm">{{ r.label }} ({{ r.count }})</span><span class="db-bar alt"><i style="width:{{ r.pct }}%"></i></span><span class="num">{{ r.value_cents|dollars }}</span></div>{% endfor %}
+      {% endif %}
+    </div>
+    {% elif d.pipeline %}
+    <div class="db-card"><h3>Sold {{ d.label }}</h3><div class="db-empty">No jobs sold in this period yet.</div></div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if show.activity %}
+  <div class="db-h">Recent activity</div>
+  <div class="db-card" id="db-activity">
+    {% for a in d.activity %}
+    <div class="db-act"><span class="k">{{ a.kind }}</span><span class="tx">{% if a.url %}<a href="{{ a.url }}">{{ a.job }}</a> {% endif %}<b>{{ a.who }}</b> &middot; {{ a.text }}<div class="w">{{ a.when }}</div></span></div>
+    {% empty %}<div class="db-empty">Nothing logged yet. Moves, notes and calls will show up here.</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

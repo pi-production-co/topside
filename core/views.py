@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import directory, logs, moves, visit_list
+from . import branding, dashboard as dash, directory, logs, moves, visit_list
 from . import schedule as sched
 from .models import Job, ScheduleEntry
 
@@ -584,3 +584,55 @@ def brand_favicon(request):
     response = HttpResponse(branding.favicon_svg(color), content_type="image/svg+xml")
     response["Cache-Control"] = "public, max-age=300"
     return response
+
+
+# --------------------------------------------------------------------------
+# Dashboard (landing page after sign-in)
+# --------------------------------------------------------------------------
+def _may(user, model):
+    return user.has_perm(f"core.view_{model}") or user.has_perm(f"core.change_{model}")
+
+
+def dashboard(request):
+    u = request.user
+    show = {
+        "schedule": _may(u, "scheduleentry"),
+        "pipeline": _may(u, "job"),
+        "money": _may(u, "invoice") and _may(u, "payment"),
+    }
+    show["activity"] = show["pipeline"]
+    d = dash.build_dashboard(
+        request.GET.get("range", "month"),
+        schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], activity=show["activity"],
+    )
+    for row in (d.schedule or {}).get("today", []):
+        row["url"] = reverse("admin:core_scheduleentry_change", args=[row["id"]])
+    for a in d.activity:
+        a["url"] = reverse("admin:core_job_change", args=[a["job_id"]]) if a["job_id"] else ""
+    name = (u.first_name or u.get_username()).strip()
+    today = d.today
+    context = {
+        **admin.site.each_context(request),
+        "title": "Dashboard",
+        "d": d,
+        "show": show,
+        "any_section": any(show.values()),
+        "company": branding.site_title(request),
+        "hello": f"{dash.greeting()}, {name}",
+        "date_line": f"{today:%A}, {today:%B} {today.day}, {today.year}",
+        "ranges": dash.RANGES,
+        "links": {
+            "pipeline": reverse("pipeline_board"), "schedule": reverse("schedule_board"), "visits": reverse("visit_list"),
+            "unassigned": f"{reverse('visit_list')}?unassigned=1", "customers": reverse("customer_directory"),
+            "jobs": reverse("admin:core_job_changelist"), "invoices": reverse("admin:core_invoice_changelist"),
+            "apps": reverse("apps_index"),
+        },
+        "can_add_customer": u.has_perm("core.add_contact"),
+        "can_add_job": u.has_perm("core.add_job"),
+        "add_customer_url": reverse("admin:core_contact_add"),
+        "add_job_url": reverse("admin:core_job_add"),
+        "can_pipeline": show["pipeline"],
+        "can_schedule": show["schedule"],
+        "can_customers": _may(u, "contact"),
+    }
+    return render(request, "core/dashboard.html", context)

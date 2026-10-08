@@ -25,6 +25,8 @@ urlpatterns = [
     path("admin/visits/", admin.site.admin_view(views.visit_list_page), name="visit_list"),
     path("admin/customers/", admin.site.admin_view(views.customer_directory), name="customer_directory"),
     path("admin/customer/<int:pk>/", admin.site.admin_view(views.customer_page), name="customer_page"),
+    path("admin/", admin.site.admin_view(views.dashboard), name="dashboard"),
+    path("admin/apps/", admin.site.admin_view(admin.site.index), name="apps_index"),
     path("admin/", admin.site.urls),
 ]
 
