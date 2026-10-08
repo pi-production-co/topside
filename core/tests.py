@@ -2342,3 +2342,55 @@ class VisitListRainButtonTests(VisitListBase):
         self.post("schedule_rain", {"day": day, "entries": [e.pk]})
         self.assertEqual(ScheduleEntry.objects.filter(job=self.hayes, status="rained_out").count(), 1)
         self.assertGreaterEqual(ScheduleEntry.objects.filter(job=self.hayes).exclude(status="rained_out").count(), 1)
+
+
+# ==========================================================================
+# Address suggestions (Google Places)
+# ==========================================================================
+from . import places  # noqa: E402
+
+
+class PlacesWidgetTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.contact = Contact.objects.create(name="Pat")
+
+    def pages(self):
+        return [self.client.get(reverse("admin:core_property_add")), self.client.get(reverse("admin:core_contact_change", args=[self.contact.pk]))]
+
+    @override_settings(GOOGLE_MAPS_API_KEY="KEY123", GOOGLE_PLACES_BIAS="")
+    def test_address_box_gets_suggestions_when_a_key_is_set(self):
+        for r in self.pages():
+            html = r.content.decode()
+            self.assertIn('data-places-key="KEY123"', html)
+            self.assertIn("core/address_places.js", html)
+            self.assertNotIn("data-places-bias", html)
+
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    def test_plain_text_box_without_a_key(self):
+        for r in self.pages():
+            self.assertNotIn("data-places-key", r.content.decode())
+
+    @override_settings(GOOGLE_MAPS_API_KEY="K", GOOGLE_PLACES_BIAS="34.74,-92.29")
+    def test_bias_is_passed_when_valid_and_ignored_when_junk(self):
+        self.assertIn('data-places-bias="34.74,-92.29"', self.pages()[0].content.decode())
+        with override_settings(GOOGLE_PLACES_BIAS="nonsense"):
+            self.assertNotIn("data-places-bias", self.pages()[0].content.decode())
+        self.assertEqual((places.parse_bias("1,2"), places.parse_bias("91,0"), places.parse_bias(""), places.parse_bias("a,b")), ((1.0, 2.0), None, None, None))
+
+    @override_settings(GOOGLE_MAPS_API_KEY="KEY123")
+    def test_only_the_address_field_is_a_places_box_and_saving_still_works(self):
+        html = self.pages()[0].content.decode()
+        self.assertEqual(html.count("data-places-key"), 1)
+        with mock.patch("core.geocoding._fetch_json", return_value={}):
+            r = self.client.post(reverse("admin:core_property_add"), {"contact": self.contact.pk, "address": "12 Oak St", "city": "Conway", "state": "AR", "zip_code": "72032", "latitude": "35.088100", "longitude": "-92.442100", "notes": ""})
+        self.assertEqual(r.status_code, 302)
+        p = Property.objects.get(address="12 Oak St")
+        self.assertEqual((str(p.latitude), str(p.longitude)), ("35.088100", "-92.442100"))   # picked position is kept, not re-geocoded
+
+    def test_inline_rows_added_later_use_the_same_widget(self):
+        with override_settings(GOOGLE_MAPS_API_KEY="KEY123"):
+            html = self.client.get(reverse("admin:core_contact_change", args=[self.contact.pk])).content.decode()
+        self.assertIn("properties-__prefix__-address", html)
+        self.assertGreaterEqual(html.count("data-places-key"), 1)

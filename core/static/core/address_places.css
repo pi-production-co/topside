@@ -1,0 +1,12 @@
+.rp-box { position: fixed; z-index: 2000; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; font-size: .9rem; }
+.dark .rp-box { background: #111827; color: #f3f4f6; border-color: #3a4150; }
+.rp-item { padding: 8px 12px; cursor: pointer; display: block; }
+.rp-item small { display: block; color: #6b7280; }
+.dark .rp-item small { color: #9ca3af; }
+.rp-item.on, .rp-item:hover { background: var(--color-primary-100, #ede9fe); }
+.dark .rp-item.on, .dark .rp-item:hover { background: var(--color-primary-950, #2e1065); }
+.rp-foot { padding: 4px 12px; font-size: .7rem; color: #6b7280; border-top: 1px solid #e5e7eb; text-align: right; }
+.dark .rp-foot { border-color: #2a2f3a; color: #9ca3af; }
+.rp-note { font-size: .8rem; margin-top: 4px; }
+.rp-note.ok { color: #047857; } .rp-note.warn { color: #b45309; }
+.dark .rp-note.ok { color: #34d399; } .dark .rp-note.warn { color: #fbbf24; }

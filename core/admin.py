@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
 from . import branding, geocoding
+from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
 
@@ -154,6 +155,7 @@ class PayRateInline(TabularInline):
 
 class PropertyInline(TabularInline):
     model = m.Property
+    form = PropertyForm
     extra = 0
 
 
@@ -279,6 +281,7 @@ class ContactAdmin(ModelAdmin):
 
 @admin.register(m.Property)
 class PropertyAdmin(ModelAdmin):
+    form = PropertyForm
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
 

@@ -110,6 +110,8 @@ LANGUAGE_CODE = "en-us"
 # Optional: a Google Maps Embed API key turns on inline satellite views on customer pages.
 # Set it as an environment variable (never commit it):  set GOOGLE_MAPS_API_KEY=your-key
 GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+# Optional: favor addresses near your service area, e.g.  set GOOGLE_PLACES_BIAS=34.74,-92.29  (lat,lng; 50 km radius)
+GOOGLE_PLACES_BIAS = os.environ.get("GOOGLE_PLACES_BIAS", "")
 
 TIME_ZONE = "America/Chicago"
 
