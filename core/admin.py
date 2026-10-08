@@ -78,8 +78,15 @@ class JobEstimateInline(TabularInline):
     model = m.Estimate
     tab = True
     extra = 0
-    fields = ("version", "tier", "status", "tax_rate")
+    fields = ("version", "tier", "status", "tax_rate", "print_link")
+    readonly_fields = ("print_link",)
     show_change_link = True
+
+    @admin.display(description="Customer copy")
+    def print_link(self, obj):
+        if not obj.pk:
+            return "-"
+        return format_html('<a href="{}">Print / email</a>', reverse("estimate_print", args=[obj.pk]))
 
 
 class JobInvoiceInline(TabularInline):
@@ -430,10 +437,18 @@ class EstimateAdmin(ModelAdmin):
     list_filter = ("status", "tier")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
+    readonly_fields = ("print_link",)
+    fields = ("print_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
 
     @admin.display(description="Total")
     def total(self, obj):
         return dollars(obj.total_cents)
+
+    @admin.display(description="Customer copy")
+    def print_link(self, obj):
+        if not obj or not obj.pk:
+            return "Save the estimate first, then you can print or email it."
+        return format_html('<a href="{}">Print or email this estimate</a>', reverse("estimate_print", args=[obj.pk]))
 
 
 @admin.register(m.Invoice)
@@ -536,6 +551,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("Logos (all optional)", {
             "description": "Leave these empty to keep the stock look. Tick Clear on an uploaded file to go back to the stock version. PNG or SVG with a transparent background works best.",
             "fields": ("icon", "icon_dark", "logo", "logo_dark", "favicon"),
+        }),
+        ("On printed and emailed estimates", {
+            "description": "Your contact details and terms, printed on every estimate you give or email to a customer.",
+            "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms"),
         }),
     )
 

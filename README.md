@@ -39,6 +39,30 @@ things from a command line: `python manage.py copy_media_to_cloud [--test] [--re
 
 Backups hold the database. When R2 is on, the pictures live in the bucket (Cloudflare keeps it durable), not in the backup zips.
 
+## Printed and emailed estimates
+
+Open an estimate (from the job's Estimates tab) and press **Print or email this estimate**.
+The page is the customer's copy: your logo, phone, license number, the line items, tax, total, any notes you typed on the
+estimate, and your terms. Cost and margin are never shown. If a job has Good / Better / Best estimates of the same version
+they print together on one page with an "Option chosen" line; **Show only this option** prints just one.
+**Print / save as PDF** uses the browser's print dialog.
+
+Your contact details, how long an estimate is valid, and the terms printed at the bottom live in Setup > Branding
+under "On printed and emailed estimates".
+
+**Email to customer** sends the same page as a branded email, adds a note to the job's communications and marks a Draft
+estimate as Sent. It needs a mail account. Set these on the host (Render: Environment tab), then redeploy:
+
+| Name | Value |
+|---|---|
+| `CRM_SMTP_HOST` | the mail server, e.g. `smtp.gmail.com` |
+| `CRM_SMTP_USER` | the mail account's address |
+| `CRM_SMTP_PASSWORD` | its password (for Gmail: an App Password, not the normal one) |
+| `CRM_SMTP_PORT` | optional, default `587` |
+| `CRM_EMAIL_FROM` | optional, the address customers see; default is the user above |
+
+Until those are set the button explains that email isn't set up, and offers to open a draft in your own email program.
+
 ## Design rules baked into the models
 
 - **Money is integer cents.** No floats anywhere.

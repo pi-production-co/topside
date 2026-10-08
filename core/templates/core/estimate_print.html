@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimate {{ doc.number }} - {{ doc.customer }}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: {{ doc.color }}; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; }
+  .bar { max-width: 860px; margin: 0 auto; padding: 12px 24px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar button, .bar a { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 650; font-size: .9rem; cursor: pointer; color: var(--text); text-decoration: none; }
+  .bar .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .flash { max-width: 860px; margin: 10px auto 0; padding: 0 24px; }
+  .flash div { border-radius: 8px; padding: 9px 12px; font-size: .92rem; border: 1px solid var(--line); background: #fff; }
+  .flash .success { border-color: #047857; color: #065f46; background: #ecfdf5; }
+  .flash .error { border-color: #b91c1c; color: #991b1b; background: #fef2f2; }
+  .mail { max-width: 860px; margin: 10px auto 0; padding: 0 24px; }
+  .mail form { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+  .mail label { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .mail input[type=email], .mail input[type=text], .mail textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  .mail textarea { min-height: 150px; }
+  .mail .note { color: var(--muted); font-size: .88rem; margin: 0; }
+  .sheet { max-width: 860px; margin: 12px auto 40px; background: #fff; padding: 34px 40px 36px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 18px; }
+  .head img { max-height: 64px; max-width: 220px; display: block; margin-bottom: 6px; }
+  .co { font-weight: 800; font-size: 1.25rem; }
+  .small { color: var(--muted); font-size: .88rem; line-height: 1.5; }
+  .docno { text-align: right; }
+  .docno h1 { margin: 0; font-size: 1.6rem; letter-spacing: .04em; color: var(--accent); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+  .two h3 { margin: 0 0 3px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .opt { margin-bottom: 22px; break-inside: avoid; page-break-inside: avoid; }
+  .opt h2 { margin: 0 0 6px; font-size: 1.05rem; background: var(--accent); color: #fff; padding: 6px 10px; border-radius: 6px; display: flex; justify-content: space-between; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  td { padding: 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; font-size: .95rem; }
+  .r { text-align: right; white-space: nowrap; }
+  .tot td { border: 0; padding: 3px 8px; }
+  .tot .grand td { font-weight: 800; font-size: 1.1rem; border-top: 2px solid var(--text); padding-top: 7px; }
+  .notes { margin: 8px 8px 0; font-size: .92rem; white-space: pre-line; }
+  .terms { font-size: .82rem; color: #374151; white-space: pre-line; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+  .sign { display: grid; grid-template-columns: 2fr 1fr; gap: 28px; margin-top: 34px; }
+  .sign div { border-top: 1px solid var(--text); padding-top: 4px; font-size: .8rem; color: var(--muted); }
+  .pick { margin-top: 18px; font-size: .95rem; }
+  @media (max-width: 640px) { .sheet { padding: 18px; } .two { grid-template-columns: 1fr; } .head { flex-direction: column; } .docno { text-align: left; } }
+  @media print { body { background: #fff; } .bar, .mail, .flash { display: none !important; } .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; } @page { margin: 14mm; }
+    .opt h2, .head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
+  {% if can_email %}<button type="button" onclick="document.getElementById('mail').hidden = !document.getElementById('mail').hidden">Email to customer</button>{% endif %}
+  {% if doc.has_siblings %}<a href="{% if only %}?{% else %}?only=1{% endif %}">{% if only %}Show all options together{% else %}Show only this option{% endif %}</a>{% endif %}
+  {% if edit_url %}<a href="{{ edit_url }}">Edit estimate</a>{% endif %}
+  {% if job_url %}<a href="{{ job_url }}">&larr; Back to the job</a>{% endif %}
+</div>
+{% if flash %}<div class="flash">{% for m in flash %}<div class="{{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% if can_email %}
+<div class="mail" id="mail" hidden>
+  {% if email_ready %}
+  <form method="post" action="{% url 'estimate_email' doc.estimate_id %}">{% csrf_token %}
+    <input type="hidden" name="only" value="{% if only %}1{% endif %}">
+    <div><label for="m-to">To</label><input id="m-to" type="email" name="to" value="{{ to }}" required placeholder="customer@example.com"></div>
+    <div><label for="m-sub">Subject</label><input id="m-sub" type="text" name="subject" value="{{ subject }}" maxlength="200"></div>
+    <div><label for="m-msg">Message (the estimate follows it)</label><textarea id="m-msg" name="message">{{ message }}</textarea></div>
+    <p class="note">The customer gets this page as a branded email. It is saved on the job, and a draft estimate is marked Sent.</p>
+    <div><button type="submit" class="primary" style="border:0;border-radius:8px;padding:9px 16px;font-weight:700;background:var(--accent);color:#fff;cursor:pointer">Send email</button></div>
+  </form>
+  {% else %}
+  <form onsubmit="return false">
+    <p class="note"><b>Email isn't set up yet</b>, so the CRM can't send it for you. You can still press <b>Print / save as PDF</b> and attach it to an email yourself{% if to %}, or
+      <a href="mailto:{{ to }}?subject={{ subject|urlencode }}&body={{ message|urlencode }}">open a draft in your email program</a>{% endif %}.
+      To switch on sending, add the mail settings described in the README.</p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="sheet">
+  <div class="head">
+    <div>
+      {% if doc.logo_url %}<img src="{{ doc.logo_url }}" alt="">{% endif %}
+      <div class="co">{{ doc.company }}</div>
+      <div class="small">{% if doc.company_address %}{{ doc.company_address }}<br>{% endif %}{% if doc.phone %}{{ doc.phone }}{% endif %}{% if doc.phone and doc.company_email %} &middot; {% endif %}{{ doc.company_email }}{% if doc.license %}<br>License {{ doc.license }}{% endif %}</div>
+    </div>
+    <div class="docno"><h1>ESTIMATE</h1><div class="small">No. {{ doc.number }}<br>{{ doc.date }}{% if doc.valid_until %}<br>Valid until {{ doc.valid_until }}{% endif %}</div></div>
+  </div>
+
+  <div class="two">
+    <div><h3>Prepared for</h3><b>{{ doc.customer }}</b><div class="small">{% if doc.customer_phone %}{{ doc.customer_phone }}<br>{% endif %}{{ doc.customer_email }}</div></div>
+    <div><h3>Job site</h3><b>{{ doc.address }}</b></div>
+  </div>
+
+  {% for o in doc.options %}
+  <div class="opt">
+    {% if o.label %}<h2><span>{{ o.label }}</span><span>{{ o.total }}</span></h2>{% endif %}
+    <table>
+      <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+      <tbody>{% for ln in o.lines %}<tr><td>{{ ln.description }}</td><td class="r">{{ ln.qty }}</td><td class="r">{{ ln.unit }}</td><td class="r">{{ ln.total }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="small">No line items yet.</td></tr>{% endfor %}</tbody>
+    </table>
+    <table class="tot"><tbody>
+      <tr><td></td><td class="r" style="width:150px">Subtotal</td><td class="r" style="width:120px">{{ o.subtotal }}</td></tr>
+      {% if o.tax_pct %}<tr><td></td><td class="r">Tax ({{ o.tax_pct }}%)</td><td class="r">{{ o.tax }}</td></tr>{% endif %}
+      <tr class="grand"><td></td><td class="r">Total</td><td class="r">{{ o.total }}</td></tr>
+    </tbody></table>
+    {% if o.notes %}<div class="notes">{{ o.notes }}</div>{% endif %}
+  </div>
+  {% endfor %}
+
+  {% if doc.multi %}<div class="pick"><b>Option chosen:</b> {% for o in doc.options %}&#9744; {{ o.label }}&nbsp;&nbsp;&nbsp;{% endfor %}</div>{% endif %}
+  {% if doc.terms %}<div class="terms">{{ doc.terms }}</div>{% endif %}
+  <div class="sign"><div>Customer signature</div><div>Date</div></div>
+</div>
+</body>
+</html>

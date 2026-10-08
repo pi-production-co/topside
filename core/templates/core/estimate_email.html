@@ -1,0 +1,31 @@
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:15px;line-height:1.45;">
+  <tr><td style="padding:22px 26px 14px;border-bottom:4px solid {{ doc.color }};">
+    {% if logo %}<img src="{{ logo }}" alt="{{ doc.company }}" style="max-height:56px;max-width:220px;display:block;margin-bottom:6px;">{% endif %}
+    <div style="font-size:20px;font-weight:bold;">{{ doc.company }}</div>
+    <div style="color:#6b7280;font-size:13px;">{% if doc.company_address %}{{ doc.company_address }}<br>{% endif %}{{ doc.phone }}{% if doc.phone and doc.company_email %} &middot; {% endif %}{{ doc.company_email }}{% if doc.license %}<br>License {{ doc.license }}{% endif %}</div>
+  </td></tr>
+  {% if message %}<tr><td style="padding:18px 26px 4px;">{{ message|linebreaksbr }}</td></tr>{% endif %}
+  <tr><td style="padding:16px 26px 4px;">
+    <div style="font-size:18px;font-weight:bold;color:{{ doc.color }};letter-spacing:1px;">ESTIMATE {{ doc.number }}</div>
+    <div style="color:#6b7280;font-size:13px;">{{ doc.date }}{% if doc.valid_until %} &middot; Valid until {{ doc.valid_until }}{% endif %}<br>For {{ doc.customer }} &middot; {{ doc.address }}</div>
+  </td></tr>
+  {% for o in doc.options %}
+  <tr><td style="padding:12px 26px 6px;">
+    {% if o.label %}<div style="background:{{ doc.color }};color:#ffffff;padding:6px 10px;font-weight:bold;">{{ o.label }} &mdash; {{ o.total }}</div>{% endif %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      <tr style="color:#6b7280;font-size:11px;text-transform:uppercase;"><td style="padding:6px 4px;border-bottom:1px solid #d1d5db;">Description</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #d1d5db;">Qty</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #d1d5db;">Price</td><td align="right" style="padding:6px 4px;border-bottom:1px solid #d1d5db;">Amount</td></tr>
+      {% for ln in o.lines %}<tr><td style="padding:7px 4px;border-bottom:1px solid #eef0f3;">{{ ln.description }}</td><td align="right" style="padding:7px 4px;border-bottom:1px solid #eef0f3;">{{ ln.qty }}</td><td align="right" style="padding:7px 4px;border-bottom:1px solid #eef0f3;white-space:nowrap;">{{ ln.unit }}</td><td align="right" style="padding:7px 4px;border-bottom:1px solid #eef0f3;white-space:nowrap;">{{ ln.total }}</td></tr>{% endfor %}
+      <tr><td colspan="3" align="right" style="padding:6px 4px;">Subtotal</td><td align="right" style="padding:6px 4px;white-space:nowrap;">{{ o.subtotal }}</td></tr>
+      {% if o.tax_pct %}<tr><td colspan="3" align="right" style="padding:2px 4px;">Tax ({{ o.tax_pct }}%)</td><td align="right" style="padding:2px 4px;white-space:nowrap;">{{ o.tax }}</td></tr>{% endif %}
+      <tr><td colspan="3" align="right" style="padding:6px 4px;font-weight:bold;font-size:16px;border-top:2px solid #111827;">Total</td><td align="right" style="padding:6px 4px;font-weight:bold;font-size:16px;border-top:2px solid #111827;white-space:nowrap;">{{ o.total }}</td></tr>
+    </table>
+    {% if o.notes %}<div style="font-size:14px;margin-top:8px;">{{ o.notes|linebreaksbr }}</div>{% endif %}
+  </td></tr>
+  {% endfor %}
+  {% if doc.terms %}<tr><td style="padding:12px 26px 22px;color:#374151;font-size:12px;border-top:1px solid #d1d5db;">{{ doc.terms|linebreaksbr }}</td></tr>{% endif %}
+</table>
+</td></tr></table>
+</body></html>

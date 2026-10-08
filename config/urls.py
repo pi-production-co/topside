@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import photo_views, views
+from core import estimate_views, photo_views, views
 
 urlpatterns = [
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
@@ -33,6 +33,8 @@ urlpatterns = [
     path("admin/photos/<int:pk>/update/", admin.site.admin_view(photo_views.update), name="photo_update"),
     path("admin/photos/<int:pk>/annotate/", admin.site.admin_view(photo_views.annotate), name="photo_annotate"),
     path("admin/photos/<int:pk>/delete/", admin.site.admin_view(photo_views.delete), name="photo_delete"),
+    path("admin/estimate/<int:pk>/print/", admin.site.admin_view(estimate_views.estimate_print), name="estimate_print"),
+    path("admin/estimate/<int:pk>/email/", admin.site.admin_view(estimate_views.estimate_email), name="estimate_email"),
     path("admin/backups/", admin.site.admin_view(views.backups_page), name="backups"),
     path("admin/backups/download/<str:name>/", admin.site.admin_view(views.backup_download), name="backup_download"),
     path("admin/backups/cloud/<str:action>/", admin.site.admin_view(views.cloud_action), name="cloud_action"),

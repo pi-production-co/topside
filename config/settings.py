@@ -151,11 +151,27 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Until a mail account is set up, email just prints to the console (nothing is sent). To send real email
+# (emailed estimates), set CRM_SMTP_HOST, CRM_SMTP_USER and CRM_SMTP_PASSWORD on the host
+# (and optionally CRM_SMTP_PORT, CRM_SMTP_TLS=0 to turn off STARTTLS, CRM_EMAIL_FROM).
 MAILERS = {
     "default": {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
+if os.environ.get("CRM_SMTP_HOST"):
+    MAILERS["default"] = {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ["CRM_SMTP_HOST"].strip(),
+            "port": int(os.environ.get("CRM_SMTP_PORT", "587") or 587),
+            "username": os.environ.get("CRM_SMTP_USER", "").strip(),
+            "password": os.environ.get("CRM_SMTP_PASSWORD", ""),
+            "use_tls": os.environ.get("CRM_SMTP_TLS", "1") != "0",
+            "timeout": 20,
+        },
+    }
+DEFAULT_FROM_EMAIL = os.environ.get("CRM_EMAIL_FROM", "").strip() or os.environ.get("CRM_SMTP_USER", "").strip() or "crm@localhost"
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.environ.get('CRM_MEDIA_DIR') or BASE_DIR / 'media'

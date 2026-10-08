@@ -1915,10 +1915,19 @@ class BrandSettingsTests(PipelineTestBase):
 
     def test_admin_form_saves_name_and_color(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
-        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "_save": "Save"})
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "estimate_valid_days": "30", "_save": "Save"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()
         self.assertEqual((b.company_name, b.primary_color), ("Ridgeline Roofing", "#1e40af"))
+
+    def test_admin_form_saves_estimate_contact_details(self):
+        self.client.get(reverse("admin:core_brandsettings_changelist"))
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {
+            "company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "company_phone": "501-555-0101", "company_email": "hi@ridge.test",
+            "company_address": "1 Main", "license_number": "L-1", "estimate_valid_days": "45", "estimate_terms": "Net 10.", "_save": "Save"})
+        self.assertEqual(r.status_code, 302)
+        b = BrandSettings.objects.get()
+        self.assertEqual((b.company_phone, b.company_email, b.license_number, b.estimate_valid_days, b.estimate_terms), ("501-555-0101", "hi@ridge.test", "L-1", 45, "Net 10."))
 
     def test_admin_form_refuses_a_color_that_is_too_light(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
@@ -1930,7 +1939,7 @@ class BrandSettingsTests(PipelineTestBase):
     def test_admin_form_uploads_then_clears_a_logo(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
         url = reverse("admin:core_brandsettings_change", args=[1])
-        base = {"company_name": "X", "primary_color": "#7c3aed", "_save": "Save"}
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "_save": "Save"}
         self.assertEqual(self.client.post(url, {**base, "logo": self.png()}).status_code, 302)
         b = BrandSettings.objects.get()
         self.assertTrue(b.logo and b.logo.storage.exists(b.logo.name))
@@ -3922,3 +3931,249 @@ class R2SettingsTests(TestCase):
         backend, missing = self.ask(**env)[:2]
         self.assertEqual(backend, "django.core.files.storage.FileSystemStorage")
         self.assertEqual(missing, "R2_SECRET_ACCESS_KEY")
+
+
+# ---- Printable and emailable estimates ---------------------------------------------------------------
+from django.contrib.admin.models import LogEntry as _LogEntry  # noqa: E402
+from django.core import mail as _mail  # noqa: E402
+
+from . import estimates as est_mod  # noqa: E402
+from .models import Estimate, EstimateLine, PriceBookItem  # noqa: E402
+
+LOCMEM = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
+
+
+class EstimateBase(TestCase):
+    def setUp(self):
+        stage = StageDefinition.objects.create(key="lead", label="Lead")
+        self.contact = Contact.objects.create(name="Pat Customer", phone="501-555-0100", email="pat@example.com")
+        site = Property.objects.create(contact=self.contact, address="12 Oak St", city="Little Rock", state="AR", zip_code="72201")
+        self.job = Job.objects.create(site=site, primary_contact=self.contact, stage=stage)
+        brand = BrandSettings(company_name="Acme Roofing", primary_color="#1d4ed8", company_phone="501-555-0199",
+                              company_email="office@acme.test", company_address="1 Shop Rd, Little Rock, AR", license_number="LIC-4242",
+                              estimate_terms="50% deposit due at signing. Balance due on completion.")
+        brand.save()
+        self.est = Estimate.objects.create(job=self.job, version=1, tax_rate=Decimal("0.0825"), notes="Tear off one layer.\nNew ice and water at eaves.")
+        EstimateLine.objects.create(estimate=self.est, description="Architectural shingles", quantity=Decimal("20"), unit_price_cents=45000, unit_cost_cents=31234, sort_order=1)
+        EstimateLine.objects.create(estimate=self.est, description="Pipe boots", quantity=Decimal("1"), unit_price_cents=35050, unit_cost_cents=4321, sort_order=2)
+        U = get_user_model()
+        self.boss = U.objects.create_superuser("boss", "b@x.com", "pw")
+        self.office = U.objects.create_user("off", password="pw")
+        Employee.objects.create(name="Off", role="office", user=self.office)
+        self.laborer = U.objects.create_user("lab", password="pw")
+        Employee.objects.create(name="Lab", role="laborer", user=self.laborer)
+        self.client.force_login(self.boss)
+
+    def page(self, est=None, **q):
+        url = reverse("estimate_print", args=[(est or self.est).pk])
+        return self.client.get(url, q)
+
+    def tier(self, tier, version=1, price=100000):
+        e = Estimate.objects.create(job=self.job, version=version, tier=tier)
+        EstimateLine.objects.create(estimate=e, description=f"{tier} roof", quantity=1, unit_price_cents=price)
+        return e
+
+
+class EstimatePrintTests(EstimateBase):
+    def test_page_has_the_company_customer_lines_and_totals(self):
+        r = self.page()
+        self.assertEqual(r.status_code, 200)
+        for text in ("Acme Roofing", "501-555-0199", "office@acme.test", "LIC-4242", "Pat Customer", "pat@example.com",
+                     "12 Oak St, Little Rock, AR, 72201", "Architectural shingles", "Pipe boots", "$9,000.00", "$350.50",
+                     "$9,350.50", "Tax (8.25%)", "$771.42", "$10,121.92", "Tear off one layer.", "50% deposit due at signing",
+                     f"No. {self.job.job_number}-1", "Customer signature", "Valid until"):
+            self.assertContains(r, text)
+        self.assertEqual(self.est.total_cents, 1012192)
+
+    def test_cost_and_margin_are_never_shown(self):
+        r = self.page()
+        for secret in ("312.34", "43.21", "6,246.80", "6246.8", "31234", "4321"):
+            self.assertNotContains(r, secret, msg_prefix=secret)
+
+    def test_no_tax_row_when_there_is_no_tax(self):
+        self.est.tax_rate = 0
+        self.est.save()
+        self.assertNotContains(self.page(), "Tax (")
+
+    def test_validity_follows_the_brand_setting(self):
+        b = BrandSettings.objects.get(pk=1)
+        b.estimate_valid_days = 0
+        b.save()
+        self.assertNotContains(self.page(), "Valid until")
+
+    def test_good_better_best_print_together(self):
+        g, b, bst = self.tier("good", 2, 800000), self.tier("better", 2, 1000000), self.tier("best", 2, 1300000)
+        other = self.tier("good", 3, 555500)
+        r = self.page(est=b)
+        self.assertEqual([o["label"] for o in r.context["doc"]["options"]], ["Good", "Better", "Best"])
+        for t in ("good roof", "better roof", "best roof", "$13,000.00", "Option chosen"):
+            self.assertContains(r, t)
+        self.assertNotContains(r, "$5,555.00")                                 # another version is not mixed in
+        one = self.page(est=b, only="1")
+        self.assertEqual([o["label"] for o in one.context["doc"]["options"]], ["Better"])
+        self.assertNotContains(one, "good roof")
+        self.assertNotContains(self.page(), "Option chosen")                    # a single estimate has no options
+
+    def test_text_from_people_is_escaped(self):
+        EstimateLine.objects.create(estimate=self.est, description="<script>alert(1)</script>", quantity=1, unit_price_cents=100)
+        self.est.notes = "<img src=x onerror=alert(2)>"
+        self.est.save()
+        r = self.page()
+        self.assertNotContains(r, "<script>alert(1)")
+        self.assertNotContains(r, "<img src=x")
+        self.assertContains(r, "&lt;script&gt;")
+
+    def test_who_may_open_it(self):
+        self.client.force_login(self.laborer)
+        self.assertEqual(self.page().status_code, 403)
+        self.client.force_login(self.office)
+        self.assertEqual(self.page().status_code, 200)
+        self.client.logout()
+        self.assertEqual(self.page().status_code, 302)                          # to the login page
+        self.assertEqual(self.client.get(reverse("estimate_print", args=[99999])).status_code, 302)
+
+    def test_missing_estimate_is_a_404(self):
+        self.assertEqual(self.client.get(reverse("estimate_print", args=[99999])).status_code, 404)
+
+    def test_buttons_and_fields_are_on_the_admin_pages(self):
+        link = reverse("estimate_print", args=[self.est.pk])
+        self.assertContains(self.client.get(reverse("admin:core_estimate_change", args=[self.est.pk])), link)
+        self.assertContains(self.client.get(reverse("admin:core_job_change", args=[self.job.pk])), link)
+        brand = self.client.get(reverse("admin:core_brandsettings_change", args=[1]))
+        for name in ("company_phone", "license_number", "estimate_terms", "estimate_valid_days"):
+            self.assertContains(brand, f'name="{name}"')
+        r = self.client.get(reverse("admin:core_estimate_add"))
+        self.assertContains(r, "Save the estimate first")
+
+
+@override_settings(MAILERS=LOCMEM, DEFAULT_FROM_EMAIL="crm@acme.test")
+class EstimateEmailTests(EstimateBase):
+    def send(self, est=None, **kw):
+        data = {"to": "pat@example.com", "subject": "Your roof estimate", "message": "Hi Pat,\nHere you go.", **kw}
+        return self.client.post(reverse("estimate_email", args=[(est or self.est).pk]), data, follow=True)
+
+    def test_it_sends_a_branded_email_and_records_it(self):
+        r = self.send()
+        self.assertContains(r, "Emailed to pat@example.com")
+        self.assertEqual(len(_mail.outbox), 1)
+        m = _mail.outbox[0]
+        self.assertEqual(m.to, ["pat@example.com"])
+        self.assertEqual(m.subject, "Your roof estimate")
+        self.assertIn("Acme Roofing", m.from_email)
+        self.assertIn("crm@acme.test", m.from_email)
+        self.assertEqual(m.reply_to, ["office@acme.test"])
+        html = m.alternatives[0].content
+        for text in ("Architectural shingles", "$10,121.92", "#1d4ed8", "Hi Pat,<br>Here you go.", "LIC-4242", "50% deposit due"):
+            self.assertIn(text, html)
+        self.assertIn("TOTAL $10,121.92", m.body)
+        for secret in ("312.34", "43.21"):
+            self.assertNotIn(secret, html + m.body)
+        c = Communication.objects.get()
+        self.assertEqual((c.channel, c.direction, c.job_id, c.contact_id), ("email", "out", self.job.pk, self.contact.pk))
+        self.assertIn("pat@example.com", c.body)
+        self.est.refresh_from_db()
+        self.assertEqual(self.est.status, "sent")
+        self.assertIsNotNone(self.est.sent_at)
+        self.assertTrue(_LogEntry.objects.filter(object_id=str(self.est.pk), change_message__contains="Emailed to").exists())
+
+    def test_all_options_go_in_one_email_and_all_become_sent(self):
+        g, b = self.tier("good", 2), self.tier("better", 2)
+        self.send(est=g)
+        html = _mail.outbox[0].alternatives[0].content
+        self.assertIn("good roof", html)
+        self.assertIn("better roof", html)
+        for e in (g, b):
+            e.refresh_from_db()
+            self.assertEqual(e.status, "sent")
+
+    def test_accepted_estimates_stay_accepted(self):
+        self.est.status = "accepted"
+        self.est.save()
+        self.send()
+        self.est.refresh_from_db()
+        self.assertEqual(self.est.status, "accepted")
+
+    def test_bad_address_sends_nothing_and_changes_nothing(self):
+        r = self.send(to="not-an-address")
+        self.assertContains(r, "doesn&#x27;t look like an email address")
+        self.assertEqual((len(_mail.outbox), Communication.objects.count()), (0, 0))
+        self.est.refresh_from_db()
+        self.assertEqual(self.est.status, "draft")
+
+    def test_a_failed_send_changes_nothing(self):
+        import smtplib
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=smtplib.SMTPAuthenticationError(535, b"bad password")):
+            r = self.send()
+        self.assertContains(r, "could not be sent")
+        self.assertNotContains(r, "bad password")
+        self.assertEqual(Communication.objects.count(), 0)
+        self.est.refresh_from_db()
+        self.assertEqual((self.est.status, self.est.sent_at), ("draft", None))
+
+    def test_subject_cannot_smuggle_extra_headers(self):
+        self.send(subject="Hello\r\nBcc: evil@example.com")
+        self.assertEqual(_mail.outbox[0].subject, "Hello Bcc: evil@example.com")
+        self.assertEqual(_mail.outbox[0].bcc, [])
+
+    def test_message_and_descriptions_are_escaped_in_the_email(self):
+        EstimateLine.objects.create(estimate=self.est, description="<b>bold</b>", quantity=1, unit_price_cents=100)
+        self.send(message="<script>x</script>")
+        html = _mail.outbox[0].alternatives[0].content
+        self.assertNotIn("<script>x", html)
+        self.assertNotIn("<b>bold</b>", html)
+
+    def test_only_people_who_may_edit_estimates_can_send(self):
+        self.client.force_login(self.laborer)
+        self.assertEqual(self.send().status_code, 403)
+        viewer = get_user_model().objects.create_user("v", password="pw", is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_estimate"))
+        self.client.force_login(viewer)
+        self.assertEqual(self.page().status_code, 200)
+        self.assertNotContains(self.page(), "Email to customer")
+        self.assertEqual(self.client.post(reverse("estimate_email", args=[self.est.pk]), {"to": "a@b.co"}).status_code, 403)
+        self.assertEqual(self.client.get(reverse("estimate_email", args=[self.est.pk])).status_code, 405)
+        self.assertEqual(len(_mail.outbox), 0)
+
+    def test_the_form_is_prefilled_from_the_customer(self):
+        r = self.page()
+        self.assertEqual(r.context["to"], "pat@example.com")
+        self.assertContains(r, "Your roof estimate from Acme Roofing")
+        self.assertContains(r, "Hi Pat,")
+        self.assertContains(r, 'action="%s"' % reverse("estimate_email", args=[self.est.pk]))
+
+    @override_settings(MAILERS={"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}})
+    def test_when_mail_is_not_set_up_the_page_says_so_and_offers_a_mailto(self):
+        r = self.page()
+        self.assertContains(r, "Email isn't set up yet")
+        self.assertContains(r, "mailto:pat@example.com")
+        self.assertNotContains(r, 'name="message"')
+        r = self.send()
+        self.assertContains(r, "Email is not set up yet")
+        self.assertEqual(Communication.objects.count(), 0)
+
+
+class MailSettingsTests(TestCase):
+    def ask(self, **env):
+        import os
+        base = {k: v for k, v in os.environ.items() if not k.startswith("CRM_SMTP") and k not in ("CRM_EMAIL_FROM", "DJANGO_DEBUG")}
+        code = ("import os; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'\n"
+                "from django.conf import settings as s\n"
+                "d=s.MAILERS['default']; o=d.get('OPTIONS',{})\n"
+                "print(d['BACKEND']); print(o.get('host'), o.get('port'), o.get('username'), o.get('use_tls')); print(s.DEFAULT_FROM_EMAIL)")
+        out = _subprocess.run([_sys.executable, "-c", code], cwd=str(settings.BASE_DIR), env={**base, **env}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip().splitlines()
+
+    def test_without_settings_email_only_prints_to_the_console(self):
+        backend, opts, sender = self.ask()
+        self.assertTrue(backend.endswith("console.EmailBackend"))
+        self.assertEqual(sender, "crm@localhost")
+
+    def test_smtp_settings_switch_real_sending_on(self):
+        backend, opts, sender = self.ask(CRM_SMTP_HOST="smtp.example.com", CRM_SMTP_USER="office@acme.test", CRM_SMTP_PASSWORD="pw")
+        self.assertTrue(backend.endswith("smtp.EmailBackend"))
+        self.assertEqual(opts, "smtp.example.com 587 office@acme.test True")
+        self.assertEqual(sender, "office@acme.test")
+        _, opts, sender = self.ask(CRM_SMTP_HOST="h", CRM_SMTP_PORT="465", CRM_SMTP_TLS="0", CRM_SMTP_USER="u", CRM_EMAIL_FROM="estimates@acme.test")
+        self.assertEqual(opts, "h 465 u False")
+        self.assertEqual(sender, "estimates@acme.test")

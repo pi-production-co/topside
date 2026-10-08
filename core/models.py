@@ -377,6 +377,7 @@ class Estimate(Timestamped):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0, help_text="0.0825 = 8.25%")
     sent_at = models.DateTimeField(null=True, blank=True)
     accepted_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True, help_text="Printed under the line items for the customer: what is included, materials, anything to know. Do not put private notes here.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "version", "tier"], name="uniq_estimate_version_tier")]
@@ -910,6 +911,12 @@ class BrandSettings(models.Model):
     logo = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Wide logo. If you add one, it replaces the icon and name at the top of the sidebar.")
     logo_dark = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Optional wide logo for dark mode.")
     favicon = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_favicon], help_text="The little icon on the browser tab (PNG, ICO or SVG). Leave empty to use the stock one in your brand color.")
+    company_phone = models.CharField("Phone", max_length=40, blank=True, help_text="Printed on estimates.")
+    company_email = models.EmailField("Email", blank=True, help_text="Printed on estimates, and customers' replies to emailed estimates come here.")
+    company_address = models.CharField("Address", max_length=200, blank=True, help_text="Printed on estimates.")
+    license_number = models.CharField("License number", max_length=60, blank=True, help_text="Contractor license, printed on estimates.")
+    estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
+    estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon")
