@@ -5,12 +5,12 @@
 <style>
   .pb {
     --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb; --col: #f3f4f6;
-    --accent: #7c3aed; --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
+    --accent: var(--color-primary-600, #7c3aed); --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
     --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
     color: var(--text);
   }
   .dark .pb { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --col: #0f1624;
-              --accent: #a78bfa; --danger: #f87171; --warn: #fbbf24; --warn-bg: #2b2210; }
+              --accent: var(--color-primary-400, #a78bfa); --danger: #f87171; --warn: #fbbf24; --warn-bg: #2b2210; }
   .pb * { box-sizing: border-box; }
   .pb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
   .pb-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
@@ -19,7 +19,7 @@
   .pb-filters label { font-size: .8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
   .pb-btn { display: inline-flex; align-items: center; padding: 6px 12px; font-size: .85rem; font-weight: 500; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); text-decoration: none; cursor: pointer; }
   .pb-btn:hover { background: var(--bg-soft); }
-  .pb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pb-btn.primary { background: var(--color-primary-600, #7c3aed); border-color: var(--color-primary-600, #7c3aed); color: #fff; }
   .pb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .pb-chip { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
   .pb-chip.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }

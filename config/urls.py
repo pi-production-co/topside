@@ -1,11 +1,14 @@
 """URL configuration."""
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path
 
 from core import views
 
 urlpatterns = [
+    path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
     path("admin/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),
     path("admin/schedule/move/", admin.site.admin_view(views.schedule_move), name="schedule_move"),
@@ -24,3 +27,6 @@ urlpatterns = [
     path("admin/customer/<int:pk>/", admin.site.admin_view(views.customer_page), name="customer_page"),
     path("admin/", admin.site.urls),
 ]
+
+# Uploaded files (logos, job photos). Only served this way while developing; a real server serves /media/ itself.
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

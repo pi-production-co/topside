@@ -1763,3 +1763,218 @@ class VisitListStatusButtonTests(VisitListBase):
     def test_page_works_without_the_logging_settings(self):
         r = self.client.get(reverse("visit_list"))
         self.assertContains(r, 'id="bk-log"')
+
+
+# ==========================================================================
+# Branding
+# ==========================================================================
+import shutil
+import tempfile
+
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
+from . import branding
+from .models import BrandSettings
+
+PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+       b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\xa0\xa0\x00\x00\x00\x00IEND\xaeB`\x82")
+
+
+class BrandColorTests(TestCase):
+    def test_presets_all_keep_white_text_readable(self):
+        for name, color in branding.PRESETS:
+            self.assertGreaterEqual(branding.contrast_with_white(color), branding.MIN_CONTRAST, name)
+            branding.validate_brand_color(color)
+
+    def test_stock_color_is_one_of_the_presets(self):
+        self.assertIn(branding.STOCK_COLOR, [c for _, c in branding.PRESETS])
+
+    def test_contrast_math(self):
+        self.assertAlmostEqual(branding.contrast_with_white("#000000"), 21.0, places=1)
+        self.assertAlmostEqual(branding.contrast_with_white("#ffffff"), 1.0, places=1)
+
+    def test_validator_rejects_bad_and_too_light_colors(self):
+        for bad in ["red", "#12", "#12345g", "7c3aed", "", None, "#7c3aed;}", "#ffeb3b", "#ffffff", "#a5d6a7"]:
+            with self.assertRaises(ValidationError, msg=repr(bad)):
+                branding.validate_brand_color(bad)
+        for good in ["#7c3aed", "#7C3AED", "#000000", "#b91c1c"]:
+            branding.validate_brand_color(good)
+
+    def test_palette_is_eleven_valid_shades_with_the_chosen_color_at_600(self):
+        for _, color in branding.PRESETS + [("custom", "#0b3d2e"), ("custom", "#8b1a1a")]:
+            p = branding.palette(color)
+            self.assertEqual(list(p), branding.WEIGHTS)
+            self.assertEqual(p["600"], color.lower())
+            for v in p.values():
+                self.assertRegex(v, r"^#[0-9a-f]{6}$")
+            lums = [branding._luminance(p[w]) for w in branding.WEIGHTS]
+            self.assertEqual(lums, sorted(lums, reverse=True), f"{color}: shades should go light to dark")
+            self.assertGreater(lums[0], 0.8)           # 50 is near white
+            self.assertLess(lums[-1], 0.05)            # 950 is near black
+
+
+class BrandSettingsTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self._media = tempfile.mkdtemp()
+        self._ov = override_settings(MEDIA_ROOT=self._media)
+        self._ov.enable()
+        self.client.force_login(self.boss)
+
+    def tearDown(self):
+        self._ov.disable()
+        shutil.rmtree(self._media, ignore_errors=True)
+        super().tearDown()
+
+    def save_brand(self, **kw):
+        b = BrandSettings.objects.filter(pk=1).first() or BrandSettings()
+        for k, v in kw.items():
+            setattr(b, k, v)
+        b.save()
+        return b
+
+    def png(self, name="logo.png"):
+        return SimpleUploadedFile(name, PNG, content_type="image/png")
+
+    def test_stock_defaults_before_anything_is_saved(self):
+        self.assertFalse(BrandSettings.objects.exists())
+        self.assertEqual((branding.site_title(), branding.site_icon(), branding.site_logo()), ("Roofing CRM", None, None))
+        self.assertEqual(branding.primary_palette()["600"], branding.STOCK_COLOR)
+        self.assertIn("brand/favicon.svg", branding.site_favicons()[0]["href"])
+        page = self.client.get(reverse("admin:index"))
+        self.assertContains(page, "--color-primary-600: rgb(124, 58, 237)")
+
+    def test_brand_color_reaches_every_page(self):
+        self.save_brand(primary_color="#15803d")
+        for name in ("admin:index", "customer_directory", "visit_list", "pipeline_board", "schedule_board"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, "--color-primary-600: rgb(21, 128, 61)", msg_prefix=name)
+        self.assertNotContains(self.client.get(reverse("admin:index")), "--color-primary-600: rgb(124, 58, 237)")
+
+    def test_company_name_in_title_and_sidebar(self):
+        self.save_brand(company_name="Ridgeline Roofing")
+        page = self.client.get(reverse("admin:index"))
+        self.assertContains(page, "Ridgeline Roofing")
+        self.assertNotContains(page, "Roofing CRM")
+
+    def test_uploaded_icon_and_logo_show_up(self):
+        self.save_brand(icon=self.png("mark.png"))
+        page = self.client.get(reverse("admin:index"))
+        self.assertContains(page, "/media/brand/mark")
+        self.save_brand(logo=self.png("wide.png"), logo_dark=self.png("wide-dark.png"))
+        page = self.client.get(reverse("admin:index"))
+        self.assertContains(page, "/media/brand/wide.png")
+        self.assertContains(page, "/media/brand/wide-dark")                    # dark variant used when given
+        both = branding.site_logo(None)
+        self.assertEqual(set(both), {"light", "dark"})
+        self.assertIn("wide-dark", both["dark"])
+        self.assertNotIn("wide-dark", both["light"])
+
+    def test_icon_alone_is_used_for_both_themes(self):
+        self.save_brand(icon=self.png("mark.png"))
+        icon = branding.site_icon(None)
+        self.assertIsInstance(icon, str)                       # a single URL: Unfold uses it in light and dark
+        self.assertIn("/media/brand/mark", icon)
+
+    def test_uploaded_favicon_replaces_the_stock_one(self):
+        self.save_brand(favicon=self.png("fav.png"))
+        self.assertContains(self.client.get(reverse("admin:index")), "/media/brand/fav")
+
+    def test_stock_favicon_is_drawn_in_the_brand_color(self):
+        self.save_brand(primary_color="#b91c1c")
+        r = self.client.get(reverse("brand_favicon"))
+        self.assertEqual(r["Content-Type"], "image/svg+xml")
+        self.assertIn(b'fill="#b91c1c"', r.content)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("brand_favicon")).status_code, 200)    # public
+
+    def test_only_one_record_ever(self):
+        BrandSettings(company_name="A").save()
+        BrandSettings(company_name="B").save()
+        self.assertEqual((BrandSettings.objects.count(), BrandSettings.objects.get().company_name), (1, "B"))
+
+    def test_color_is_normalized_to_lowercase(self):
+        self.assertEqual(self.save_brand(primary_color="#7C3AED").primary_color, "#7c3aed")
+
+    def test_admin_list_opens_the_single_record_and_add_is_blocked(self):
+        r = self.client.get(reverse("admin:core_brandsettings_changelist"))
+        self.assertRedirects(r, reverse("admin:core_brandsettings_change", args=[1]), fetch_redirect_response=False)
+        self.assertEqual(BrandSettings.objects.count(), 1)
+        self.assertEqual(self.client.get(reverse("admin:core_brandsettings_add")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("admin:core_brandsettings_delete", args=[1]), {"post": "yes"}).status_code, 403)
+        page = self.client.get(reverse("admin:core_brandsettings_change", args=[1]))
+        self.assertContains(page, "Your shades")
+        self.assertContains(page, 'class="bc-preset"', count=len(branding.PRESETS))
+
+    def test_admin_form_saves_name_and_color(self):
+        self.client.get(reverse("admin:core_brandsettings_changelist"))
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "_save": "Save"})
+        self.assertEqual(r.status_code, 302)
+        b = BrandSettings.objects.get()
+        self.assertEqual((b.company_name, b.primary_color), ("Ridgeline Roofing", "#1e40af"))
+
+    def test_admin_form_refuses_a_color_that_is_too_light(self):
+        self.client.get(reverse("admin:core_brandsettings_changelist"))
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "X", "primary_color": "#ffeb3b", "_save": "Save"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "too light for white button text")
+        self.assertEqual(BrandSettings.objects.get().primary_color, "#7c3aed")
+
+    def test_admin_form_uploads_then_clears_a_logo(self):
+        self.client.get(reverse("admin:core_brandsettings_changelist"))
+        url = reverse("admin:core_brandsettings_change", args=[1])
+        base = {"company_name": "X", "primary_color": "#7c3aed", "_save": "Save"}
+        self.assertEqual(self.client.post(url, {**base, "logo": self.png()}).status_code, 302)
+        b = BrandSettings.objects.get()
+        self.assertTrue(b.logo and b.logo.storage.exists(b.logo.name))
+        old = b.logo.name
+        self.assertEqual(self.client.post(url, {**base, "logo-clear": "on"}).status_code, 302)
+        b = BrandSettings.objects.get()
+        self.assertFalse(b.logo)
+        self.assertFalse(b.icon.storage.exists(old), "the cleared file should be deleted")
+
+    def test_replacing_a_logo_deletes_the_old_file(self):
+        b = self.save_brand(logo=self.png("one.png"))
+        first = b.logo.name
+        b = self.save_brand(logo=self.png("two.png"))
+        self.assertNotEqual(first, b.logo.name)
+        self.assertFalse(b.logo.storage.exists(first))
+        self.assertTrue(b.logo.storage.exists(b.logo.name))
+
+    def test_upload_checks(self):
+        for bad in [SimpleUploadedFile("evil.exe", b"MZ"), SimpleUploadedFile("notes.txt", b"hi"),
+                    SimpleUploadedFile("big.png", b"0" * (branding.MAX_UPLOAD_BYTES + 1)),
+                    SimpleUploadedFile("x.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+                    SimpleUploadedFile("y.svg", b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>')]:
+            with self.assertRaises(ValidationError, msg=bad.name):
+                branding.validate_logo(bad)
+        branding.validate_logo(SimpleUploadedFile("ok.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>'))
+        branding.validate_logo(self.png())
+        with self.assertRaises(ValidationError):
+            branding.validate_favicon(SimpleUploadedFile("f.jpg", b"x"))
+        branding.validate_favicon(SimpleUploadedFile("f.ico", b"x"))
+
+    def test_sidebar_link_and_page_are_for_people_who_can_edit_branding(self):
+        self.assertContains(self.client.get(reverse("admin:index")), reverse("admin:core_brandsettings_changelist"))
+        clerk = get_user_model().objects.create_user("clerk", password="pw", is_staff=True)
+        self.client.force_login(clerk)
+        self.assertNotContains(self.client.get(reverse("admin:index")), reverse("admin:core_brandsettings_changelist"))
+        self.assertEqual(self.client.get(reverse("admin:core_brandsettings_change", args=[1])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Hacked", "primary_color": "#000000"}).status_code, 403)
+
+    def test_custom_pages_use_the_brand_color_not_a_hardcoded_one(self):
+        import pathlib
+        folder = pathlib.Path(__file__).parent / "templates" / "core"
+        for name in ("customer_page.html", "_tree_styles.html", "pipeline_board.html", "schedule_board.html", "_board_toast.html"):
+            text = (folder / name).read_text()
+            self.assertIn("var(--color-primary-", text, name)
+            for line in text.splitlines():
+                if "--accent:" in line or "--today-line:" in line:
+                    self.assertIn("var(--color-primary-", line, f"{name}: {line.strip()[:60]}")
+
+    def test_company_name_is_escaped(self):
+        self.save_brand(company_name="<b>Hi</b> & Sons")
+        page = self.client.get(reverse("admin:index"))
+        self.assertNotContains(page, "<b>Hi</b>")

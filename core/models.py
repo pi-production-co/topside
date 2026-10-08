@@ -18,6 +18,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
+from . import branding
+
 
 def cents(**kwargs):
     """Integer-cents money column."""
@@ -877,3 +879,42 @@ class Communication(Timestamped):
 
     def __str__(self):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
+
+
+class BrandSettings(models.Model):
+    """
+    The company's look: name, brand color, logos. There is only ever one row
+    (id 1); the admin sends you straight to it. See core/branding.py.
+    """
+
+    company_name = models.CharField(max_length=60, default=branding.STOCK_NAME, help_text="Shown in the sidebar and the browser tab.")
+    primary_color = models.CharField(
+        max_length=7, default=branding.STOCK_COLOR, validators=[branding.validate_brand_color],
+        help_text="Your main brand color. It colors buttons, links, active menu items and the boards, and the shades are worked out for you.",
+    )
+    icon = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Square logo mark, shown beside the company name. Leave empty for the stock roof icon.")
+    icon_dark = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Optional version for dark mode (use if your icon is dark).")
+    logo = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Wide logo. If you add one, it replaces the icon and name at the top of the sidebar.")
+    logo_dark = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_logo], help_text="Optional wide logo for dark mode.")
+    favicon = models.FileField(upload_to="brand/", blank=True, validators=[branding.validate_favicon], help_text="The little icon on the browser tab (PNG, ICO or SVG). Leave empty to use the stock one in your brand color.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon")
+
+    class Meta:
+        verbose_name = "branding"
+        verbose_name_plural = "branding"
+
+    def __str__(self):
+        return self.company_name
+
+    def save(self, *args, **kwargs):
+        self.pk = 1                                   # one company, one row
+        self.primary_color = (self.primary_color or branding.STOCK_COLOR).lower()
+        old = type(self).objects.filter(pk=1).first()
+        super().save(*args, **kwargs)
+        if old:                                       # don't leave replaced or cleared files behind
+            for name in self.FILE_FIELDS:
+                before, after = getattr(old, name), getattr(self, name)
+                if before and before.name != (after.name if after else ""):
+                    before.storage.delete(before.name)

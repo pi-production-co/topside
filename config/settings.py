@@ -141,8 +141,14 @@ MEDIA_ROOT = BASE_DIR / 'media'
 from django.urls import reverse_lazy  # noqa: E402
 
 UNFOLD = {
-    "SITE_TITLE": "Roofing CRM",
-    "SITE_HEADER": "Roofing CRM",
+    # Branding is edited in the app (Setup > Branding) and read at request time by core/branding.py.
+    "SITE_TITLE": "core.branding.site_title",
+    "SITE_HEADER": "core.branding.site_header",
+    "SITE_ICON": "core.branding.site_icon",
+    "SITE_LOGO": "core.branding.site_logo",
+    "SITE_SYMBOL": "roofing",
+    "SITE_FAVICONS": "core.branding.site_favicons",
+    "COLORS": {"primary": "core.branding.primary_palette"},
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": False,
@@ -196,6 +202,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist")},
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist")},
+                    {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                 ],
             },
         ],

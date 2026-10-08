@@ -572,3 +572,15 @@ def visit_list_page(request):
         "undo_url": reverse("schedule_undo"),
     }
     return render(request, "core/visit_list.html", context)
+
+
+def brand_favicon(request):
+    """The stock favicon, drawn in the current brand color (public: browsers fetch it before sign-in)."""
+    from django.http import HttpResponse
+
+    from . import branding
+
+    color = branding.current(request).primary_color or branding.STOCK_COLOR
+    response = HttpResponse(branding.favicon_svg(color), content_type="image/svg+xml")
+    response["Cache-Control"] = "public, max-age=300"
+    return response

@@ -8,9 +8,9 @@ from unfold.decorators import action
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
-from . import geocoding
+from . import branding, geocoding
 from . import models as m
 from .dollars import DollarsMixin
 
@@ -513,3 +513,52 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
 @admin.register(Group)
 class GroupAdmin(BaseGroupAdmin, ModelAdmin):
     pass
+
+
+@admin.register(m.BrandSettings)
+class BrandSettingsAdmin(ModelAdmin):
+    """One page for the company's look. The list view just opens the single record."""
+
+    readonly_fields = ("preview",)
+    fieldsets = (
+        (None, {"fields": ("company_name", "primary_color", "preview")}),
+        ("Logos (all optional)", {
+            "description": "Leave these empty to keep the stock look. Tick Clear on an uploaded file to go back to the stock version. PNG or SVG with a transparent background works best.",
+            "fields": ("icon", "icon_dark", "logo", "logo_dark", "favicon"),
+        }),
+    )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "primary_color":
+            field.widget = branding.ColorChoiceWidget()
+        return field
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        obj = m.BrandSettings.objects.filter(pk=1).first()
+        if obj is None:
+            obj = m.BrandSettings()
+            obj.save()
+        return HttpResponseRedirect(reverse("admin:core_brandsettings_change", args=[obj.pk]))
+
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(reverse("admin:core_brandsettings_change", args=[obj.pk]))
+
+    @admin.display(description="Your shades")
+    def preview(self, obj):
+        shades = branding.palette(obj.primary_color or branding.STOCK_COLOR)
+        swatches = format_html_join(
+            "", '<span title="{}" style="display:inline-block;width:34px;height:34px;background:{}"></span>',
+            ((w, c) for w, c in shades.items()),
+        )
+        return format_html(
+            '<div style="display:flex;border-radius:8px;overflow:hidden;width:max-content;max-width:100%;border:1px solid #d1d5db">{}</div>'
+            '<p style="margin:8px 0 0;font-size:.85rem;opacity:.75">Buttons and links use the middle-dark shade (the color you picked). These update when you press Save.</p>',
+            swatches,
+        )

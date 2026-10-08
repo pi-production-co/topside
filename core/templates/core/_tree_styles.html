@@ -2,11 +2,11 @@
 <style>
   .cd {
     --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
-    --accent: #7c3aed; --warn: #b45309; --good: #047857; --hit: #fef3c7;
+    --accent: var(--color-primary-600, #7c3aed); --warn: #b45309; --good: #047857; --hit: #fef3c7;
     --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
     color: var(--text); max-width: 1100px;
   }
-  .dark .cd { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: #a78bfa; --warn: #fbbf24; --good: #34d399; --hit: #422006; }
+  .dark .cd { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --warn: #fbbf24; --good: #34d399; --hit: #422006; }
   .cd * { box-sizing: border-box; }
   .cd a { color: var(--accent); text-decoration: none; }
   .cd a:hover { text-decoration: underline; }
@@ -18,7 +18,7 @@
   .cd-filters label { font-size: .85rem; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
   .cd-btn { display: inline-flex; align-items: center; padding: 6px 12px; font-size: .85rem; font-weight: 500; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text) !important; cursor: pointer; }
   .cd-btn:hover { background: var(--bg-soft); text-decoration: none !important; }
-  .cd-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .cd-btn.primary { background: var(--color-primary-600, #7c3aed); border-color: var(--color-primary-600, #7c3aed); color: #fff !important; }
   .cd-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: .85rem; color: var(--muted); }
   .cd-bar .sp { flex: 1; }
   .cd-hint { font-size: .8rem; color: var(--muted); margin: 14px 0 0; }
