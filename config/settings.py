@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import importlib.util
 import os
+import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -158,6 +159,42 @@ MAILERS = {
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.environ.get('CRM_MEDIA_DIR') or BASE_DIR / 'media'
+
+# Uploaded files (photos, job files, logo): a folder on this computer/server by default, or a private
+# Cloudflare R2 bucket when all four R2_* values are set in the host's environment settings.
+R2_ACCOUNT_ID = os.environ.get('R2_ACCOUNT_ID', '').strip()
+R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', '').strip()
+R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', '').strip()
+R2_BUCKET = os.environ.get('R2_BUCKET', '').strip()
+R2_ENDPOINT = os.environ.get('R2_ENDPOINT', '').strip() or (f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else '')
+R2_MISSING = [n for n, v in (("R2_ACCOUNT_ID", R2_ACCOUNT_ID), ("R2_ACCESS_KEY_ID", R2_ACCESS_KEY_ID),
+                             ("R2_SECRET_ACCESS_KEY", R2_SECRET_ACCESS_KEY), ("R2_BUCKET", R2_BUCKET)) if not v]
+USE_R2 = not R2_MISSING and importlib.util.find_spec("storages") is not None and "test" not in sys.argv[1:2]   # tests never touch the real bucket
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if USE_R2:
+    from botocore.config import Config as _BotoConfig
+    STORAGES["default"] = {
+        "BACKEND": "core.storage.R2Storage",
+        "OPTIONS": {
+            "bucket_name": R2_BUCKET,
+            "endpoint_url": R2_ENDPOINT,
+            "access_key": R2_ACCESS_KEY_ID,
+            "secret_key": R2_SECRET_ACCESS_KEY,
+            "region_name": "auto",
+            "signature_version": "s3v4",
+            "default_acl": None,
+            "querystring_auth": True,
+            "file_overwrite": False,
+            # R2 does not understand the extra checksum headers newer boto3 versions add by default
+            "client_config": _BotoConfig(signature_version="s3v4", s3={"addressing_style": "path"},
+                                         request_checksum_calculation="when_required",
+                                         response_checksum_validation="when_required"),
+        },
+    }
 
 # Backups: a folder for the dated zips, and an optional second folder (a USB drive, Dropbox, ...) that gets a copy too.
 BACKUP_DIR = os.environ.get('CRM_BACKUP_DIR') or BASE_DIR / 'backups'

@@ -3612,3 +3612,313 @@ class PhotoPagesTests(PhotoBase):
         r = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]))
         self.assertContains(r, reverse("job_photos", args=[self.job1.pk]))
         self.assertContains(r, "1 photo")
+
+
+# ---- Cloudflare R2 (cloud file storage) ---------------------------------------------------------------
+import subprocess as _subprocess  # noqa: E402
+import sys as _sys  # noqa: E402
+from django.core.files.base import ContentFile as _ContentFile  # noqa: E402
+from django.core.files.storage import InMemoryStorage as _InMemoryStorage  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+
+from . import cloud as cl  # noqa: E402
+from . import views  # noqa: E402
+
+
+class FakeCloudStorage(_InMemoryStorage):
+    """Stands in for the R2 bucket: files in memory, and the same extra methods core.storage.R2Storage has."""
+
+    def signed_url(self, name, expire=900, filename=None, content_type=None, attachment=False):
+        return f"https://bucket.example/{name}?sig=abc&expire={expire}&type={content_type}&attachment={int(bool(attachment))}"
+
+
+class FlakyCloudStorage(FakeCloudStorage):
+    def _save(self, name, content):
+        if "bad" in name:
+            raise OSError("InvalidAccessKeyId: the keys are wrong")
+        return super()._save(name, content)
+
+
+def cloud_settings(backend="core.tests.FakeCloudStorage"):
+    return override_settings(STORAGES={
+        "default": {"BACKEND": backend},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }, R2_BUCKET="topsidecrm")
+
+
+class CloudBase(PhotoBase):
+    def setUp(self):
+        super().setUp()
+        self.cov = cloud_settings()
+        self.cov.enable()
+        self.addCleanup(self.cov.disable)
+        self.client.force_login(self.al_user)
+
+    def put_local(self, name, data=b"old"):
+        f = self.tmp / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+        return f
+
+
+class CloudStorageTests(CloudBase):
+    def test_new_photos_go_to_the_bucket_not_the_disk(self):
+        self.assertTrue(cl.active())
+        self.assertEqual(self.upload().status_code, 200)
+        p = JobFile.objects.get()
+        store = cl.storage()
+        self.assertTrue(store.exists(p.file.name) and store.exists(p.thumb.name))
+        self.assertEqual(cl.local_names(), [])
+        self.assertTrue(p.file.url.startswith("/media/"), "pages must keep using the CRM's own address, not the bucket's")
+
+    def test_staff_get_a_short_lived_private_link(self):
+        p = self.make()
+        r = self.client.get("/media/" + p.file.name)
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("https://bucket.example/job_files/"))
+        self.assertIn("expire=900", r["Location"])
+        self.assertIn("type=None&attachment=0", r["Location"])                 # a plain picture: no overrides asked of the bucket
+        self.assertIn("private", r["Cache-Control"])
+
+    def test_no_login_no_link(self):
+        p = self.make()
+        self.client.logout()
+        self.assertEqual(self.client.get("/media/" + p.file.name).status_code, 404)
+        self.assertEqual(self.client.get("/media/" + p.file.name + "?proxy=1").status_code, 404)
+
+    def test_documents_are_offered_as_downloads(self):
+        cl.storage().save("job_files/x/page.html", _ContentFile(b"<script>alert(1)</script>"))
+        cl.storage().save("job_files/x/logo.svg", _ContentFile(b"<svg onload='alert(1)'/>"))
+        cl.storage().save("job_files/x/scan.pdf", _ContentFile(b"%PDF"))
+        self.assertIn("type=text/html&attachment=1", self.client.get("/media/job_files/x/page.html")["Location"])
+        self.assertIn("attachment=1", self.client.get("/media/job_files/x/logo.svg")["Location"])
+        self.assertIn("attachment=0", self.client.get("/media/job_files/x/scan.pdf")["Location"])
+
+    def test_edit_mode_passes_the_picture_through_on_our_own_address(self):
+        p = self.make()
+        r = self.client.get("/media/" + p.file.name + "?edit=123")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/jpeg")
+        self.assertIn("sandbox", r["Content-Security-Policy"])
+        self.assertEqual(b"".join(r.streaming_content)[:2], b"\xff\xd8")
+        self.assertEqual(self.client.get("/media/job_files/2026/01/missing.jpg?proxy=1").status_code, 404)
+
+    def test_logos_stay_public_and_on_our_address(self):
+        cl.storage().save("brand/logo.png", _ContentFile(b"\x89PNG"))
+        self.client.logout()
+        r = self.client.get("/media/brand/logo.png")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"\x89PNG")
+        self.assertIn("public", r["Cache-Control"])
+
+    def test_odd_paths_are_refused(self):
+        for bad in ("a/../b.jpg", "/etc/passwd", "a//b.jpg", "a\\b.jpg", "./a.jpg"):
+            self.assertEqual(self._status(bad), 404, bad)
+
+    def _req(self):
+        from django.test import RequestFactory
+        r = RequestFactory().get("/x")
+        r.user = self.al_user
+        return r
+
+    def _status(self, path):
+        from django.http import Http404
+        try:
+            return views.media_file(self._req(), path).status_code
+        except Http404:
+            return 404
+
+    def test_a_file_only_on_the_disk_is_still_served_until_it_is_copied(self):
+        self.put_local("job_files/old.jpg", b"\xff\xd8old")
+        r = self.client.get("/media/job_files/old.jpg")
+        self.assertEqual((r.status_code, b"".join(r.streaming_content)), (200, b"\xff\xd8old"))
+        self.assertEqual(cl.pending(), [("job_files/old.jpg", 5)])
+        res = cl.copy_to_cloud()
+        self.assertEqual((res["copied"], res["failed"], res["remaining"]), (1, [], 0))
+        self.assertEqual(cl.pending(), [])
+        self.assertEqual(self.client.get("/media/job_files/old.jpg").status_code, 302)       # now sent from the bucket
+        self.assertTrue((self.tmp / "job_files/old.jpg").exists(), "copying never deletes")
+
+    def test_copy_stops_when_time_is_up_and_carries_on_next_time(self):
+        for i in range(4):
+            self.put_local(f"job_files/f{i}.jpg", b"x" * (i + 1))
+        ticks = iter(x * 0.6 for x in range(100))
+        res = cl.copy_to_cloud(budget_seconds=1, now=lambda: next(ticks))
+        self.assertEqual((res["copied"], res["remaining"]), (1, 3))
+        res = cl.copy_to_cloud()
+        self.assertEqual((res["copied"], res["remaining"]), (3, 0))
+        self.assertEqual(cl.pending(), [])
+
+    def test_a_half_copied_file_is_replaced(self):
+        self.put_local("job_files/a.jpg", b"whole file")
+        cl.storage().save("job_files/a.jpg", _ContentFile(b"whol"))
+        self.assertEqual(cl.pending(), [("job_files/a.jpg", 10)])
+        cl.copy_to_cloud()
+        self.assertEqual(cl.storage().size("job_files/a.jpg"), 10)
+
+    def test_one_bad_file_does_not_stop_the_rest(self):
+        with cloud_settings("core.tests.FlakyCloudStorage"):
+            self.put_local("job_files/bad.jpg")
+            self.put_local("job_files/good.jpg")
+            res = cl.copy_to_cloud()
+            self.assertEqual(res["copied"], 1)
+            self.assertEqual([n for n, _ in res["failed"]], ["job_files/bad.jpg"])
+            self.assertIn("refused the keys", res["failed"][0][1])
+            self.assertEqual(res["remaining"], 0)
+
+    def test_freeing_the_disk_only_removes_files_that_are_safely_in_the_bucket(self):
+        self.put_local("job_files/safe.jpg", b"1234")
+        self.put_local("job_files/new/unsafe.jpg", b"5678")
+        cl.storage().save("job_files/safe.jpg", _ContentFile(b"1234"))
+        self.assertEqual(cl.remove_copied_local(), 1)
+        self.assertEqual(cl.local_names(), ["job_files/new/unsafe.jpg"])
+
+    def test_connection_check(self):
+        ok, msg = cl.test_connection()
+        self.assertTrue(ok, msg)
+        self.assertIn("topsidecrm", msg)
+        self.assertEqual(cl.remote_sizes(), {}, "the check cleans up after itself")
+        with cloud_settings("core.tests.FlakyCloudStorage"):
+            with mock.patch.object(FlakyCloudStorage, "_save", side_effect=OSError("InvalidAccessKeyId")):
+                ok, msg = cl.test_connection()
+        self.assertFalse(ok)
+        self.assertIn("refused the keys", msg)
+
+    def test_connection_check_when_not_switched_on(self):
+        with override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                                         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}):
+            self.assertFalse(cl.active())
+            ok, msg = cl.test_connection()
+            self.assertFalse(ok)
+            self.assertIn("not switched on", msg)
+            self.assertEqual(cl.pending(), [])
+            with self.assertRaises(RuntimeError):
+                cl.copy_to_cloud()
+
+    def test_markup_and_delete_work_in_the_bucket(self):
+        p = self.make()
+        names = {p.file.name, p.thumb.name}
+        ph.save_annotation(p, upload_of(color=(0, 0, 255)))
+        p.refresh_from_db()
+        self.assertTrue(p.annotated and cl.storage().exists(p.annotated.name))
+        names |= {p.annotated.name}
+        ph.clear_annotation(p)
+        p.refresh_from_db()
+        self.assertEqual(len(cl.remote_sizes()), 2, "the marked-up copy and old thumbnail are gone")
+        ph.delete_photo(p)
+        self.assertEqual(cl.remote_sizes(), {})
+
+    def test_backups_do_not_try_to_zip_the_bucket(self):
+        self.put_local("job_files/old.jpg")
+        with override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR=""):
+            r = bk.make_backup(include_media=True)
+            self.assertNotIn("media/job_files/old.jpg", _zipfile.ZipFile(r.path).namelist())
+
+
+class CloudPageTests(CloudBase):
+    def setUp(self):
+        super().setUp()
+        self.bov = override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR="")
+        self.bov.enable()
+        self.addCleanup(self.bov.disable)
+        u = get_user_model().objects.create_user("own", password="pw")
+        Employee.objects.create(name="Owner", role="owner", user=u)
+        self.owner = u
+
+    def test_only_the_owner_can_use_the_buttons(self):
+        for who in (self.office, self.sales, self.dispatch, self.al_user):
+            self.client.force_login(who)
+            for a in ("test", "copy", "free"):
+                self.assertEqual(self.client.post(reverse("cloud_action", args=[a])).status_code, 403, (who, a))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("cloud_action", args=["test"])).status_code, 404)           # buttons only
+        self.assertEqual(self.client.post(reverse("cloud_action", args=["explode"])).status_code, 404)
+
+    def test_backups_page_describes_the_bucket(self):
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("backups"))
+        self.assertContains(r, "private Cloudflare R2 bucket")
+        self.assertContains(r, "topsidecrm")
+        self.assertNotContains(r, "Include uploaded files")
+
+    def test_test_button_reports_success_and_failure(self):
+        self.client.force_login(self.owner)
+        r = self.client.post(reverse("cloud_action", args=["test"]), follow=True)
+        self.assertContains(r, "Connected.")
+        with mock.patch.object(FakeCloudStorage, "_save", side_effect=OSError("NoSuchBucket")):
+            r = self.client.post(reverse("cloud_action", args=["test"]), follow=True)
+        self.assertContains(r, "bucket name was not found")
+
+    def test_copy_button_then_free_the_disk(self):
+        self.put_local("job_files/old.jpg", b"abc")
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("backups"))
+        self.assertContains(page, "1 older file still on the server")
+        self.assertEqual(self.client.post(reverse("cloud_action", args=["free"]), follow=True).status_code, 200)
+        self.assertTrue((self.tmp / "job_files/old.jpg").exists(), "nothing is removed before it is copied")
+        r = self.client.post(reverse("cloud_action", args=["copy"]), follow=True)
+        self.assertContains(r, "Copied 1 file")
+        self.assertContains(r, "Everything that was saved on the server")
+        self.assertContains(self.client.get(reverse("backups")), "Free up the disk")
+        r = self.client.post(reverse("cloud_action", args=["free"]), follow=True)
+        self.assertContains(r, "Removed 1 copied file")
+        self.assertFalse((self.tmp / "job_files/old.jpg").exists())
+
+    def test_half_set_up_is_called_out_for_the_owner_only(self):
+        with override_settings(R2_MISSING=["R2_SECRET_ACCESS_KEY"],
+                               STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                                         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}):
+            self.client.force_login(self.owner)
+            self.assertContains(self.client.get(reverse("backups")), "R2_SECRET_ACCESS_KEY")
+            self.assertContains(self.client.get(reverse("dashboard")), "only partly set up")
+            self.client.force_login(self.office)
+            self.assertNotContains(self.client.get(reverse("dashboard")), "only partly set up")
+
+    def test_command_copies_and_can_free_the_disk(self):
+        self.put_local("job_files/old.jpg", b"abc")
+        out = StringIO()
+        call_command("copy_media_to_cloud", "--remove-local", stdout=out)
+        self.assertIn("Copied 1 file", out.getvalue())
+        self.assertEqual(cl.local_names(), [])
+        self.assertTrue(cl.storage().exists("job_files/old.jpg"))
+        with self.assertRaises(Exception):
+            with override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                                             "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}):
+                call_command("copy_media_to_cloud", stdout=StringIO())
+
+
+class R2SettingsTests(TestCase):
+    """The switch lives in config/settings.py and reads the host's environment settings."""
+
+    ALL = {"R2_ACCOUNT_ID": "abc123", "R2_ACCESS_KEY_ID": "k", "R2_SECRET_ACCESS_KEY": "s", "R2_BUCKET": "topsidecrm"}
+
+    def ask(self, **env):
+        import os
+        base = {k: v for k, v in os.environ.items() if not k.startswith("R2_") and k != "DJANGO_DEBUG"}
+        code = ("import os; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'\n"
+                "from django.conf import settings as s\n"
+                "d=s.STORAGES['default']\n"
+                "print(d['BACKEND']); print(','.join(s.R2_MISSING)); print(d.get('OPTIONS',{}).get('endpoint_url',''))")
+        out = _subprocess.run([_sys.executable, "-c", code], cwd=str(settings.BASE_DIR), env={**base, **env},
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip().splitlines() + [""] * 3
+
+    def test_all_four_values_switch_it_on(self):
+        backend, missing, endpoint = self.ask(**self.ALL)[:3]
+        self.assertEqual(backend, "core.storage.R2Storage")
+        self.assertEqual(missing, "")
+        self.assertEqual(endpoint, "https://abc123.r2.cloudflarestorage.com")
+
+    def test_nothing_set_keeps_the_disk(self):
+        backend, missing = self.ask()[:2]
+        self.assertEqual(backend, "django.core.files.storage.FileSystemStorage")
+        self.assertEqual(missing.count("R2_"), 4)
+
+    def test_three_of_four_keeps_the_disk_and_names_what_is_missing(self):
+        env = dict(self.ALL)
+        del env["R2_SECRET_ACCESS_KEY"]
+        backend, missing = self.ask(**env)[:2]
+        self.assertEqual(backend, "django.core.files.storage.FileSystemStorage")
+        self.assertEqual(missing, "R2_SECRET_ACCESS_KEY")

@@ -179,6 +179,9 @@ def make_backup(include_media=False, prefix=AUTO, now=None, prune=True, portable
             z.write(snap, inner)
             media_files = 0
             media_root = Path(settings.MEDIA_ROOT)
+            from . import cloud
+            if include_media and cloud.active():
+                include_media = False               # the pictures live in the cloud bucket, not on this disk
             if include_media and media_root.is_dir():
                 for f in sorted(media_root.rglob("*")):
                     if f.is_file():

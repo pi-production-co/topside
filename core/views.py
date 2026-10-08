@@ -606,6 +606,10 @@ def _backup_warning(request):
     """Owners see a nudge if there is no recent backup; everyone else sees nothing."""
     if not backup.can_manage(request):
         return ""
+    from . import cloud
+    partial = cloud.half_configured()
+    if partial:
+        return "Cloud storage is only partly set up (missing " + ", ".join(partial) + "), so photos are still being saved on the server's disk."
     state, last = backup.status()
     if state == "none":
         return "There are no backups of your data yet."
@@ -792,6 +796,7 @@ def backups_page(request):
         except backup.BackupError as e:
             messages.error(request, str(e))
         return HttpResponseRedirect(reverse("backups"))
+    from . import cloud
     state, last = backup.status()
     rows = backup.list_backups()
     for b in rows:
@@ -806,9 +811,55 @@ def backups_page(request):
         "last": last,
         "folder": str(backup.backup_dir()),
         "extra": str(extra) if extra else "",
-        "media_exists": backup.has_media(),
+        "media_exists": backup.has_media() and not cloud.active(),
+        "cloud_on": cloud.active(),
+        "cloud_bucket": cloud.bucket_name(),
+        "cloud_partial": cloud.half_configured(),
+        "cloud_pending": len(cloud.pending()) if cloud.active() else 0,
+        "cloud_local": len(cloud.local_names()),
     }
     return render(request, "core/backups.html", context)
+
+
+def cloud_action(request, action):
+    """Owner-only buttons on the Backups page: test the bucket, copy older files into it, free the disk."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.http import Http404, HttpResponseRedirect
+
+    from . import cloud
+
+    if not backup.can_manage(request):
+        raise PermissionDenied
+    if request.method != "POST" or action not in ("test", "copy", "free"):
+        raise Http404
+    if action == "test":
+        ok, msg = cloud.test_connection()
+        (messages.success if ok else messages.error)(request, msg)
+    elif not cloud.active():
+        messages.error(request, "Cloud storage is not switched on yet, so there is nothing to copy to.")
+    elif action == "copy":
+        try:
+            r = cloud.copy_to_cloud(budget_seconds=20)
+        except Exception as exc:
+            messages.error(request, "Copying stopped: " + cloud._plain_error(exc))
+        else:
+            if r["copied"]:
+                messages.success(request, f"Copied {r['copied']} file{'s' if r['copied'] != 1 else ''} to the bucket ({backup.human_size(r['bytes'])}).")
+            for n, why in r["failed"][:5]:
+                messages.error(request, f"Could not copy {n}: {why}")
+            if r["remaining"]:
+                messages.warning(request, f"{r['remaining']} more still to copy \u2014 press the button again to continue.")
+            elif not r["failed"]:
+                messages.success(request, "Everything that was saved on the server's disk is now in the bucket.")
+    else:
+        left = cloud.pending()
+        if left:
+            messages.error(request, f"{len(left)} file{'s are' if len(left) != 1 else ' is'} not in the bucket yet, so nothing was removed. Copy them first.")
+        else:
+            n = cloud.remove_copied_local()
+            messages.success(request, f"Removed {n} copied file{'s' if n != 1 else ''} from the server's disk. They are safe in the bucket.")
+    return HttpResponseRedirect(reverse("backups"))
 
 
 def backup_download(request, name):
@@ -826,6 +877,8 @@ def backup_download(request, name):
 
 
 _INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
+_ICON_TYPES = {"image/svg+xml", "image/x-icon", "image/vnd.microsoft.icon"}
+_LOCKDOWN = "default-src 'none'; style-src 'unsafe-inline'; sandbox"      # an uploaded file can never run scripts
 
 
 def media_file(request, path):
@@ -833,25 +886,59 @@ def media_file(request, path):
     Serve an uploaded file. Brand logos are public (the login page needs them);
     everything else (job files and photos) needs a staff login. Only a few safe
     types open in the browser; anything else downloads.
+
+    Files saved on the server's disk are sent from here. When cloud storage (R2) is on, files are
+    sent as a redirect to a short-lived private link, except logos and anything the page needs to
+    draw on (?edit / ?proxy), which are passed through so they stay on this address.
     """
     import mimetypes
+    import posixpath
 
     from django.conf import settings
-    from django.http import FileResponse, Http404
+    from django.core.files.storage import FileSystemStorage
+    from django.http import FileResponse, Http404, HttpResponseRedirect
     from django.utils._os import safe_join
+
+    from . import cloud
 
     public = path.startswith("brand/")
     if not public and not (request.user.is_authenticated and request.user.is_staff):
         raise Http404
+    if "\\" in path or "\x00" in path or path.startswith("/") or ".." in path.split("/") or posixpath.normpath(path) != path:
+        raise Http404
+    ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    download = ctype not in _INLINE_TYPES and ctype not in _ICON_TYPES
+
+    def headers(resp):
+        resp["Content-Security-Policy"] = _LOCKDOWN
+        resp["Cache-Control"] = "public, max-age=3600" if public else "private, max-age=0"
+        return resp
+
     try:
-        full = safe_join(settings.MEDIA_ROOT, path)
+        local = safe_join(settings.MEDIA_ROOT, path)
     except Exception:
         raise Http404
     import os
-    if not os.path.isfile(full):
+    on_disk = os.path.isfile(local)
+
+    if cloud.active():
+        store = cloud.storage()
+        if not (on_disk and not store.exists(path)):             # a file only the disk has (not copied yet) is sent from the disk below
+            wants_bytes = public or "edit" in request.GET or "proxy" in request.GET
+            if not wants_bytes:
+                if ctype == "image/svg+xml":
+                    download = True                              # never open an uploaded SVG on its own address
+                url = store.signed_url(path, expire=900, content_type=ctype if download else None, attachment=download)   # pictures keep the type they were saved with
+                resp = HttpResponseRedirect(url)
+                resp["Cache-Control"] = "private, max-age=300"
+                return resp
+            try:
+                fh = store.open(path, "rb")
+            except (FileNotFoundError, OSError):
+                raise Http404
+            except Exception:                                    # the bucket answered "no such key" or refused
+                raise Http404
+            return headers(FileResponse(fh, content_type=ctype, as_attachment=download))
+    if not on_disk:
         raise Http404
-    ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
-    resp = FileResponse(open(full, "rb"), content_type=ctype, as_attachment=(ctype not in _INLINE_TYPES and ctype != "image/svg+xml" and ctype != "image/x-icon" and ctype != "image/vnd.microsoft.icon"))
-    resp["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"   # an uploaded file can never run scripts
-    resp["Cache-Control"] = "public, max-age=3600" if public else "private, max-age=0"
-    return resp
+    return headers(FileResponse(open(local, "rb"), content_type=ctype, as_attachment=download))

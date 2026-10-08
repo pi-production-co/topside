@@ -17,6 +17,28 @@ automatically when the `DATABASE_URL` environment variable is set (see `render.y
 `manage.py backup_db --portable` makes a backup that loads into either database
 (`manage.py restore_db FILE`), which is how the data moves from SQLite to Postgres.
 
+## Photo storage (Cloudflare R2)
+
+By default, photos and uploaded files are saved in the `media` folder (on the web host, the persistent disk).
+Set these four environment variables on the host and they go to a private Cloudflare R2 bucket instead:
+
+| Name | Value |
+|---|---|
+| `R2_ACCOUNT_ID` | the long ID in your R2 address (`<id>.r2.cloudflarestorage.com`) |
+| `R2_ACCESS_KEY_ID` | from the R2 API token |
+| `R2_SECRET_ACCESS_KEY` | from the R2 API token (shown once) |
+| `R2_BUCKET` | the bucket's name |
+
+The bucket stays private. People open pictures through the CRM, which checks their login and then sends the browser a
+link that stops working after 15 minutes. If only some of the four are set, the CRM keeps using the disk and says so
+on the Backups page.
+
+Setup > Backups has a **Photo & file storage** card (owner only): *Test the connection*, *Copy older files to the bucket*
+(files saved before the switch; they keep opening from the disk in the meantime) and *Free up the disk*. The same
+things from a command line: `python manage.py copy_media_to_cloud [--test] [--remove-local]`.
+
+Backups hold the database. When R2 is on, the pictures live in the bucket (Cloudflare keeps it durable), not in the backup zips.
+
 ## Design rules baked into the models
 
 - **Money is integer cents.** No floats anywhere.

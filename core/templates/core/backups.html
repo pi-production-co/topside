@@ -17,6 +17,11 @@
   .bk-chip { font-size:.7rem; font-weight:800; text-transform:uppercase; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
   .bk details { margin-top:22px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
   .bk code { background:var(--bg-soft); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  .bk-card { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 18px; background:var(--bg-soft); }
+  .bk-card h2 { margin:0 0 4px; font-size:1.05rem; font-weight:750; }
+  .bk-card form { display:inline; }
+  .bk-card .bk-btn.alt { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .bk-card p { margin:4px 0 8px; }
   .bk pre { background:var(--bg-soft); padding:10px; border-radius:8px; overflow-x:auto; }
 </style>
 {% endblock %}
@@ -36,6 +41,22 @@
     <button class="bk-btn" type="submit">Back up now</button>
     {% if media_exists %}<label><input type="checkbox" name="media" value="1"> Include uploaded files</label>{% endif %}
   </form>
+
+  <div class="bk-card">
+    <h2>Photo &amp; file storage</h2>
+    {% if cloud_partial %}
+      <p><b class="stale">Only partly set up.</b> These settings are missing on the server: <code>{{ cloud_partial|join:", " }}</code>. Until all four are there, photos are saved on the server's disk.</p>
+    {% elif cloud_on %}
+      <p><b class="ok">Photos and files are saved in your private Cloudflare R2 bucket</b> (<code>{{ cloud_bucket }}</code>). Backups below hold the database; the pictures live in the bucket.</p>
+      {% if cloud_pending %}<p><b class="stale">{{ cloud_pending }} older file{{ cloud_pending|pluralize }} still on the server's disk, not in the bucket yet.</b> They still open normally. Copy them over to protect them.</p>
+      {% elif cloud_local %}<p>Everything on the server's disk has a copy in the bucket. You can free that space ({{ cloud_local }} file{{ cloud_local|pluralize }}).</p>{% endif %}
+    {% else %}
+      <p>Photos and files are saved on the server's own disk. To keep them in Cloudflare R2 instead, add the four R2 settings in the host's environment settings.</p>
+    {% endif %}
+    <form method="post" action="{% url 'cloud_action' 'test' %}">{% csrf_token %}<button class="bk-btn alt" type="submit">Test the connection</button></form>
+    {% if cloud_on and cloud_pending %}<form method="post" action="{% url 'cloud_action' 'copy' %}">{% csrf_token %}<button class="bk-btn" type="submit">Copy {{ cloud_pending }} older file{{ cloud_pending|pluralize }} to the bucket</button></form>{% endif %}
+    {% if cloud_on and not cloud_pending and cloud_local %}<form method="post" action="{% url 'cloud_action' 'free' %}" onsubmit="return confirm('Remove the copies on the server&#39;s disk? They are safe in the bucket.');">{% csrf_token %}<button class="bk-btn alt" type="submit">Free up the disk</button></form>{% endif %}
+  </div>
 
   <table>
     <thead><tr><th>Made</th><th>Size</th><th>Kind</th><th></th></tr></thead>

@@ -5,3 +5,5 @@ dj-database-url>=2.2
 whitenoise>=6.7
 gunicorn>=23.0
 Pillow>=10.0
+django-storages[s3]>=1.14.4
+boto3>=1.36
