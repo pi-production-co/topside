@@ -3301,3 +3301,314 @@ class MediaServingTests(TestCase):
         r = self.client.get("/media/job_files/page.html")
         self.assertIn("attachment", r["Content-Disposition"])
         self.assertIn("sandbox", r["Content-Security-Policy"])
+
+
+# ---------------------------------------------------------------------------
+# Job photos
+# ---------------------------------------------------------------------------
+import io as _io
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from . import photos as ph
+from .models import JobFile
+
+
+def make_image(size=(400, 300), fmt="JPEG", mode="RGB", exif_orientation=None, color=(200, 30, 30)):
+    from PIL import Image
+
+    im = Image.new(mode, size, color if mode == "RGB" else color + (128,))
+    buf = _io.BytesIO()
+    kw = {}
+    if exif_orientation:
+        ex = Image.Exif()
+        ex[0x0112] = exif_orientation
+        kw["exif"] = ex
+    im.save(buf, fmt, **kw)
+    return buf.getvalue()
+
+
+def upload_of(data=None, name="p.jpg", ctype="image/jpeg", **kw):
+    return SimpleUploadedFile(name, data if data is not None else make_image(**kw), content_type=ctype)
+
+
+class PhotoBase(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.tmp = _Path(_tempfile.mkdtemp())
+        self.ov = override_settings(MEDIA_ROOT=self.tmp)
+        self.ov.enable()
+        self.addCleanup(lambda: (self.ov.disable(), _shutil.rmtree(self.tmp, ignore_errors=True)))
+        self.visit()
+        self.office = self.staffer("office")
+        self.sales = self.staffer("sales")
+        self.dispatch = self.staffer("dispatcher")
+        self.cy_user = get_user_model().objects.create_user("cy", password="pw", is_staff=True)
+        self.cy.user = self.cy_user
+        self.cy.save()
+
+    def staffer(self, role):
+        u = get_user_model().objects.create_user(f"s_{role}", password="pw")
+        Employee.objects.create(name=f"S {role}", role=role, user=u)
+        return u
+
+    def upload(self, client=None, job=None, **extra):
+        data = {"job": (job or self.job1).pk, "photo": upload_of(), **extra}
+        return (client or self.client).post(reverse("photo_upload"), data)
+
+    def make(self, user=None, job=None, **kw):
+        return ph.save_photo(job or self.job1, user or self.al_user, upload_of(), **kw)
+
+
+class PhotoImageTests(TestCase):
+    def test_big_picture_is_shrunk_and_a_thumbnail_made(self):
+        from PIL import Image
+        main, thumb = ph.process_image(upload_of(size=(4000, 3000)))
+        a, t = Image.open(_io.BytesIO(main)), Image.open(_io.BytesIO(thumb))
+        self.assertEqual((a.format, max(a.size)), ("JPEG", 2000))
+        self.assertEqual(max(t.size), 480)
+
+    def test_small_picture_is_not_enlarged(self):
+        from PIL import Image
+        main, _ = ph.process_image(upload_of(size=(300, 200)))
+        self.assertEqual(Image.open(_io.BytesIO(main)).size, (300, 200))
+
+    def test_phone_rotation_is_applied(self):
+        from PIL import Image
+        main, _ = ph.process_image(upload_of(size=(100, 50), exif_orientation=6))     # "rotate 90"
+        self.assertEqual(Image.open(_io.BytesIO(main)).size, (50, 100))
+
+    def test_transparent_png_becomes_a_plain_jpeg(self):
+        from PIL import Image
+        main, _ = ph.process_image(upload_of(make_image(mode="RGBA", fmt="PNG"), "x.png", "image/png"))
+        self.assertEqual(Image.open(_io.BytesIO(main)).mode, "RGB")
+
+    def test_things_that_are_not_pictures_are_refused(self):
+        for data in (b"hello", b"<script>alert(1)</script>", b"", b"%PDF-1.4 fake"):
+            with self.assertRaises(ph.PhotoError, msg=data):
+                ph.process_image(upload_of(data, "evil.jpg"))
+
+    def test_real_pictures_in_unlisted_formats_are_refused(self):
+        for fmt in ("BMP", "TIFF", "ICO"):
+            with self.assertRaises(ph.PhotoError, msg=fmt):
+                ph.process_image(upload_of(make_image(size=(32, 32), fmt=fmt), "x.jpg"))
+
+    def test_too_many_pixels_and_too_big_are_refused(self):
+        with override_settings():
+            old = ph.MAX_PIXELS
+            ph.MAX_PIXELS = 1000
+            try:
+                with self.assertRaises(ph.PhotoError):
+                    ph.process_image(upload_of(size=(100, 100)))
+            finally:
+                ph.MAX_PIXELS = old
+        big = upload_of()
+        big.size = ph.MAX_UPLOAD_BYTES + 1
+        with self.assertRaises(ph.PhotoError):
+            ph.process_image(big)
+
+    def test_tags_are_cleaned_and_ordered(self):
+        self.assertEqual(ph.clean_tags(["damage", "BEFORE", "nonsense", " after "]), "before,after,damage")
+        self.assertEqual(ph.clean_tags("leak,leak,roof"), "leak")
+        self.assertEqual(ph.clean_tags(None), "")
+
+    def test_coordinates_and_times_are_sanity_checked(self):
+        now = timezone.now()
+        self.assertEqual(ph._clean_time(None, now), now)
+        self.assertEqual(ph._clean_time((now + timedelta(days=2)).isoformat(), now), now)       # a wrong phone clock
+        self.assertEqual(ph._clean_time((now - timedelta(days=30)).isoformat(), now), now)
+        ok = (now - timedelta(hours=3)).isoformat()
+        self.assertEqual(ph._clean_time(ok, now).isoformat(), ok)
+        self.assertEqual(ph._clean_time("garbage", now), now)
+        self.assertIsNone(ph._clean_coord("91", 90))
+        self.assertIsNone(ph._clean_coord("nan", 90))
+        self.assertEqual(ph._clean_coord("41.5", 90), 41.5)
+
+
+class PhotoPermissionTests(PhotoBase):
+    def test_who_can_view_add(self):
+        self.assertTrue(ph.can_view(self.al_user, self.job1) and ph.can_add(self.al_user, self.job1))      # on a visit there
+        self.assertFalse(ph.can_view(self.cy_user, self.job1) or ph.can_add(self.cy_user, self.job1))      # other crew
+        self.assertFalse(ph.can_view(self.al_user, self.job2))                                              # a job they're not on
+        for u in (self.office, self.sales):
+            self.assertTrue(ph.can_view(u, self.job2) and ph.can_add(u, self.job2))
+        self.assertTrue(ph.can_view(self.dispatch, self.job2))
+        self.assertFalse(ph.can_add(self.dispatch, self.job2))                                              # dispatch only looks
+
+    def test_cancelled_visit_does_not_grant_access(self):
+        ScheduleEntry.objects.filter(job=self.job1).update(status="cancelled")
+        self.assertFalse(ph.can_view(self.al_user, self.job1))
+
+    def test_edit_and_delete_rules(self):
+        p = self.make()
+        now = timezone.now()
+        self.assertTrue(ph.can_edit(self.al_user, p))
+        self.assertFalse(ph.can_edit(self.cy_user, p))
+        self.assertTrue(ph.can_edit(self.office, p))
+        self.assertTrue(ph.can_delete(self.al_user, p, now))                                  # own, just taken
+        self.assertFalse(ph.can_delete(self.al_user, p, now + timedelta(minutes=16)))         # too late
+        self.assertFalse(ph.can_delete(self.sales, p, now))                                   # sales has no delete permission
+        self.assertTrue(ph.can_delete(self.client_owner(), p, now))
+
+    def client_owner(self):
+        u = get_user_model().objects.create_user("own", password="pw")
+        Employee.objects.create(name="Owner", role="owner", user=u)
+        return u
+
+
+class PhotoEndpointTests(PhotoBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.al_user)
+
+    def test_crew_member_uploads_to_their_job(self):
+        r = self.upload(tags="before,damage", lat="41.9", lng="-87.6", visit=ScheduleEntry.objects.first().pk)
+        self.assertEqual(r.status_code, 200, r.content)
+        p = JobFile.objects.get()
+        self.assertEqual((p.kind, p.job_id, p.uploaded_by_id, p.tags), ("photo", self.job1.pk, self.al_user.pk, "before,damage"))
+        self.assertEqual((p.latitude, p.longitude), (41.9, -87.6))
+        self.assertTrue(p.file.name.endswith(".jpg") and p.thumb.name.endswith(".jpg"))
+        self.assertTrue(_Path(p.file.path).exists() and _Path(p.thumb.path).exists())
+        self.assertEqual(p.visit_id, ScheduleEntry.objects.first().pk)
+
+    def test_cannot_upload_to_a_job_they_are_not_on(self):
+        r = self.upload(job=self.job2)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(JobFile.objects.count(), 0)
+
+    def test_stranger_without_perms_is_refused(self):
+        self.client.force_login(self.cy_user)
+        self.assertEqual(self.upload().status_code, 403)
+
+    def test_bad_requests(self):
+        self.assertEqual(self.client.post(reverse("photo_upload"), {"job": self.job1.pk}).status_code, 400)             # no file
+        self.assertEqual(self.client.post(reverse("photo_upload"), {"photo": upload_of()}).status_code, 400)            # no job
+        r = self.client.post(reverse("photo_upload"), {"job": self.job1.pk, "photo": upload_of(b"nope", "x.jpg")})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(JobFile.objects.count(), 0)
+        self.assertEqual(self.client.get(reverse("photo_upload")).status_code, 405)
+
+    def test_a_visit_from_another_job_is_ignored(self):
+        other = self.visit(job=self.job2)
+        self.upload(visit=other.pk)
+        self.assertIsNone(JobFile.objects.get().visit_id)
+
+    def test_wild_time_and_place_are_not_trusted(self):
+        self.upload(taken_at=(timezone.now() + timedelta(days=400)).isoformat(), lat="999", lng="5")
+        p = JobFile.objects.get()
+        self.assertLess(abs((p.taken_at - timezone.now()).total_seconds()), 60)
+        self.assertEqual((p.latitude, p.longitude), (None, None))
+
+    def test_several_files_at_once_and_a_bad_one_among_them(self):
+        r = self.client.post(reverse("photo_upload"), {"job": self.job1.pk, "photo": [upload_of(), upload_of(b"junk", "j.jpg"), upload_of()]})
+        body = r.json()
+        self.assertEqual((len(body["photos"]), len(body["errors"])), (2, 1))
+
+    def test_update_tags_and_caption(self):
+        p = self.make()
+        r = self.client.post(reverse("photo_update", args=[p.pk]), '{"tags": ["after", "bogus", "leak"], "caption": "  Fixed it  "}', content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        p.refresh_from_db()
+        self.assertEqual((p.tags, p.caption), ("after,leak", "Fixed it"))
+
+    def test_only_the_uploader_or_office_can_change_a_photo(self):
+        p = self.make()
+        bo_user = get_user_model().objects.create_user("bo", password="pw", is_staff=True)
+        self.bo.user = bo_user
+        self.bo.save()
+        self.client.force_login(bo_user)                                        # same crew, but not their photo
+        r = self.client.post(reverse("photo_update", args=[p.pk]), '{"caption": "mine now"}', content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+        self.client.force_login(self.office)
+        r = self.client.post(reverse("photo_update", args=[p.pk]), '{"caption": "ok"}', content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+
+    def test_markup_keeps_the_original_and_can_be_removed(self):
+        p = self.make()
+        orig, thumb0 = p.file.name, p.thumb.name
+        r = self.client.post(reverse("photo_annotate", args=[p.pk]), {"image": upload_of(color=(0, 0, 255))})
+        self.assertEqual(r.status_code, 200, r.content)
+        p.refresh_from_db()
+        self.assertTrue(p.annotated and p.file.name == orig and p.thumb.name != thumb0)
+        self.assertFalse(_Path(self.tmp / thumb0).exists())                     # old thumbnail cleaned up
+        self.assertTrue(r.json()["photo"]["marked"])
+        r = self.client.post(reverse("photo_annotate", args=[p.pk]), {"reset": "1"})
+        p.refresh_from_db()
+        self.assertFalse(p.annotated)
+        self.assertTrue(_Path(p.file.path).exists() and _Path(p.thumb.path).exists())
+
+    def test_delete_removes_the_files(self):
+        p = self.make()
+        paths = [_Path(p.file.path), _Path(p.thumb.path)]
+        self.assertEqual(self.client.post(reverse("photo_delete", args=[p.pk])).status_code, 200)
+        self.assertEqual(JobFile.objects.count(), 0)
+        self.assertFalse(any(x.exists() for x in paths))
+
+    def test_cannot_delete_after_the_window_or_someone_elses(self):
+        p = self.make()
+        JobFile.objects.filter(pk=p.pk).update(created_at=timezone.now() - timedelta(minutes=30))
+        self.assertEqual(self.client.post(reverse("photo_delete", args=[p.pk])).status_code, 403)
+        self.assertEqual(JobFile.objects.count(), 1)
+
+    def test_only_photos_are_touched_by_these_endpoints(self):
+        f = JobFile.objects.create(job=self.job1, kind="contract", file="job_files/x.pdf")
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.post(reverse("photo_delete", args=[f.pk])).status_code, 404)
+
+
+class PhotoPagesTests(PhotoBase):
+    def test_gallery_for_crew_office_and_not_strangers(self):
+        self.make()
+        self.client.force_login(self.al_user)
+        r = self.client.get(reverse("job_photos", args=[self.job1.pk]) + "?camera=1")
+        self.assertContains(r, 'id="ph-config"')
+        self.assertEqual(r.context["config"]["openCamera"], True)
+        self.assertTrue(r.context["config"]["canAdd"])
+        self.assertEqual(len(r.context["config"]["photos"]), 1)
+        self.assertEqual(self.client.get(reverse("job_photos", args=[self.job2.pk])).status_code, 403)
+        self.client.force_login(self.cy_user)
+        self.assertEqual(self.client.get(reverse("job_photos", args=[self.job1.pk])).status_code, 403)
+        self.client.force_login(self.dispatch)
+        r = self.client.get(reverse("job_photos", args=[self.job1.pk]))
+        self.assertEqual((r.status_code, r.context["config"]["canAdd"]), (200, False))
+
+    def test_photo_files_need_a_login(self):
+        p = self.make()
+        self.assertEqual(self.client.get(p.file.url if p.file.url.startswith("/") else "/" + p.file.url).status_code, 404)
+        self.client.force_login(self.al_user)
+        r = self.client.get("/" + p.thumb.url.lstrip("/"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/jpeg")
+
+    def test_report_lists_chosen_photos_only_and_only_this_jobs(self):
+        a, b = self.make(tags="before"), self.make(tags="after", caption="Done well")
+        other = ph.save_photo(self.job2, self.office, upload_of())
+        self.client.force_login(self.office)
+        r = self.client.get(reverse("photo_report", args=[self.job1.pk]) + f"?ids={a.pk},{other.pk}")
+        self.assertEqual(r.context["count"], 1)                                  # the other job's photo is not included
+        r = self.client.get(reverse("photo_report", args=[self.job1.pk]))
+        self.assertEqual(r.context["count"], 2)
+        self.assertContains(r, "Done well")
+        self.assertContains(r, "Before")
+        self.assertContains(r, "window.print()")
+        self.assertEqual(self.client.get(reverse("photo_report", args=[self.job1.pk]) + "?ids=999999").status_code, 404)    # asked for photos that are not there
+
+    def test_report_permissions_and_empty(self):
+        self.make()
+        self.client.force_login(self.cy_user)
+        self.assertEqual(self.client.get(reverse("photo_report", args=[self.job1.pk])).status_code, 403)
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.get(reverse("photo_report", args=[self.job2.pk])).status_code, 404)
+
+    def test_my_day_has_a_photos_button_that_opens_the_camera(self):
+        v = ScheduleEntry.objects.get()
+        self.client.force_login(self.al_user)
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, f"{reverse('job_photos', args=[self.job1.pk])}?camera=1&amp;visit={v.pk}")
+
+    def test_job_page_links_to_the_gallery(self):
+        self.make()
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]))
+        self.assertContains(r, reverse("job_photos", args=[self.job1.pk]))
+        self.assertContains(r, "1 photo")

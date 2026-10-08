@@ -815,6 +815,12 @@ class JobFile(Timestamped):
     caption = models.CharField(max_length=300, blank=True)
     taken_at = models.DateTimeField(null=True, blank=True)
     tags = models.CharField(max_length=200, blank=True, help_text="Comma separated: before, after, damage, install")
+    # Photos taken in the app (core/photos.py): a small thumbnail, an optional marked-up copy, where and which visit
+    thumb = models.FileField(upload_to="job_files/thumbs/%Y/%m/", blank=True, editable=False)
+    annotated = models.FileField(upload_to="job_files/marked/%Y/%m/", blank=True, editable=False)
+    latitude = models.FloatField(null=True, blank=True, editable=False)
+    longitude = models.FloatField(null=True, blank=True, editable=False)
+    visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="photos", editable=False)
 
     def __str__(self):
         return self.caption or self.file.name

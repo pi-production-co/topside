@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo report - {{ job.job_number }}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: #7c3aed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; }
+  .sheet { max-width: 900px; margin: 0 auto; background: #fff; padding: 28px 32px 40px; }
+  .bar { max-width: 900px; margin: 0 auto; padding: 12px 32px; display: flex; gap: 10px; align-items: center; }
+  .bar button, .bar a { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 650; font-size: .9rem; cursor: pointer; color: var(--text); text-decoration: none; }
+  .bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.5rem; } .co { font-weight: 800; font-size: 1.1rem; }
+  .meta { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+  figure { margin: 0; break-inside: avoid; page-break-inside: avoid; }
+  figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 4px; }
+  figcaption { font-size: .84rem; margin-top: 5px; line-height: 1.4; }
+  .tags { font-weight: 700; color: var(--accent); }
+  .when { color: var(--muted); }
+  .note { margin-top: 2px; }
+  footer { margin-top: 24px; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 8px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .sheet { padding: 18px; } }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { padding: 0; max-width: none; } @page { margin: 14mm; } }
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
+  <a href="?ids={% for r in rows %}{{ r.id }}{% if not forloop.last %},{% endif %}{% endfor %}&who={% if show_who %}0{% else %}1{% endif %}">{% if show_who %}Hide{% else %}Show{% endif %} who took each photo</a></div>
+<div class="sheet">
+  <header>
+    <div><div class="co">{{ company }}</div><h1>Photo report</h1></div>
+    <div class="meta" style="text-align:right">{{ job_label }}<br>{{ address }}<br>Customer: {{ customer }}<br>Prepared {{ date_line }} &middot; {{ count }} photo{{ count|pluralize }}</div>
+  </header>
+  <div class="grid">
+    {% for r in rows %}
+    <figure>
+      <img src="{{ r.url }}" alt="Photo {{ forloop.counter }}">
+      <figcaption>
+        {% if r.tag_text %}<span class="tags">{{ r.tag_text }}</span> &middot; {% endif %}<span class="when">{{ r.when }}{% if show_who and r.who %} &middot; {{ r.who }}{% endif %}</span>
+        {% if r.caption %}<div class="note">{{ r.caption }}</div>{% endif %}
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  <footer>{{ company }} &middot; {{ job_label }}</footer>
+</div>
+</body>
+</html>

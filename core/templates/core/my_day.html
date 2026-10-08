@@ -130,6 +130,7 @@
         {% if day.clock.open and day.clock.job_id == v.job_id %}<span class="md-small" style="color:var(--good);font-weight:700;align-self:center">&#10003; Clocked in on this job</span>{% endif %}
         {% if v.can_start %}<button type="button" class="md-btn sm" data-status="in_progress">Start visit</button>{% endif %}
         {% if v.can_done %}<button type="button" class="md-btn sm" data-status="done" data-confirm="1">Mark done</button>{% endif %}
+        <a class="md-btn sm" href="{% url 'job_photos' v.job_id %}?camera=1&amp;visit={{ v.id }}" style="text-decoration:none;display:inline-flex;align-items:center">&#128247; Photos</a>
       </div>
       {% endif %}
     </div>

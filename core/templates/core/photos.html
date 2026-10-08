@@ -1,0 +1,432 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ph {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 1180px;
+  }
+  .dark .ph { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .ph * { box-sizing: border-box; }
+  .ph h1 { margin: 0; font-size: 1.5rem; font-weight: 750; }
+  .ph-sub { color: var(--muted); margin: 2px 0 14px; overflow-wrap: anywhere; }
+  .ph-sub a { color: var(--accent); }
+  .ph-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .ph-btn { border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); border-radius: 10px; padding: 9px 14px; font-weight: 650; font-size: .92rem; cursor: pointer; min-height: 42px; }
+  .ph-btn:hover { border-color: var(--accent); }
+  .ph-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ph-btn.danger { color: var(--bad); border-color: var(--bad); }
+  .ph-btn.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .ph-btn[disabled] { opacity: .45; cursor: default; }
+  .ph-btn.sm { padding: 5px 10px; min-height: 34px; font-size: .84rem; }
+  .ph-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ph-chip { border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); border-radius: 999px; padding: 4px 11px; font-size: .82rem; font-weight: 600; cursor: pointer; }
+  .ph-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ph-chip .n { opacity: .65; margin-left: 4px; font-weight: 500; }
+  .ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .ph-tile { position: relative; padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden; background: var(--bg-soft); cursor: pointer; aspect-ratio: 4 / 3; display: block; width: 100%; }
+  .ph-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ph-tile.sel { border-color: var(--accent); }
+  .ph-tags { position: absolute; left: 6px; bottom: 6px; right: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .ph-tag { background: rgba(17,24,39,.78); color: #fff; font-size: .68rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+  .ph-mark { position: absolute; right: 6px; top: 6px; background: var(--warn); color: #fff; font-size: .65rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; }
+  .ph-check { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.9); border: 2px solid var(--line-strong); display: none; align-items: center; justify-content: center; color: #fff; font-weight: 900; }
+  .ph.selecting .ph-check { display: flex; }
+  .ph-tile.sel .ph-check { background: var(--accent); border-color: var(--accent); }
+  .ph-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
+  .ph-pending { font-size: .85rem; color: var(--warn); font-weight: 650; }
+
+  .ph-ov { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.88); display: none; flex-direction: column; color: #fff; }
+  .ph-ov.open { display: flex; }
+  #ph-an, #ph-cp, #ph-cm { background: #0b0b0f; }
+  .ph-ov .top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+  .ph-ov .top .sp { flex: 1; }
+  .ph-ov .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; padding: 0 8px; }
+  .ph-ov .stage img, .ph-ov .stage video, .ph-ov .stage canvas { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .ph-ov .foot { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; }
+  .ph-ov .ph-btn { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
+  .ph-ov .ph-btn.primary { background: var(--accent); border-color: var(--accent); }
+  .ph-ov .ph-btn.armed { background: var(--bad); border-color: var(--bad); }
+  .ph-ov .ph-chip { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
+  .ph-ov .ph-chip.on { background: var(--accent); border-color: var(--accent); }
+  .ph-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.18); color: #fff; font-size: 1.4rem; cursor: pointer; }
+  .ph-nav.prev { left: 10px; } .ph-nav.next { right: 10px; }
+  .ph-meta { font-size: .86rem; opacity: .85; }
+  .ph-meta a { color: #c4b5fd; }
+  .ph-cap { width: 100%; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; padding: 8px 10px; font-size: .95rem; }
+  .ph-cap::placeholder { color: rgba(255,255,255,.55); }
+  .ph-shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.25); cursor: pointer; padding: 0; }
+  .ph-shutter:active { background: #fff; }
+  .ph-cam-row { display: flex; align-items: center; justify-content: center; gap: 22px; }
+  .ph-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .ph-strip .s { position: relative; flex: 0 0 auto; width: 58px; height: 44px; border-radius: 6px; overflow: hidden; border: 2px solid rgba(255,255,255,.35); }
+  .ph-strip .s img { width: 100%; height: 100%; object-fit: cover; }
+  .ph-strip .s i { position: absolute; inset: auto 0 0 0; text-align: center; font-size: .65rem; font-style: normal; font-weight: 800; background: rgba(0,0,0,.6); }
+  .ph-strip .s.ok i { background: rgba(4,120,87,.9); } .ph-strip .s.fail i { background: rgba(185,28,28,.9); }
+  .ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .ph-flash.go { opacity: .7; transition: none; }
+  .ph-msg { padding: 24px; text-align: center; max-width: 520px; }
+  .ph-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .ph-sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); cursor: pointer; padding: 0; }
+  .ph-sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  .ph-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; height: 100%; align-items: center; }
+  .ph-two figure { margin: 0; text-align: center; min-height: 0; } .ph-two img { max-height: 62vh; width: 100%; object-fit: contain; }
+  .ph-two figcaption { font-weight: 700; margin-top: 4px; font-size: .9rem; }
+  .ph-tinput { position: absolute; z-index: 5; background: rgba(0,0,0,.6); color: #fff; border: 1px solid #fff; border-radius: 6px; padding: 4px 8px; font-size: 1rem; min-width: 140px; }
+  @media (max-width: 640px) { .ph-grid { grid-template-columns: repeat(2, 1fr); } .ph-two { grid-template-columns: 1fr; } .ph-two img { max-height: 30vh; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ph" id="ph-root" data-csrf="{{ csrf_token }}">
+  <h1>Photos</h1>
+  <p class="ph-sub">{{ job_label }}{% if address %} &middot; {{ address }}{% endif %}
+    {% if job_url %} &middot; <a href="{{ job_url }}">Open job</a>{% endif %}{% if back_url %} &middot; <a href="{{ back_url }}">&larr; My day</a>{% endif %}</p>
+
+  <div class="ph-bar" id="ph-bar">
+    <button type="button" class="ph-btn primary" id="ph-cam" hidden>&#128247; Take photos</button>
+    <button type="button" class="ph-btn" id="ph-add" hidden>Add from gallery</button>
+    <button type="button" class="ph-btn" id="ph-select">Select</button>
+    <span id="ph-selbar" hidden style="display:none;gap:8px;flex-wrap:wrap;align-items:center">
+      <button type="button" class="ph-btn" id="ph-selall">Select all shown</button>
+      <button type="button" class="ph-btn" id="ph-compare" disabled>Compare 2</button>
+      <button type="button" class="ph-btn" id="ph-report" disabled>Make report</button>
+      <select class="ph-btn" id="ph-bulktag" aria-label="Add a tag to the selected photos"><option value="">Add tag to selected&hellip;</option></select>
+    </span>
+    <span class="ph-pending" id="ph-pending" aria-live="polite"></span>
+    {# Unfold's admin script expects every file input to sit three levels under a wrapper that also holds a text box; this layout satisfies it. #}
+    <div class="ph-fw" hidden><div><div>
+      <input type="file" id="ph-file" accept="image/*" multiple>
+      <input type="file" id="ph-file-cam" accept="image/*" capture="environment">
+    </div></div><input type="text" tabindex="-1" aria-hidden="true"></div>
+  </div>
+
+  <div class="ph-chips" id="ph-filter" aria-label="Filter by tag"></div>
+  <div class="ph-grid" id="ph-grid"></div>
+  <div class="ph-empty" id="ph-none" hidden>No photos yet.</div>
+</div>
+
+<!-- viewer -->
+<div class="ph-ov" id="ph-lb" role="dialog" aria-modal="true" aria-label="Photo">
+  <div class="top"><button type="button" class="ph-btn" data-x="close">Close</button><span class="sp"></span>
+    <span class="ph-meta" id="lb-count"></span></div>
+  <div class="stage"><button class="ph-nav prev" data-x="prev" aria-label="Previous photo">&lsaquo;</button><img id="lb-img" alt=""><button class="ph-nav next" data-x="next" aria-label="Next photo">&rsaquo;</button></div>
+  <div class="foot">
+    <div class="ph-meta" id="lb-meta"></div>
+    <div class="ph-chips" id="lb-tags" style="margin:0"></div>
+    <input class="ph-cap" id="lb-cap" maxlength="300" placeholder="Add a note about this photo" aria-label="Photo note">
+    <div class="ph-bar" style="margin:0" id="lb-acts"></div>
+  </div>
+</div>
+
+<!-- camera -->
+<div class="ph-ov" id="ph-cm" role="dialog" aria-modal="true" aria-label="Camera">
+  <div class="top"><button type="button" class="ph-btn primary" data-x="camdone">Done</button><span class="sp"></span><span class="ph-meta" id="cm-count"></span></div>
+  <div class="stage" id="cm-stage"><video id="cm-video" playsinline muted autoplay></video><div class="ph-flash" id="cm-flash"></div></div>
+  <div class="foot">
+    <div class="ph-chips" id="cm-tags" style="margin:0;justify-content:center"></div>
+    <div class="ph-strip" id="cm-strip"></div>
+    <div class="ph-cam-row"><button type="button" class="ph-btn" data-x="flip" id="cm-flip">Flip</button><button type="button" class="ph-shutter" id="cm-shot" aria-label="Take photo"></button><span style="width:62px"></span></div>
+  </div>
+</div>
+
+<!-- drawing -->
+<div class="ph-ov" id="ph-an" role="dialog" aria-modal="true" aria-label="Mark up photo">
+  <div class="top"><button type="button" class="ph-btn" data-x="ancancel">Cancel</button><span class="sp"></span>
+    <button type="button" class="ph-btn primary" data-x="ansave">Save markup</button></div>
+  <div class="stage" id="an-stage"><canvas id="an-canvas" style="touch-action:none;cursor:crosshair"></canvas></div>
+  <div class="foot"><div class="ph-tools" id="an-tools"></div></div>
+</div>
+
+<!-- compare -->
+<div class="ph-ov" id="ph-cp" role="dialog" aria-modal="true" aria-label="Compare photos">
+  <div class="top"><button type="button" class="ph-btn" data-x="cpclose">Close</button></div>
+  <div class="stage"><div class="ph-two" id="cp-two"></div></div>
+</div>
+
+{{ config|json_script:"ph-config" }}
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('ph-root'), Kit = window.BoardKit, cfg = JSON.parse(document.getElementById('ph-config').textContent);
+  Kit.setCsrf(root.dataset.csrf);
+  var $ = function (id) { return document.getElementById(id); }, esc = Kit.esc;
+  var photos = cfg.photos.slice(), tagLabel = {}; cfg.tags.forEach(function (t) { tagLabel[t[0]] = t[1]; });
+  var filter = '', selecting = false, selected = {}, idx = -1, shown = [];
+  function url(kind, id) { return cfg.urls[kind].replace('/0/', '/' + id + '/'); }
+  function byId(id) { for (var i = 0; i < photos.length; i++) if (photos[i].id === id) return photos[i]; return null; }
+  function sortPhotos() { photos.sort(function (a, b) { return a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : b.id - a.id; }); }
+  function post(u, fd, json) {
+    return fetch(u, { method: 'POST', credentials: 'same-origin', headers: json ? { 'Content-Type': 'application/json', 'X-CSRFToken': root.dataset.csrf } : { 'X-CSRFToken': root.dataset.csrf }, body: json ? JSON.stringify(fd) : fd })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; }); });
+  }
+
+  /* ---------- grid ---------- */
+  function chipsHtml(tags, cls) { return tags.map(function (t) { return '<span class="' + cls + '">' + esc(tagLabel[t] || t) + '</span>'; }).join(''); }
+  function renderFilter() {
+    var counts = {}; photos.forEach(function (p) { p.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
+    var h = '<button type="button" class="ph-chip' + (filter === '' ? ' on' : '') + '" data-f="">All<span class="n">' + photos.length + '</span></button>';
+    cfg.tags.forEach(function (t) { if (counts[t[0]]) h += '<button type="button" class="ph-chip' + (filter === t[0] ? ' on' : '') + '" data-f="' + t[0] + '">' + esc(t[1]) + '<span class="n">' + counts[t[0]] + '</span></button>'; });
+    $('ph-filter').innerHTML = photos.length ? h : '';
+  }
+  function render() {
+    shown = photos.filter(function (p) { return !filter || p.tags.indexOf(filter) >= 0; });
+    root.classList.toggle('selecting', selecting);
+    $('ph-grid').innerHTML = shown.map(function (p) {
+      return '<button type="button" class="ph-tile' + (selected[p.id] ? ' sel' : '') + '" data-id="' + p.id + '" aria-label="Photo ' + esc(p.when) + '">' +
+        '<img loading="lazy" src="' + esc(p.thumb) + '" alt="">' + (p.marked ? '<span class="ph-mark">MARKED</span>' : '') + '<span class="ph-check">' + (selected[p.id] ? '&#10003;' : '') + '</span>' +
+        '<span class="ph-tags">' + chipsHtml(p.tags, 'ph-tag') + '</span></button>';
+    }).join('');
+    $('ph-none').hidden = shown.length > 0;
+    $('ph-none').textContent = photos.length ? 'No photos with that tag.' : (cfg.canAdd ? 'No photos yet. Tap "Take photos" to start.' : 'No photos yet.');
+    renderFilter(); updateSel();
+  }
+  function selIds() { return Object.keys(selected).filter(function (k) { return selected[k]; }).map(Number); }
+  function updateSel() {
+    var n = selIds().length;
+    $('ph-select').textContent = selecting ? 'Done selecting' : 'Select';
+    $('ph-selbar').style.display = selecting ? 'inline-flex' : 'none'; $('ph-selbar').hidden = !selecting;
+    $('ph-compare').disabled = n !== 2; $('ph-report').disabled = n === 0;
+    $('ph-report').textContent = n ? 'Make report (' + n + ')' : 'Make report';
+    $('ph-bulktag').disabled = n === 0 || !photos.some(function (p) { return selected[p.id] && p.can_edit; });
+  }
+  cfg.tags.forEach(function (t) { var o = document.createElement('option'); o.value = t[0]; o.textContent = t[1]; $('ph-bulktag').appendChild(o); });
+
+  $('ph-filter').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; render(); });
+  $('ph-grid').addEventListener('click', function (e) {
+    var t = e.target.closest('.ph-tile'); if (!t) return; var id = +t.dataset.id;
+    if (selecting) { selected[id] = !selected[id]; render(); } else { openLb(id); }
+  });
+  $('ph-select').addEventListener('click', function () { selecting = !selecting; if (!selecting) selected = {}; render(); });
+  $('ph-selall').addEventListener('click', function () { shown.forEach(function (p) { selected[p.id] = true; }); render(); });
+  $('ph-report').addEventListener('click', function () { var ids = selIds(); if (ids.length) window.open(cfg.urls.report + '?ids=' + ids.join(','), '_blank'); });
+  $('ph-compare').addEventListener('click', function () {
+    var two = selIds().map(byId).sort(function (a, b) { return a.sort < b.sort ? -1 : 1; });
+    $('cp-two').innerHTML = two.map(function (p) { return '<figure><img src="' + esc(p.url) + '" alt=""><figcaption>' + esc((p.tags.map(function (t) { return tagLabel[t]; }).join(', ') || 'Photo') + ' · ' + p.when) + '</figcaption></figure>'; }).join('');
+    $('ph-cp').classList.add('open');
+  });
+  $('ph-bulktag').addEventListener('change', function () {
+    var tag = this.value, ids = selIds().map(byId).filter(function (p) { return p && p.can_edit; }); this.value = ''; if (!tag || !ids.length) return;
+    Promise.all(ids.map(function (p) {
+      var tags = p.tags.indexOf(tag) >= 0 ? p.tags : p.tags.concat([tag]);
+      return post(url('update', p.id), { tags: tags }, true).then(function (r) { if (r.ok) replace(r.photo); return r.ok; });
+    })).then(function () { Kit.show('Tagged ' + ids.length + ' photo' + (ids.length > 1 ? 's' : '') + ' ' + tagLabel[tag] + '.', 'ok'); render(); });
+  });
+  function replace(np) { for (var i = 0; i < photos.length; i++) if (photos[i].id === np.id) photos[i] = np; }
+
+  /* ---------- viewer ---------- */
+  function openLb(id) { idx = shown.map(function (p) { return p.id; }).indexOf(id); if (idx < 0) return; paintLb(); $('ph-lb').classList.add('open'); }
+  function curr() { return shown[idx]; }
+  function paintLb() {
+    var p = curr(); if (!p) return;
+    $('lb-img').src = p.url; $('lb-count').textContent = (idx + 1) + ' of ' + shown.length;
+    var meta = esc(p.when) + (p.who ? ' · ' + esc(p.who) : '');
+    if (p.lat != null) meta += ' · <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng + '">Where it was taken</a>';
+    $('lb-meta').innerHTML = meta;
+    $('lb-tags').innerHTML = cfg.tags.map(function (t) { return '<button type="button" class="ph-chip' + (p.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-t="' + t[0] + '"' + (p.can_edit ? '' : ' disabled') + '>' + esc(t[1]) + '</button>'; }).join('');
+    var cap = $('lb-cap'); cap.value = p.caption; cap.disabled = !p.can_edit;
+    var acts = '<a class="ph-btn" href="' + esc(p.url) + '" download>Download</a>';
+    if (p.can_edit) acts += '<button type="button" class="ph-btn" data-x="mark">Mark up</button>';
+    if (p.can_edit && p.marked) acts += '<button type="button" class="ph-btn" data-x="orig">Show original</button><button type="button" class="ph-btn" data-x="reset">Remove markup</button>';
+    if (p.can_delete) acts += '<button type="button" class="ph-btn" data-x="del">Delete</button>';
+    $('lb-acts').innerHTML = acts; showingOriginal = false;
+  }
+  var showingOriginal = false;
+  function step(d) { if (!shown.length) return; idx = (idx + d + shown.length) % shown.length; paintLb(); }
+  $('lb-tags').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-t]'); if (!b) return; var p = curr(), t = b.dataset.t;
+    var tags = p.tags.indexOf(t) >= 0 ? p.tags.filter(function (x) { return x !== t; }) : p.tags.concat([t]);
+    p.tags = tags; paintLb();
+    post(url('update', p.id), { tags: tags }, true).then(function (r) { if (r.ok) { replace(r.photo); } else { Kit.show(r.error || 'Could not save.', 'error'); } render(); });
+  });
+  var capTimer;
+  $('lb-cap').addEventListener('input', function () {
+    var p = curr(), v = this.value; clearTimeout(capTimer);
+    capTimer = setTimeout(function () { post(url('update', p.id), { caption: v }, true).then(function (r) { if (r.ok) { p.caption = r.photo.caption; } else { Kit.show(r.error || 'Could not save the note.', 'error'); } }); }, 600);
+  });
+  var delArm = null;
+  $('ph-lb').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; var p = curr();
+    if (x === 'close') { $('ph-lb').classList.remove('open'); render(); }
+    else if (x === 'prev') step(-1); else if (x === 'next') step(1);
+    else if (x === 'orig') { showingOriginal = !showingOriginal; $('lb-img').src = showingOriginal ? p.original : p.url; b.textContent = showingOriginal ? 'Show marked-up' : 'Show original'; }
+    else if (x === 'mark') openAn(p);
+    else if (x === 'reset') { post(url('annotate', p.id), (function () { var f = new FormData(); f.append('reset', '1'); return f; })()).then(function (r) { if (r.ok) { replace(r.photo); shownRefresh(r.photo); paintLb(); render(); Kit.show('Markup removed.', 'ok'); } else Kit.show(r.error, 'error'); }); }
+    else if (x === 'del') {
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; clearTimeout(delArm); delArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
+      post(url('delete', p.id), new FormData()).then(function (r) {
+        if (!r.ok) return Kit.show(r.error || 'Could not delete.', 'error');
+        photos = photos.filter(function (q) { return q.id !== p.id; }); render();
+        if (!shown.length) { $('ph-lb').classList.remove('open'); } else { if (idx >= shown.length) idx = shown.length - 1; paintLb(); }
+        Kit.show('Photo deleted.', 'ok');
+      });
+    }
+  });
+  function shownRefresh(np) { for (var i = 0; i < shown.length; i++) if (shown[i].id === np.id) shown[i] = np; }
+  document.addEventListener('keydown', function (e) {
+    if (!$('ph-lb').classList.contains('open') || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'Escape') { $('ph-lb').classList.remove('open'); render(); }
+  });
+  $('ph-cp').addEventListener('click', function (e) { if (e.target.closest('[data-x=cpclose]')) $('ph-cp').classList.remove('open'); });
+
+  /* ---------- upload queue ---------- */
+  var queue = [], working = false, myLoc = null;
+  function pendingText() { var n = queue.length; $('ph-pending').textContent = n ? n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload…' : ''; }
+  function enqueue(blob, meta, stripEl) { queue.push({ blob: blob, meta: meta, el: stripEl, tries: 0 }); pendingText(); pump(); }
+  function pump() {
+    if (working || !queue.length) return; working = true;
+    var item = queue[0], fd = new FormData();
+    fd.append('photo', item.blob, 'photo.jpg'); fd.append('job', cfg.job); if (cfg.visit) fd.append('visit', cfg.visit);
+    fd.append('tags', item.meta.tags.join(',')); fd.append('taken_at', item.meta.taken_at);
+    if (item.meta.lat != null) { fd.append('lat', item.meta.lat); fd.append('lng', item.meta.lng); }
+    post(cfg.urls.upload, fd).then(function (r) {
+      if (r.ok) {
+        queue.shift(); r.photos.forEach(function (p) { photos.push(p); }); sortPhotos(); setStrip(item.el, 'ok', '✓'); render();
+      } else if (r.error && !/reach|server|Unexpected/i.test(r.error)) {          // a real rejection: do not retry forever
+        queue.shift(); setStrip(item.el, 'fail', 'Failed'); Kit.show(r.error, 'error');
+      } else { throw new Error('retry'); }
+    }).catch(function () {
+      item.tries++; setStrip(item.el, 'fail', 'Retrying'); working = false; setTimeout(pump, Math.min(30000, 3000 * item.tries)); pendingText(); return 'retry';
+    }).then(function (v) { if (v === 'retry') return; working = false; pendingText(); pump(); });
+  }
+  function setStrip(el, cls, txt) { if (!el) return; el.className = 's ' + cls; el.querySelector('i').textContent = txt; }
+  window.addEventListener('beforeunload', function (e) { if (queue.length) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- gallery picker ---------- */
+  if (cfg.canAdd) { $('ph-cam').hidden = false; $('ph-add').hidden = false; }
+  $('ph-add').addEventListener('click', function () { $('ph-file').click(); });
+  $('ph-file').addEventListener('change', function () {
+    Array.prototype.forEach.call(this.files, function (f) { enqueue(f, { tags: [], taken_at: new Date(f.lastModified || Date.now()).toISOString() }, null); });
+    this.value = '';
+  });
+  $('ph-file-cam').addEventListener('change', function () {
+    Array.prototype.forEach.call(this.files, function (f) { enqueue(f, { tags: camTags.slice(), taken_at: new Date().toISOString(), lat: myLoc && myLoc.lat, lng: myLoc && myLoc.lng }, null); });
+    this.value = '';
+  });
+
+  /* ---------- camera ---------- */
+  var stream = null, facing = 'environment', camTags = [], shots = 0;
+  function locate() {
+    if (!navigator.geolocation || myLoc) return;
+    navigator.geolocation.getCurrentPosition(function (p) { myLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; setTimeout(function () { myLoc = null; }, 120000); }, function () {}, { timeout: 8000, maximumAge: 60000 });
+  }
+  function stopStream() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+  function startStream() {
+    stopStream();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('nocam'));
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }).then(function (s) {
+      stream = s; var v = $('cm-video'); v.srcObject = s; return v.play().catch(function () {});
+    });
+  }
+  function paintCamTags() {
+    $('cm-tags').innerHTML = cfg.tags.map(function (t) { return '<button type="button" class="ph-chip' + (camTags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-t="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('');
+  }
+  function openCam() {
+    locate(); shots = 0; $('cm-count').textContent = ''; $('cm-strip').innerHTML = ''; paintCamTags();
+    $('ph-cm').classList.add('open');
+    startStream().catch(function () {
+      $('ph-cm').classList.remove('open');
+      Kit.show('The camera could not open here (it may need your permission). Using your phone’s camera app instead.', 'warn');
+      $('ph-file-cam').click();
+    });
+  }
+  $('ph-cam').addEventListener('click', openCam);
+  $('cm-tags').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-t]'); if (!b) return; var t = b.dataset.t;
+    camTags = camTags.indexOf(t) >= 0 ? camTags.filter(function (x) { return x !== t; }) : camTags.concat([t]); paintCamTags();
+  });
+  $('cm-shot').addEventListener('click', function () {
+    var v = $('cm-video'); if (!v.videoWidth) return;
+    var w = v.videoWidth, h = v.videoHeight, k = Math.min(1, 2000 / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    var fl = $('cm-flash'); fl.classList.add('go'); setTimeout(function () { fl.classList.remove('go'); }, 60);
+    if (navigator.vibrate) navigator.vibrate(30);
+    var meta = { tags: camTags.slice(), taken_at: new Date().toISOString(), lat: myLoc && myLoc.lat, lng: myLoc && myLoc.lng };
+    c.toBlob(function (blob) {
+      if (!blob) return Kit.show('Could not capture that shot.', 'error');
+      shots++; $('cm-count').textContent = shots + ' taken';
+      var s = document.createElement('div'); s.className = 's'; s.innerHTML = '<img alt=""><i>…</i>'; s.querySelector('img').src = URL.createObjectURL(blob);
+      $('cm-strip').insertBefore(s, $('cm-strip').firstChild); enqueue(blob, meta, s);
+    }, 'image/jpeg', 0.88);
+  });
+  $('ph-cm').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'camdone') { stopStream(); $('ph-cm').classList.remove('open'); if (shots) Kit.show(shots + ' photo' + (shots > 1 ? 's' : '') + ' taken.' + (queue.length ? ' Still uploading…' : ''), 'ok'); }
+    if (b.dataset.x === 'flip') { facing = facing === 'environment' ? 'user' : 'environment'; startStream().catch(function () { Kit.show('Could not switch cameras.', 'error'); }); }
+  });
+
+  /* ---------- drawing ---------- */
+  var an = { ops: [], img: null, color: '#ef4444', tool: 'pen', cur: null, photo: null }, cv = $('an-canvas'), ctx = cv.getContext('2d');
+  var COLORS = ['#ef4444', '#facc15', '#ffffff', '#3b82f6', '#111111'], TOOLS = [['pen', 'Draw'], ['arrow', 'Arrow'], ['circle', 'Circle'], ['text', 'Text']];
+  function paintTools() {
+    $('an-tools').innerHTML = TOOLS.map(function (t) { return '<button type="button" class="ph-chip' + (an.tool === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
+      COLORS.map(function (c) { return '<button type="button" class="ph-sw' + (an.color === c ? ' on' : '') + '" data-color="' + c + '" style="background:' + c + '" aria-label="Color ' + c + '"></button>'; }).join('') +
+      '<button type="button" class="ph-btn sm" data-tool="undo">Undo</button><button type="button" class="ph-btn sm" data-tool="clear">Clear</button>';
+  }
+  function lw() { return Math.max(4, Math.round(cv.width / 160)); }
+  function drawOp(o) {
+    ctx.strokeStyle = o.color; ctx.fillStyle = o.color; ctx.lineWidth = lw(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (o.t === 'pen') { ctx.beginPath(); o.pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); if (o.pts.length === 1) ctx.lineTo(o.pts[0][0] + .1, o.pts[0][1]); ctx.stroke(); }
+    else if (o.t === 'arrow') {
+      var a = o.a, b = o.b, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = lw() * 5;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - hl * Math.cos(ang - .45), b[1] - hl * Math.sin(ang - .45)); ctx.lineTo(b[0] - hl * Math.cos(ang + .45), b[1] - hl * Math.sin(ang + .45)); ctx.closePath(); ctx.fill();
+    } else if (o.t === 'circle') { ctx.beginPath(); ctx.ellipse((o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2, Math.abs(o.b[0] - o.a[0]) / 2 || 1, Math.abs(o.b[1] - o.a[1]) / 2 || 1, 0, 0, Math.PI * 2); ctx.stroke(); }
+    else if (o.t === 'text') { var fs = Math.max(26, Math.round(cv.width / 24)); ctx.font = '700 ' + fs + 'px sans-serif'; ctx.textBaseline = 'top'; ctx.lineWidth = Math.max(3, fs / 8); ctx.strokeStyle = o.color === '#111111' ? '#fff' : '#000'; ctx.strokeText(o.s, o.a[0], o.a[1]); ctx.fillText(o.s, o.a[0], o.a[1]); }
+  }
+  function redraw() { ctx.drawImage(an.img, 0, 0, cv.width, cv.height); an.ops.forEach(drawOp); if (an.cur) drawOp(an.cur); }
+  function openAn(p) {
+    an.photo = p; an.ops = []; an.cur = null; var im = new Image();
+    im.onload = function () { an.img = im; cv.width = im.naturalWidth; cv.height = im.naturalHeight; paintTools(); redraw(); $('ph-an').classList.add('open'); fitCanvas(); };
+    im.onerror = function () { Kit.show('Could not load that photo for drawing.', 'error'); };
+    im.src = p.url + (p.url.indexOf('?') < 0 ? '?' : '&') + 'edit=' + Date.now();
+  }
+  function fitCanvas() { var st = $('an-stage'), k = Math.min(st.clientWidth / cv.width, st.clientHeight / cv.height, 1); cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px'; }
+  window.addEventListener('resize', function () { if ($('ph-an').classList.contains('open')) fitCanvas(); });
+  function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+  cv.addEventListener('pointerdown', function (e) {
+    if (an.tool === 'text') { e.preventDefault(); askText(e); return; }
+    cv.setPointerCapture(e.pointerId); var p = pt(e);
+    an.cur = an.tool === 'pen' ? { t: 'pen', color: an.color, pts: [p] } : { t: an.tool, color: an.color, a: p, b: p }; redraw();
+  });
+  cv.addEventListener('pointermove', function (e) { if (!an.cur) return; var p = pt(e); if (an.cur.t === 'pen') an.cur.pts.push(p); else an.cur.b = p; redraw(); });
+  function endStroke() { if (!an.cur) return; an.ops.push(an.cur); an.cur = null; redraw(); }
+  cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
+  function askText(e) {
+    var st = $('an-stage'), r = st.getBoundingClientRect(), inp = document.createElement('input'), p = pt(e);
+    inp.className = 'ph-tinput'; inp.placeholder = 'Type, then Enter'; inp.style.left = (e.clientX - r.left) + 'px'; inp.style.top = (e.clientY - r.top) + 'px'; st.appendChild(inp); setTimeout(function () { inp.focus(); }, 0);
+    var done = false; function commit() { if (done) return; done = true; var s = inp.value.trim(); if (inp.parentNode) inp.parentNode.removeChild(inp); if (s) { an.ops.push({ t: 'text', color: an.color, a: p, s: s }); redraw(); } }
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') commit(); else if (ev.key === 'Escape') { done = true; inp.remove(); } });
+    inp.addEventListener('blur', commit);
+  }
+  $('an-tools').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.color) an.color = b.dataset.color;
+    else if (b.dataset.tool === 'undo') an.ops.pop();
+    else if (b.dataset.tool === 'clear') an.ops = [];
+    else if (b.dataset.tool) an.tool = b.dataset.tool;
+    paintTools(); redraw();
+  });
+  $('ph-an').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'ancancel') { $('ph-an').classList.remove('open'); }
+    if (b.dataset.x === 'ansave') {
+      if (!an.ops.length) { $('ph-an').classList.remove('open'); return; }
+      b.disabled = true; var p = an.photo;
+      cv.toBlob(function (blob) {
+        var fd = new FormData(); fd.append('image', blob, 'marked.jpg');
+        post(url('annotate', p.id), fd).then(function (r) {
+          b.disabled = false;
+          if (!r.ok) return Kit.show(r.error || 'Could not save the markup.', 'error');
+          replace(r.photo); shownRefresh(r.photo); $('ph-an').classList.remove('open'); paintLb(); render(); Kit.show('Markup saved. The original is kept.', 'ok');
+        }).catch(function () { b.disabled = false; Kit.show('Could not reach the server. Nothing was saved.', 'error'); });
+      }, 'image/jpeg', 0.9);
+    }
+  });
+
+  render();
+  if (cfg.openCamera && cfg.canAdd) openCam();
+})();
+</script>
+{% endblock %}

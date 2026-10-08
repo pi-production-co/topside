@@ -168,13 +168,14 @@ class JobAdmin(ModelAdmin):
     list_filter = ("job_type", "stage", "sales_rep")
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
-    readonly_fields = ("job_number", "cost_summary_display")
+    readonly_fields = ("job_number", "cost_summary_display", "photos_link")
     fieldsets = (
         (
             "Details",
             {
                 "fields": (
                     ("job_number", "job_type", "stage"),
+                    "photos_link",
                     ("site", "primary_contact"),
                     ("sales_rep", "project_manager"),
                     ("lead_source", "hcp_id"),
@@ -208,6 +209,13 @@ class JobAdmin(ModelAdmin):
     @admin.display(description="Contract")
     def contract_total(self, obj):
         return dollars(obj.contract_total_cents)
+
+    @admin.display(description="Photos")
+    def photos_link(self, obj):
+        if not obj.pk:
+            return "Save the job first."
+        n = obj.files.filter(kind="photo").count()
+        return format_html('<a href="{}">{} photo{} &mdash; open the gallery, take photos</a>', reverse("job_photos", args=[obj.pk]), n, "" if n == 1 else "s")
 
     @admin.display(description="Job costing")
     def cost_summary_display(self, obj):
