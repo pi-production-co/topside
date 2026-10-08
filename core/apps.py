@@ -27,6 +27,8 @@ def _make_role_groups(sender, **kwargs):
 def _remember_login(sender, instance, **kwargs):
     """Note which login the employee had before this save, so a change can be cleaned up."""
     instance._old_user_id = None
+    if kwargs.get("raw"):
+        return                                       # loading a backup: it already carries the right groups
     if instance.pk:
         instance._old_user_id = (
             sender.objects.filter(pk=instance.pk).values_list("user_id", flat=True).first()
@@ -37,6 +39,8 @@ def _sync_login(sender, instance, **kwargs):
     from django.contrib.auth import get_user_model
     from . import roles
 
+    if kwargs.get("raw"):
+        return
     old_id = getattr(instance, "_old_user_id", None)
     if old_id and old_id != instance.user_id:
         old = get_user_model().objects.filter(pk=old_id).first()

@@ -1,9 +1,7 @@
 """URL configuration."""
 
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, re_path
 
 from core import views
 
@@ -36,5 +34,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
 ]
 
-# Uploaded files (logos, job photos). Only served this way while developing; a real server serves /media/ itself.
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Uploaded files (logos, job photos): served by the app itself so private files need a login.
+urlpatterns += [re_path(r"^media/(?P<path>.+)$", views.media_file, name="media_file")]

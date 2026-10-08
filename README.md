@@ -12,8 +12,10 @@ python manage.py createsuperuser
 python manage.py runserver          # http://127.0.0.1:8000/admin/
 ```
 
-SQLite is fine for development. Before real use, switch `DATABASES` in
-`config/settings.py` to Postgres (nothing in the models is SQLite-specific).
+SQLite is used on your own computer. On the web host the app uses PostgreSQL: it switches
+automatically when the `DATABASE_URL` environment variable is set (see `render.yaml`).
+`manage.py backup_db --portable` makes a backup that loads into either database
+(`manage.py restore_db FILE`), which is how the data moves from SQLite to Postgres.
 
 ## Design rules baked into the models
 

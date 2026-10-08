@@ -26,9 +26,6 @@
   <h1>Backups</h1>
   <p class="bk-sub">A backup is a dated zip of everything in the CRM. Keep copies somewhere other than this computer too.</p>
 
-  {% if not sqlite %}
-    <div class="bk-banner none">This CRM isn't using the SQLite database, so backups here are switched off. Use your database's own backup tool.</div>
-  {% else %}
   <div class="bk-banner {{ state }}">
     {% if state == "none" %}<b class="none">No backups yet.</b> Press the button below to make the first one.
     {% elif state == "stale" %}<b class="stale">Last backup is over a day and a half old</b> ({{ last.when|date:"M j, g:i A" }}). Is the daily schedule running?
@@ -57,6 +54,5 @@
     <p>Restoring replaces everything with the contents of the backup, so it's done from the command line with the CRM stopped (a copy of the current data is saved first):</p>
     <pre>.venv\Scripts\python.exe manage.py restore_db crm-backup-YYYYMMDD-HHMMSS.zip</pre>
   </details>
-  {% endif %}
 </div>
 {% endblock %}

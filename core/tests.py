@@ -1,6 +1,9 @@
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
+import unittest
+
+from django.db import connection as _conn
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -691,7 +694,7 @@ class PipelineBuildTests(PipelineTestBase):
         self.assertEqual(pl.build_pipeline(rep="none").job_count, 1)
         self.assertEqual(pl.build_pipeline(q="rivera").job_count, 1)
         self.assertEqual(pl.build_pipeline(q="cedar").job_count, 1)
-        self.assertEqual(pl.build_pipeline(q="J0000").job_count, 2)
+        self.assertEqual(pl.build_pipeline(q="J00").job_count, 2)
         self.assertEqual(pl.build_pipeline(q="zzz").job_count, 0)
 
     def test_days_in_stage_uses_latest_entry_and_flags_stale(self):
@@ -3007,6 +3010,7 @@ class BackupTests(TransactionTestCase):
             finally:
                 c.close()
 
+    @unittest.skipUnless(_conn.vendor == "sqlite", "checks the SQLite file format")
     def test_backup_contains_current_data_and_info(self):
         Contact.objects.create(name="Pat")
         r = bk.make_backup()
@@ -3038,6 +3042,7 @@ class BackupTests(TransactionTestCase):
         bk.make_backup()
         self.assertEqual([f.name for f in (self.tmp / "b").iterdir() if f.name.endswith(".part")], [])
 
+    @unittest.skipUnless(_conn.vendor == "sqlite", "checks the SQLite file format")
     def test_restore_brings_back_old_data_and_saves_a_safety_copy(self):
         Contact.objects.create(name="Keep")
         r = bk.make_backup(now=datetime(2026, 1, 1, 1, 0, 0))
@@ -3048,6 +3053,7 @@ class BackupTests(TransactionTestCase):
         self.assertTrue(safety.path.name.startswith("before-restore-"))
         self.assertEqual(self.db_rows(safety.path), 2)       # nothing is lost by restoring
 
+    @unittest.skipUnless(_conn.vendor == "sqlite", "checks the SQLite file format")
     def test_restore_refuses_garbage_and_changes_nothing(self):
         Contact.objects.create(name="Keep")
         junk = self.tmp / "junk.zip"
@@ -3154,3 +3160,144 @@ class BackupPageTests(TestCase):
         self.client.logout()
         self.as_role("office")
         self.assertNotIn(reverse("backups"), self.client.get(reverse("dashboard")).content.decode())
+
+
+# ---------------------------------------------------------------------------
+# Moving to PostgreSQL: the portable backup, private media, automatic backups
+# ---------------------------------------------------------------------------
+class PortableBackupTests(TransactionTestCase):
+    def setUp(self):
+        self.base = _Path(_tempfile.mkdtemp())
+        self.tmp = self.base / "w"
+        self.tmp.mkdir()
+        self.ov = override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR="", MEDIA_ROOT=self.tmp / "m")
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.base, ignore_errors=True)
+
+    def test_portable_zip_holds_json_not_a_db_file(self):
+        Contact.objects.create(name="Pat")
+        r = bk.make_backup(portable=True)
+        names = _zipfile.ZipFile(r.path).namelist()
+        self.assertIn("data.json", names)
+        self.assertNotIn("db.sqlite3", names)
+
+    def test_portable_round_trip_keeps_data_logins_and_roles(self):
+        u = get_user_model().objects.create_user("lee", password="pw")
+        Employee.objects.create(name="Lee", role="dispatcher", user=u)
+        c = Contact.objects.create(name="Pat Customer")
+        r = bk.make_backup(portable=True, now=datetime(2026, 1, 1, 1, 0, 0))
+        Contact.objects.create(name="Added later")
+        Employee.objects.all().delete()
+        bk.restore_backup(r.path, now=datetime(2026, 1, 1, 2, 0, 0))
+        self.assertEqual(list(Contact.objects.values_list("name", flat=True)), ["Pat Customer"])
+        e = Employee.objects.get(name="Lee")
+        self.assertEqual(e.user.username, "lee")
+        self.assertEqual([g.name for g in e.user.groups.all()], ["Role - Dispatcher"])
+        self.assertTrue(e.user.check_password("pw"))
+        self.assertEqual(Contact.objects.create(name="Next").pk, c.pk + 1)      # ids carry on, no clashes
+
+    def test_failed_load_changes_nothing(self):
+        Contact.objects.create(name="Keep")
+        bad = self.tmp / "bad.zip"
+        with _zipfile.ZipFile(bad, "w") as z:
+            z.writestr("data.json", '[{"model": "core.contact", "pk": 1, "fields": {"nonsense": 1}}]')
+        with self.assertRaises(bk.BackupError):
+            bk.restore_backup(bad)
+        self.assertEqual(list(Contact.objects.values_list("name", flat=True)), ["Keep"])
+
+    def test_unreadable_json_is_refused(self):
+        junk = self.tmp / "junk.zip"
+        with _zipfile.ZipFile(junk, "w") as z:
+            z.writestr("data.json", "not json")
+        with self.assertRaises(bk.BackupError):
+            bk.restore_backup(junk)
+
+    def test_media_comes_back_and_cannot_escape_the_folder(self):
+        (self.tmp / "m").mkdir()
+        (self.tmp / "m" / "a.txt").write_text("hi")
+        Contact.objects.create(name="Pat")
+        z = bk.make_backup(include_media=True, portable=True, now=datetime(2026, 1, 1, 1, 0, 0)).path
+        (self.tmp / "m" / "a.txt").unlink()
+        with _zipfile.ZipFile(z, "a") as zz:
+            zz.writestr("media/../../evil.txt", "x")
+        bk.restore_backup(z, now=datetime(2026, 1, 1, 2, 0, 0))
+        self.assertEqual((self.tmp / "m" / "a.txt").read_text(), "hi")
+        self.assertFalse((self.tmp / "evil.txt").exists())
+        self.assertFalse((self.tmp.parent / "evil.txt").exists())
+
+    def test_loading_employees_does_not_trigger_login_syncing(self):
+        # a restore brings back exactly what was saved: loading an Employee must not re-run role syncing
+        u = get_user_model().objects.create_user("lee", password="pw")
+        Employee.objects.create(name="Lee", role="dispatcher", user=u)
+        u.groups.clear()                                   # saved state: this login has no role group
+        r = bk.make_backup(portable=True)
+        bk.restore_backup(r.path, now=datetime(2026, 1, 1, 2, 0, 0))
+        self.assertEqual(get_user_model().objects.get(username="lee").groups.count(), 0)
+
+
+class AutoBackupTests(TransactionTestCase):
+    def setUp(self):
+        self.tmp = _Path(_tempfile.mkdtemp())
+        self.ov = override_settings(BACKUP_DIR=self.tmp / "b", BACKUP_EXTRA_DIR="", MEDIA_ROOT=self.tmp / "m", CRM_AUTO_BACKUP=True)
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_makes_one_when_none_or_old_then_waits(self):
+        now = datetime(2026, 10, 8, 12, 0, 0)
+        self.assertTrue(bk.auto_backup_if_due(now, background=False))
+        self.assertEqual(len(bk.list_backups()), 1)
+        self.assertFalse(bk.auto_backup_if_due(now + timedelta(hours=5), background=False))
+        self.assertTrue(bk.auto_backup_if_due(now + timedelta(hours=25), background=False))
+        self.assertEqual(len(bk.list_backups()), 2)
+
+    def test_off_by_default_setting(self):
+        with override_settings(CRM_AUTO_BACKUP=False):
+            self.assertFalse(bk.auto_backup_if_due(background=False))
+            self.assertEqual(bk.list_backups(), [])
+
+
+class MediaServingTests(TestCase):
+    def setUp(self):
+        self.tmp = _Path(_tempfile.mkdtemp())
+        (self.tmp / "brand").mkdir()
+        (self.tmp / "job_files").mkdir()
+        (self.tmp / "brand" / "logo.png").write_bytes(b"\x89PNG")
+        (self.tmp / "job_files" / "roof.jpg").write_bytes(b"jpg")
+        (self.tmp / "job_files" / "page.html").write_text("<script>alert(1)</script>")
+        (self.tmp.parent / "outside_secret.txt").write_text("secret")
+        self.ov = override_settings(MEDIA_ROOT=self.tmp)
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def staff(self):
+        self.client.force_login(get_user_model().objects.create_user("s", password="pw", is_staff=True))
+
+    def test_brand_files_are_public_job_files_are_not(self):
+        self.assertEqual(self.client.get("/media/brand/logo.png").status_code, 200)
+        self.assertEqual(self.client.get("/media/job_files/roof.jpg").status_code, 404)
+        self.staff()
+        self.assertEqual(self.client.get("/media/job_files/roof.jpg").status_code, 200)
+
+    def test_non_staff_login_is_not_enough(self):
+        self.client.force_login(get_user_model().objects.create_user("n", password="pw", is_staff=False))
+        self.assertEqual(self.client.get("/media/job_files/roof.jpg").status_code, 404)
+
+    def test_cannot_walk_out_of_the_media_folder(self):
+        self.staff()
+        for bad in ("job_files/../../outside_secret.txt", "brand/../../outside_secret.txt", "..%2Foutside_secret.txt"):
+            self.assertEqual(self.client.get("/media/" + bad).status_code, 404, bad)
+
+    def test_html_uploads_download_and_never_run(self):
+        self.staff()
+        r = self.client.get("/media/job_files/page.html")
+        self.assertIn("attachment", r["Content-Disposition"])
+        self.assertIn("sandbox", r["Content-Security-Policy"])

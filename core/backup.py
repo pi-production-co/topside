@@ -9,6 +9,7 @@ Backups: a dated zip of the database (optionally the uploaded files too).
 
 No HTML in here, so it can be unit-tested.
 """
+import json
 import re
 import shutil
 import sqlite3
@@ -19,7 +20,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
-from django.db import connection
+from django.core.management import call_command
+from django.db import connection, transaction
 
 AUTO = "crm-backup"
 SAFETY = "before-restore"
@@ -126,10 +128,38 @@ def check_db_file(path):
         conn.close()
 
 
+# ---- the portable (JSON) format --------------------------------------------
+# Works with any database, so it is what PostgreSQL backups use and what carries data from SQLite to PostgreSQL.
+JSON_EXCLUDE = ["contenttypes", "auth.permission", "sessions", "admin.logentry"]
+
+
+def _dump_json(path):
+    with open(path, "w", encoding="utf-8") as f:
+        call_command("dumpdata", exclude=JSON_EXCLUDE, use_natural_foreign_keys=True, stdout=f, verbosity=0)
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)                          # prove it reads back
+    return len({d["model"] for d in data}), len(data)
+
+
+def _load_json(path):
+    """Replace everything with the contents of the JSON file. All or nothing."""
+    from django.contrib.auth.models import Group
+    with transaction.atomic():
+        call_command("flush", interactive=False, verbosity=0)
+        Group.objects.all().delete()                 # the fresh role groups; the backup carries the real ones
+        call_command("loaddata", str(path), verbosity=0)
+
+
 # ---- making a backup --------------------------------------------------------
-def make_backup(include_media=False, prefix=AUTO, now=None, prune=True):
-    if not is_sqlite():
-        raise BackupError("Backups here only handle the SQLite database. Use your database's own backup tool.")
+def make_backup(include_media=False, prefix=AUTO, now=None, prune=True, portable=None):
+    """
+    portable=True makes the JSON format (any database; needed to move SQLite -> PostgreSQL).
+    Default: a SQLite file copy on SQLite, JSON on anything else.
+    """
+    if portable is None:
+        portable = not is_sqlite()
+    if not portable and not is_sqlite():
+        raise BackupError("A file-copy backup only works with SQLite.")
     now = now or datetime.now()
     stamp = now.strftime("%Y%m%d-%H%M%S")
     out_dir = backup_dir()
@@ -137,12 +167,16 @@ def make_backup(include_media=False, prefix=AUTO, now=None, prune=True):
     if final.exists():
         raise BackupError("A backup with that timestamp already exists. Try again in a second.")
     with tempfile.TemporaryDirectory() as tmp:
-        snap = Path(tmp) / "db.sqlite3"
-        _snapshot_to(snap)
-        tables, rows = check_db_file(snap)
+        inner = "data.json" if portable else "db.sqlite3"
+        snap = Path(tmp) / inner
+        if portable:
+            tables, rows = _dump_json(snap)
+        else:
+            _snapshot_to(snap)
+            tables, rows = check_db_file(snap)
         part = out_dir / (final.name + ".part")
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(snap, "db.sqlite3")
+            z.write(snap, inner)
             media_files = 0
             media_root = Path(settings.MEDIA_ROOT)
             if include_media and media_root.is_dir():
@@ -150,7 +184,7 @@ def make_backup(include_media=False, prefix=AUTO, now=None, prune=True):
                     if f.is_file():
                         z.write(f, "media/" + f.relative_to(media_root).as_posix())
                         media_files += 1
-            z.writestr("info.txt", f"Roofing CRM backup\nmade: {now:%Y-%m-%d %H:%M:%S}\ntables: {tables}\nrows: {rows}\nmedia files: {media_files}\n")
+            z.writestr("info.txt", f"Roofing CRM backup ({'portable JSON' if portable else 'SQLite'})\nmade: {now:%Y-%m-%d %H:%M:%S}\ntables: {tables}\nrows: {rows}\nmedia files: {media_files}\n")
         part.replace(final)
     # prove the finished zip reads back
     verify_zip(final)
@@ -172,7 +206,7 @@ def verify_zip(path):
         with zipfile.ZipFile(path) as z:
             if z.testzip() is not None:
                 raise BackupError("The backup file is damaged.")
-            if "db.sqlite3" not in z.namelist():
+            if not {"db.sqlite3", "data.json"} & set(z.namelist()):
                 raise BackupError("That zip has no database in it.")
     except zipfile.BadZipFile:
         raise BackupError("That is not a valid backup zip.")
@@ -265,34 +299,108 @@ def prune_old(now=None):
 
 # ---- restoring -------------------------------------------------------------
 def restore_backup(path, now=None):
-    """Replace the live database with the one inside `path`. Returns the safety backup Result."""
-    if not is_sqlite():
-        raise BackupError("Restore only works with the SQLite database.")
+    """Replace everything with the contents of the backup zip. Returns the safety backup Result."""
     path = Path(path)
     if not path.is_file():
         raise BackupError(f"No such file: {path}")
     verify_zip(path)
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+    portable = "data.json" in names
+    if not portable and not is_sqlite():
+        raise BackupError("That backup is an SQLite file copy, which can't be loaded into this database. "
+                          "Make a portable one first: manage.py backup_db --portable (on the old setup).")
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(path) as z:
-            z.extract("db.sqlite3", tmp)
-        snap = Path(tmp) / "db.sqlite3"
-        tables, rows = check_db_file(snap)
-        if tables == 0:
-            raise BackupError("That backup has no tables in it.")
+            z.extract("data.json" if portable else "db.sqlite3", tmp)
+        snap = Path(tmp) / ("data.json" if portable else "db.sqlite3")
+        if portable:
+            try:
+                data = json.loads(snap.read_text(encoding="utf-8"))
+                assert isinstance(data, list) and data and all("model" in d for d in data)
+            except (ValueError, AssertionError):
+                raise BackupError("The data inside that backup is not readable.")
+        else:
+            tables, rows = check_db_file(snap)
+            if tables == 0:
+                raise BackupError("That backup has no tables in it.")
         safety = make_backup(prefix=SAFETY, now=now, prune=False)
         prune_old(now)
-        src = sqlite3.connect(str(snap))
-        try:
-            if _in_memory():
-                connection.ensure_connection()
-                src.backup(connection.connection)
-            else:
-                connection.close()                   # let go of the file, then copy over it
-                dest = sqlite3.connect(str(connection.settings_dict["NAME"]), timeout=30)
-                try:
-                    src.backup(dest)
-                finally:
-                    dest.close()
-        finally:
-            src.close()
+        if portable:
+            try:
+                _load_json(snap)
+            except Exception as e:                   # all-or-nothing: the old data is still there
+                raise BackupError(f"Could not load that backup (nothing was changed): {e}")
+        else:
+            src = sqlite3.connect(str(snap))
+            try:
+                if _in_memory():
+                    connection.ensure_connection()
+                    src.backup(connection.connection)
+                else:
+                    connection.close()               # let go of the file, then copy over it
+                    dest = sqlite3.connect(str(connection.settings_dict["NAME"]), timeout=30)
+                    try:
+                        src.backup(dest)
+                    finally:
+                        dest.close()
+            finally:
+                src.close()
+    _restore_media(path)
     return safety
+
+
+def _restore_media(path):
+    from django.utils._os import safe_join
+    root = settings.MEDIA_ROOT
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            if n.startswith("media/") and not n.endswith("/"):
+                try:
+                    dest = Path(safe_join(root, n[len("media/"):]))
+                except Exception:
+                    continue                          # a path that tries to leave the media folder is skipped
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(z.read(n))
+
+
+# ---- automatic daily backup when there is no Windows Task Scheduler (on the web host) ----------
+import threading
+
+_auto_lock = threading.Lock()
+AUTO_EVERY_HOURS = 24
+
+
+def auto_backup_enabled():
+    return bool(getattr(settings, "CRM_AUTO_BACKUP", False))
+
+
+def auto_backup_if_due(now=None, background=True):
+    """
+    Called when someone opens the dashboard or My day. If the last backup is over a day old,
+    make one (in the background so nobody waits). Returns True if one was started.
+    """
+    if not auto_backup_enabled():
+        return False
+    now = now or datetime.now()
+    last = last_backup()
+    if last and now - last["when"] < timedelta(hours=AUTO_EVERY_HOURS):
+        return False
+    if not _auto_lock.acquire(blocking=False):
+        return False                                  # one is already running
+
+    def work():
+        try:
+            make_backup(now=now)
+        except Exception:
+            pass                                      # the Backups page / dashboard warning will show it is overdue
+        finally:
+            from django.db import connections
+            connections.close_all()
+            _auto_lock.release()
+
+    if background:
+        threading.Thread(target=work, daemon=True).start()
+    else:
+        work()
+    return True

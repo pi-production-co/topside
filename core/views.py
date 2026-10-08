@@ -604,7 +604,7 @@ def _may(user, model):
 
 def _backup_warning(request):
     """Owners see a nudge if there is no recent backup; everyone else sees nothing."""
-    if not (backup.can_manage(request) and backup.is_sqlite()):
+    if not backup.can_manage(request):
         return ""
     state, last = backup.status()
     if state == "none":
@@ -615,6 +615,7 @@ def _backup_warning(request):
 
 
 def dashboard(request):
+    backup.auto_backup_if_due()
     u = request.user
     show = {
         "schedule": _may(u, "scheduleentry"),
@@ -684,6 +685,7 @@ def _myday_target(request):
 
 
 def my_day(request):
+    backup.auto_backup_if_due()
     emp, read_only = _myday_target(request)
     can_peek = request.user.has_perm("core.change_scheduleentry")
     from .models import Employee
@@ -804,7 +806,6 @@ def backups_page(request):
         "last": last,
         "folder": str(backup.backup_dir()),
         "extra": str(extra) if extra else "",
-        "sqlite": backup.is_sqlite(),
         "media_exists": backup.has_media(),
     }
     return render(request, "core/backups.html", context)
@@ -822,3 +823,35 @@ def backup_download(request, name):
     if not path.is_file():
         raise Http404
     return FileResponse(open(path, "rb"), as_attachment=True, filename=name)
+
+
+_INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
+
+
+def media_file(request, path):
+    """
+    Serve an uploaded file. Brand logos are public (the login page needs them);
+    everything else (job files and photos) needs a staff login. Only a few safe
+    types open in the browser; anything else downloads.
+    """
+    import mimetypes
+
+    from django.conf import settings
+    from django.http import FileResponse, Http404
+    from django.utils._os import safe_join
+
+    public = path.startswith("brand/")
+    if not public and not (request.user.is_authenticated and request.user.is_staff):
+        raise Http404
+    try:
+        full = safe_join(settings.MEDIA_ROOT, path)
+    except Exception:
+        raise Http404
+    import os
+    if not os.path.isfile(full):
+        raise Http404
+    ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+    resp = FileResponse(open(full, "rb"), content_type=ctype, as_attachment=(ctype not in _INLINE_TYPES and ctype != "image/svg+xml" and ctype != "image/x-icon" and ctype != "image/vnd.microsoft.icon"))
+    resp["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"   # an uploaded file can never run scripts
+    resp["Cache-Control"] = "public, max-age=3600" if public else "private, max-age=0"
+    return resp
