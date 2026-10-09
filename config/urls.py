@@ -6,6 +6,7 @@ from django.urls import path, re_path
 from core import estimate_views, photo_views, views
 
 urlpatterns = [
+    path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
     path("admin/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),
@@ -44,6 +45,7 @@ urlpatterns = [
     path("admin/photos/<int:pk>/annotate/", admin.site.admin_view(photo_views.annotate), name="photo_annotate"),
     path("admin/photos/<int:pk>/delete/", admin.site.admin_view(photo_views.delete), name="photo_delete"),
     path("admin/estimate/<int:pk>/print/", admin.site.admin_view(estimate_views.estimate_print), name="estimate_print"),
+    path("admin/estimate/<int:pk>/share/", admin.site.admin_view(estimate_views.estimate_share), name="estimate_share"),
     path("admin/estimate/<int:pk>/email/", admin.site.admin_view(estimate_views.estimate_email), name="estimate_email"),
     path("admin/backups/", admin.site.admin_view(views.backups_page), name="backups"),
     path("admin/backups/download/<str:name>/", admin.site.admin_view(views.backup_download), name="backup_download"),

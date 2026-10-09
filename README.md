@@ -167,6 +167,31 @@ left, plus totals and breakdowns by job type and by sales rep. Built for the own
 - **Download CSV** gives a spreadsheet for accounting (dollars as plain numbers, with a TOTAL row). **Print view** is a clean
   landscape page marked "Confidential" (use the browser's Print > Save as PDF).
 
+## Customer estimate link
+
+On any estimate's print page, **Customer link** gives a private web address the customer opens on their phone: the full
+estimate (never cost or margin), a big **Accept estimate** button, **Not for me**, and **Have a question?**.
+
+- **Turning it on:** emailing the estimate from the CRM adds a "View & accept your estimate online" button and turns the link
+  on. To share it another way (text, in person), press **Make link live**: a draft estimate becomes *Sent*. **Text it** opens
+  your phone's texting app with the link filled in.
+- **It's a secret address.** Anyone who has it can open the estimate, so send it only to the customer. **Replace link** makes a
+  new address and the old one stops working at once. Search engines are told not to list it.
+- **Accepting:** the customer picks an option (Good/Better/Best), types their name and ticks the box. The CRM saves the name,
+  time and the total they saw; marks the other options *Declined*; sets the job's contract total (and the sold date);
+  files a **Contract** record and a note on the job; and moves a job that is still in an earlier stage to **Contracted**
+  (a job already further along is not moved back). The office is emailed (to the company email in Setup -> Branding) and the
+  customer gets a short receipt, when email is set up. A mail problem never undoes an acceptance.
+- **Declining or asking:** a decline marks every option declined and saves any reason as a job note. A question is saved as an
+  incoming message on the job's communications, and emailed to the office. (Limit: 5 questions per job per hour.)
+- **Expiry:** after the "Estimates are good for (days)" setting passes, the page says it expired and can't be accepted online
+  (set it to 0 for no expiry). Staff can still correct things on the estimate itself.
+- **Seeing what happened:** the Customer link panel and the estimate form say "Opened 3 times, last ...", or "Accepted online by ...".
+  Your own visits and link-preview robots (email scanners, chat apps) are not counted.
+- A typed name is a simple electronic acceptance, not a notarized signature. Have your own paperwork or a lawyer confirm the
+  estimate terms you print.
+- Migration `0011_estimate_share` adds the link fields (run `python manage.py migrate`; Render does it on deploy).
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

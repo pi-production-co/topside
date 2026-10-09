@@ -8,6 +8,7 @@
     <div style="color:#6b7280;font-size:13px;">{% if doc.company_address %}{{ doc.company_address }}<br>{% endif %}{{ doc.phone }}{% if doc.phone and doc.company_email %} &middot; {% endif %}{{ doc.company_email }}{% if doc.license %}<br>License {{ doc.license }}{% endif %}</div>
   </td></tr>
   {% if message %}<tr><td style="padding:18px 26px 4px;">{{ message|linebreaksbr }}</td></tr>{% endif %}
+  {% if doc.link %}<tr><td style="padding:14px 26px 4px;"><a href="{{ doc.link }}" style="display:inline-block;background:{{ doc.color }};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px;">View &amp; accept your estimate online</a></td></tr>{% endif %}
   <tr><td style="padding:16px 26px 4px;">
     <div style="font-size:18px;font-weight:bold;color:{{ doc.color }};letter-spacing:1px;">ESTIMATE {{ doc.number }}</div>
     <div style="color:#6b7280;font-size:13px;">{{ doc.date }}{% if doc.valid_until %} &middot; Valid until {{ doc.valid_until }}{% endif %}<br>For {{ doc.customer }} &middot; {{ doc.address }}</div>

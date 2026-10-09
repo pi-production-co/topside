@@ -467,12 +467,19 @@ class EstimateAdmin(ModelAdmin):
     list_filter = ("status", "tier")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
-    readonly_fields = ("print_link",)
-    fields = ("print_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
+    readonly_fields = ("print_link", "online_status")
+    fields = ("print_link", "online_status", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
 
     @admin.display(description="Total")
     def total(self, obj):
         return dollars(obj.total_cents)
+
+    @admin.display(description="Customer's online link")
+    def online_status(self, obj):
+        if not obj or not obj.pk:
+            return "-"
+        from . import estimate_share
+        return estimate_share.summary(obj)["text"]
 
     @admin.display(description="Customer copy")
     def print_link(self, obj):

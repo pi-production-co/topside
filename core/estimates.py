@@ -111,7 +111,10 @@ def default_message(doc):
 
 
 def _text_version(doc, message):
-    out = [message.strip(), "", f"ESTIMATE {doc['number']} - {doc['date']}"]
+    out = [message.strip(), ""]
+    if doc.get("link"):
+        out += [f"View, accept or ask a question online: {doc['link']}", ""]
+    out += [f"ESTIMATE {doc['number']} - {doc['date']}"]
     if doc["valid_until"]:
         out.append(f"Valid until {doc['valid_until']}")
     out.append(f"For: {doc['customer']}, {doc['address']}")
@@ -144,6 +147,8 @@ def send_email(estimate, to, subject, message, user=None, request=None, only=Fal
     subject = " ".join((subject or "").split())[:200] or default_subject(build(estimate, request, only))
     message = (message or "").strip()
     doc = build(estimate, request, only)
+    from . import estimate_share as share
+    doc["link"] = share.public_url(Estimate.objects.get(pk=estimate.pk), request) if request is not None else ""   # works once the send below succeeds
     base = request.build_absolute_uri("/") if request is not None else ""
     logo = doc["logo_url"]
     if logo and base and logo.startswith("/"):
@@ -170,4 +175,5 @@ def send_email(estimate, to, subject, message, user=None, request=None, only=Fal
         if not e.sent_at:
             e.sent_at = now
         e.save(update_fields=["status", "sent_at", "updated_at"])
+    share.set_only(estimate, only)
     return ests

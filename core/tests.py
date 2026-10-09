@@ -5475,3 +5475,280 @@ class ProfitPageTests(ProfitBase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
+
+
+# ---------------------------------------------------------------------------
+# Customer-facing estimate link
+# ---------------------------------------------------------------------------
+from . import estimate_share as shr  # noqa: E402
+from .models import Contract  # noqa: E402
+
+BROWSER = {"HTTP_USER_AGENT": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1"}
+
+
+class ShareBase(EstimateBase):
+    def setUp(self):
+        super().setUp()
+        self.contracted = StageDefinition.objects.create(key="contracted", label="Contracted", sort_order=5)
+        self.est.status, self.est.sent_at = "sent", timezone.now()
+        self.est.save()
+        self.token = shr.ensure_token(self.est)
+        self.url = reverse("estimate_public", args=[self.token])
+        self.anon = self.client_class()
+
+    def get(self, **kw):
+        return self.anon.get(self.url, **{**BROWSER, **kw})
+
+    def post(self, data, **kw):
+        return self.anon.post(self.url, data, follow=True, **{**BROWSER, **kw})
+
+    def three(self):
+        self.est.delete()
+        self.good, self.better, self.best = (self.tier("good", price=500000), self.tier("better", price=700000), self.tier("best", price=900000))
+        for e in (self.good, self.better, self.best):
+            Estimate.objects.filter(pk=e.pk).update(status="sent", sent_at=timezone.now())
+        self.token = shr.ensure_token(Estimate.objects.get(pk=self.better.pk))
+        self.url = reverse("estimate_public", args=[self.token])
+
+
+class ShareLinkTests(ShareBase):
+    def test_token_is_long_random_and_stable(self):
+        self.assertGreaterEqual(len(self.token), 40)
+        self.assertEqual(shr.ensure_token(Estimate.objects.get(pk=self.est.pk)), self.token)
+        other = Estimate.objects.create(job=self.job, version=2)
+        self.assertNotEqual(shr.ensure_token(other), self.token)
+
+    def test_page_shows_estimate_and_never_cost_or_private_data(self):
+        r = self.get()
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        for text in ("Acme Roofing", "Pat Customer", "12 Oak St", "Architectural shingles", "$10,121.92", "Accept estimate", "LIC-4242"):
+            self.assertIn(text, html)
+        for secret in ("312.34", "43.21", "501-555-0100", "pat@example.com"):
+            self.assertNotIn(secret, html)
+        self.assertEqual(r["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(r["Referrer-Policy"], "same-origin")
+        self.assertIn("no-store", r["Cache-Control"])
+
+    def test_unknown_draft_and_replaced_links_are_a_polite_404(self):
+        for url in (reverse("estimate_public", args=["nope"]), reverse("estimate_public", args=["x" * 70])):
+            r = self.anon.get(url)
+            self.assertEqual(r.status_code, 404)
+            self.assertContains(r, "isn't available", status_code=404)
+        Estimate.objects.filter(pk=self.est.pk).update(sent_at=None, status="draft")
+        self.assertEqual(self.get().status_code, 404)
+        Estimate.objects.filter(pk=self.est.pk).update(sent_at=timezone.now(), status="sent")
+        new = shr.new_token(Estimate.objects.get(pk=self.est.pk))
+        self.assertEqual(self.get().status_code, 404)
+        self.assertEqual(self.anon.get(reverse("estimate_public", args=[new]), **BROWSER).status_code, 200)
+
+    def test_views_are_counted_for_customers_only(self):
+        self.get()
+        self.get()
+        self.get(HTTP_USER_AGENT="Slackbot-LinkExpanding 1.0")
+        self.get(HTTP_USER_AGENT="")
+        self.client.get(self.url, **BROWSER)                       # the boss is logged in: staff looking does not count
+        e = Estimate.objects.get(pk=self.est.pk)
+        self.assertEqual(e.view_count, 2)
+        self.assertTrue(e.first_viewed_at and e.last_viewed_at)
+        self.assertIn("Opened 2 times", shr.summary(e)["text"])
+
+    def test_good_better_best_show_together_unless_shared_alone(self):
+        self.three()
+        html = self.get().content.decode()
+        for label in ("Good", "Better", "Best"):
+            self.assertIn(label, html)
+        Estimate.objects.filter(pk=self.better.pk).update(share_only=True)
+        html = self.get().content.decode()
+        self.assertIn("better roof", html)
+        self.assertNotIn("best roof", html)
+
+
+class ShareAcceptTests(ShareBase):
+    def test_accepting_records_everything(self):
+        r = self.post({"action": "accept", "option": self.est.pk, "name": "Pat Customer", "agree": "1"}, REMOTE_ADDR="203.0.113.7")
+        self.assertContains(r, "Your acceptance was received")
+        self.assertContains(r, "Accepted by Pat Customer")
+        e = Estimate.objects.get(pk=self.est.pk)
+        self.assertEqual((e.status, e.decided_name, e.decided_ip, e.accepted_total_cents), ("accepted", "Pat Customer", "203.0.113.7", 1012192))
+        self.assertIsNotNone(e.accepted_at)
+        job = Job.objects.get(pk=self.job.pk)
+        self.assertEqual(job.contract_total_cents, 1012192)
+        self.assertEqual(job.stage.key, "contracted")
+        self.assertIsNotNone(job.sold_at)
+        c = Contract.objects.get()
+        self.assertEqual((c.job_id, c.estimate_id, c.signer_name), (self.job.pk, self.est.pk, "Pat Customer"))
+        self.assertTrue(Note.objects.filter(job=job, body__contains="accepted").exists())
+        self.assertEqual(JobStageHistory.objects.filter(job=job, to_stage=self.contracted).count(), 1)
+
+    def test_pick_one_of_three_and_the_others_are_declined(self):
+        self.three()
+        self.post({"action": "accept", "option": self.better.pk, "name": "Pat C", "agree": "1"})
+        status = {e.tier: e.status for e in Estimate.objects.filter(job=self.job)}
+        self.assertEqual(status, {"good": "declined", "better": "accepted", "best": "declined"})
+        self.assertEqual(Job.objects.get(pk=self.job.pk).contract_total_cents, 700000)
+
+    def test_cannot_accept_twice(self):
+        self.post({"action": "accept", "option": self.est.pk, "name": "Pat C", "agree": "1"})
+        r = self.post({"action": "accept", "option": self.est.pk, "name": "Someone Else", "agree": "1"})
+        self.assertContains(r, "already accepted")
+        self.assertEqual(Contract.objects.count(), 1)
+
+    def test_other_jobs_option_is_rejected(self):
+        site = Property.objects.create(contact=self.contact, address="9 Elm", city="LR")
+        other_job = Job.objects.create(site=site, primary_contact=self.contact, stage=self.contracted)
+        foreign = Estimate.objects.create(job=other_job, version=1, status="sent", sent_at=timezone.now())
+        EstimateLine.objects.create(estimate=foreign, description="x", quantity=1, unit_price_cents=100)
+        r = self.post({"action": "accept", "option": foreign.pk, "name": "Pat C", "agree": "1"})
+        self.assertContains(r, "choose one of the options")
+        self.assertEqual(Estimate.objects.get(pk=foreign.pk).status, "sent")
+
+    def test_name_and_checkbox_are_required(self):
+        self.assertContains(self.post({"action": "accept", "option": self.est.pk, "name": "P", "agree": "1"}), "full name")
+        self.assertContains(self.post({"action": "accept", "option": self.est.pk, "name": "Pat C"}), "tick the box")
+        self.assertEqual(Estimate.objects.get(pk=self.est.pk).status, "sent")
+
+    def test_expired_estimate_cannot_be_accepted_online(self):
+        Estimate.objects.filter(pk=self.est.pk).update(sent_at=timezone.now() - timedelta(days=45))
+        html = self.get().content.decode()
+        self.assertIn("expired", html)
+        self.assertNotIn("Accept estimate", html)
+        self.assertContains(self.post({"action": "accept", "option": self.est.pk, "name": "Pat C", "agree": "1"}), "has expired")
+        BrandSettings.objects.filter(pk=1).update(estimate_valid_days=0)                 # 0 = never expires
+        self.assertIn("Accept estimate", self.get().content.decode())
+
+    def test_a_later_stage_job_is_not_moved_back(self):
+        done = StageDefinition.objects.create(key="complete", label="Complete", sort_order=9)
+        Job.objects.filter(pk=self.job.pk).update(stage=done)
+        self.post({"action": "accept", "option": self.est.pk, "name": "Pat C", "agree": "1"})
+        self.assertEqual(Job.objects.get(pk=self.job.pk).stage.key, "complete")
+        self.assertEqual(Job.objects.get(pk=self.job.pk).contract_total_cents, 1012192)
+
+    def test_nothing_changes_without_a_contracted_stage_defined(self):
+        self.contracted.delete()
+        self.post({"action": "accept", "option": self.est.pk, "name": "Pat C", "agree": "1"})
+        self.assertEqual(Job.objects.get(pk=self.job.pk).stage.key, "lead")
+        self.assertEqual(Estimate.objects.get(pk=self.est.pk).status, "accepted")
+
+    def test_name_is_stored_as_text_and_shown_escaped(self):
+        self.post({"action": "accept", "option": self.est.pk, "name": "<b>Pat</b> C", "agree": "1"})
+        html = self.get().content.decode()
+        self.assertNotIn("<b>Pat</b>", html)
+        self.assertIn("&lt;b&gt;Pat&lt;/b&gt; C", html)
+
+
+class ShareDeclineAskTests(ShareBase):
+    def test_decline_marks_all_options_and_keeps_the_reason(self):
+        self.three()
+        r = self.post({"action": "decline", "reason": "Went with someone cheaper"})
+        self.assertContains(r, "was declined")
+        self.assertEqual({e.status for e in Estimate.objects.filter(job=self.job)}, {"declined"})
+        self.assertTrue(Note.objects.filter(job=self.job, body__contains="someone cheaper").exists())
+        self.assertNotContains(self.get(), "Accept estimate")
+        self.assertContains(self.post({"action": "accept", "option": self.better.pk, "name": "Pat C", "agree": "1"}), "was declined")
+
+    def test_question_is_saved_on_the_job(self):
+        r = self.post({"action": "ask", "message": "Can you do it in May?", "name": "Pat", "reply_to": "501-555-0100"})
+        self.assertContains(r, "question was sent")
+        c = Communication.objects.get()
+        self.assertEqual((c.direction, c.job_id, c.contact_id), ("in", self.job.pk, self.contact.pk))
+        self.assertIn("Can you do it in May?", c.body)
+        self.assertIn("501-555-0100", c.body)
+        self.assertContains(self.post({"action": "ask", "message": " "}), "type your question")
+
+    def test_questions_are_rate_limited(self):
+        for i in range(shr.QUESTIONS_PER_HOUR):
+            self.post({"action": "ask", "message": f"question {i}"})
+        self.assertContains(self.post({"action": "ask", "message": "one more"}), "call us")
+        self.assertEqual(Communication.objects.count(), shr.QUESTIONS_PER_HOUR)
+
+    def test_unknown_action_and_wrong_method(self):
+        self.assertContains(self.post({"action": "zap"}), "not understood")
+        self.assertEqual(self.anon.put(self.url).status_code, 405)
+
+    def test_csrf_is_enforced_for_customers(self):
+        strict = self.client_class(enforce_csrf_checks=True)
+        r = strict.post(self.url, {"action": "decline"}, **BROWSER)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(Estimate.objects.get(pk=self.est.pk).status, "sent")
+
+
+@override_settings(MAILERS=LOCMEM, DEFAULT_FROM_EMAIL="crm@acme.test")
+class ShareMailTests(ShareBase):
+    def test_office_and_customer_are_emailed_on_accept(self):
+        self.post({"action": "accept", "option": self.est.pk, "name": "Pat Customer", "agree": "1"})
+        by_to = {tuple(m.to): m for m in _mail.outbox}
+        self.assertIn("Estimate accepted", by_to[("office@acme.test",)].subject)
+        self.assertIn("$10,121.92", by_to[("office@acme.test",)].body)
+        self.assertIn("We received your estimate acceptance", by_to[("pat@example.com",)].subject)
+
+    def test_office_is_emailed_for_questions_and_declines(self):
+        self.post({"action": "ask", "message": "When can you start?"})
+        self.post({"action": "decline"})
+        subjects = [m.subject for m in _mail.outbox]
+        self.assertTrue(any("Question about estimate" in s for s in subjects))
+        self.assertTrue(any("Estimate declined" in s for s in subjects))
+
+    def test_a_mail_failure_never_undoes_an_acceptance(self):
+        with mock.patch("core.estimate_share.send_mail", side_effect=OSError("smtp down")):
+            r = self.post({"action": "accept", "option": self.est.pk, "name": "Pat Customer", "agree": "1"})
+        self.assertContains(r, "Your acceptance was received")
+        self.assertEqual(Estimate.objects.get(pk=self.est.pk).status, "accepted")
+
+    def test_the_estimate_email_carries_the_link_and_turns_it_on(self):
+        fresh = Estimate.objects.create(job=self.job, version=2)
+        EstimateLine.objects.create(estimate=fresh, description="Roof", quantity=1, unit_price_cents=100000)
+        self.client.post(reverse("estimate_email", args=[fresh.pk]), {"to": "pat@example.com", "subject": "S", "message": "Hi"}, follow=True)
+        fresh = Estimate.objects.get(pk=fresh.pk)
+        self.assertEqual(fresh.status, "sent")
+        m = _mail.outbox[-1]
+        link = f"/e/{fresh.share_token}/"
+        self.assertIn(link, m.body)
+        self.assertIn(link, m.alternatives[0].content)
+        self.assertIn("View &amp; accept your estimate online", m.alternatives[0].content)
+        self.assertEqual(self.anon.get(link, **BROWSER).status_code, 200)
+
+    def test_a_failed_email_does_not_turn_the_link_on(self):
+        fresh = Estimate.objects.create(job=self.job, version=2)
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("down")):
+            self.client.post(reverse("estimate_email", args=[fresh.pk]), {"to": "pat@example.com", "subject": "S", "message": "Hi"}, follow=True)
+        fresh = Estimate.objects.get(pk=fresh.pk)
+        self.assertEqual((fresh.status, fresh.sent_at), ("draft", None))
+        self.assertEqual(self.anon.get(reverse("estimate_public", args=[shr.ensure_token(fresh)]), **BROWSER).status_code, 404)
+
+
+class ShareOfficeTests(ShareBase):
+    def test_make_live_marks_draft_sent_and_replace_link(self):
+        draft = Estimate.objects.create(job=self.job, version=2)
+        EstimateLine.objects.create(estimate=draft, description="Roof", quantity=1, unit_price_cents=100000)
+        page = self.page(draft).content.decode()
+        self.assertIn("not live yet", page)
+        self.assertNotIn("/e/", page)
+        r = self.client.post(reverse("estimate_share", args=[draft.pk]), {"action": "live"}, follow=True)
+        self.assertContains(r, "The customer link is live")
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "sent")
+        self.assertIn(f"/e/{draft.share_token}/", r.content.decode())
+        old = draft.share_token
+        self.client.post(reverse("estimate_share", args=[draft.pk]), {"action": "new"}, follow=True)
+        draft.refresh_from_db()
+        self.assertNotEqual(draft.share_token, old)
+        self.assertEqual(self.anon.get(reverse("estimate_public", args=[old]), **BROWSER).status_code, 404)
+
+    def test_panel_shows_whether_the_customer_opened_it(self):
+        self.assertIn("Not opened yet", self.page().content.decode())
+        self.get()
+        self.assertIn("Opened 1 time.", self.page().content.decode())
+        self.post({"action": "accept", "option": self.est.pk, "name": "Pat Customer", "agree": "1"})
+        self.assertIn("Accepted online by Pat Customer", self.page().content.decode())
+
+    def test_only_people_who_can_change_estimates_may_share(self):
+        self.client.force_login(self.laborer)
+        self.assertEqual(self.client.post(reverse("estimate_share", args=[self.est.pk]), {"action": "new"}).status_code, 403)
+        self.anon.logout()
+        self.assertEqual(self.anon.post(reverse("estimate_share", args=[self.est.pk]), {"action": "new"}).status_code, 302)
+
+    def test_admin_form_shows_status_without_the_secret(self):
+        html = self.client.get(reverse("admin:core_estimate_change", args=[self.est.pk])).content.decode()
+        self.assertIn("Not opened yet", html)
+        self.assertNotIn(self.token, html)

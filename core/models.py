@@ -386,6 +386,16 @@ class Estimate(Timestamped):
     sent_at = models.DateTimeField(null=True, blank=True)
     accepted_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True, help_text="Printed under the line items for the customer: what is included, materials, anything to know. Do not put private notes here.")
+    # The customer's online link (see core/estimate_share.py). The token is a secret: whoever has the address can open the page.
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    share_only = models.BooleanField(default=False, editable=False, help_text="The link shows just this option, not the other Good/Better/Best options.")
+    first_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    view_count = models.PositiveIntegerField(default=0, editable=False)
+    decided_name = models.CharField(max_length=120, blank=True, editable=False, help_text="Name the customer typed when accepting online.")
+    decided_ip = models.GenericIPAddressField(null=True, blank=True, editable=False)
+    accepted_total_cents = models.PositiveIntegerField(null=True, blank=True, editable=False, help_text="The total the customer saw when they accepted.")
+    declined_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "version", "tier"], name="uniq_estimate_version_tier")]

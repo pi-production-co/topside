@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>{% if gone %}Estimate not available{% else %}Your estimate{% if company %} from {{ company }}{% endif %}{% endif %}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: {{ color }}; --good: #047857; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; line-height: 1.45; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 14px 14px 60px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 22px 24px; margin-top: 14px; }
+  .head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .head img { max-height: 60px; max-width: 220px; display: block; margin-bottom: 6px; }
+  .co { font-weight: 800; font-size: 1.25rem; }
+  .small { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+  .small a { color: inherit; }
+  .docno { text-align: right; }
+  .docno h1 { margin: 0; font-size: 1.4rem; letter-spacing: .04em; color: var(--accent); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .two h3 { margin: 0 0 3px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .opt { margin-bottom: 22px; }
+  .opt h2 { margin: 0 0 6px; font-size: 1.05rem; background: var(--accent); color: #fff; padding: 7px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 10px; }
+  .opt.chosen h2 { outline: 3px solid var(--good); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 6px; }
+  td { padding: 8px 6px; border-bottom: 1px solid #eef0f3; vertical-align: top; font-size: .95rem; }
+  .r { text-align: right; white-space: nowrap; }
+  .tot td { border: 0; padding: 3px 6px; }
+  .tot .grand td { font-weight: 800; font-size: 1.1rem; border-top: 2px solid var(--text); padding-top: 7px; }
+  .notes { margin: 8px 6px 0; font-size: .93rem; white-space: pre-line; }
+  .terms { font-size: .82rem; color: #374151; white-space: pre-line; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
+  .banner { border-radius: 10px; padding: 12px 14px; font-weight: 650; border: 1px solid var(--line); background: #fff; }
+  .banner.ok { border-color: var(--good); background: #ecfdf5; color: #065f46; }
+  .banner.err { border-color: var(--bad); background: #fef2f2; color: #991b1b; }
+  .banner.info { background: #f9fafb; color: #374151; }
+  .flash { margin-top: 14px; display: grid; gap: 8px; }
+  h2.act { margin: 0 0 10px; font-size: 1.15rem; }
+  label.f { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+  input[type=text], input[type=email], textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; font-size: 1rem; background: #fff; }
+  textarea { min-height: 110px; }
+  .choice { display: flex; gap: 10px; align-items: center; border: 2px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 8px; cursor: pointer; font-weight: 650; }
+  .choice input { width: 20px; height: 20px; flex: none; }
+  .choice span.amt { margin-left: auto; white-space: nowrap; }
+  .choice:has(input:checked) { border-color: var(--accent); background: #f9fafb; }
+  .agree { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 6px; font-size: .95rem; }
+  .agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+  .btn { display: inline-block; border: 0; border-radius: 10px; padding: 14px 22px; font-size: 1.05rem; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; text-decoration: none; }
+  .btn.plain { background: #fff; color: var(--text); border: 1px solid var(--line); font-weight: 650; padding: 11px 16px; font-size: .95rem; }
+  .btn[disabled] { opacity: .6; cursor: wait; }
+  .btn.block { width: 100%; text-align: center; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+  .gone { text-align: center; padding: 40px 20px; }
+  @media (max-width: 640px) { .card { padding: 16px; } .two { grid-template-columns: 1fr; } .docno { text-align: left; } }
+  @media print { body { background: #fff; } .noprint { display: none !important; } .card { box-shadow: none; padding: 0; margin: 0; } @page { margin: 14mm; }
+    .opt h2, .head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+{% if gone %}
+  <div class="card gone">
+    <h1 style="margin:0 0 8px;font-size:1.3rem">This estimate link isn't available</h1>
+    <p class="small">It may have been replaced with a newer link, or it hasn't been sent yet.{% if company %} Please contact {{ company }}{% if phone %} at <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}.{% endif %}</p>
+  </div>
+{% else %}
+  {% if flash %}<div class="flash noprint">{% for m in flash %}<div class="banner {% if m.level_tag == 'success' %}ok{% else %}err{% endif %}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+
+  {% if state == "accepted" %}
+    <div class="banner ok" style="margin-top:14px">&#10003; Accepted{% if accepted_name %} by {{ accepted_name }}{% endif %}{% if accepted_on %} on {{ accepted_on }}{% endif %}{% if accepted and doc.multi %}: {{ accepted.label }} option, {{ accepted.total }}{% elif accepted %}: {{ accepted.total }}{% endif %}. Thank you!</div>
+  {% elif state == "declined" %}
+    <div class="banner info" style="margin-top:14px">This estimate was declined. If you changed your mind, please contact us{% if phone %} at <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}.</div>
+  {% elif state == "expired" %}
+    <div class="banner err" style="margin-top:14px">This estimate expired{% if doc.valid_until %} on {{ doc.valid_until }}{% endif %}. Please contact us for an updated one{% if phone %}: <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}.</div>
+  {% endif %}
+
+  <div class="card">
+    <div class="head">
+      <div>
+        {% if doc.logo_url %}<img src="{{ doc.logo_url }}" alt="">{% endif %}
+        <div class="co">{{ doc.company }}</div>
+        <div class="small">{% if doc.company_address %}{{ doc.company_address }}<br>{% endif %}{% if doc.phone %}<a href="tel:{{ doc.phone }}">{{ doc.phone }}</a>{% endif %}{% if doc.phone and doc.company_email %} &middot; {% endif %}{% if doc.company_email %}<a href="mailto:{{ doc.company_email }}">{{ doc.company_email }}</a>{% endif %}{% if doc.license %}<br>License {{ doc.license }}{% endif %}</div>
+      </div>
+      <div class="docno"><h1>ESTIMATE</h1><div class="small">No. {{ doc.number }}<br>{{ doc.date }}{% if doc.valid_until %}<br>Valid until {{ doc.valid_until }}{% endif %}</div></div>
+    </div>
+    <div class="two">
+      <div><h3>Prepared for</h3><b>{{ doc.customer }}</b></div>
+      <div><h3>Job site</h3><b>{{ doc.address }}</b></div>
+    </div>
+
+    {% for o in doc.options %}
+    <div class="opt{% if accepted and accepted.id == o.id %} chosen{% endif %}">
+      {% if o.label %}<h2><span>{{ o.label }}{% if accepted and accepted.id == o.id %} &#10003; chosen{% endif %}</span><span>{{ o.total }}</span></h2>{% endif %}
+      <table>
+        <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+        <tbody>{% for ln in o.lines %}<tr><td>{{ ln.description }}</td><td class="r">{{ ln.qty }}</td><td class="r">{{ ln.unit }}</td><td class="r">{{ ln.total }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="small">No line items yet.</td></tr>{% endfor %}</tbody>
+      </table>
+      <table class="tot"><tbody>
+        <tr><td></td><td class="r" style="width:120px">Subtotal</td><td class="r" style="width:110px">{{ o.subtotal }}</td></tr>
+        {% if o.tax_pct %}<tr><td></td><td class="r">Tax ({{ o.tax_pct }}%)</td><td class="r">{{ o.tax }}</td></tr>{% endif %}
+        <tr class="grand"><td></td><td class="r">Total</td><td class="r">{{ o.total }}</td></tr>
+      </tbody></table>
+      {% if o.notes %}<div class="notes">{{ o.notes }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% if doc.terms %}<div class="terms">{{ doc.terms }}</div>{% endif %}
+    <div class="noprint" style="margin-top:14px"><button type="button" class="btn plain" onclick="window.print()">Print or save as PDF</button></div>
+  </div>
+
+  {% if state == "open" %}
+  <div class="card noprint" id="accept">
+    <h2 class="act">Ready to go ahead?</h2>
+    <form method="post" action="" data-once>{% csrf_token %}
+      <input type="hidden" name="action" value="accept">
+      {% if doc.multi %}
+        <label class="f" style="margin-top:0">Choose your option</label>
+        {% for o in doc.options %}<label class="choice"><input type="radio" name="option" value="{{ o.id }}" required><span>{{ o.label }}</span><span class="amt">{{ o.total }}</span></label>{% endfor %}
+      {% else %}
+        <input type="hidden" name="option" value="{{ default_option }}">
+        <p style="margin:0 0 4px">Total: <b>{{ doc.options.0.total }}</b></p>
+      {% endif %}
+      <label class="f" for="a-name">Type your full name to sign</label>
+      <input id="a-name" type="text" name="name" maxlength="120" required autocomplete="name" placeholder="First and last name">
+      <label class="agree"><input type="checkbox" name="agree" value="1" required><span>I accept this estimate and agree to the terms shown on it.</span></label>
+      <button type="submit" class="btn block">Accept estimate</button>
+      <p class="small" style="margin:8px 0 0">Your name, the date and time are saved as your signature. We will contact you to schedule the work.</p>
+    </form>
+    <details>
+      <summary>Not for me</summary>
+      <form method="post" action="" data-once>{% csrf_token %}
+        <input type="hidden" name="action" value="decline">
+        <label class="f" for="d-reason">Anything you'd like us to know? (optional)</label>
+        <textarea id="d-reason" name="reason" maxlength="1000"></textarea>
+        <p style="margin:10px 0 0"><button type="submit" class="btn plain">Decline this estimate</button></p>
+      </form>
+    </details>
+  </div>
+  {% endif %}
+
+  <div class="card noprint" id="ask">
+    <h2 class="act">Have a question?</h2>
+    <form method="post" action="" data-once>{% csrf_token %}
+      <input type="hidden" name="action" value="ask">
+      <label class="f" for="q-msg" style="margin-top:0">Your question</label>
+      <textarea id="q-msg" name="message" maxlength="2000" required></textarea>
+      <label class="f" for="q-name">Your name</label>
+      <input id="q-name" type="text" name="name" maxlength="120" autocomplete="name">
+      <label class="f" for="q-reply">Best phone or email to reach you</label>
+      <input id="q-reply" type="text" name="reply_to" maxlength="120" autocomplete="tel">
+      <p style="margin:12px 0 0"><button type="submit" class="btn plain">Send question</button>{% if phone %} <span class="small">&nbsp;or call <a href="tel:{{ phone }}">{{ phone }}</a></span>{% endif %}</p>
+    </form>
+  </div>
+{% endif %}
+</div>
+<script>
+  // Stop a double tap from sending a form twice.
+  document.querySelectorAll("form[data-once]").forEach(function (f) {
+    f.addEventListener("submit", function () {
+      f.querySelectorAll("button[type=submit]").forEach(function (b) { b.disabled = true; });
+    });
+  });
+</script>
+</body>
+</html>
