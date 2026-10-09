@@ -9,6 +9,8 @@ urlpatterns = [
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
     path("r/<str:token>/go/", review_views.review_go, name="review_go"),
+    path("manifest.webmanifest", views.app_manifest, name="app_manifest"),
+    path("brand/app-icon-<int:size>.png", views.app_icon_png, name="app_icon"),
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
     path("admin/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),

@@ -1068,9 +1068,13 @@ class BrandSettings(models.Model):
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")
     review_url = models.URLField("Google review link", max_length=300, blank=True, help_text="Where happy customers leave a review. In your Google Business Profile choose 'Ask for reviews' and paste the short link here. It must start with https://.")
     review_message = models.TextField("Review request text", blank=True, help_text="Leave empty for the standard wording. You can use {first_name}, {company} and {link} (the link is required so the customer can reach the review page).")
+    login_image = models.FileField("Sign-in page photo", upload_to="brand/", blank=True, validators=[branding.validate_login_image], help_text="Optional photo beside the sign-in form on computers (a finished roof or your crew works well). Wide, at least 1600 pixels across, JPG, PNG or WebP, under 3 MB.")
+    login_headline = models.CharField("Sign-in welcome line", max_length=100, blank=True, help_text="Shown above the sign-in form. Leave empty for 'Welcome back to your company name'.")
+    login_note = models.CharField("Sign-in note", max_length=300, blank=True, help_text="Small print under the sign-in form, such as 'Forgot your password? Call the office at 555-0100.'")
+    app_name = models.CharField("App name on phones", max_length=30, blank=True, help_text="The name under the icon when someone adds this to their phone's home screen. Leave empty to use the company name. Keep it short.")
     updated_at = models.DateTimeField(auto_now=True)
 
-    FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon")
+    FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon", "login_image")
 
     class Meta:
         verbose_name = "branding"

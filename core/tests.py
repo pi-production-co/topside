@@ -5998,3 +5998,176 @@ class ReviewCustomerPageTests(ReviewBase):
         self.assertNotIn("<script>alert(1)</script>", self.client.get(reverse("review_requests")).content.decode())
         strict = self.client_class(enforce_csrf_checks=True)
         self.assertEqual(strict.post(self.url, {"message": "hi"}, **BROWSER).status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Branded sign-in page, app name and home-screen icon
+# ---------------------------------------------------------------------------
+from . import app_icon  # noqa: E402
+
+
+class _BrandHelpers(PipelineTestBase):
+    """The setup and helpers of BrandSettingsTests, without re-running its tests."""
+
+    def setUp(self):
+        super().setUp()
+        self._media = tempfile.mkdtemp()
+        self._ov = override_settings(MEDIA_ROOT=self._media)
+        self._ov.enable()
+        self.client.force_login(self.boss)
+
+    def tearDown(self):
+        self._ov.disable()
+        shutil.rmtree(self._media, ignore_errors=True)
+        super().tearDown()
+
+    def save_brand(self, **kw):
+        b = BrandSettings.objects.filter(pk=1).first() or BrandSettings()
+        for k, v in kw.items():
+            setattr(b, k, v)
+        b.save()
+        return b
+
+    def png(self, name="logo.png"):
+        return SimpleUploadedFile(name, make_image(size=(32, 32), fmt="PNG"), content_type="image/png")
+
+
+class SignInBrandingTests(_BrandHelpers):
+    def setUp(self):
+        super().setUp()
+        self.anon = self.client_class()
+        self.login = reverse("admin:login")
+
+    def page(self):
+        r = self.anon.get(self.login)
+        self.assertEqual(r.status_code, 200)
+        return r.content.decode()
+
+    def test_stock_sign_in_page_still_works_and_has_no_return_to_site_link(self):
+        html = self.page()
+        self.assertIn("Welcome back to", html)
+        self.assertIn("Topside", html)
+        self.assertNotIn("Return to site", html)
+        self.assertNotIn("login-logo", html)
+        r = self.anon.post(self.login, {"username": "boss", "password": "pw"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_company_logo_headline_and_note_appear(self):
+        self.save_brand(company_name="Ridge Roofing", login_headline="Crew sign-in", login_note="Forgot your password? Call 501-555-0101.",
+                        logo=self.png("wide.png"), logo_dark=self.png("wide-dark.png"))
+        html = self.page()
+        self.assertIn("/media/brand/wide.png", html)
+        self.assertIn("/media/brand/wide-dark", html)
+        self.assertIn("Crew sign-in", html)
+        self.assertNotIn("Welcome back to", html)
+        self.assertIn("Forgot your password? Call 501-555-0101.", html)
+
+    def test_icon_is_used_when_there_is_no_wide_logo(self):
+        self.save_brand(icon=self.png("mark.png"))
+        html = self.page()
+        self.assertIn("/media/brand/mark", html)
+        self.assertIn("Welcome back to", html)
+
+    def test_text_is_escaped(self):
+        self.save_brand(login_headline="<script>alert(1)</script>", login_note="<b>hi</b>")
+        html = self.page()
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertNotIn("<b>hi</b>", html)
+        self.assertIn("&lt;b&gt;hi&lt;/b&gt;", html)
+
+    def test_photo_beside_the_form_only_when_uploaded(self):
+        self.assertNotIn("background-image", self.page())
+        self.save_brand(login_image=SimpleUploadedFile("crew.jpg", PNG, content_type="image/jpeg"))
+        self.assertIn("/media/brand/crew", self.page())
+        self.assertEqual(self.anon.get("/media/brand/" + BrandSettings.objects.get().login_image.name.split("/")[-1]).status_code, 200)   # public: shown before sign-in
+
+    def test_password_pages_and_other_screens_are_not_broken(self):
+        self.save_brand(login_note="x")
+        self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)
+
+    def test_pages_advertise_the_app_to_phones(self):
+        self.save_brand(company_name="Ridge Roofing")
+        for html in (self.page(), self.client.get(reverse("admin:index")).content.decode()):
+            self.assertIn('rel="manifest"', html)
+            self.assertIn("/manifest.webmanifest?v=", html)
+            self.assertIn('rel="apple-touch-icon"', html)
+            self.assertIn("/brand/app-icon-180.png?v=", html)
+
+    def test_branding_form_saves_the_new_fields_and_checks_the_photo(self):
+        url = reverse("admin:core_brandsettings_change", args=[1])
+        self.client.get(reverse("admin:core_brandsettings_changelist"))
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
+        r = self.client.post(url, {**base, "login_headline": "Hello crew", "login_note": "Call the office", "app_name": "Ridge CRM"})
+        self.assertEqual(r.status_code, 302)
+        b = BrandSettings.objects.get()
+        self.assertEqual((b.login_headline, b.login_note, b.app_name), ("Hello crew", "Call the office", "Ridge CRM"))
+        r = self.client.post(url, {**base, "login_image": SimpleUploadedFile("x.gif", PNG, content_type="image/gif")})
+        self.assertContains(r, "must be a JPG, PNG or WebP")
+        big = SimpleUploadedFile("big.jpg", b"0" * (branding.LOGIN_IMAGE_MAX_BYTES + 1), content_type="image/jpeg")
+        self.assertContains(self.client.post(url, {**base, "login_image": big}), "too large")
+        self.assertContains(self.client.get(url), "Sign-in page and phone app name")
+
+    def test_replaced_photo_is_cleaned_up(self):
+        import os
+        self.save_brand(login_image=SimpleUploadedFile("a.jpg", PNG, content_type="image/jpeg"))
+        first = BrandSettings.objects.get().login_image.path
+        self.assertTrue(os.path.exists(first))
+        self.save_brand(login_image=SimpleUploadedFile("b.jpg", PNG, content_type="image/jpeg"))
+        self.assertFalse(os.path.exists(first))
+
+
+class AppIconTests(_BrandHelpers):
+    def setUp(self):
+        super().setUp()
+        self.anon = self.client_class()
+
+    def test_names(self):
+        b = BrandSettings(company_name="Ridge Roofing and Exteriors")
+        self.assertEqual((app_icon.app_name(b), app_icon.short_name(b)), ("Ridge Roofing and Exteriors", "Ridge Roofin"))
+        b.app_name = "Ridge CRM"
+        self.assertEqual((app_icon.app_name(b), app_icon.short_name(b)), ("Ridge CRM", "Ridge CRM"))
+        self.assertEqual(app_icon.app_name(BrandSettings()), "Topside")
+
+    def test_manifest_is_public_and_correct(self):
+        self.save_brand(company_name="Ridge Roofing", primary_color="#1e40af", app_name="Ridge CRM")
+        r = self.anon.get(reverse("app_manifest"))
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "application/manifest+json"))
+        data = r.json()
+        self.assertEqual((data["name"], data["short_name"], data["theme_color"], data["display"], data["start_url"]), ("Ridge CRM", "Ridge CRM", "#1e40af", "standalone", "/admin/"))
+        self.assertEqual([i["sizes"] for i in data["icons"]], ["192x192", "512x512"])
+        for icon in data["icons"]:
+            self.assertEqual(self.anon.get(icon["src"]).status_code, 200)
+
+    def test_icons_are_real_pngs_of_the_right_size(self):
+        from io import BytesIO
+
+        from PIL import Image
+        for size in app_icon.SIZES:
+            r = self.anon.get(reverse("app_icon", args=[size]))
+            self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"))
+            img = Image.open(BytesIO(r.content))
+            self.assertEqual((img.format, img.size), ("PNG", (size, size)))
+        self.assertEqual(self.anon.get("/brand/app-icon-100.png").status_code, 404)
+
+    def test_stock_icon_uses_the_brand_color_and_follows_changes(self):
+        from io import BytesIO
+
+        from PIL import Image
+        self.save_brand(primary_color="#b91c1c")
+        img = Image.open(BytesIO(self.anon.get(reverse("app_icon", args=[192])).content)).convert("RGB")
+        self.assertEqual(img.getpixel((2, 2)), (185, 28, 28))
+        self.assertTrue(any(img.getpixel((x, 96)) == (255, 255, 255) or img.getpixel((x, 96))[0] > 240 for x in range(192)))      # the white roof is drawn
+
+    def test_uploaded_icon_is_used_but_svg_and_broken_files_fall_back(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        def corner():
+            return Image.open(BytesIO(self.anon.get(reverse("app_icon", args=[192])).content)).convert("RGB").getpixel((2, 2))
+        self.save_brand(primary_color="#b91c1c", icon=SimpleUploadedFile("mark.png", make_image(size=(64, 64), fmt="PNG", color=(10, 20, 200)), content_type="image/png"))
+        self.assertEqual(corner(), (255, 255, 255))                   # their icon, centered on white
+        self.save_brand(icon=SimpleUploadedFile("mark.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>", content_type="image/svg+xml"))
+        self.assertEqual(corner(), (185, 28, 28))                     # SVG can't be resized here: stock icon in brand color
+        self.save_brand(icon=SimpleUploadedFile("broken.png", b"not a picture", content_type="image/png"))
+        self.assertEqual(corner(), (185, 28, 28))

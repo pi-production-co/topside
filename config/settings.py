@@ -73,7 +73,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],           # our own versions of a few Unfold pages (the sign-in title)
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -233,6 +233,8 @@ UNFOLD = {
     "SITE_LOGO": "core.branding.site_logo",
     "SITE_SYMBOL": "roofing",
     "SITE_FAVICONS": "core.branding.site_favicons",
+    "SITE_URL": None,                                   # no "Return to site" link: this app has no public website
+    "LOGIN": {"image": "core.branding.login_image"},
     "COLORS": {"primary": "core.branding.primary_palette"},
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
     "COMMAND": {"search_callback": "core.search.command_results"},

@@ -214,6 +214,26 @@ estimate (never cost or margin), a big **Accept estimate** button, **Not for me*
   button was pressed.
 - Migration `0012_review_requests` adds the new tables and settings (`python manage.py migrate`).
 
+## Sign-in page and phone app name
+
+In **Setup -> Branding**, section "Sign-in page and phone app name":
+
+- **Your logo** (the wide logo, or the icon if you only have that) now appears above the sign-in form, using the dark-mode
+  version in dark mode. Set it in the Logos section as before.
+- **Sign-in welcome line** replaces "Welcome back to ..." (for example "Crew & office sign-in").
+- **Sign-in note** is small print under the form, such as "Forgot your password? Call the office at 555-0100." Nothing secret
+  belongs here: anyone can see the sign-in page.
+- **Sign-in photo** (optional) shows beside the form on computers and wide tablets, not on phones. Use a wide JPG, PNG or WebP
+  of at least 1600 pixels across and under 3 MB.
+- To preview the page, open your CRM address in a private/incognito window (when you're signed in, you skip it).
+- The "Return to site" link was removed from the sign-in page, since the CRM has no public website.
+
+**Adding the CRM to a phone's home screen.** Open the CRM in the phone's browser, then: iPhone, Share -> *Add to Home Screen*;
+Android, the browser menu -> *Add to Home screen* / *Install app*. It then opens full screen like an app. The **App name on
+phones** setting (default: the company name) is the label under the icon, and the icon is made from your Icon in Branding
+(or the stock roof in your brand color). If you change the name or icon, people already added need to remove and re-add it.
+Migration `0013_login_and_app_name` adds the new settings (`python manage.py migrate`).
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

@@ -611,6 +611,10 @@ class BrandSettingsAdmin(ModelAdmin):
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
             "fields": ("reminders_on", "reminder_send_hour", "reminder_message"),
         }),
+        ("Sign-in page and phone app name", {
+            "description": "What people see before they sign in, and what the icon is called when they add this to their phone's home screen. To preview the sign-in page, open it in a private window.",
+            "fields": ("login_headline", "login_note", "login_image", "app_name"),
+        }),
         ("Review requests", {
             "description": "After a job is finished, Review requests (in the sidebar) helps you text or email the customer a link that leads to your Google review page. Paste your Google review link here first.",
             "fields": ("review_url", "review_message"),

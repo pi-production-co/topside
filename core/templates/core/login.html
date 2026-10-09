@@ -1,0 +1,6 @@
+{% extends "admin/login.html" %}
+{% load brandui %}
+{% block login_after %}
+    {% login_brand as lb %}
+    {% if lb.note %}<p class="mt-6 text-sm text-font-subtle-light dark:text-font-subtle-dark" style="white-space: pre-line;">{{ lb.note }}</p>{% endif %}
+{% endblock %}

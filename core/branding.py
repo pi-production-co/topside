@@ -134,6 +134,17 @@ def validate_logo(f):
     _check_upload(f, (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"), "A logo")
 
 
+LOGIN_IMAGE_MAX_BYTES = 3 * 1024 * 1024
+
+
+def validate_login_image(f):
+    name = (getattr(f, "name", "") or "").lower()
+    if not name.endswith((".jpg", ".jpeg", ".png", ".webp")):
+        raise ValidationError("The sign-in photo must be a JPG, PNG or WebP.")
+    if getattr(f, "size", 0) > LOGIN_IMAGE_MAX_BYTES:
+        raise ValidationError(f"That photo is too large ({f.size // 1024:,} KB). The limit is {LOGIN_IMAGE_MAX_BYTES // 1024:,} KB.")
+
+
 def validate_favicon(f):
     _check_upload(f, (".png", ".ico", ".svg"), "A favicon")
 
@@ -239,7 +250,25 @@ def site_favicons(request=None):
         kind = {"svg": "image/svg+xml", "ico": "image/x-icon", "png": "image/png"}.get(url.rsplit(".", 1)[-1].lower())
         return [{"rel": "icon", "href": url, "type": kind}]
     color = (b.primary_color or STOCK_COLOR).lstrip("#")
-    return [{"rel": "icon", "href": f"{reverse('brand_favicon')}?c={color}", "type": "image/svg+xml"}]
+    return [{"rel": "icon", "href": f"{reverse('brand_favicon')}?c={color}", "type": "image/svg+xml"}] + home_screen_links(b)
+
+
+def _version(b):
+    return str(int(b.updated_at.timestamp())) if getattr(b, "updated_at", None) else ""
+
+
+def home_screen_links(b):
+    """Tags that let a phone add the app to its home screen with the right name and icon."""
+    v = f"?v={_version(b)}" if _version(b) else ""
+    return [
+        {"rel": "manifest", "href": f"/manifest.webmanifest{v}"},
+        {"rel": "apple-touch-icon", "href": f"/brand/app-icon-180.png{v}", "sizes": "180x180"},
+    ]
+
+
+def login_image(request=None):
+    """The photo beside the sign-in form (Unfold shows it on wide screens), or nothing."""
+    return _url(current(request).login_image) or None
 
 
 def primary_palette(request=None):

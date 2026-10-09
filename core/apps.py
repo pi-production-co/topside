@@ -6,6 +6,8 @@ class CoreConfig(AppConfig):
     name = "core"
 
     def ready(self):
+        from django.contrib import admin
+        admin.site.login_template = "core/login.html"           # adds the sign-in note (core/templates/core/login.html)
         post_migrate.connect(_make_role_groups, sender=self, dispatch_uid="core_make_role_groups")
         from .models import Employee
         pre_save.connect(_remember_login, sender=Employee, dispatch_uid="core_employee_pre")

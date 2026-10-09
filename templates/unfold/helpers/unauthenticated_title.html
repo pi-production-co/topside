@@ -1,0 +1,22 @@
+{% load i18n brandui %}{% login_brand as lb %}
+<div class="border-b border-base-200 mb-8 pb-6 dark:border-base-800">
+    {% if lb.logo_light or lb.logo_dark %}
+        <div style="margin-bottom: 14px;">
+            {% if lb.logo_light %}<img src="{{ lb.logo_light }}" alt="{{ lb.company }}" class="login-logo login-logo-light" style="max-height: 64px; max-width: 240px; display: block;">{% endif %}
+            {% if lb.logo_dark %}<img src="{{ lb.logo_dark }}" alt="" class="login-logo login-logo-dark" style="max-height: 64px; max-width: 240px; display: none;">{% endif %}
+        </div>
+        <style>
+            {% if lb.logo_dark %}.dark .login-logo-light { display: none !important; } .dark .login-logo-dark { display: block !important; }{% endif %}
+        </style>
+    {% elif lb.icon %}
+        <img src="{{ lb.icon }}" alt="" style="height: 48px; width: 48px; object-fit: contain; margin-bottom: 12px; display: block;">
+    {% endif %}
+    <h1 class="font-semibold">
+        {% if subtitle == "Welcome back to" and lb.headline %}
+            <span class="block font-semibold text-primary-600 tracking-tight text-xl dark:text-primary-500">{{ lb.headline }}</span>
+        {% else %}
+            {% if subtitle %}<span class="block text-font-important-light dark:text-font-important-dark">{{ subtitle }} </span>{% endif %}
+            <span class="block font-semibold text-primary-600 tracking-tight text-xl dark:text-primary-500">{{ title }}</span>
+        {% endif %}
+    </h1>
+</div>

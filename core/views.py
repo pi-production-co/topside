@@ -598,6 +598,33 @@ def brand_favicon(request):
     return response
 
 
+def app_manifest(request):
+    """The web app manifest: name, colors and icons for 'Add to Home Screen' (public: phones fetch it before sign-in)."""
+    import json as _json
+
+    from django.http import HttpResponse
+
+    from . import app_icon, branding
+
+    brand = branding.current(request)
+    v = branding._version(brand)
+    response = HttpResponse(_json.dumps(app_icon.manifest(brand, v)), content_type="application/manifest+json")
+    response["Cache-Control"] = "public, max-age=300"
+    return response
+
+
+def app_icon_png(request, size):
+    from django.http import Http404, HttpResponse
+
+    from . import app_icon, branding
+
+    if size not in app_icon.SIZES:
+        raise Http404
+    response = HttpResponse(app_icon.png(branding.current(request), size), content_type="image/png")
+    response["Cache-Control"] = "public, max-age=300"
+    return response
+
+
 # --------------------------------------------------------------------------
 # Dashboard (landing page after sign-in)
 # --------------------------------------------------------------------------
