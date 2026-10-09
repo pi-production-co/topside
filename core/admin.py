@@ -403,7 +403,8 @@ class ScheduleEntryAdmin(ModelAdmin):
             "days": request.GET.get("board_days", ""),
             "mode": request.GET.get("board_mode", ""),
         }
-        return f"{reverse('schedule_board')}?{urlencode({k: v for k, v in params.items() if v})}"
+        pairs = [(k, v) for k, v in params.items() if v] + [("lane", v) for v in request.GET.getlist("board_lane") if v]
+        return f"{reverse('schedule_board')}?{urlencode(pairs)}"
 
     def response_post_save_add(self, request, obj):
         return HttpResponseRedirect(self._board_url(request)) if self._board_url(request) else super().response_post_save_add(request, obj)

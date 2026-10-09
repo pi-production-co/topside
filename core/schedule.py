@@ -142,6 +142,9 @@ class Board:
     mode: str
     conflict_pairs: int = 0
     entry_count: int = 0
+    choices: list = field(default_factory=list)  # every lane that could be shown: (key, label, group)
+    shown: list = field(default_factory=list)    # the lane keys picked, empty = everyone
+    hidden: int = 0
 
     @property
     def end(self):
@@ -169,7 +172,8 @@ def _person_sort(emp: Employee):
     return (ROLE_ORDER.get(emp.role, 99), emp.name.lower())
 
 
-def build_board(start: date, days: int = 7, mode: str = PEOPLE) -> Board:
+def build_board(start: date, days: int = 7, mode: str = PEOPLE, only=None) -> Board:
+    """`only` is an optional set of lane keys to show (see pickable_lanes); lanes that need attention are always kept."""
     mode = mode if mode in (PEOPLE, CREWS) else PEOPLE
     start = snap_to_monday(start)
     end = start + timedelta(days=days)
@@ -313,6 +317,16 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE) -> Board:
         if lane.bars:
             lanes[key] = lane
 
+    # ---- the "who to show" filter -------------------------------------------
+    choices = [(l.key, l.label, l.group) for l in lanes.values() if l.kind in ("person", "crew", "sub")]
+    wanted = {k for k in (only or ()) if k in lanes and lanes[k].kind in ("person", "crew", "sub")}
+    hidden = 0
+    if wanted:
+        for key in [k for k, l in lanes.items() if l.kind in ("person", "crew", "sub") and k not in wanted]:
+            del lanes[key]
+            hidden += 1
+        placed = len({id(b.entry) for l in lanes.values() for b in l.bars})
+
     # ---- stack overlapping bars into sub-rows; flag time conflicts -----------
     pairs = set()
     for lane in lanes.values():
@@ -357,4 +371,6 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE) -> Board:
         return (group_order[lane.group], (0, lane.label.lower()))
 
     ordered = sorted(lanes.values(), key=lane_sort)
-    return Board(start=start, days=day_headers, lanes=ordered, mode=mode, conflict_pairs=len(pairs), entry_count=placed)
+    choices.sort(key=lambda c: (group_order[c[2]], c[1].lower()))
+    return Board(start=start, days=day_headers, lanes=ordered, mode=mode, conflict_pairs=len(pairs), entry_count=placed,
+                 choices=choices, shown=sorted(wanted), hidden=hidden)

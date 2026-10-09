@@ -301,6 +301,14 @@ After a Housecall Pro import, two cleanup pages (both are safe to skip):
 * **Setup &rarr; Crews &amp; labor &rarr; Sort employees and subs.** Housecall Pro makes everyone an employee. Mark each person who is really a subcontractor and type the name you use for them on paperwork. Giving two people the same name merges them into one subcontractor. Their visits are reassigned to the subcontractor, they are taken out of crews, and the employee record is switched off (not deleted, so old hours stay). People with a login and owner/office/dispatcher/sales/PM roles are never offered.
 * **Setup &rarr; Find insurance jobs.** Reads the notes on imported jobs for claim, adjuster, insurance, deductible and the names of insurance companies, and lists the likely insurance jobs. Tick the real ones: they become Insurance jobs with a claim on the claim tracker (finished jobs start as Closed). New Housecall Pro imports also mark jobs as insurance when the description says so; run the finder afterward to start their claims. To add an insurance company name the finder should recognise, add it to `CARRIERS` in `core/insurance_scan.py`.
 
+## Choosing who the schedule shows
+
+On the Schedule page, the **Show: everyone** button (next to People / Crews) opens a list of every person (or crew, in Crews view) and subcontractor with a tick box. Tick the ones you want, or use **All**, **None**, **Just me** (when your login is linked to an employee) and each group's **toggle**, then press **Show these**.
+* Prev, Next, Today, the 1 or 2 week buttons and returning from adding or editing a visit all keep your choice.
+* Your choice is remembered on that device, one for People view and one for Crews view. **Show everyone** (in the "Showing 3 of 18" bar) clears it.
+* Visits that need an assignment always stay visible, so nothing unassigned can hide. Double-booking counts only cover the lanes you are showing.
+* **Saved views** work here too: pick people, press "Save this view", name it ("Install crews") and share it with the team if you like. It always opens on the current week.
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

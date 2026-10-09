@@ -5246,12 +5246,12 @@ class SavedFilterPageTests(DashboardBase):
                                       "admin:core_job_changelist", "admin:core_invoice_changelist", "admin:core_estimate_changelist",
                                       "admin:core_contact_changelist", "admin:core_property_changelist", "admin:core_timeentry_changelist", "admin:core_insuranceclaim_changelist",
                                       "admin:core_scheduleentry_changelist")]
-        for url in pages:
+        for url in pages + [reverse("schedule_board")]:
             with self.subTest(url=url):
                 html = self.client.get(url).content.decode()
                 self.assertIn('id="sf-root"', html)
                 self.assertIn(reverse("saved_filters"), html)
-        self.assertEqual(set(sfmod.allowed_paths()), set(pages))
+        self.assertEqual(set(sfmod.allowed_paths()), set(pages) | {reverse("schedule_board")})
 
 
 # ---------------------------------------------------------------------------
@@ -7312,3 +7312,94 @@ class PeopleSortTests(PipelineTestBase):
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("people_sort")).status_code, 403)
         self.assertEqual(self.client.post(reverse("people_sort"), {}).status_code, 403)
+
+
+# --------------------------------------------------------------------------
+# Schedule: choose who to show
+# --------------------------------------------------------------------------
+class LaneFilterTests(BoardTestBase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser("boss", "boss@example.com", "pw")
+        self.client.force_login(self.user)
+
+    def labels(self, board):
+        return [l.label for l in board.lanes]
+
+    def test_only_picked_people_shown(self):
+        self.visit(MONDAY, assigned_crew=self.crew)
+        board = sched.build_board(MONDAY, only={f"emp:{self.a.pk}"})
+        self.assertIn("Al Laborer", self.labels(board))
+        self.assertNotIn("Bo Laborer", self.labels(board))
+        self.assertNotIn("Lee Lead", self.labels(board))
+        self.assertNotIn("Roof Pros", self.labels(board))
+        self.assertEqual(board.hidden > 0, True)
+        self.assertEqual(board.shown, [f"emp:{self.a.pk}"])
+        self.assertEqual(board.entry_count, 1)
+
+    def test_no_or_unknown_keys_means_everyone(self):
+        all_lanes = self.labels(sched.build_board(MONDAY))
+        self.assertEqual(self.labels(sched.build_board(MONDAY, only=set())), all_lanes)
+        self.assertEqual(self.labels(sched.build_board(MONDAY, only={"emp:99999", "attention"})), all_lanes)
+
+    def test_needs_assignment_lane_always_kept(self):
+        self.visit(MONDAY)
+        board = sched.build_board(MONDAY, only={f"emp:{self.a.pk}"})
+        self.assertIn("Needs assignment", self.labels(board))
+
+    def test_crew_mode_and_sub(self):
+        self.visit(MONDAY, assigned_subcontractor=self.sub)
+        board = sched.build_board(MONDAY, mode=sched.CREWS, only={f"crew:{self.crew.pk}"})
+        self.assertEqual(self.labels(board), ["Crew A"])
+        board = sched.build_board(MONDAY, mode=sched.CREWS, only={f"sub:{self.sub.pk}"})
+        self.assertEqual(self.labels(board), ["Roof Pros"])
+
+    def test_conflicts_only_counted_for_shown_lanes(self):
+        v1 = self.visit(MONDAY); v1.employees.set([self.a, self.b])
+        v2 = self.visit(MONDAY); v2.employees.set([self.a])
+        self.assertEqual(sched.build_board(MONDAY).conflict_pairs, 1)
+        self.assertEqual(sched.build_board(MONDAY, only={f"emp:{self.b.pk}"}).conflict_pairs, 0)
+        self.assertEqual(sched.build_board(MONDAY, only={f"emp:{self.a.pk}"}).conflict_pairs, 1)
+
+    def test_choices_list_everyone_even_when_filtered(self):
+        board = sched.build_board(MONDAY, only={f"emp:{self.a.pk}"})
+        keys = [c[0] for c in board.choices]
+        self.assertIn(f"emp:{self.b.pk}", keys)
+        self.assertIn(f"sub:{self.sub.pk}", keys)
+
+    def test_page_filters_and_keeps_choice_in_links(self):
+        self.visit(MONDAY, assigned_crew=self.crew)
+        url = reverse("schedule_board") + f"?start=2026-10-05&lane=emp:{self.a.pk}"
+        r = self.client.get(url)
+        self.assertContains(r, "Showing 1 of")
+        self.assertContains(r, f"lane=emp%3A{self.a.pk}")          # prev/next keep the choice
+        self.assertNotContains(r, 'data-lane="emp:%d"' % self.b.pk)
+        self.assertContains(r, "Show: 1 of")
+        r = self.client.get(reverse("schedule_board") + "?start=2026-10-05")
+        self.assertContains(r, "Show: everyone")
+        self.assertNotContains(r, "Showing ")
+
+    def test_mode_switch_drops_the_choice(self):
+        r = self.client.get(reverse("schedule_board") + f"?lane=emp:{self.a.pk}")
+        crews_link = next(l for l in r.content.decode().split('"') if "mode=crews" in l and "schedule" in l)
+        self.assertNotIn("lane=", crews_link)
+
+    def test_just_me_shortcut_for_linked_employee(self):
+        self.a.user = self.user
+        self.a.save()
+        self.assertContains(self.client.get(reverse("schedule_board")), 'data-pick="me"')
+
+    def test_add_visit_from_board_returns_with_choice(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew)
+        url = reverse("admin:core_scheduleentry_change", args=[e.pk]) + f"?from_board=1&board_start=2026-10-05&board_days=7&board_mode=people&board_lane=emp:{self.a.pk}"
+        r = self.client.post(url, {
+            "job": self.job.pk, "kind": "install", "status": "planned", "assigned_crew": self.crew.pk,
+            "starts_at_0": "2026-10-05", "starts_at_1": "07:00:00", "ends_at_0": "2026-10-05", "ends_at_1": "15:00:00", "notes": "",
+        })
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context.get("errors"))
+        self.assertIn(f"lane=emp%3A{self.a.pk}", r["Location"])
+
+    def test_saved_schedule_view_drops_start(self):
+        from . import saved_filters as sfmod
+        q = sfmod.clean_query("start=2026-10-05&days=7&mode=people&lane=emp:1&lane=emp:2")
+        self.assertNotIn("start=", q)
+        self.assertIn("lane=emp%3A1", q)

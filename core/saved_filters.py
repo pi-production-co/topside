@@ -18,7 +18,7 @@ PER_USER_MAX = 60
 DROP = {"page", "p", "csrfmiddlewaretoken", "_changelist_filters", "_popup", "_to_field"}
 
 PAGES = (
-    "visit_list", "customer_directory", "pipeline_board", "unpaid_invoices", "profit_report",
+    "schedule_board", "visit_list", "customer_directory", "pipeline_board", "unpaid_invoices", "profit_report",
     "admin:core_job_changelist", "admin:core_contact_changelist", "admin:core_property_changelist",
     "admin:core_invoice_changelist", "admin:core_estimate_changelist", "admin:core_timeentry_changelist",
     "admin:core_insuranceclaim_changelist", "admin:core_scheduleentry_changelist",
@@ -44,6 +44,8 @@ def clean_query(raw):
     if not isinstance(raw, str):
         raise SavedFilterError("The filters were not understood. Refresh the page and try again.")
     pairs = [(k, v) for k, v in parse_qsl(raw.lstrip("?"), keep_blank_values=False) if k not in DROP and v.strip()]
+    if any(k == "lane" for k, _ in pairs):
+        pairs = [(k, v) for k, v in pairs if k != "start"]     # a saved schedule view should open on the current week
     if not pairs:
         raise SavedFilterError("Set at least one filter, a search or a sort first, then save it.")
     q = urlencode(pairs)

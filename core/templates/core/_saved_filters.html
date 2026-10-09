@@ -39,7 +39,8 @@
     var DROP = { page: 1, p: 1, csrfmiddlewaretoken: 1, _changelist_filters: 1, _popup: 1, _to_field: 1 };
     function norm(search) {
       var p = new URLSearchParams(search), out = [];
-      p.forEach(function (v, k) { if (!DROP[k] && v.trim()) out.push(k + '=' + v); });
+      var sched = p.has('lane');
+      p.forEach(function (v, k) { if (!DROP[k] && !(sched && k === 'start') && v.trim()) out.push(k + '=' + v); });
       return out.sort().join('&');
     }
     function say(t, bad) { msg.textContent = t || ''; msg.className = 'sf-msg' + (bad ? ' err' : ''); }

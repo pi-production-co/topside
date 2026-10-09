@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from . import profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
-from .models import Invoice, Job, ScheduleEntry, TimeEntry
+from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
 
 def _parse_date(value, default):
@@ -18,6 +18,22 @@ def _parse_date(value, default):
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         return default
+
+
+def _lane_picker(board, user):
+    """The 'who to show' list: groups of lanes with a tick for each shown one, plus a 'just me' shortcut."""
+    shown = set(board.shown)
+    groups = []
+    for key, label, group in board.choices:
+        if not groups or groups[-1]["name"] != group:
+            groups.append({"name": group, "lanes": []})
+        groups[-1]["lanes"].append({"key": key, "label": label, "on": key in shown or not shown})
+    me = ""
+    emp = Employee.objects.filter(user=user).first() if getattr(user, "pk", None) else None
+    if emp and board.mode == sched.PEOPLE and any(c[0] == f"emp:{emp.pk}" for c in board.choices):
+        me = f"emp:{emp.pk}"
+    total = len(board.choices)
+    return {"groups": groups, "me": me, "total": total, "picked": len(shown) if shown else total, "filtered": bool(shown)}
 
 
 def schedule_board(request):
@@ -31,14 +47,17 @@ def schedule_board(request):
     mode = request.GET.get("mode", sched.PEOPLE)
     mode = mode if mode in (sched.PEOPLE, sched.CREWS) else sched.PEOPLE
 
-    board = sched.build_board(start, days=days, mode=mode)
+    only = {k for k in request.GET.getlist("lane") if k}
+    board = sched.build_board(start, days=days, mode=mode, only=only)
+    lane_pairs = [("lane", k) for k in board.shown]
 
-    def link(**overrides):
+    def link(keep_lanes=True, **overrides):
         params = {"start": start.isoformat(), "days": days, "mode": mode}
         params.update(overrides)
-        return f"{reverse('schedule_board')}?{urlencode(params)}"
+        pairs = list(params.items()) + (lane_pairs if keep_lanes else [])
+        return f"{reverse('schedule_board')}?{urlencode(pairs)}"
 
-    board_qs = urlencode({"from_board": 1, "board_start": start.isoformat(), "board_days": days, "board_mode": mode})
+    board_qs = urlencode([("from_board", 1), ("board_start", start.isoformat()), ("board_days", days), ("board_mode", mode)] + [("board_lane", k) for k in board.shown])
     for lane in board.lanes:
         lane.add_qs = urlencode(lane.add_params)
     for day in board.days:
@@ -65,8 +84,9 @@ def schedule_board(request):
             "today": link(start=today.isoformat()),
             "week1": link(days=7),
             "week2": link(days=14),
-            "people": link(mode=sched.PEOPLE),
-            "crews": link(mode=sched.CREWS),
+            "people": link(keep_lanes=False, mode=sched.PEOPLE),
+            "crews": link(keep_lanes=False, mode=sched.CREWS),
+            "everyone": link(keep_lanes=False, everyone=1),
         },
         "can_edit": request.user.has_perm("core.change_scheduleentry"),
         "move_url": reverse("schedule_move"),
@@ -80,6 +100,7 @@ def schedule_board(request):
         "days_choice": days,
         "mode": mode,
         "kinds": ScheduleEntry.Kind.choices,
+        "picker": _lane_picker(board, request.user),
     }
     return render(request, "core/schedule_board.html", context)
 

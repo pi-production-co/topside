@@ -140,6 +140,20 @@
   .sb-btn.primary { background: var(--color-primary-600, #2563eb); border-color: var(--color-primary-600, #2563eb); color: #fff; }
   .sb-btn.primary:hover { background: var(--color-primary-700, #1d4ed8); border-color: var(--color-primary-700, #1d4ed8); }
   .headsup { background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 5px 9px; font-weight: 650; white-space: pre-line; overflow-wrap: anywhere; }
+  /* who-to-show picker */
+  .sb-pick { position: relative; display: inline-block; }
+  .sb-pick > summary { list-style: none; cursor: pointer; }
+  .sb-pick > summary::-webkit-details-marker { display: none; }
+  .sb-pick[open] > summary { background: var(--bg-soft); }
+  .sb-pick-pop { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: min(340px, 92vw); max-height: 70vh; overflow: auto; background: var(--bg); color: var(--text);
+                 border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+  .sb-pick-pop h4 { margin: 10px 0 4px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .sb-pick-pop h4 button { border: 0; background: none; color: var(--today-line); font: inherit; font-size: .75rem; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .sb-pick-pop label { display: flex; gap: 8px; align-items: center; padding: 5px 2px; min-height: 32px; cursor: pointer; }
+  .sb-pick-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .sb-pick-go { position: sticky; bottom: -12px; background: var(--bg); padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--line); }
+  @media (max-width: 700px) { .sb-pick-pop { position: fixed; left: 12px; right: 12px; top: 90px; width: auto; max-height: 75vh; } }
+  .sb-chip.filt { border-color: var(--today-line); }
 </style>
 {% endblock %}
 
@@ -150,6 +164,7 @@
      data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
      data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">
 
+  {% include "core/_saved_filters.html" %}
   <div class="sb-top">
     <h1 class="sb-title">{{ title_range }}</h1>
     <div class="sb-controls">
@@ -160,12 +175,29 @@
         <input class="sb-date" type="date" name="start" value="{{ board.start|date:'Y-m-d' }}" aria-label="Jump to date">
         <input type="hidden" name="days" value="{{ days_choice }}">
         <input type="hidden" name="mode" value="{{ mode }}">
+        {% for l in board.shown %}<input type="hidden" name="lane" value="{{ l }}">{% endfor %}
         <button class="sb-btn" type="submit">Go</button>
       </form>
       <span class="sb-seg" role="group" aria-label="Range">
         <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}">1 week</a>
         <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}">2 weeks</a>
       </span>
+      <details class="sb-pick" id="sb-pick">
+        <summary class="sb-btn" title="Choose which {% if mode == 'people' %}people{% else %}crews{% endif %} to show">&#128101; Show: {% if picker.filtered %}{{ picker.picked }} of {{ picker.total }}{% else %}everyone{% endif %}</summary>
+        <form class="sb-pick-pop" method="get" action="" id="sb-pick-form">
+          <input type="hidden" name="start" value="{{ board.start|date:'Y-m-d' }}"><input type="hidden" name="days" value="{{ days_choice }}"><input type="hidden" name="mode" value="{{ mode }}">
+          <div class="sb-pick-bar">
+            <button type="button" class="sb-btn" data-pick="all">All</button>
+            <button type="button" class="sb-btn" data-pick="none">None</button>
+            {% if picker.me %}<button type="button" class="sb-btn" data-pick="me" data-me="{{ picker.me }}">Just me</button>{% endif %}
+          </div>
+          {% for g in picker.groups %}
+          <h4>{{ g.name }} <button type="button" data-pick-group>toggle</button></h4>
+          {% for l in g.lanes %}<label><input type="checkbox" name="lane" value="{{ l.key }}"{% if l.on %} checked{% endif %}> {{ l.label }}</label>{% endfor %}
+          {% empty %}<p>Nothing to pick yet.</p>{% endfor %}
+          <div class="sb-pick-go"><button type="submit" class="sb-btn primary">Show these</button></div>
+        </form>
+      </details>
       <span class="sb-seg" role="group" aria-label="Lanes">
         <a href="{{ nav.people }}" class="{% if mode == 'people' %}on{% endif %}" title="One lane per person; crew visits appear in every member's lane">People</a>
         <a href="{{ nav.crews }}" class="{% if mode == 'crews' %}on{% endif %}" title="One lane per crew">Crews</a>
@@ -176,6 +208,7 @@
   <div id="sb-live">
   <div class="sb-chips">
     <span class="sb-chip">{{ board.entry_count }} visit{{ board.entry_count|pluralize }}</span>
+    {% if picker.filtered %}<span class="sb-chip filt">Showing {{ picker.picked }} of {{ picker.total }} {% if mode == 'people' %}people &amp; subs{% else %}crews &amp; subs{% endif %} &middot; <a href="{{ nav.everyone }}" id="sb-everyone">Show everyone</a></span>{% endif %}
     {% if board.conflict_pairs %}<span class="sb-chip bad">&#9888; {{ board.conflict_pairs }} double-booking{{ board.conflict_pairs|pluralize }}</span>{% endif %}
     {% if needs_assignment %}<span class="sb-chip warn">{{ needs_assignment }} need{{ needs_assignment|pluralize:"s," }} assignment</span>{% endif %}
   </div>
@@ -250,6 +283,45 @@
   </div>
 </div>
 </div>
+<script>
+(function () {                                       // who-to-show picker: tick boxes, remember the choice on this device
+  var form = document.getElementById('sb-pick-form'); if (!form) return;
+  var mode = (document.getElementById('sb-root') || {}).dataset ? document.getElementById('sb-root').dataset.mode : 'people';
+  var memKey = 'sb-lanes-' + mode;
+  function boxes() { return Array.prototype.slice.call(form.querySelectorAll('input[name=lane]')); }
+  form.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pick],[data-pick-group]'); if (!b) return;
+    if (b.hasAttribute('data-pick-group')) {
+      var cs = []; for (var n = b.closest('h4').nextElementSibling; n && n.tagName === 'LABEL'; n = n.nextElementSibling) cs.push(n.querySelector('input'));
+      var all = cs.every(function (c) { return c.checked; }); cs.forEach(function (c) { c.checked = !all; }); return;
+    }
+    var kind = b.dataset.pick;
+    boxes().forEach(function (c) { c.checked = kind === 'all' ? true : (kind === 'me' ? c.value === b.dataset.me : false); });
+  });
+  form.addEventListener('submit', function (e) {
+    var on = boxes().filter(function (c) { return c.checked; });
+    if (on.length === 0) { e.preventDefault(); alert('Tick at least one, or press All.'); return; }
+    try {
+      if (on.length === boxes().length) { localStorage.removeItem(memKey); boxes().forEach(function (c) { c.disabled = true; }); }   // everyone = no filter
+      else localStorage.setItem(memKey, JSON.stringify(on.map(function (c) { return c.value; })));
+    } catch (x) {}
+  });
+  var ev = document.getElementById('sb-everyone');
+  document.addEventListener('click', function (e) { if (e.target.id === 'sb-everyone') { try { localStorage.removeItem(memKey); } catch (x) {} } });
+  try {                                              // coming back with no choice in the address: use the last one on this device
+    var q = new URLSearchParams(location.search);
+    var saved = JSON.parse(localStorage.getItem(memKey) || 'null');
+    if (!q.has('lane') && !q.has('everyone') && saved && saved.length) {
+      var known = boxes().map(function (c) { return c.value; });
+      saved = saved.filter(function (k) { return known.indexOf(k) >= 0; });
+      if (saved.length && saved.length < known.length) {
+        saved.forEach(function (k) { q.append('lane', k); });
+        location.replace(location.pathname + '?' + q.toString());
+      }
+    }
+  } catch (x) {}
+})();
+</script>
 {% include "core/_board_toast.html" %}
 
 <script>
