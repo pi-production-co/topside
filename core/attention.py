@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .dashboard import ACTIVE_VISIT
+from . import claims as claim_logic
 from . import corrections as corr
 from .models import Estimate, ScheduleEntry, TimeEntry
 
@@ -58,7 +59,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -109,6 +110,13 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         n = corr.pending_count()
         if n:
             items.append(_item("time_corrections", "warn", n, f"{_plural(n, 'request to fix hours is', 'requests to fix hours are')} waiting for you", urls.get("time_corrections", "")))
+
+    if claims:
+        due, quiet = claim_logic.attention_counts()
+        if due:
+            items.append(_item("claim_follow_ups", "bad", due, f"insurance {_plural(due, 'claim has a follow-up', 'claims have follow-ups')} due", urls.get("claims", "")))
+        if quiet:
+            items.append(_item("claims_quiet", "warn", quiet, f"insurance {_plural(quiet, 'claim has', 'claims have')} gone quiet ({claim_logic.QUIET_DAYS}+ days, nothing booked)", urls.get("claims", "")))
 
     items.sort(key=lambda i: 0 if i["level"] == "bad" else 1)
     return items

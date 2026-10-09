@@ -1,0 +1,171 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 1000px;
+  }
+  .dark .cl { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .cl * { box-sizing: border-box; }
+  .cl a { color: var(--accent); text-decoration: none; }
+  .cl h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .cl .lead { color: var(--muted); margin: 0 0 14px; font-size: .92rem; }
+  .cl-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+  .cl-stat { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; background: var(--bg); min-width: 120px; }
+  .cl-stat b { display: block; font-size: 1.3rem; }
+  .cl-stat span { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; }
+  .cl-stat.hot b { color: var(--bad); }
+  .cl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .cl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cl-tab { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text) !important; font-size: .86rem; font-weight: 650; }
+  .cl-tab.on { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .cl-tab small { opacity: .7; margin-left: 3px; }
+  .cl input, .cl select, .cl textarea { border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--text); font-size: .9rem; max-width: 100%; }
+  .cl-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 16px; margin-bottom: 10px; }
+  .cl-card.busy { opacity: .5; pointer-events: none; }
+  .cl-card.overdue { border-left: 4px solid var(--bad); }
+  .cl-card.today { border-left: 4px solid var(--warn); }
+  .cl-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .cl-who { font-weight: 750; font-size: 1.02rem; }
+  .cl-sub { color: var(--muted); font-size: .86rem; }
+  .cl-chip { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+  .cl-chip.good { color: var(--good); border-color: var(--good); }
+  .cl-chip.warn { color: var(--warn); border-color: var(--warn); }
+  .cl-chip.bad { color: var(--bad); border-color: var(--bad); }
+  .cl-nums { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 8px 0; font-size: .88rem; }
+  .cl-nums div span { display: block; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
+  .cl-nums b { font-size: 1rem; }
+  .cl-follow { margin: 6px 0; font-size: .88rem; }
+  .cl-follow.overdue { color: var(--bad); font-weight: 650; }
+  .cl-follow.today { color: var(--warn); font-weight: 650; }
+  .cl-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .cl-btn { min-height: 36px; padding: 5px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff !important; font-weight: 700; font-size: .88rem; cursor: pointer; display: inline-flex; align-items: center; }
+  .cl-btn.plain { background: transparent; color: var(--text) !important; border-color: var(--line-strong); font-weight: 650; }
+  .cl details { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); }
+  .cl summary { cursor: pointer; padding: 6px 12px; font-size: .86rem; font-weight: 650; min-height: 34px; display: flex; align-items: center; }
+  .cl details > div { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .cl details label { font-size: .78rem; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  .cl-hist { font-size: .82rem; color: var(--muted); margin: 4px 0 0; }
+  .cl-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+  .cl-note { border: 1px solid var(--warn); border-radius: 10px; padding: 8px 14px; margin: 6px 0; font-size: .86rem; background: var(--bg-soft); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cl" id="cl-root" data-csrf="{{ csrf_token }}" data-url="{{ act_url }}">
+  <h1>Insurance claims</h1>
+  <p class="lead">Every insurance job in one place: what the insurance company still owes you, and who needs a call. A claim is flagged &ldquo;quiet&rdquo; after {{ quiet_days }} days without contact or a booked follow-up.</p>
+
+  <div class="cl-stats">
+    <div class="cl-stat"><b>{{ d.tiles.open }}</b><span>Open claims</span></div>
+    <div class="cl-stat"><b>{{ d.tiles.to_come|cents_fmt }}</b><span>Still to come in</span></div>
+    <div class="cl-stat"><b>{{ d.tiles.holdback|cents_fmt }}</b><span>Depreciation holdback</span></div>
+    <div class="cl-stat{% if d.tiles.due %} hot{% endif %}"><b>{{ d.tiles.due }}</b><span>Follow-ups due</span></div>
+    <div class="cl-stat{% if d.tiles.quiet %} hot{% endif %}"><b>{{ d.tiles.quiet }}</b><span>Gone quiet</span></div>
+  </div>
+  {% if d.tiles.missing %}<div class="cl-note">{{ d.tiles.missing }} open claim{{ d.tiles.missing|pluralize }} ha{{ d.tiles.missing|pluralize:"s,ve" }} no insurance amount yet, so the money total is too low. Add an &ldquo;Initial RCV&rdquo; to each.</div>{% endif %}
+
+  <form class="cl-bar" method="get">
+    <div class="cl-tabs">
+      {% for key, pair in d.groups.items %}<a class="cl-tab{% if d.group == key %} on{% endif %}" href="?show={{ key }}{% if d.carrier %}&amp;carrier={{ d.carrier|urlencode }}{% endif %}{% if d.search %}&amp;q={{ d.search|urlencode }}{% endif %}">{{ pair.0 }}<small>{% for k, n in d.counts.items %}{% if k == key %}{{ n }}{% endif %}{% endfor %}</small></a>{% endfor %}
+    </div>
+    <input type="hidden" name="show" value="{{ d.group }}">
+    <select name="carrier" onchange="this.form.submit()" aria-label="Insurance company">
+      <option value="">All insurance companies</option>
+      {% for c in d.carriers %}<option value="{{ c }}"{% if c|lower == d.carrier|lower %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ d.search }}" placeholder="Customer, claim #, address" aria-label="Search">
+    <button class="cl-btn plain" type="submit">Search</button>
+    {% if can_add %}<a class="cl-btn plain" href="{% url 'admin:core_insuranceclaim_add' %}">Add a claim</a>{% endif %}
+  </form>
+
+  {% for r in d.rows %}{% with c=r.claim j=r.job f=r.fig %}
+  <div class="cl-card {{ r.follow }}" data-claim="{{ c.pk }}">
+    <div class="cl-top">
+      <span><a class="cl-who" href="{% url 'admin:core_job_change' j.pk %}">{{ j.primary_contact.name }}</a> <span class="cl-sub">&middot; {{ j.job_number }} &middot; {{ j.site.address }}{% if j.site.city %}, {{ j.site.city }}{% endif %}</span></span>
+      <span>
+        {% if r.quiet %}<span class="cl-chip warn" title="No contact for {{ quiet_days }}+ days and no follow-up booked">Gone quiet</span>{% endif %}
+        <span class="cl-chip {% if r.denied %}bad{% elif r.closed %}good{% endif %}">{{ c.get_status_display }}</span>
+      </span>
+    </div>
+    <div class="cl-sub">{{ c.carrier }}{% if c.claim_number %} &middot; claim {{ c.claim_number }}{% endif %}{% if c.policy_number %} &middot; policy {{ c.policy_number }}{% endif %}{% if r.days_open is not None %} &middot; filed {{ r.days_open }} day{{ r.days_open|pluralize }} ago{% endif %}{% if c.date_of_loss %} &middot; loss {{ c.date_of_loss|date:"M j, Y" }}{% endif %}</div>
+    {% if c.adjuster_name or c.adjuster_phone or c.adjuster_email %}<div class="cl-sub">Adjuster: {{ c.adjuster_name|default:"—" }}{% if c.adjuster_phone %} &middot; <a href="tel:{{ c.adjuster_phone }}">{{ c.adjuster_phone }}</a>{% endif %}{% if c.adjuster_email %} &middot; <a href="mailto:{{ c.adjuster_email }}">{{ c.adjuster_email }}</a>{% endif %}{% if c.adjuster_visit_on %} &middot; visit {{ c.adjuster_visit_on|date:"M j" }}{% endif %}</div>{% endif %}
+
+    <div class="cl-nums">
+      <div><span>Approved (RCV)</span><b>{% if f.rcv is None %}—{% else %}{{ f.rcv|cents_fmt }}{% endif %}</b></div>
+      <div><span>Deductible</span><b>{{ f.deductible|cents_fmt }}</b></div>
+      <div><span>Holdback</span><b>{% if f.holdback is None %}—{% else %}{{ f.holdback|cents_fmt }}{% endif %}</b></div>
+      <div><span>Insurer pays</span><b>{% if f.expected is None %}—{% else %}{{ f.expected|cents_fmt }}{% endif %}</b></div>
+      <div><span>Received</span><b>{{ f.paid|cents_fmt }}</b></div>
+      <div><span>Still to come</span><b>{% if f.to_come is None %}—{% else %}{{ f.to_come|cents_fmt }}{% endif %}</b></div>
+    </div>
+    {% if r.history %}<div class="cl-hist">{% for a in r.history %}{{ a.get_kind_display }} {{ a.amount_cents|cents_fmt }} ({{ a.recorded_at|date:"M j" }}){% if not forloop.last %} &middot; {% endif %}{% endfor %}</div>{% endif %}
+
+    {% if not r.closed %}<div class="cl-follow {{ r.follow }}">
+      {% if c.next_follow_up %}{% if r.follow == "overdue" %}Follow-up was due {{ c.next_follow_up|date:"M j" }}{% elif r.follow == "today" %}Follow up today{% else %}Next follow-up {{ c.next_follow_up|date:"M j" }}{% endif %}{% if c.follow_up_note %}: {{ c.follow_up_note }}{% endif %}{% else %}No follow-up booked{% endif %}
+      {% if r.since_contact is not None %}<span class="cl-sub"> &middot; last talked {% if r.since_contact == 0 %}today{% else %}{{ r.since_contact }} day{{ r.since_contact|pluralize }} ago{% endif %}</span>{% endif %}
+    </div>{% endif %}
+
+    {% if can_edit %}
+    <div class="cl-acts">
+      {% if can_note %}<details><summary>Log a call</summary><div>
+        <label>What was said<textarea data-f="what" rows="2" maxlength="500"></textarea></label>
+        <label>Next follow-up day (optional)<input type="date" data-f="next_date"></label>
+        <label>Ask about (optional)<input type="text" data-f="next_note" maxlength="300"></label>
+        <button type="button" class="cl-btn" data-act="contact">Save</button>
+      </div></details>{% endif %}
+      <details><summary>Follow-up</summary><div>
+        <label>Day<input type="date" data-f="date" value="{{ c.next_follow_up|date:'Y-m-d' }}"></label>
+        <label>Ask about<input type="text" data-f="note" maxlength="300" value="{{ c.follow_up_note }}"></label>
+        <button type="button" class="cl-btn" data-act="follow_up">Save</button>
+      </div></details>
+      {% if can_amount %}<details><summary>Add amount</summary><div>
+        <label>Kind<select data-f="kind">{% for v, label in kinds %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></label>
+        <label>Dollars<input type="text" inputmode="decimal" data-f="dollars" placeholder="12,500.00"></label>
+        <label>Note (optional)<input type="text" data-f="note" maxlength="300"></label>
+        <button type="button" class="cl-btn" data-act="amount">Save</button>
+      </div></details>{% endif %}
+      <select data-act-change="status" aria-label="Claim status">{% for v, label in statuses %}<option value="{{ v }}"{% if v == c.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <a class="cl-btn plain" href="{% url 'admin:core_insuranceclaim_change' c.pk %}">Open claim</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endwith %}
+  {% empty %}<div class="cl-empty">{% if d.search or d.carrier %}No claims match that search.{% else %}No claims here. Insurance jobs show up once they have a claim record.{% endif %}</div>{% endfor %}
+</div>
+
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('cl-root'), Kit = window.BoardKit;
+  if (!root || !Kit) return;
+  Kit.setCsrf(root.dataset.csrf);
+  function send(card, body) {
+    card.classList.add('busy');
+    body.claim = +card.dataset.claim;
+    Kit.post(root.dataset.url, body).then(function (res) {
+      card.classList.remove('busy');
+      if (!res.ok) return Kit.show(res.error || 'That did not work.', 'error');
+      Kit.show(res.summary, 'ok');
+      setTimeout(function () { window.location.reload(); }, 700);
+    }).catch(function () { card.classList.remove('busy'); Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
+  }
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var box = b.parentElement, card = b.closest('.cl-card'), body = { action: b.dataset.act };
+    box.querySelectorAll('[data-f]').forEach(function (el) { body[el.dataset.f] = el.value; });
+    if (b.dataset.act === 'amount') { body.date = ''; }
+    send(card, body);
+  });
+  root.addEventListener('change', function (e) {
+    var s = e.target.closest('[data-act-change]'); if (!s) return;
+    send(s.closest('.cl-card'), { action: 'status', status: s.value });
+  });
+})();
+</script>
+{% endblock %}

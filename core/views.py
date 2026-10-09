@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import profit, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -673,16 +673,17 @@ def dashboard(request):
     may_time = _may(u, "timeentry")
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
-        d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"),
+        d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
         urls={
+            "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
             "pipeline": reverse("pipeline_board"), "estimates": admin_url("estimate") + "?status__exact=sent",
             "invoices": reverse("unpaid_invoices"),
             "time_corrections": reverse("time_corrections"), "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
         },
-    ) if (any(show.values()) or may_time) else []
-    checked = any(show.values()) or may_time
+    ) if (any(show.values()) or may_time or roles.may_claims(u)) else []
+    checked = any(show.values()) or may_time or roles.may_claims(u)
     context = {
         **admin.site.each_context(request),
         "title": "Dashboard",

@@ -6199,3 +6199,312 @@ class BoardTouchWiringTests(DashboardBase):
     def test_people_who_cannot_edit_get_no_drag_hint(self):
         self.limited_user("view_job", "view_stagedefinition", "view_contact", "view_property", "view_scheduleentry")
         self.assertNotIn("press and hold first", self.client.get(reverse("pipeline_board")).content.decode())
+
+
+# ---------------------------------------------------------------------------
+# Insurance claim tracker (core/claims.py, core/claim_views.py)
+# ---------------------------------------------------------------------------
+import json as _json  # noqa: E402
+
+from . import claims as claimmod  # noqa: E402
+from .models import ClaimAmount  # noqa: E402
+
+CLAIM_TODAY = date(2026, 10, 15)
+
+
+class ClaimBase(DashboardBase):
+    def claim(self, name="Pat Hayes", address="1 Main", carrier="State Farm", status="filed", **kw):
+        job = self.job("claim_filed", name=name, address=address, job_type="insurance")
+        return InsuranceClaim.objects.create(job=job, carrier=carrier, status=status, **kw)
+
+    def amount(self, claim, kind, cents_, day=date(2026, 10, 1)):
+        return ClaimAmount.objects.create(claim=claim, kind=kind, amount_cents=cents_, recorded_at=day)
+
+    def insurer_check(self, claim, cents_):
+        inv = Invoice.objects.create(job=claim.job, status="sent")
+        return Payment.objects.create(invoice=inv, method="insurance_check", amount_cents=cents_, received_at=CLAIM_TODAY)
+
+    def build(self, **kw):
+        return claimmod.build(now=CLAIM_TODAY, **kw)
+
+    def row(self, **kw):
+        return self.build(**kw)["rows"][0]
+
+
+class ClaimFiguresTests(ClaimBase):
+    def fig(self, c):
+        return claimmod.figures(c, list(c.amounts.all()), 0)
+
+    def test_rcv_is_initial_plus_supplements_and_pays_minus_deductible(self):
+        c = self.claim(deductible_cents=100000)
+        self.amount(c, "initial_rcv", 1000000)
+        self.amount(c, "initial_acv", 700000)
+        self.amount(c, "supplement", 150000, date(2026, 10, 5))
+        f = self.fig(c)
+        self.assertEqual((f["rcv"], f["acv"], f["holdback"], f["expected"]), (1150000, 700000, 450000, 1050000))
+
+    def test_final_rcv_replaces_the_running_total(self):
+        c = self.claim()
+        self.amount(c, "initial_rcv", 1000000)
+        self.amount(c, "supplement", 150000)
+        self.amount(c, "final_rcv", 1300000, date(2026, 10, 9))
+        self.assertEqual(self.fig(c)["rcv"], 1300000)
+
+    def test_explicit_holdback_beats_the_difference(self):
+        c = self.claim()
+        self.amount(c, "initial_rcv", 1000000)
+        self.amount(c, "initial_acv", 700000)
+        self.amount(c, "depreciation", 250000)
+        self.assertEqual(self.fig(c)["holdback"], 250000)
+
+    def test_no_amounts_means_unknown_not_zero(self):
+        f = self.fig(self.claim())
+        self.assertEqual((f["rcv"], f["expected"], f["to_come"]), (None, None, None))
+
+    def test_deductible_larger_than_rcv_never_goes_negative(self):
+        c = self.claim(deductible_cents=500000)
+        self.amount(c, "initial_rcv", 300000)
+        self.assertEqual(self.fig(c)["expected"], 0)
+
+    def test_denied_claim_expects_nothing(self):
+        c = self.claim(status="denied")
+        self.amount(c, "initial_rcv", 1000000)
+        self.assertEqual(self.fig(c)["to_come"], 0)
+
+    def test_money_received_counts_only_insurance_checks(self):
+        c = self.claim(deductible_cents=100000)
+        self.amount(c, "initial_rcv", 1000000)
+        self.insurer_check(c, 600000)
+        inv = Invoice.objects.create(job=c.job, status="sent")
+        Payment.objects.create(invoice=inv, method="card", amount_cents=100000, received_at=CLAIM_TODAY)   # the customer's deductible
+        r = self.row()
+        self.assertEqual((r["fig"]["paid"], r["fig"]["to_come"]), (600000, 300000))
+
+    def test_overpayment_leaves_zero_to_come(self):
+        c = self.claim()
+        self.amount(c, "initial_rcv", 100000)
+        self.insurer_check(c, 150000)
+        self.assertEqual(self.row()["fig"]["to_come"], 0)
+
+
+class ClaimStateTests(ClaimBase):
+    def test_follow_up_states(self):
+        c = self.claim()
+        T = CLAIM_TODAY
+        for when, want in [(None, "none"), (T - timedelta(days=1), "overdue"), (T, "today"), (T + timedelta(days=3), "soon")]:
+            c.next_follow_up = when
+            self.assertEqual(claimmod.follow_up_state(c, T), want)
+
+    def test_closed_claim_has_no_follow_up_state(self):
+        c = self.claim(status="closed", next_follow_up=CLAIM_TODAY - timedelta(days=5))
+        self.assertEqual(claimmod.follow_up_state(c, CLAIM_TODAY), "none")
+
+    def test_quiet_after_two_weeks_without_contact(self):
+        c = self.claim(filed_on=CLAIM_TODAY - timedelta(days=30))
+        self.assertTrue(claimmod.is_quiet(c, CLAIM_TODAY))
+        c.last_contact_on = CLAIM_TODAY - timedelta(days=13)
+        self.assertFalse(claimmod.is_quiet(c, CLAIM_TODAY))
+        c.last_contact_on = CLAIM_TODAY - timedelta(days=14)
+        self.assertTrue(claimmod.is_quiet(c, CLAIM_TODAY))
+
+    def test_a_future_follow_up_stops_it_being_quiet_but_an_overdue_one_does_not(self):
+        c = self.claim(filed_on=CLAIM_TODAY - timedelta(days=30), next_follow_up=CLAIM_TODAY + timedelta(days=2))
+        self.assertFalse(claimmod.is_quiet(c, CLAIM_TODAY))
+        c.next_follow_up = CLAIM_TODAY - timedelta(days=2)
+        self.assertTrue(claimmod.is_quiet(c, CLAIM_TODAY))
+
+    def test_closed_and_denied_claims_are_never_quiet(self):
+        for st in ("closed", "denied"):
+            c = self.claim(name=st, address=st, status=st, filed_on=CLAIM_TODAY - timedelta(days=90))
+            self.assertFalse(claimmod.is_quiet(c, CLAIM_TODAY))
+
+
+class ClaimBuildTests(ClaimBase):
+    def test_groups_and_counts(self):
+        self.claim(name="A", address="1", status="filed")
+        self.claim(name="B", address="2", status="approved")
+        self.claim(name="C", address="3", status="denied")
+        self.claim(name="D", address="4", status="closed")
+        self.assertEqual(len(self.build(group="open")["rows"]), 2)
+        d = self.build(group="all")
+        self.assertEqual(len(d["rows"]), 4)
+        self.assertEqual(d["counts"], {"open": 2, "denied": 1, "closed": 1, "all": 4})
+        self.assertEqual(self.build(group="nonsense")["group"], "open")
+
+    def test_most_urgent_first(self):
+        self.claim(name="Later", address="1", next_follow_up=CLAIM_TODAY + timedelta(days=5), filed_on=CLAIM_TODAY)
+        self.claim(name="Overdue", address="2", next_follow_up=CLAIM_TODAY - timedelta(days=2), filed_on=CLAIM_TODAY)
+        self.claim(name="Today", address="3", next_follow_up=CLAIM_TODAY, filed_on=CLAIM_TODAY)
+        self.claim(name="Nothing", address="4", filed_on=CLAIM_TODAY)
+        names = [r["job"].primary_contact.name for r in self.build()["rows"]]
+        self.assertEqual(names, ["Overdue", "Today", "Later", "Nothing"])
+
+    def test_carrier_and_search_filters(self):
+        self.claim(name="Hayes", address="1", carrier="State Farm", claim_number="SF-1")
+        self.claim(name="Lee", address="2", carrier="Allstate", claim_number="AL-9")
+        self.assertEqual([r["claim"].carrier for r in self.build(carrier="allstate")["rows"]], ["Allstate"])
+        self.assertEqual([r["job"].primary_contact.name for r in self.build(search="sf-1")["rows"]], ["Hayes"])
+        self.assertEqual(self.build()["carriers"], ["Allstate", "State Farm"])
+
+    def test_tiles_sum_only_open_claims(self):
+        a = self.claim(name="A", address="1", deductible_cents=100000, next_follow_up=CLAIM_TODAY)
+        self.amount(a, "initial_rcv", 1000000)
+        self.amount(a, "initial_acv", 800000)
+        self.claim(name="NoMoney", address="2")
+        d = self.claim(name="D", address="3", status="denied")
+        self.amount(d, "initial_rcv", 999999)
+        t = self.build(group="all")["tiles"]
+        self.assertEqual((t["open"], t["to_come"], t["holdback"], t["due"], t["missing"]), (2, 900000, 200000, 1, 1))
+
+    def test_attention_counts(self):
+        self.claim(name="A", address="1", next_follow_up=CLAIM_TODAY - timedelta(days=1), filed_on=CLAIM_TODAY)
+        self.claim(name="B", address="2", filed_on=CLAIM_TODAY - timedelta(days=40))
+        self.claim(name="C", address="3", status="closed", next_follow_up=CLAIM_TODAY - timedelta(days=1))
+        self.assertEqual(claimmod.attention_counts(CLAIM_TODAY), (1, 1))
+
+
+class ClaimActionTests(ClaimBase):
+    def test_status_change_and_closing_clears_follow_up(self):
+        c = self.claim(next_follow_up=CLAIM_TODAY, follow_up_note="Ask")
+        claimmod.set_status(c.pk, "closed")
+        c.refresh_from_db()
+        self.assertEqual((c.status, c.next_follow_up, c.follow_up_note), ("closed", None, ""))
+        with self.assertRaises(claimmod.ClaimError):
+            claimmod.set_status(c.pk, "bogus")
+
+    def test_follow_up_set_clear_and_bad_date(self):
+        c = self.claim()
+        claimmod.set_follow_up(c.pk, "2026-10-20", "  Ask  about   supplement ")
+        c.refresh_from_db()
+        self.assertEqual((c.next_follow_up, c.follow_up_note), (date(2026, 10, 20), "Ask about supplement"))
+        claimmod.set_follow_up(c.pk, "", "leftover")
+        c.refresh_from_db()
+        self.assertEqual((c.next_follow_up, c.follow_up_note), (None, ""))
+        for bad in ("tomorrow", 5, "2026-13-40"):
+            with self.assertRaises(claimmod.ClaimError):
+                claimmod.set_follow_up(c.pk, bad)
+
+    def test_log_contact_updates_claim_and_adds_job_note(self):
+        c = self.claim(next_follow_up=CLAIM_TODAY - timedelta(days=1))
+        claimmod.log_contact(c.pk, self.boss, "Adjuster approved the supplement", "2026-10-22", "Check for the check", now=CLAIM_TODAY)
+        c.refresh_from_db()
+        self.assertEqual((c.last_contact_on, c.next_follow_up, c.follow_up_note), (CLAIM_TODAY, date(2026, 10, 22), "Check for the check"))
+        note = Note.objects.get(job=c.job)
+        self.assertEqual(note.body, "Insurance (State Farm): Adjuster approved the supplement")
+        self.assertEqual(note.author, self.boss)
+
+    def test_log_contact_without_next_date_clears_old_follow_up_and_needs_text(self):
+        c = self.claim(next_follow_up=CLAIM_TODAY)
+        with self.assertRaises(claimmod.ClaimError):
+            claimmod.log_contact(c.pk, self.boss, "   ")
+        claimmod.log_contact(c.pk, self.boss, "Left a voicemail", now=CLAIM_TODAY)
+        c.refresh_from_db()
+        self.assertIsNone(c.next_follow_up)
+
+    def test_failed_contact_log_leaves_nothing_behind(self):
+        c = self.claim()
+        with self.assertRaises(claimmod.ClaimError):
+            claimmod.log_contact(c.pk, self.boss, "x" * 600)
+        self.assertFalse(Note.objects.exists())
+
+    def test_add_amount_parses_dollars(self):
+        c = self.claim()
+        for text, cents_ in [("12500", 1250000), ("$12,500.50", 1250050), (" 99.999 ", 10000)]:
+            _, row = claimmod.add_amount(c.pk, "supplement", text)
+            self.assertEqual(row.amount_cents, cents_)
+        for bad in ("", "abc", "0", "-5", "NaN", "Infinity", "9" * 15, True, None):
+            with self.assertRaises(claimmod.ClaimError, msg=repr(bad)):
+                claimmod.add_amount(c.pk, "supplement", bad)
+        with self.assertRaises(claimmod.ClaimError):
+            claimmod.add_amount(c.pk, "bogus", "5")
+
+    def test_missing_claim_is_a_friendly_error(self):
+        with self.assertRaises(claimmod.ClaimError):
+            claimmod.set_status(999999, "filed")
+
+
+class ClaimPageTests(ClaimBase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("claims_tracker")
+        self.act = reverse("claims_act")
+        self.c = self.claim(name="Pat Hayes", address="1 Main", claim_number="SF-123", adjuster_name="Dana Adjuster",
+                            adjuster_phone="501-555-0100", deductible_cents=100000)
+        self.amount(self.c, "initial_rcv", 1000000)
+
+    def post(self, **body):
+        return self.client.post(self.act, _json.dumps({"claim": self.c.pk, **body}), content_type="application/json")
+
+    def test_page_shows_claim_numbers_and_phone_link(self):
+        html = self.client.get(self.url).content.decode()
+        for want in ("Pat Hayes", "SF-123", "$10,000.00", "$9,000.00", "tel:501-555-0100", reverse("admin:core_job_change", args=[self.c.job.pk])):
+            self.assertIn(want, html)
+
+    def test_page_filters_and_empty_state(self):
+        self.assertIn("No claims match", self.client.get(self.url + "?q=zzz").content.decode())
+        self.assertIn("Pat Hayes", self.client.get(self.url + "?show=all&carrier=State+Farm").content.decode())
+        self.assertEqual(self.client.get(self.url + "?show=%00&carrier=%00&q=%00").status_code, 200)
+
+    def test_actions_through_the_endpoint(self):
+        self.assertTrue(self.post(action="status", status="approved").json()["ok"])
+        self.assertTrue(self.post(action="follow_up", date="2026-10-30", note="Call").json()["ok"])
+        self.assertTrue(self.post(action="amount", kind="supplement", dollars="500").json()["ok"])
+        self.assertTrue(self.post(action="contact", what="Spoke with Dana").json()["ok"])
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, "approved")
+        self.assertEqual(self.c.amounts.count(), 2)
+        self.assertEqual(Note.objects.filter(job=self.c.job).count(), 1)
+
+    def test_bad_requests_get_clear_errors_not_crashes(self):
+        for body in ({"action": "nope"}, {"action": "status", "status": "x"}, {"action": "amount", "kind": "supplement", "dollars": "x"}):
+            r = self.post(**body)
+            self.assertEqual(r.status_code, 400)
+            self.assertFalse(r.json()["ok"])
+        for raw in ("not json", "[]", '{"claim": "1", "action": "status"}', '{"claim": true, "action": "status"}'):
+            self.assertEqual(self.client.post(self.act, raw, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.get(self.act).status_code, 405)
+
+    def test_viewers_see_the_page_but_cannot_change_anything(self):
+        self.limited_user("view_insuranceclaim", "view_job", "view_contact", "view_property")
+        html = self.client.get(self.url).content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertNotIn("Log a call", html)
+        self.assertNotIn("<details", html)
+        self.assertEqual(self.post(action="status", status="closed").status_code, 403)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, "filed")
+
+    def test_editors_without_note_or_amount_permission_are_stopped_per_action(self):
+        self.limited_user("view_insuranceclaim", "change_insuranceclaim", "view_job", "view_contact", "view_property")
+        html = self.client.get(self.url).content.decode()
+        self.assertNotIn("Log a call", html)
+        self.assertNotIn("Add amount", html)
+        self.assertEqual(self.post(action="contact", what="hi").status_code, 403)
+        self.assertEqual(self.post(action="amount", kind="supplement", dollars="5").status_code, 403)
+        self.assertTrue(self.post(action="follow_up", date="2026-10-30").json()["ok"])
+
+    def test_people_without_claim_access_get_403_and_no_sidebar_entry(self):
+        self.limited_user("view_job")
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post(action="status", status="closed").status_code, 403)
+
+    def test_anonymous_goes_to_sign_in(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.client.post(self.act, "{}", content_type="application/json").status_code, 302)
+
+    def test_dashboard_lists_due_follow_ups(self):
+        InsuranceClaim.objects.filter(pk=self.c.pk).update(next_follow_up=timezone.localdate() - timedelta(days=1))
+        html = self.client.get(reverse("admin:index")).content.decode()
+        self.assertIn("follow-up", html)
+        self.assertIn(self.url, html)
+
+    def test_sidebar_links_to_the_new_page(self):
+        self.assertIn(f'href="{self.url}"', self.client.get(self.url).content.decode())
+
+    def test_roles_office_and_sales_may_edit_pm_may_only_view(self):
+        from . import roles
+        self.assertIn(("core", "change_insuranceclaim"), roles.codenames("office"))
+        self.assertIn(("core", "add_claimamount"), roles.codenames("sales"))
+        self.assertIn(("core", "view_insuranceclaim"), roles.codenames("pm"))
+        self.assertNotIn(("core", "change_insuranceclaim"), roles.codenames("pm"))

@@ -537,7 +537,7 @@ class MeasurementReportAdmin(ModelAdmin):
 @admin.register(m.InsuranceClaim)
 class InsuranceClaimAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
-    list_display = ("job", "carrier", "claim_number", "status", "date_of_loss")
+    list_display = ("job", "carrier", "claim_number", "status", "next_follow_up", "date_of_loss")
     list_filter = ("status", "carrier")
     search_fields = ("claim_number", "carrier")
     inlines = [ClaimAmountInline]

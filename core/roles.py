@@ -192,6 +192,14 @@ def sees_reviews(request):
     return may_reviews(request.user)
 
 
+def may_claims(user):
+    return user.has_perm("core.view_insuranceclaim") or user.has_perm("core.change_insuranceclaim")
+
+
+def sees_claims_page(request):
+    return may_claims(request.user)
+
+
 def sees_profit(request):
     return may_profit(request.user)
 

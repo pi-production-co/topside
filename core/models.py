@@ -475,6 +475,7 @@ class InsuranceClaim(Timestamped):
         APPROVED = "approved", "Approved"
         DENIED = "denied", "Denied"
         SUPPLEMENTING = "supplementing", "Supplementing"
+        CLOSED = "closed", "Closed (paid)"
 
     job = models.OneToOneField(Job, on_delete=models.CASCADE, related_name="claim")
     carrier = models.CharField(max_length=200)
@@ -482,7 +483,13 @@ class InsuranceClaim(Timestamped):
     policy_number = models.CharField(max_length=100, blank=True)
     adjuster_name = models.CharField(max_length=200, blank=True)
     adjuster_phone = models.CharField(max_length=40, blank=True)
+    adjuster_email = models.EmailField(blank=True)
     date_of_loss = models.DateField(null=True, blank=True)
+    filed_on = models.DateField(null=True, blank=True, help_text="The day the claim was filed with the insurance company.")
+    adjuster_visit_on = models.DateField(null=True, blank=True, help_text="The day the adjuster is coming (or came) to the roof.")
+    next_follow_up = models.DateField(null=True, blank=True, help_text="The next day someone should call or email the insurance company about this claim.")
+    follow_up_note = models.CharField(max_length=300, blank=True, help_text="What to ask about on that day.")
+    last_contact_on = models.DateField(null=True, blank=True, help_text="The last day someone talked to the insurance company about this claim.")
     deductible_cents = cents()
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.FILED)
 

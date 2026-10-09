@@ -167,6 +167,24 @@ left, plus totals and breakdowns by job type and by sales rep. Built for the own
 - **Download CSV** gives a spreadsheet for accounting (dollars as plain numbers, with a TOTAL row). **Print view** is a clean
   landscape page marked "Confidential" (use the browser's Print > Save as PDF).
 
+## Insurance claim tracker
+
+**Sales & money -> Insurance claims** (`/admin/claims/`) shows every insurance job in one place: what the insurance company
+still owes you, and which claims need a call.
+
+- **Numbers per claim:** *Approved (RCV)* is the final RCV if there is one, otherwise the initial RCV plus every supplement.
+  *Insurer pays* is RCV minus the customer's deductible. *Received* adds up payments recorded with the method "Insurance
+  check" on the job's invoices. *Still to come* is the difference. *Holdback* is the depreciation entry, or RCV minus ACV.
+  Denied claims expect nothing. A claim with no amounts shows dashes, and the page warns that the total is too low.
+- **Follow-ups:** each claim has a next follow-up day and a reminder of what to ask. The most urgent claims sort first. A claim
+  is **gone quiet** after 14 days without contact when nothing is booked for the future.
+- **On each card:** *Log a call* (saves what was said as a note on the job, stamps "last talked", and books the next
+  follow-up), *Follow-up*, *Add amount*, a status dropdown (new status **Closed (paid)**), and tap-to-call/email for the adjuster.
+- **Who:** anyone who can view claims sees the page; changing things needs permission to change claims (and add notes /
+  claim amounts for those two buttons). Office and Sales can edit; Project managers can only look.
+- **Dashboard:** "Needs attention" shows claims with follow-ups due and claims gone quiet.
+- New claim fields (filed on, adjuster email, adjuster visit, follow-up, last contact) are also on the claim form.
+
 ## Customer estimate link
 
 On any estimate's print page, **Customer link** gives a private web address the customer opens on their phone: the full
