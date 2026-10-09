@@ -7065,6 +7065,7 @@ from .models import Crew  # noqa: E402
 class CrewMatchTests(PipelineTestBase):
     def setUp(self):
         super().setUp()
+        BrandSettings.objects.update_or_create(pk=1, defaults={"auto_crew_match": False})     # these test the manual page
         self.client.force_login(self.boss)
         self.a, self.b, self.c, self.d = (Employee.objects.create(name=n, role="roofer") for n in ("Ann", "Bo", "Cy", "Di"))
         self.crew = Crew.objects.create(name="Alpha", lead=self.a)
@@ -7403,3 +7404,87 @@ class LaneFilterTests(BoardTestBase):
         q = sfmod.clean_query("start=2026-10-05&days=7&mode=people&lane=emp:1&lane=emp:2")
         self.assertNotIn("start=", q)
         self.assertIn("lane=emp%3A1", q)
+
+
+# --------------------------------------------------------------------------
+# Match new visits to crews automatically
+# --------------------------------------------------------------------------
+from . import branding as brandmod  # noqa: E402
+
+
+class AutoCrewMatchTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.a, self.b, self.c = (Employee.objects.create(name=n, role="roofer") for n in ("Ann", "Bo", "Cy"))
+        self.crew = Crew.objects.create(name="Alpha", lead=self.a)
+        self.crew.members.set([self.b, self.c])
+        self.j = self.job()
+        self.t = timezone.now() + timedelta(days=3)
+
+    def new(self, people, **kw):
+        v = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=self.t, ends_at=self.t + timedelta(hours=8), **kw)
+        v.employees.set(people)
+        return v
+
+    def test_whole_crew_on_new_visit_becomes_the_crew(self):
+        v = self.new([self.a, self.b, self.c])
+        self.assertEqual(v.assigned_crew_id, self.crew.pk)           # the in-memory visit is kept in step
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertEqual(v.employees.count(), 0)
+
+    def test_some_of_the_crew_keeps_names(self):
+        v = self.new([self.a, self.b])
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertEqual(v.employees.count(), 2)
+
+    def test_one_person_no_fit_or_existing_crew_or_sub_left_alone(self):
+        outsider = Employee.objects.create(name="Di", role="roofer")
+        other = Crew.objects.create(name="Beta", lead=outsider)
+        sub = Subcontractor.objects.create(company="Roof Pros")
+        for people, kw in (([self.a], {}), ([self.a, outsider], {}), ([self.a, self.b], {"assigned_crew": other}),
+                           ([self.a, self.b], {"assigned_subcontractor": sub})):
+            v = self.new(people, **kw)
+            v.refresh_from_db()
+            self.assertEqual(v.assigned_crew_id, kw["assigned_crew"].pk if "assigned_crew" in kw else None, people)
+            self.assertEqual(v.employees.count(), len(people))
+
+    def test_ambiguous_left_alone(self):
+        other = Crew.objects.create(name="Beta", lead=self.a)
+        other.members.set([self.b, self.c])
+        v = self.new([self.a, self.b, self.c])
+        v.refresh_from_db()
+        self.assertIsNone(v.assigned_crew)
+
+    def test_editing_an_existing_visit_is_never_touched(self):
+        v = ScheduleEntry.objects.get(pk=self.new([self.a]).pk)         # opened again later, as in the edit form
+        v.employees.set([self.a, self.b, self.c])                     # a later edit, not a new visit
+        v.refresh_from_db()
+        self.assertIsNone(v.assigned_crew)
+        self.assertEqual(v.employees.count(), 3)
+
+    def test_setting_can_turn_it_off(self):
+        BrandSettings.objects.update_or_create(pk=1, defaults={"auto_crew_match": False})
+        v = self.new([self.a, self.b, self.c])
+        v.refresh_from_db()
+        self.assertIsNone(v.assigned_crew)
+        self.assertEqual(v.employees.count(), 3)
+
+    def test_default_is_on(self):
+        self.assertTrue(brandmod.current().auto_crew_match)
+
+    def test_adding_through_the_admin_form(self):
+        r = self.client.post(reverse("admin:core_scheduleentry_add"), {
+            "job": self.j.pk, "kind": "install", "status": "planned", "employees": [self.a.pk, self.b.pk, self.c.pk],
+            "starts_at_0": self.t.strftime("%Y-%m-%d"), "starts_at_1": "07:00:00", "ends_at_0": self.t.strftime("%Y-%m-%d"), "ends_at_1": "15:00:00", "notes": "",
+        })
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
+        v = ScheduleEntry.objects.get()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertEqual(v.employees.count(), 0)
+
+    def test_setting_is_on_the_branding_page(self):
+        self.assertContains(self.client.get(reverse("admin:core_brandsettings_change", args=[1])) if BrandSettings.objects.filter(pk=1).exists()
+                            else self.client.get(reverse("admin:core_brandsettings_changelist"), follow=True), "auto_crew_match")

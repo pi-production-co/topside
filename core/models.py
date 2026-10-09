@@ -1079,6 +1079,7 @@ class BrandSettings(models.Model):
     login_headline = models.CharField("Sign-in welcome line", max_length=100, blank=True, help_text="Shown above the sign-in form. Leave empty for 'Welcome back to your company name'.")
     login_note = models.CharField("Sign-in note", max_length=300, blank=True, help_text="Small print under the sign-in form, such as 'Forgot your password? Call the office at 555-0100.'")
     app_name = models.CharField("App name on phones", max_length=30, blank=True, help_text="The name under the icon when someone adds this to their phone's home screen. Leave empty to use the company name. Keep it short.")
+    auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon", "login_image")

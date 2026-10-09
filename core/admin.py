@@ -616,6 +616,10 @@ class BrandSettingsAdmin(ModelAdmin):
             "description": "What people see before they sign in, and what the icon is called when they add this to their phone's home screen. To preview the sign-in page, open it in a private window.",
             "fields": ("login_headline", "login_note", "login_image", "app_name"),
         }),
+        ("Scheduling", {
+            "description": "How the schedule behaves when you add visits.",
+            "fields": ("auto_crew_match",),
+        }),
         ("Review requests", {
             "description": "After a job is finished, Review requests (in the sidebar) helps you text or email the customer a link that leads to your Google review page. Paste your Google review link here first.",
             "fields": ("review_url", "review_message"),

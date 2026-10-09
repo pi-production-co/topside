@@ -295,6 +295,8 @@ Setup &rarr; Crews &amp; labor &rarr; **Match visits to crews**. When a visit na
 * **More than one crew fits**: left alone and listed so you can pick.
 Choose "Upcoming visits only" (default) or all visits, look at the preview, then press Apply. Safe to run again any time; visits that already have a crew are never touched.
 
+**New visits do this by themselves.** When you add a visit and name two or more people who are all in one crew, it is saved under that crew straight away (whole crew: the names are replaced by the crew; some of the crew: the names stay). Only brand-new visits are touched, never ones you edit later, and a visit that already has a crew or subcontractor, names one person, or fits more than one crew is left alone. Turn it off in Setup &rarr; Branding &rarr; Scheduling ("Show new visits under a crew automatically"). It also applies to visits made by the board's reschedule and rain-out copies.
+
 ## Sort employees and subs / Find insurance jobs
 
 After a Housecall Pro import, two cleanup pages (both are safe to skip):

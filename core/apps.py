@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.db.models.signals import post_migrate, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_migrate, post_save, pre_save
 
 
 class CoreConfig(AppConfig):
@@ -12,6 +12,9 @@ class CoreConfig(AppConfig):
         from .models import Employee
         pre_save.connect(_remember_login, sender=Employee, dispatch_uid="core_employee_pre")
         post_save.connect(_sync_login, sender=Employee, dispatch_uid="core_employee_post")
+        from .models import ScheduleEntry
+        post_save.connect(_mark_new_visit, sender=ScheduleEntry, dispatch_uid="core_visit_new")
+        m2m_changed.connect(_match_new_visit, sender=ScheduleEntry.employees.through, dispatch_uid="core_visit_match")
 
 
 def _make_role_groups(sender, **kwargs):
@@ -50,3 +53,17 @@ def _sync_login(sender, instance, **kwargs):
             roles.unlink_user(old)
     if instance.user_id:
         roles.sync_user(instance.user, instance.role, active=instance.active)
+
+
+def _mark_new_visit(sender, instance, created, **kwargs):
+    if created and not kwargs.get("raw"):
+        instance._just_added = True
+
+
+def _match_new_visit(sender, instance, action, reverse, **kwargs):
+    """A visit that has just been added and names people who make up a crew is shown under that crew (core/crew_match.py)."""
+    if action != "post_add" or reverse or not getattr(instance, "_just_added", False) or instance.assigned_crew_id:
+        return
+    from . import crew_match
+    if crew_match.auto_match(instance.pk):
+        instance.refresh_from_db(fields=["assigned_crew"])      # keep the object in step with what was saved

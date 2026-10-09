@@ -35,6 +35,26 @@ def rosters():
     return out
 
 
+def classify(people, book):
+    """What to do with a visit that names `people` (a set of employee ids): ("exact", crew id), ("partial", crew id),
+    ("ambiguous", [crew names]) or None when it should be left alone."""
+    if len(people) < MIN_PEOPLE:
+        return None
+    fits = [(cid, ids) for cid, (_, ids) in book.items() if people <= ids]
+    if not fits:
+        return None
+    same = [cid for cid, ids in fits if ids == people]
+    if len(same) == 1:
+        return ("exact", same[0])
+    if len(same) > 1:
+        return ("ambiguous", sorted(book[c][0].name for c in same))
+    smallest = min(len(ids) for _, ids in fits)
+    best = [cid for cid, ids in fits if len(ids) == smallest]
+    if len(best) == 1:
+        return ("partial", best[0])
+    return ("ambiguous", sorted(book[c][0].name for c in best))
+
+
 def find(scope="upcoming", now=None):
     """Returns {"exact": {crew id: [visit ids]}, "partial": {...}, "ambiguous": [(visit, [crew names])], "examined": n, "crews": {id: crew}}."""
     now = now or timezone.now()
@@ -47,24 +67,16 @@ def find(scope="upcoming", now=None):
     exact, partial, ambiguous = defaultdict(list), defaultdict(list), []
     for v in visits:
         people = {e.pk for e in v.employees.all()}
-        if len(people) < MIN_PEOPLE:
+        verdict = classify(people, book)
+        if verdict is None:
             continue
-        fits = [(cid, ids) for cid, (_, ids) in book.items() if people <= ids]
-        if not fits:
-            continue
-        same = [cid for cid, ids in fits if ids == people]
-        if len(same) == 1:
-            exact[same[0]].append(v.pk)
-            continue
-        if len(same) > 1:
-            ambiguous.append((v, sorted(book[c][0].name for c in same)))
-            continue
-        smallest = min(len(ids) for _, ids in fits)
-        best = [cid for cid, ids in fits if len(ids) == smallest]
-        if len(best) == 1:
-            partial[best[0]].append(v.pk)
+        kind, target = verdict
+        if kind == "exact":
+            exact[target].append(v.pk)
+        elif kind == "partial":
+            partial[target].append(v.pk)
         else:
-            ambiguous.append((v, sorted(book[c][0].name for c in best)))
+            ambiguous.append((v, target))
     return {"exact": dict(exact), "partial": dict(partial), "ambiguous": ambiguous, "examined": len(visits),
             "crews": {cid: crew for cid, (crew, _) in book.items()}, "scope": scope, "crew_count": len(book)}
 
@@ -84,3 +96,25 @@ def apply(scope="upcoming", now=None):
                     if kind == "exact" and n:
                         through.objects.filter(scheduleentry_id__in=chunk).delete()
     return done
+
+
+def auto_match(visit_id):
+    """Match one brand-new visit to a crew (used when a visit is added). Returns "exact", "partial" or "" (left alone)."""
+    from . import branding
+    if not branding.current().auto_crew_match:
+        return ""
+    visit = ScheduleEntry.objects.filter(pk=visit_id, assigned_crew__isnull=True, assigned_subcontractor__isnull=True).first()
+    if visit is None:
+        return ""
+    people = set(visit.employees.values_list("pk", flat=True))
+    if len(people) < MIN_PEOPLE:
+        return ""
+    verdict = classify(people, rosters())
+    if verdict is None or verdict[0] == "ambiguous":
+        return ""
+    kind, crew_id = verdict
+    with transaction.atomic():
+        ScheduleEntry.objects.filter(pk=visit_id, assigned_crew__isnull=True).update(assigned_crew_id=crew_id)
+        if kind == "exact":
+            ScheduleEntry.employees.through.objects.filter(scheduleentry_id=visit_id).delete()
+    return kind
