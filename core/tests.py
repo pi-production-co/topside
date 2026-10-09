@@ -6806,6 +6806,31 @@ class HcpRunTests(HcpBase):
         self.assertEqual(imp.status, "done")
         self.assertEqual((Contact.objects.exclude(hcp_id="").count(), Job.objects.exclude(hcp_id="").count()), (2, 2))
 
+    def test_plan_is_stored_compressed_and_round_trips(self):
+        imp = self.imp([cust("1", "A", "One")], [hjob(1, "A One")])
+        self.assertEqual(list(imp.payload), ["gz"])
+        plan = hcp.unpack(imp.payload)
+        self.assertEqual((plan["customers"][0]["name"], plan["jobs"][0]["h"]), ("A One", "1"))
+        self.assertEqual(hcp.unpack({"customers": []}), {"customers": []})          # older, uncompressed plans still work
+
+    def test_a_dropped_database_connection_is_retried_without_double_counting(self):
+        from django.db import OperationalError
+        imp = self.imp([cust("1", "A", "One")], [hjob(1, "A One")])
+        real, calls = hcp._batch, {"n": 0}
+
+        def flaky(rows, customers, by_customer, stages, employees, linked, now, totals):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                totals["jobs_created"] += 99
+                raise OperationalError("SSL error: unexpected eof while reading")
+            return real(rows, customers, by_customer, stages, employees, linked, now, totals)
+
+        from unittest import mock
+        with override_settings(HCP_IMPORT_SYNC=True), mock.patch.object(hcp, "_batch", flaky), mock.patch.object(hcp.time, "sleep"):
+            self.assertEqual(hcp.start(imp.pk), "")
+        imp.refresh_from_db()
+        self.assertEqual((imp.status, calls["n"], imp.result["jobs_created"]), ("done", 2, 1))
+
     def test_missing_stage_blocks_the_start(self):
         StageDefinition.objects.filter(key="in_progress").delete()
         imp = self.imp([cust("1", "A", "One")], [hjob(1, "A One", status="In progress")])

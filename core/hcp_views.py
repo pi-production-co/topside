@@ -43,6 +43,7 @@ def hcp_import(request):
                 messages.error(request, str(exc))
             except Exception as exc:  # noqa: BLE001 - say what went wrong instead of a bare server error; the full trace is in the server log
                 log.exception("HCP import: reading the files failed")
+                hcp.fresh_connection()
                 messages.error(request, f"Something went wrong while reading the files ({type(exc).__name__}: {str(exc)[:160]}). Nothing was imported.")
             else:
                 return HttpResponseRedirect(reverse("hcp_review", args=[imp.pk]))
@@ -55,7 +56,7 @@ def hcp_import(request):
 
 
 def _get(pk):
-    imp = HcpImport.objects.filter(pk=pk).first()
+    imp = HcpImport.objects.defer("payload").filter(pk=pk).first()
     if imp is None or imp.status == HcpImport.Status.DISCARDED:
         raise Http404
     return imp

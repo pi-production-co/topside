@@ -17,14 +17,17 @@ Rules (agreed with the owner):
 
 Pure data layer (no HTML) so it can be unit-tested; the pages are in core/hcp_views.py.
 """
+import base64
 import csv
 import gc
 import hashlib
 import io
+import json
 import logging
 import re
 import threading
 import time
+import zlib
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -32,7 +35,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import close_old_connections, transaction
+from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
@@ -142,6 +145,24 @@ def split_address(raw):
     if m:
         return m["street"], m["city"], m["st"].upper(), m["zip"] or ""
     return raw, "", "", ""
+
+
+def pack(plan):
+    """The plan is stored compressed: 15 MB of JSON becomes about 2 MB, which a small database server handles comfortably."""
+    raw = json.dumps(plan, separators=(",", ":")).encode()
+    return {"gz": base64.b64encode(zlib.compress(raw, 6)).decode()}
+
+
+def unpack(payload):
+    if isinstance(payload, dict) and "gz" in payload:
+        return json.loads(zlib.decompress(base64.b64decode(payload["gz"])))
+    return payload
+
+
+def fresh_connection():
+    """Reading a big file keeps this request busy for a while; the database may have hung up on the idle connection meanwhile."""
+    if not connection.in_atomic_block:
+        connection.close()
 
 
 # --------------------------------------------------------------------------
@@ -412,8 +433,11 @@ def build_import(user, customers_stream, jobs_stream):
     del customers, jobs                       # free the raw rows before the plan is saved (keeps memory down on a small server)
     gc.collect()
     log.warning("HCP import: plan built at %.1fs (%s customers, %s jobs)", time.monotonic() - began, len(plan["customers"]), len(plan["jobs"]))
+    fresh_connection()
     summary = summarize(plan)
-    imp = HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=plan, summary=summary,
+    packed = pack(plan)
+    log.warning("HCP import: plan packed at %.1fs (%.1f MB stored)", time.monotonic() - began, len(packed["gz"]) / 1e6)
+    imp = HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=packed, summary=summary,
                                    total_steps=len(plan["customers"]))
     log.warning("HCP import: saved for review at %.1fs", time.monotonic() - began)
     return imp
@@ -456,7 +480,7 @@ def _thread(import_id):
 
 def run(import_id, batch=BATCH):
     imp = HcpImport.objects.get(pk=import_id)
-    plan = imp.payload
+    plan = unpack(imp.payload)
     try:
         customers, jobs = plan["customers"], plan["jobs"]
         by_customer = defaultdict(list)
@@ -472,8 +496,19 @@ def run(import_id, batch=BATCH):
         totals = Counter()
         for start in range(0, len(customers), batch):
             rows = list(range(start, min(start + batch, len(customers))))
-            with transaction.atomic():
-                _batch(rows, customers, by_customer, stages, employees, linked_phone, now, totals)
+            for attempt in range(1, 4):                       # a dropped database connection is retried; each batch is all-or-nothing
+                batch_totals = Counter()
+                try:
+                    with transaction.atomic():
+                        _batch(rows, customers, by_customer, stages, employees, linked_phone, now, batch_totals)
+                    break
+                except (OperationalError, InterfaceError):
+                    if attempt == 3:
+                        raise
+                    log.warning("HCP import: database connection dropped, retrying (attempt %s)", attempt)
+                    fresh_connection()
+                    time.sleep(2 * attempt)
+            totals.update(batch_totals)
             HcpImport.objects.filter(pk=imp.pk).update(done_steps=rows[-1] + 1, heartbeat=timezone.now(), result=dict(totals),
                                                        message=f"{rows[-1] + 1:,} of {len(customers):,} customers done")
         HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.DONE, payload={}, result=dict(totals), done_steps=len(customers),
