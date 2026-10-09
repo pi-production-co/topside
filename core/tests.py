@@ -7053,3 +7053,107 @@ class HcpPeopleTests(HcpBase):
             "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz"})])))
         self.assertRedirects(self.client.get(reverse("hcp_review", args=[imp.pk])), reverse("hcp_people_review", args=[imp.pk]), fetch_redirect_response=False)
         self.assertIn("adding people", hcp.start(imp.pk))
+
+
+# --------------------------------------------------------------------------
+# Match visits to crews
+# --------------------------------------------------------------------------
+from . import crew_match as cm  # noqa: E402
+from .models import Crew  # noqa: E402
+
+
+class CrewMatchTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.a, self.b, self.c, self.d = (Employee.objects.create(name=n, role="roofer") for n in ("Ann", "Bo", "Cy", "Di"))
+        self.crew = Crew.objects.create(name="Alpha", lead=self.a)
+        self.crew.members.set([self.b])
+        self.j = self.job()
+        self.soon = timezone.now() + timedelta(days=3)
+        self.past = timezone.now() - timedelta(days=3)
+
+    def visit(self, people, when=None, crew=None):
+        when = when or self.soon
+        v = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=when, ends_at=when + timedelta(hours=8), assigned_crew=crew)
+        v.employees.set(people)
+        return v
+
+    def test_exact_match_sets_crew_and_clears_names(self):
+        v = self.visit([self.a, self.b])
+        self.assertEqual(cm.apply(), {"exact": 1, "partial": 0})
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertEqual(v.employees.count(), 0)
+
+    def test_partial_keeps_names(self):
+        extra = Crew.objects.create(name="Beta", lead=self.c)
+        self.crew.members.add(self.d)
+        v = self.visit([self.a, self.b])
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 1})
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertEqual(v.employees.count(), 2)
+        self.assertNotEqual(extra, v.assigned_crew)
+
+    def test_ambiguous_left_alone_and_listed(self):
+        other = Crew.objects.create(name="Beta", lead=self.a)
+        other.members.set([self.b])
+        v = self.visit([self.a, self.b])
+        found = cm.find()
+        self.assertEqual(len(found["ambiguous"]), 1)
+        self.assertEqual(found["ambiguous"][0][1], ["Alpha", "Beta"])
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 0})
+        v.refresh_from_db()
+        self.assertIsNone(v.assigned_crew)
+
+    def test_one_person_or_no_fit_ignored(self):
+        self.visit([self.a])
+        self.visit([self.a, self.c])
+        self.assertEqual(cm.find()["examined"], 2)
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 0})
+
+    def test_scope_upcoming_vs_all(self):
+        v = self.visit([self.a, self.b], when=self.past)
+        self.assertEqual(cm.apply("upcoming"), {"exact": 0, "partial": 0})
+        self.assertEqual(cm.apply("all"), {"exact": 1, "partial": 0})
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+
+    def test_inactive_and_small_crews_ignored(self):
+        self.crew.active = False
+        self.crew.save()
+        solo = Crew.objects.create(name="Solo", lead=self.c)
+        self.visit([self.a, self.b])
+        self.assertEqual(cm.find()["crew_count"], 0)
+        self.assertEqual(solo.members.count(), 0)
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 0})
+
+    def test_visit_with_crew_untouched_and_apply_idempotent(self):
+        other = Crew.objects.create(name="Beta", lead=self.c)
+        v = self.visit([self.a, self.b], crew=other)
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 0})
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, other)
+        w = self.visit([self.a, self.b])
+        self.assertEqual(cm.apply()["exact"], 1)
+        self.assertEqual(cm.apply(), {"exact": 0, "partial": 0})
+        w.refresh_from_db()
+        self.assertEqual(w.assigned_crew, self.crew)
+
+    def test_page_preview_and_apply(self):
+        v = self.visit([self.a, self.b])
+        r = self.client.get(reverse("crew_match"))
+        self.assertContains(r, "Alpha")
+        r = self.client.post(reverse("crew_match"), {"scope": "upcoming"}, follow=True)
+        self.assertContains(r, "now show")
+        v.refresh_from_db()
+        self.assertEqual(v.assigned_crew, self.crew)
+        self.assertContains(self.client.post(reverse("crew_match"), {"scope": "upcoming"}, follow=True), "Nothing needed changing")
+
+    def test_page_empty_and_permissions(self):
+        self.assertEqual(self.client.get(reverse("crew_match")).status_code, 200)
+        u = get_user_model().objects.create_user("nope", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("crew_match")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("crew_match"), {}).status_code, 403)

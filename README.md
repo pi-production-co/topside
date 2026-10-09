@@ -287,6 +287,14 @@ above your finger so you can see where it will land, and the board scrolls on it
 screen. A quick **swipe** still scrolls the page, and a quick **tap** still opens the details. Dropping it outside the board
 cancels the move, and every move can still be undone from the message at the bottom. Mouse and pen work as before (just drag).
 
+## Match visits to crews
+
+Setup &rarr; Crews &amp; labor &rarr; **Match visits to crews**. When a visit names two or more people who all belong to one of your active crews (members plus lead), this sets the crew on the visit so it shows under the crew.
+* **Whole crew** (the people are everyone in the crew): the crew is set and the individual names are cleared.
+* **Some of the crew**: the crew is set and the names are kept, so the visit still belongs to just those people.
+* **More than one crew fits**: left alone and listed so you can pick.
+Choose "Upcoming visits only" (default) or all visits, look at the preview, then press Apply. Safe to run again any time; visits that already have a crew are never touched.
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

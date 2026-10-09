@@ -288,6 +288,7 @@ UNFOLD = {
                     {"title": "Time corrections", "icon": "edit_calendar", "link": reverse_lazy("time_corrections"), "permission": "core.roles.sees_corrections"},
                     {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist"), "permission": "core.roles.sees_employee"},
                     {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist"), "permission": "core.roles.sees_crew"},
+                    {"title": "Match visits to crews", "icon": "group_work", "link": reverse_lazy("crew_match"), "permission": "core.roles.sees_reminders"},
                     {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist"), "permission": "core.roles.sees_sub"},
                     {"title": "Sub work orders", "icon": "assignment", "link": reverse_lazy("admin:core_subworkorder_changelist"), "permission": "core.roles.sees_workorder"},
                 ],

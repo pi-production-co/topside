@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:820px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .cm-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm td.n, .cm th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .cm select { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm">
+  <h1>Match visits to crews</h1>
+  <p class="lead">Some visits name individual people, like &ldquo;Miguel and Cody&rdquo;. If those people are all in one of your crews, this shows the visit under that crew. If the people are the whole crew, the names are replaced by the crew. If they are only some of the crew, the crew is added and the names stay, so the visit still belongs to just those people.</p>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <form class="cm-bar" method="get">
+    <select name="scope" onchange="this.form.submit()" aria-label="Which visits">{% for k, label in scopes.items %}<option value="{{ k }}"{% if k == f.scope %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <span class="lead" style="margin:0">{{ f.examined }} visit{{ f.examined|pluralize }} with named people and no crew.</span>
+  </form>
+
+  {% if f.crew_count == 0 %}<div class="cm-note"><b>No crews have two or more people yet.</b> Add members to your crews first (<a href="{{ crews_url }}">Crews</a>), then come back.</div>{% endif %}
+
+  {% if rows %}
+  <div class="cm-card"><h2>What would change</h2><table>
+    <tr><th>Crew</th><th class="n">Whole crew</th><th class="n">Some of the crew</th></tr>
+    {% for r in rows %}<tr><td>{{ r.crew.name }}</td><td class="n">{{ r.exact }}</td><td class="n">{{ r.partial }}</td></tr>{% endfor %}
+  </table></div>
+  {% elif f.crew_count %}<div class="cm-card">Nothing to change right now.</div>{% endif %}
+
+  {% if f.ambiguous %}<div class="cm-card"><h2>Left alone: more than one crew fits ({{ f.ambiguous|length }})</h2><table>
+    {% for v, names in f.ambiguous|slice:":15" %}<tr><td>{{ v.starts_at|date:"M j" }} &middot; {{ v.job.primary_contact.name }}</td><td>{{ names|join:", " }}</td></tr>{% endfor %}
+  </table>{% if f.ambiguous|length > 15 %}<p class="lead" style="margin:8px 0 0">and {{ f.ambiguous|length|add:"-15" }} more.</p>{% endif %}</div>{% endif %}
+
+  {% if total %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="scope" value="{{ f.scope }}">
+    <button class="cm-btn" type="submit">Apply to {{ total }} visit{{ total|pluralize }}</button>
+  </form>
+  <p class="lead" style="margin-top:10px">You can run this again any time, for example after new visits come in.</p>
+  {% endif %}
+</div>
+{% endblock %}
