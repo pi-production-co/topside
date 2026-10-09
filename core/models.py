@@ -996,6 +996,7 @@ class BrandSettings(models.Model):
     company_address = models.CharField("Address", max_length=200, blank=True, help_text="Printed on estimates.")
     license_number = models.CharField("License number", max_length=60, blank=True, help_text="Contractor license, printed on estimates.")
     estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
+    invoice_terms = models.TextField("Invoice payment details", blank=True, help_text="Printed at the bottom of every invoice: how to pay (checks payable to..., where to mail them), late fees, thank-you note. Have your own paperwork or a lawyer confirm the wording.")
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")

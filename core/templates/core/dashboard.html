@@ -218,7 +218,7 @@
   <div class="db-h">Money</div>
   <div class="db-tiles" id="db-owed">
     <div class="db-tile{% if d.receivables.owed_cents %} warn{% endif %}"><div class="lbl">Owed to you</div><div class="val">{{ d.receivables.owed_cents|dollars }}</div><div class="sub">{{ d.receivables.owed_count }} sent invoice{{ d.receivables.owed_count|pluralize }} unpaid</div></div>
-    <div class="db-tile{% if d.receivables.overdue_cents %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date</div></div>
+    <div class="db-tile{% if d.receivables.overdue_cents %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date{% if d.receivables.owed_count %} &middot; <a href="{{ links.unpaid }}">who owes you</a>{% endif %}</div></div>
     <div class="db-tile"><div class="lbl">Drafts not sent</div><div class="val">{{ d.receivables.draft_count }}</div><div class="sub"><a href="{{ links.invoices }}">open invoices</a></div></div>
   </div>
   {% endif %}

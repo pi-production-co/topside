@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+{% load links %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .up {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 980px;
+  }
+  .dark .up { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .up * { box-sizing: border-box; }
+  .up a { color: var(--accent); text-decoration: none; }
+  .up h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .up .lead { color: var(--muted); margin: 0 0 16px; font-size: .92rem; }
+  .up h2 { margin: 24px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .up-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .up-tile { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 14px; }
+  .up-tile .lbl { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+  .up-tile .val { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .up-tile .sub { color: var(--muted); font-size: .8rem; }
+  .up-tile.bad .val { color: var(--bad); }
+  .up-tabs { display: flex; gap: 8px; margin: 12px 0 0; }
+  .up-tabs a { padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: 999px; font-weight: 650; font-size: .88rem; color: var(--text); }
+  .up-tabs a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .up-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 16px; margin-bottom: 10px; }
+  .up-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; align-items: baseline; }
+  .up-who { font-weight: 750; font-size: 1.02rem; }
+  .up-amt { font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .up-sub { color: var(--muted); font-size: .86rem; margin-top: 2px; }
+  .up-late { display: inline-block; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bad); color: var(--bad); margin-right: 6px; }
+  .up-late.soon { border-color: var(--warn); color: var(--warn); }
+  .up-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .up-btn { min-height: 38px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 650; font-size: .88rem; }
+  .up-btn.dim { opacity: .45; pointer-events: none; }
+  .up-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="up">
+  <h1>Unpaid invoices</h1>
+  <p class="lead">Sent invoices that still have a balance, the most overdue first. Each one has a reminder already typed: Text and Email open your own phone or email program with the words filled in, so you only press send. Drafts and voided invoices are not counted. <a href="{{ invoices_url }}">All invoices</a></p>
+
+  <div class="up-tiles">
+    <div class="up-tile{% if r.overdue_count %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ r.overdue_total }}</div><div class="sub">{{ r.overdue_count }} invoice{{ r.overdue_count|pluralize }}</div></div>
+    {% for a in r.aging %}{% if a.count %}<div class="up-tile"><div class="lbl">{{ a.label }}</div><div class="val">{{ a.total }}</div><div class="sub">{{ a.count }} invoice{{ a.count|pluralize }}</div></div>{% endif %}{% endfor %}
+    <div class="up-tile"><div class="lbl">All owed to you</div><div class="val">{{ r.owed_total }}</div><div class="sub">including not yet due</div></div>
+  </div>
+  <div class="up-tabs"><a href="?show=all" class="{% if r.show == 'all' %}on{% endif %}">Overdue and coming due</a><a href="?show=overdue" class="{% if r.show == 'overdue' %}on{% endif %}">Overdue only</a></div>
+
+  <h2>Past due ({{ r.overdue|length }})</h2>
+  {% for row in r.overdue %}{% include "core/_unpaid_row.html" with late=True %}
+  {% empty %}<div class="up-empty">Nothing is past due. Nice.</div>{% endfor %}
+
+  {% if r.upcoming %}<h2>Due in the next week ({{ r.upcoming|length }})</h2>
+  {% for row in r.upcoming %}{% include "core/_unpaid_row.html" with late=False %}{% endfor %}{% endif %}
+
+  {% if r.undated %}<h2>No due date set ({{ r.undated|length }})</h2>
+  {% for row in r.undated %}{% include "core/_unpaid_row.html" with late=False %}{% endfor %}{% endif %}
+</div>
+{% endblock %}

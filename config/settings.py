@@ -257,6 +257,7 @@ UNFOLD = {
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
                     {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Customers", "icon": "groups", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
@@ -270,6 +271,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
                     {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
+                    {"title": "Unpaid invoices", "icon": "payments", "link": reverse_lazy("unpaid_invoices"), "permission": "core.roles.sees_invoice"},
                     {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("admin:core_insuranceclaim_changelist"), "permission": "core.roles.sees_claim"},
                     {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist"), "permission": "core.roles.sees_measurement"},
                 ],

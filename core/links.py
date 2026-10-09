@@ -22,6 +22,17 @@ def sms(phone):
     return "sms:" + t[4:] if t else ""
 
 
+def sms_with(phone, body):
+    """A text link that opens the phone's messages app with the words already typed. '' if no usable number."""
+    base = sms(phone)
+    return base + "?&body=" + quote(body or "", safe="") if base else ""
+
+
+def mail_with(email, subject, body):
+    base = mail(email)
+    return base + "?" + urlencode({"subject": subject or "", "body": body or ""}, quote_via=quote) if base else ""
+
+
 def mail(email):
     email = (email or "").strip()
     return "mailto:" + quote(email, safe="@+") if "@" in email else ""

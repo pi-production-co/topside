@@ -472,10 +472,22 @@ class EstimateAdmin(ModelAdmin):
 
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
-    list_display = ("job", "kind", "status", "due_date", "total", "balance")
+    list_display = ("job", "kind", "status", "due_date", "total", "balance", "print_col")
     list_filter = ("kind", "status")
     autocomplete_fields = ("job",)
     inlines = [InvoiceLineInline, PaymentInline]
+    readonly_fields = ("print_link",)
+    fields = ("print_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
+
+    @admin.display(description="Print")
+    def print_col(self, obj):
+        return format_html('<a href="{}">Print</a>', reverse("invoice_print", args=[obj.pk]))
+
+    @admin.display(description="Print or save as PDF")
+    def print_link(self, obj):
+        if not obj or not obj.pk:
+            return "Save the invoice first, then you can print it."
+        return format_html('<a href="{}">Print this invoice</a> &middot; <a href="{}">Who owes us money</a>', reverse("invoice_print", args=[obj.pk]), reverse("unpaid_invoices"))
 
     @admin.display(description="Total")
     def total(self, obj):
@@ -571,9 +583,9 @@ class BrandSettingsAdmin(ModelAdmin):
             "description": "Leave these empty to keep the stock look. Tick Clear on an uploaded file to go back to the stock version. PNG or SVG with a transparent background works best.",
             "fields": ("icon", "icon_dark", "logo", "logo_dark", "favicon"),
         }),
-        ("On printed and emailed estimates", {
-            "description": "Your contact details and terms, printed on every estimate you give or email to a customer.",
-            "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms"),
+        ("On printed estimates and invoices", {
+            "description": "Your contact details and terms, printed on every estimate and invoice you give or email to a customer.",
+            "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms", "invoice_terms"),
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",

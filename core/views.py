@@ -8,9 +8,9 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import attention, backup, corrections, branding, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
-from .models import Job, ScheduleEntry, TimeEntry
+from .models import Invoice, Job, ScheduleEntry, TimeEntry
 
 
 def _parse_date(value, default):
@@ -649,7 +649,7 @@ def dashboard(request):
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
             "pipeline": reverse("pipeline_board"), "estimates": admin_url("estimate") + "?status__exact=sent",
-            "invoices": admin_url("invoice") + "?status__exact=sent",
+            "invoices": reverse("unpaid_invoices"),
             "time_corrections": reverse("time_corrections"), "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
         },
     ) if (any(show.values()) or may_time) else []
@@ -667,7 +667,7 @@ def dashboard(request):
         "links": {
             "pipeline": reverse("pipeline_board"), "schedule": reverse("schedule_board"), "visits": reverse("visit_list"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "customers": reverse("customer_directory"),
-            "jobs": reverse("admin:core_job_changelist"), "invoices": reverse("admin:core_invoice_changelist"),
+            "jobs": reverse("admin:core_job_changelist"), "invoices": reverse("admin:core_invoice_changelist"), "unpaid": reverse("unpaid_invoices"),
             "apps": reverse("apps_index"),
         },
         "backup_warning": _backup_warning(request),
@@ -875,6 +875,62 @@ def reminder_send(request):
         return _fail("That visit no longer exists. Refresh the page.", 404)
     admin.site._registry[ScheduleEntry].log_change(request, row.schedule_entry, f"Reminder text sent to {row.to_number}.")
     return JsonResponse({"ok": True, "summary": f"Reminder sent to {row.contact.name if row.contact else row.to_number}."})
+
+
+def _may_invoices(user):
+    return user.has_perm("core.view_invoice") or user.has_perm("core.change_invoice")
+
+
+def unpaid_invoices(request):
+    """Who owes us money: past-due invoices first, most overdue on top, with call / text / email buttons."""
+    from django.core.exceptions import PermissionDenied
+
+    if not _may_invoices(request.user):
+        raise PermissionDenied
+    show = "overdue" if request.GET.get("show") == "overdue" else "all"
+    context = {
+        **admin.site.each_context(request),
+        "title": "Unpaid invoices",
+        "r": receivables.build(show=show),
+        "invoices_url": reverse("admin:core_invoice_changelist"),
+    }
+    return render(request, "core/unpaid.html", context)
+
+
+def invoice_print(request, pk):
+    from django.core.exceptions import PermissionDenied
+    from django.shortcuts import get_object_or_404
+
+    if not _may_invoices(request.user):
+        raise PermissionDenied
+    inv = get_object_or_404(Invoice, pk=pk)
+    doc = invoices.build(inv, request)
+    context = {
+        "doc": doc,
+        "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
+        "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
+    }
+    return render(request, "core/invoice_print.html", context)
+
+
+def day_sheet(request):
+    """Printable sheet for each crew for one day: where to go, when, who to call, gate codes, notes."""
+    from django.core.exceptions import PermissionDenied
+
+    if not request.user.has_perm("core.view_scheduleentry") and not request.user.has_perm("core.change_scheduleentry"):
+        raise PermissionDenied
+    local = timezone.localtime()
+    default = local.date() + timedelta(days=1 if local.hour >= 14 else 0)         # in the afternoon you want tomorrow's sheet
+    day = _parse_date(request.GET.get("date"), default)
+    sheet = daysheet.build(day)
+    base = reverse("day_sheet")
+    context = {
+        "sheet": sheet, "day": day, "day_label": f"{day:%A}, {day:%B} {day.day}, {day.year}",
+        "prev_url": f"{base}?date={day - timedelta(days=1)}", "next_url": f"{base}?date={day + timedelta(days=1)}",
+        "today_url": f"{base}?date={local.date()}", "tomorrow_url": f"{base}?date={local.date() + timedelta(days=1)}",
+        "company": branding.site_title(request), "back_url": reverse("schedule_board"),
+    }
+    return render(request, "core/day_sheet.html", context)
 
 
 def crew_days(request):

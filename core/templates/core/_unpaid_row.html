@@ -1,0 +1,20 @@
+{% load links %}<div class="up-card">
+  <div class="up-top">
+    <span><span class="up-who">{{ row.customer }}</span> <span class="up-sub">&middot; {{ row.job }} &middot; {{ row.kind }} &middot; {{ row.number }}</span></span>
+    <span class="up-amt">{{ row.balance }}</span>
+  </div>
+  <div class="up-sub">
+    {% if late %}<span class="up-late">{{ row.days_late }} day{{ row.days_late|pluralize }} late</span>due {{ row.due }}
+    {% elif row.due %}<span class="up-late soon">{% if row.due_in == 0 %}due today{% else %}due in {{ row.due_in }} day{{ row.due_in|pluralize }}{% endif %}</span>due {{ row.due }}
+    {% else %}No due date{% endif %}
+    {% if row.partly_paid %}&middot; part paid, of {{ row.total }}{% if row.last_payment %} (last payment {{ row.last_payment }}){% endif %}{% endif %}
+  </div>
+  <div class="up-sub">{{ row.address }}{% if row.phone %} &middot; {{ row.phone }}{% endif %}</div>
+  <div class="up-acts">
+    {% if row.phone|tel_href %}<a class="up-btn" href="{{ row.phone|tel_href }}">Call</a>{% else %}<span class="up-btn dim">Call</span>{% endif %}
+    {% if row.text_link %}<a class="up-btn" href="{{ row.text_link }}">Text reminder</a>{% else %}<span class="up-btn dim" title="No number, or they asked not to get texts">Text reminder</span>{% endif %}
+    {% if row.mail_link %}<a class="up-btn" href="{{ row.mail_link }}">Email reminder</a>{% else %}<span class="up-btn dim" title="No email on file">Email reminder</span>{% endif %}
+    <a class="up-btn" href="{% url 'invoice_print' row.id %}">Print invoice</a>
+    <a class="up-btn" href="{% url 'admin:core_invoice_change' row.id %}">Open / record payment</a>
+  </div>
+</div>

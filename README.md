@@ -116,6 +116,20 @@ scheduled for Thursday, Oct 9 starting around 8:00 AM at 12 Oak St. Reply STOP t
 Material deliveries are never texted. A visit moved to a new time is reminded again. Every text is kept in the
 job's communication history.
 
+## Unpaid invoices, printed invoices, crew day sheets
+
+- **Unpaid invoices** (*Billing -> Unpaid invoices*, also linked from the dashboard's Overdue tile): sent invoices that
+  still have a balance, the most overdue first, with how many days late, any part-payments, and **Call**, **Text
+  reminder** and **Email reminder** buttons. The two reminder buttons open your own phone or email program with the
+  wording already typed, so nothing is sent until you press send (this needs no Twilio). Drafts, voided and paid
+  invoices are left out, as are invoices not due for more than a week.
+- **Printed invoices**: *Print* beside any invoice (or *Print this invoice* inside it) gives a branded page with the
+  lines, tax, payments received and the balance due, stamped PAID / VOID / DRAFT when that applies. Costs are never
+  shown. Put how to pay (checks payable to..., late fees) in *Setup -> Branding -> Invoice payment details*.
+- **Crew day sheet** (*Schedule -> Crew day sheet*): one printed page per crew (then subcontractors, then anything not
+  yet assigned) for a day: times, customer and phone, tap-for-directions address, gate codes and notes. After 2 PM it
+  opens on tomorrow. Press *Print all sheets*; no prices are ever shown.
+
 ## Job costing
 
 `Job.cost_summary()` returns contract total, collected, materials, in-house labor, sub labor,

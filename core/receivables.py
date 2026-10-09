@@ -1,0 +1,78 @@
+"""
+Who owes us money: sent invoices with a balance, the most overdue first, each with the customer's phone and
+a pre-typed reminder the person can send from their own phone or email. Drafts and voided invoices never count.
+Pure data layer (no HTML) so it can be unit-tested.
+"""
+from django.utils import timezone
+
+from . import branding, invoices, links
+from .estimates import money
+from .models import Invoice
+
+BUCKETS = (("1-30 days late", 1, 30), ("31-60 days late", 31, 60), ("61-90 days late", 61, 90), ("Over 90 days late", 91, 10**6))
+UPCOMING_DAYS = 7
+
+
+def _date(d):
+    return f"{d:%b} {d.day}, {d.year}" if d else ""
+
+
+def _reminder(inv, balance, days_late, company):
+    first = (inv.job.primary_contact.name or "").split(" ")[0] or "there"
+    intro = f"Hi {first}, this is {company}." if company else f"Hi {first},"
+    due = f" It was due {_date(inv.due_date)}." if days_late and inv.due_date else ""
+    return (f"{intro} A friendly reminder that invoice {invoices.number(inv)} for {money(balance)} is still open.{due} "
+            f"Please let us know if you have any questions. Thank you!")
+
+
+def build(today=None, show="all"):
+    today = today or timezone.localdate()
+    brand = branding.current()
+    company = "" if branding.is_stock_name(brand.company_name) else brand.company_name.strip()
+    qs = Invoice.objects.filter(status=Invoice.Status.SENT).select_related("job__primary_contact", "job__site").prefetch_related("lines", "payments")
+    overdue, upcoming, undated = [], [], []
+    owed = 0
+    for inv in qs:
+        balance = inv.balance_cents
+        if balance <= 0:
+            continue
+        owed += balance
+        due = inv.due_date
+        days_late = (today - due).days if due and due < today else 0
+        c = inv.job.primary_contact
+        paid_dates = [p.received_at for p in inv.payments.all()]
+        subject = f"Invoice {invoices.number(inv)}" + (f" from {company}" if company else "")
+        text = _reminder(inv, balance, days_late, company)
+        row = {
+            "id": inv.pk, "number": invoices.number(inv), "job_id": inv.job_id, "job": inv.job.job_number or "", "customer": c.name,
+            "phone": c.phone, "email": c.email, "address": inv.job.site.address,
+            "balance_cents": balance, "balance": money(balance), "total": money(inv.total_cents),
+            "partly_paid": balance < inv.total_cents, "due": _date(due), "days_late": days_late, "kind": inv.get_kind_display(),
+            "last_payment": _date(max(paid_dates)) if paid_dates else "", "message": text,
+            "text_link": links.sms_with(c.phone, text) if not c.sms_opt_out else "",
+            "mail_link": links.mail_with(c.email, subject, text),
+        }
+        if days_late:
+            overdue.append(row)
+        elif due and (due - today).days <= UPCOMING_DAYS:
+            row["due_in"] = (due - today).days
+            upcoming.append(row)
+        elif due:
+            continue                                                       # not due for a while: not a worry yet
+        else:
+            undated.append(row)
+    overdue.sort(key=lambda r: (-r["days_late"], -r["balance_cents"]))
+    upcoming.sort(key=lambda r: (r["due_in"], -r["balance_cents"]))
+    undated.sort(key=lambda r: -r["balance_cents"])
+    aging = []
+    for label, lo, hi in BUCKETS:
+        rows = [r for r in overdue if lo <= r["days_late"] <= hi]
+        aging.append({"label": label, "count": len(rows), "total": money(sum(r["balance_cents"] for r in rows)), "cents": sum(r["balance_cents"] for r in rows)})
+    total = sum(r["balance_cents"] for r in overdue)
+    if show == "overdue":
+        upcoming, undated = [], []
+    return {
+        "overdue": overdue, "upcoming": upcoming, "undated": undated, "aging": aging,
+        "overdue_total": money(total), "overdue_count": len(overdue), "show": show, "today": today,
+        "owed_total": money(owed),
+    }
