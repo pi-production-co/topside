@@ -43,6 +43,9 @@
       <tr><td>Addresses</td><td>{{ r.properties_created|default:0 }}</td></tr>
       <tr><td>Jobs</td><td>{{ r.jobs_created|default:0 }}</td></tr>
       <tr><td>Visits put on the schedule</td><td>{{ r.visits_created|default:0 }}</td></tr>
+      <tr><td>Days added to jobs from segments</td><td>{{ r.days_added|default:0 }}</td></tr>
+      <tr><td>Segment days waiting for a merge (Setup &gt; Merge job segments)</td><td>{{ r.days_waiting_for_merge|default:0 }}</td></tr>
+      <tr><td>Doubled job totals corrected</td><td>{{ r.totals_fixed|default:0 }}</td></tr>
     </table></div>
     <p class="lead">Finished jobs are in the Paid stage (any balance owed is a note on the job), so they stay off the Pipeline unless you choose &ldquo;Show paid / lost&rdquo;. Search any customer to see their history. Addresses are not on the map yet; the geocoding command can add those later.</p>
     <a class="hi-btn" href="{% url 'customer_directory' %}" style="text-decoration:none;display:inline-flex;align-items:center">Open Customers</a>
