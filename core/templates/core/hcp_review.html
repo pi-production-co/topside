@@ -47,6 +47,13 @@
       <tr><td>Segment days waiting for a merge (Setup &gt; Merge job segments)</td><td>{{ r.days_waiting_for_merge|default:0 }}</td></tr>
       <tr><td>Doubled job totals corrected</td><td>{{ r.totals_fixed|default:0 }}</td></tr>
     </table></div>
+    {% if r.review %}
+    <div class="hi-card"><h2>Job totals that differ from Housecall Pro</h2>
+      <p class="lead">These jobs have days from segments. Their total in Topside is not what Housecall Pro's segments add up to (a segment that repeats the main amount counts once). Tick the ones that should be set to the Housecall Pro figure. Jobs you have fixed by hand are listed too; leave those unticked.</p>
+      <form method="post" action="{{ fix_url }}">{% csrf_token %}<table>
+        {% for row in r.review %}<tr><td>{% if row.done %}done{% else %}<input type="checkbox" name="job" value="{{ row.pk }}">{% endif %}</td><td>{{ row.n }} &middot; {{ row.who }}</td><td>now {{ row.now|cents_fmt }}</td><td>Housecall Pro {{ row.hcp|cents_fmt }}</td></tr>{% endfor %}
+      </table><button class="hi-btn" type="submit">Set ticked jobs to the Housecall Pro figure</button></form></div>
+    {% endif %}
     <p class="lead">Finished jobs are in the Paid stage (any balance owed is a note on the job), so they stay off the Pipeline unless you choose &ldquo;Show paid / lost&rdquo;. Search any customer to see their history. Addresses are not on the map yet; the geocoding command can add those later.</p>
     <a class="hi-btn" href="{% url 'customer_directory' %}" style="text-decoration:none;display:inline-flex;align-items:center">Open Customers</a>
 

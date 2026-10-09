@@ -11,7 +11,7 @@ from django.views.decorators.cache import never_cache
 
 from . import backup
 from . import hcp_import as hcp
-from .models import Employee, HcpImport
+from .models import Employee, HcpImport, Job
 from .roles import may_hcp_import
 
 log = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ def hcp_review(request, pk):
     if imp.summary.get("kind") == "people":
         return HttpResponseRedirect(reverse("hcp_people_review", args=[pk]))
     context = {**admin.site.each_context(request), "title": "Import from Housecall Pro", "imp": imp, "s": imp.summary, "r": imp.result,
-               "act_url": reverse("hcp_act", args=[pk]), "status_url": reverse("hcp_status", args=[pk]),
+               "act_url": reverse("hcp_act", args=[pk]), "status_url": reverse("hcp_status", args=[pk]), "fix_url": reverse("hcp_fix_totals", args=[pk]),
                "running": hcp.is_running(imp)}
     return render(request, "core/hcp_review.html", context)
 
@@ -88,6 +88,29 @@ def hcp_act(request, pk):
         hcp.discard(pk)
         messages.success(request, "Thrown away. Nothing was imported and the uploaded data was deleted.")
         return HttpResponseRedirect(reverse("hcp_import"))
+    return HttpResponseRedirect(reverse("hcp_review", args=[pk]))
+
+
+def hcp_fix_totals(request, pk):
+    """Set the ticked merged jobs to the total worked out from Housecall Pro (only if nobody has changed the total since)."""
+    _guard(request)
+    if request.method != "POST":
+        raise Http404
+    imp = _get(pk)
+    picked = set(request.POST.getlist("job"))
+    review, fixed = imp.result.get("review", []), 0
+    for row in review:
+        if str(row["pk"]) not in picked or row.get("done"):
+            continue
+        job = Job.objects.filter(pk=row["pk"], contract_total_cents=row["now"]).first()
+        if job is None:
+            continue
+        job.contract_total_cents = row["hcp"]
+        job.save(update_fields=["contract_total_cents", "updated_at"])
+        row["done"] = True
+        fixed += 1
+    HcpImport.objects.filter(pk=pk).update(result={**imp.result, "review": review})
+    messages.success(request, f"Corrected {fixed} job total{'s' if fixed != 1 else ''}." if fixed else "Nothing was changed (no job ticked, or its total had already been edited).")
     return HttpResponseRedirect(reverse("hcp_review", args=[pk]))
 
 

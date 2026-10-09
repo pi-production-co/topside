@@ -338,7 +338,8 @@ Payroll (export approved hours instead), 1099 filing (export per-sub annual tota
 commission (add a `commission_rules` table once the rules are known; all inputs already exist),
 multi-tenancy, customer portal, online booking.
 
-### Repeated amounts on segments (r42)
-Housecall Pro sometimes puts the full price on two segments of one job. When segments of one job carry the same
-non-zero amount, Topside counts it once (importer and Merge job segments). The merge page says when it did.
-Re-importing the same files also corrects a job whose total is exactly the old doubled figure; totals you edited by hand are left alone.
+### Repeated amounts on segments (r42, r44)
+Housecall Pro sometimes puts the full price on the first two segments of one job. A later segment with exactly the main segment's
+amount is counted once. Later segments that match each other are real money (four $179 gutter cleanings) and are all counted.
+After a re-import, merged jobs whose total differs from what Housecall Pro's segments add up to are listed on the result page;
+tick the ones to set to the Housecall Pro figure. Jobs corrected by hand are listed too (leave them unticked).

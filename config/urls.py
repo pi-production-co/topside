@@ -43,6 +43,7 @@ urlpatterns = [
     path("admin/import/people/<int:pk>/", admin.site.admin_view(hcp_views.hcp_people_review), name="hcp_people_review"),
     path("admin/import/<int:pk>/", admin.site.admin_view(hcp_views.hcp_review), name="hcp_review"),
     path("admin/import/<int:pk>/act/", admin.site.admin_view(hcp_views.hcp_act), name="hcp_act"),
+    path("admin/import/<int:pk>/fix-totals/", admin.site.admin_view(hcp_views.hcp_fix_totals), name="hcp_fix_totals"),
     path("admin/import/<int:pk>/status/", admin.site.admin_view(hcp_views.hcp_status), name="hcp_status"),
     path("admin/people/sort/", admin.site.admin_view(sort_views.people_sort_page), name="people_sort"),
     path("admin/import/merge/", admin.site.admin_view(merge_views.merge_jobs_page), name="merge_jobs"),

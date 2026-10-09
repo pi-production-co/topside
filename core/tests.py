@@ -7544,10 +7544,19 @@ class HcpSegmentImportTests(HcpBase):
         job.refresh_from_db()
         self.assertEqual(job.contract_total_cents, 480000)
         self.assertEqual(imp.result["totals_fixed"], 1)
-        Job.objects.filter(pk=job.pk).update(contract_total_cents=777700)   # edited by hand: left alone
-        self.run_import(self.CUSTS, files)
+        Job.objects.filter(pk=job.pk).update(contract_total_cents=777700)   # edited by hand: left alone, but offered for review
+        imp = self.run_import(self.CUSTS, files)
         job.refresh_from_db()
         self.assertEqual(job.contract_total_cents, 777700)
+        row = imp.result["review"][0]
+        self.assertEqual((row["pk"], row["now"], row["hcp"]), (job.pk, 777700, 480000))
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("hcp_fix_totals", args=[imp.pk]), {"job": [str(job.pk)]})
+        self.assertEqual(r.status_code, 302)
+        job.refresh_from_db()
+        self.assertEqual(job.contract_total_cents, 480000)
+        r = self.client.get(reverse("hcp_review", args=[imp.pk]))
+        self.assertContains(r, "Job totals that differ")
 
     def test_open_segment_makes_the_job_open(self):
         future = (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%dT08:00:00-05:00")
@@ -7623,6 +7632,7 @@ class JobMergeTests(PipelineTestBase):
         parent.refresh_from_db()
         self.assertEqual(parent.contract_total_cents, 480000)
         self.assertEqual(jm.counted([500, 0, 300, 0]), (800, False))
+        self.assertEqual(jm.counted([480000, 480000, 17900, 17900, 17900, 17900]), (551600, True))   # repeat jobs of the same price are real
 
     def test_suffix_order_is_numeric(self):
         for n in ("5-1", "5-2", "5-10"):

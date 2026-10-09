@@ -523,6 +523,13 @@ def _thread(import_id):
         close_old_connections()
 
 
+class Tally(Counter):
+    """Counts for one batch, plus the merged jobs whose total differs from Housecall Pro's (for the person to review)."""
+    def __init__(self):
+        super().__init__()
+        self.review = []
+
+
 def run(import_id, batch=BATCH):
     imp = HcpImport.objects.get(pk=import_id)
     plan = unpack(imp.payload)
@@ -538,11 +545,11 @@ def run(import_id, batch=BATCH):
         employees = {e.name.strip().lower(): e for e in Employee.objects.all()}
         linked_phone = {digits(p): pk for pk, p in Contact.objects.filter(hcp_id="").exclude(phone="").values_list("pk", "phone")}
         now = timezone.now()
-        totals = Counter()
+        totals, review = Counter(), []
         for start in range(0, len(customers), batch):
             rows = list(range(start, min(start + batch, len(customers))))
             for attempt in range(1, 4):                       # a dropped database connection is retried; each batch is all-or-nothing
-                batch_totals = Counter()
+                batch_totals = Tally()
                 try:
                     with transaction.atomic():
                         _batch(rows, customers, by_customer, stages, employees, linked_phone, now, batch_totals)
@@ -554,9 +561,10 @@ def run(import_id, batch=BATCH):
                     fresh_connection()
                     time.sleep(2 * attempt)
             totals.update(batch_totals)
+            review.extend(batch_totals.review)
             HcpImport.objects.filter(pk=imp.pk).update(done_steps=rows[-1] + 1, heartbeat=timezone.now(), result=dict(totals),
                                                        message=f"{rows[-1] + 1:,} of {len(customers):,} customers done")
-        HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.DONE, payload={}, result=dict(totals), done_steps=len(customers),
+        HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.DONE, payload={}, result={**dict(totals), "review": review[:500]}, done_steps=len(customers),
                                                    heartbeat=timezone.now(), message="Finished.")
     except Exception as exc:  # noqa: BLE001 - shown to the person, who can press Continue
         HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.FAILED, message=f"Stopped: {str(exc)[:240]}", heartbeat=timezone.now())
@@ -700,7 +708,7 @@ def _add_days(plan_jobs, employees, now, totals):
     """For jobs that were imported before: add the segment days that are not there yet (re-importing the same files)."""
     if not plan_jobs:
         return
-    parents = {j.hcp_id: j for j in Job.objects.filter(hcp_id__in=[p["h"] for p in plan_jobs])}
+    parents = {j.hcp_id: j for j in Job.objects.select_related("primary_contact").filter(hcp_id__in=[p["h"] for p in plan_jobs])}
     visits, notes = [], []
     for p in plan_jobs:
         job = parents[p["h"]]
@@ -709,6 +717,8 @@ def _add_days(plan_jobs, employees, now, totals):
             job.contract_total_cents = p["a"]
             job.save(update_fields=["contract_total_cents", "updated_at"])
             totals["totals_fixed"] += 1
+        if p.get("days") and job.contract_total_cents != p["a"] and hasattr(totals, "review"):
+            totals.review.append({"pk": job.pk, "n": p["n"] or p["h"], "who": job.primary_contact.name, "now": job.contract_total_cents, "hcp": p["a"]})
         have = set(ScheduleEntry.objects.filter(job=job).exclude(hcp_ref="").values_list("hcp_ref", flat=True))
         has_visit = ScheduleEntry.objects.filter(job=job).exists()
         main = p["n"] or p["h"]

@@ -41,16 +41,18 @@ def split_number(number):
 
 
 def counted(amounts):
-    """Add up segment amounts, counting a repeated non-zero amount once.
+    """Add up segment amounts. A later segment with exactly the main segment's amount is counted once, not twice.
 
-    Housecall Pro sometimes puts the whole price on two segments of one job (an entry slip); added together
-    the job would be counted twice. Returns (total, repeated) where repeated is True when that happened."""
-    seen, total, repeated = set(), 0, False
-    for a in amounts:
-        if a > 0 and a in seen:
+    Housecall Pro sometimes puts the whole price on the first two segments of a job (an entry slip). Later segments
+    that match each other are NOT dropped: repeat work (four $179 gutter cleanings) is real money.
+    Returns (total, repeated) where repeated is True when a later segment repeated the main amount."""
+    if not amounts:
+        return 0, False
+    main, total, repeated = amounts[0], amounts[0], False
+    for a in amounts[1:]:
+        if a > 0 and a == main:
             repeated = True
             continue
-        seen.add(a)
         total += a
     return total, repeated
 
@@ -170,7 +172,7 @@ def merge(parent_id, child_ids):
         parent.save(update_fields=fields)
         if merged:
             Note.objects.create(job=parent, body="Merged Housecall Pro segments into this job as days: " + ", ".join(merged) + "."
-                                + (" The same amount was on more than one segment, so it was counted once." if repeated else ""), visit=None)
+                                + (" A later segment repeated the main segment's amount, so it was counted once." if repeated else ""), visit=None)
     return {"merged": len(merged), "days": days, "kept": kept}
 
 
