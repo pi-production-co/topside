@@ -38,6 +38,7 @@ from django.core.validators import validate_email
 from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
+from . import insurance_scan
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
@@ -258,6 +259,8 @@ def parse_jobs(stream):
 def job_type_for(desc, commercial):
     if commercial:
         return Job.JobType.COMMERCIAL
+    if insurance_scan.detect(desc)[0]:
+        return Job.JobType.INSURANCE
     low = desc.lower()
     if any(w in low for w in ("repair", "callback", "maintenance", "pmp")):
         return Job.JobType.REPAIR

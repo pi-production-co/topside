@@ -223,3 +223,19 @@ sees_pricebook = _sees("pricebookitem")
 sees_stage = _sees("stagedefinition")
 sees_user = _sees("user", app="auth")
 sees_group = _sees("group", app="auth")
+
+
+def may_people_sort(user):
+    return user.has_perm("core.change_employee") and user.has_perm("core.add_subcontractor") and user.has_perm("core.change_scheduleentry")
+
+
+def sees_people_sort(request):
+    return may_people_sort(request.user)
+
+
+def may_insurance_scan(user):
+    return user.has_perm("core.add_insuranceclaim") and user.has_perm("core.change_job")
+
+
+def sees_insurance_scan(request):
+    return may_insurance_scan(request.user)

@@ -7157,3 +7157,158 @@ class CrewMatchTests(PipelineTestBase):
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("crew_match")).status_code, 403)
         self.assertEqual(self.client.post(reverse("crew_match"), {}).status_code, 403)
+
+
+# --------------------------------------------------------------------------
+# Insurance finder and employee/sub sorter
+# --------------------------------------------------------------------------
+from . import insurance_scan as ins  # noqa: E402
+from . import people_sort as ps  # noqa: E402
+from .models import InsuranceClaim, Subcontractor  # noqa: E402
+
+
+class InsuranceDetectTests(TestCase):
+    def test_strong_words(self):
+        for t in ("Roof replacement per claim", "adjuster coming Tuesday", "Insurance job", "customer pays deductible only"):
+            self.assertTrue(ins.detect(t)[0], t)
+        for t in ("Full reroof 30yr shingles", "reclaimed wood fence", "Repair flashing"):
+            self.assertFalse(ins.detect(t)[0], t)
+
+    def test_carrier_and_ambiguous_names(self):
+        self.assertEqual(ins.detect("State Farm roof, hail"), (True, "State Farm", ""))
+        self.assertFalse(ins.detect("Progressive overhaul of the garage roof")[0])
+        self.assertEqual(ins.detect("Progressive claim for hail")[1], "Progressive")
+
+    def test_claim_number(self):
+        self.assertEqual(ins.detect("Allstate claim # ab-12345 approved")[2], "AB-12345")
+        self.assertEqual(ins.detect("claim number provided later")[2], "")
+
+
+class InsuranceScanTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+
+    def imported(self, text, stage="scheduled", hcp="h1", number="1"):
+        j = self.job(stage, hcp_id=hcp)
+        Job.objects.filter(pk=j.pk).update(job_number=number)
+        Note.objects.create(job=j, body=f"Imported from Housecall Pro job #{number}: {text}.")
+        return j
+
+    def test_find_skips_other_jobs_and_existing_claims(self):
+        a = self.imported("State Farm claim", hcp="h1", number="1")
+        self.imported("Full reroof", hcp="h2", number="2")
+        c = self.imported("insurance job", hcp="h3", number="3")
+        InsuranceClaim.objects.create(job=c, carrier="X")
+        manual = self.job("lead")
+        Note.objects.create(job=manual, body="insurance claim started")
+        rows = ins.find()["rows"]
+        self.assertEqual([r["job"].pk for r in rows], [a.pk])
+        self.assertEqual(rows[0]["carrier"], "State Farm")
+
+    def test_apply_makes_claims_and_closes_paid(self):
+        a = self.imported("Allstate claim #99887", hcp="h1", number="1")
+        b = self.imported("adjuster visit", stage="paid", hcp="h2", number="2")
+        self.assertEqual(ins.apply([(a.pk, ""), (b.pk, "  Farmers  ")]), {"made": 2, "skipped": 0})
+        a.refresh_from_db(); b.refresh_from_db()
+        self.assertEqual(a.job_type, "insurance")
+        self.assertEqual((a.claim.carrier, a.claim.claim_number, a.claim.status), ("Allstate", "99887", "filed"))
+        self.assertEqual((b.claim.carrier, b.claim.status), ("Farmers", "closed"))
+        self.assertEqual(ins.apply([(a.pk, "x")]), {"made": 0, "skipped": 1})
+
+    def test_unknown_carrier_default(self):
+        a = self.imported("insurance job")
+        ins.apply([(a.pk, "")])
+        self.assertEqual(InsuranceClaim.objects.get(job=a).carrier, "Unknown insurance company")
+
+    def test_page(self):
+        a = self.imported("State Farm claim")
+        self.assertContains(self.client.get(reverse("insurance_scan")), "State Farm")
+        r = self.client.post(reverse("insurance_scan"), {"job": [str(a.pk)], f"carrier_{a.pk}": "State Farm"}, follow=True)
+        self.assertContains(r, "marked as insurance")
+        self.assertContains(self.client.get(reverse("insurance_scan")), "No imported jobs look like")
+        self.assertContains(self.client.post(reverse("insurance_scan"), {}, follow=True), "nothing changed")
+
+    def test_page_permission(self):
+        u = get_user_model().objects.create_user("nope", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("insurance_scan")).status_code, 403)
+
+    def test_importer_marks_insurance_jobs(self):
+        from . import hcp_import as hcp
+        self.assertEqual(hcp.job_type_for("Allstate claim roof", False), "insurance")
+        self.assertEqual(hcp.job_type_for("Allstate claim roof", True), "commercial")
+        self.assertEqual(hcp.job_type_for("repair flashing", False), "repair")
+
+
+class PeopleSortTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.dc = Employee.objects.create(name="DC Roofing", role="laborer", phone="501-555-0100")
+        self.em = Employee.objects.create(name="Emedin Perez", role="laborer", email="e@example.com")
+        self.keep = Employee.objects.create(name="Miguel", role="laborer")
+        self.j = self.job()
+        t = timezone.now() + timedelta(days=2)
+        self.v = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=t, ends_at=t + timedelta(hours=8))
+        self.v.employees.set([self.dc, self.keep])
+        self.crew = Crew.objects.create(name="A", lead=self.dc)
+        self.crew.members.set([self.dc, self.keep])
+
+    def test_people_excludes_staff_and_logins(self):
+        names = [p.name for p in ps.people()]
+        self.assertIn("DC Roofing", names)
+        self.assertNotIn("Sam Sales", names)          # sales role
+        linked = Employee.objects.create(name="Has Login", role="laborer", user=self.boss)
+        self.assertNotIn(linked.name, [p.name for p in ps.people()])
+
+    def test_convert_moves_visits_crews_and_deactivates(self):
+        r = ps.convert([(self.dc.pk, "DC Roofing LLC")])
+        self.assertEqual((r["converted"], r["new"], r["visits"]), (1, 1, 1))
+        sub = Subcontractor.objects.get(company="DC Roofing LLC")
+        self.assertEqual((sub.contact_name, sub.phone), ("DC Roofing", "501-555-0100"))
+        self.v.refresh_from_db(); self.dc.refresh_from_db(); self.crew.refresh_from_db()
+        self.assertEqual(self.v.assigned_subcontractor, sub)
+        self.assertEqual([e.pk for e in self.v.employees.all()], [self.keep.pk])
+        self.assertFalse(self.dc.active)
+        self.assertIsNone(self.crew.lead)
+        self.assertEqual([m.pk for m in self.crew.members.all()], [self.keep.pk])
+
+    def test_same_company_name_merges(self):
+        r = ps.convert([(self.dc.pk, "DC Roofing"), (self.em.pk, "dc roofing")])
+        self.assertEqual((r["converted"], r["new"], r["merged"]), (2, 1, 1))
+        self.assertEqual(Subcontractor.objects.count(), 1)
+        self.assertEqual(Subcontractor.objects.get().email, "e@example.com")
+
+    def test_blank_company_uses_name_and_existing_sub_kept(self):
+        existing = Subcontractor.objects.create(company="Emedin Perez")
+        v2 = ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=self.v.starts_at, ends_at=self.v.ends_at, assigned_subcontractor=existing)
+        v2.employees.set([self.em])
+        ps.convert([(self.em.pk, "")])
+        v2.refresh_from_db()
+        self.assertEqual(v2.assigned_subcontractor, existing)
+        self.assertEqual(v2.employees.count(), 0)
+        self.assertEqual(Subcontractor.objects.count(), 1)
+
+    def test_staff_and_unknown_skipped(self):
+        r = ps.convert([(self.rep.pk, "Sam"), (99999, "Nope")])
+        self.assertEqual((r["converted"], r["skipped"]), (0, 2))
+        self.rep.refresh_from_db()
+        self.assertTrue(self.rep.active)
+
+    def test_page(self):
+        r = self.client.get(reverse("people_sort"))
+        self.assertContains(r, "DC Roofing")
+        r = self.client.post(reverse("people_sort"), {f"kind_{self.dc.pk}": "sub", f"company_{self.dc.pk}": "DC Roofing",
+                                                      f"kind_{self.em.pk}": "emp"}, follow=True)
+        self.assertContains(r, "moved to Subcontractors")
+        self.dc.refresh_from_db(); self.em.refresh_from_db()
+        self.assertFalse(self.dc.active)
+        self.assertTrue(self.em.active)
+        self.assertContains(self.client.post(reverse("people_sort"), {}, follow=True), "nothing changed")
+
+    def test_page_permission(self):
+        u = get_user_model().objects.create_user("nope", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("people_sort")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("people_sort"), {}).status_code, 403)

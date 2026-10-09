@@ -295,6 +295,12 @@ Setup &rarr; Crews &amp; labor &rarr; **Match visits to crews**. When a visit na
 * **More than one crew fits**: left alone and listed so you can pick.
 Choose "Upcoming visits only" (default) or all visits, look at the preview, then press Apply. Safe to run again any time; visits that already have a crew are never touched.
 
+## Sort employees and subs / Find insurance jobs
+
+After a Housecall Pro import, two cleanup pages (both are safe to skip):
+* **Setup &rarr; Crews &amp; labor &rarr; Sort employees and subs.** Housecall Pro makes everyone an employee. Mark each person who is really a subcontractor and type the name you use for them on paperwork. Giving two people the same name merges them into one subcontractor. Their visits are reassigned to the subcontractor, they are taken out of crews, and the employee record is switched off (not deleted, so old hours stay). People with a login and owner/office/dispatcher/sales/PM roles are never offered.
+* **Setup &rarr; Find insurance jobs.** Reads the notes on imported jobs for claim, adjuster, insurance, deductible and the names of insurance companies, and lists the likely insurance jobs. Tick the real ones: they become Insurance jobs with a claim on the claim tracker (finished jobs start as Closed). New Housecall Pro imports also mark jobs as insurance when the description says so; run the finder afterward to start their claims. To add an insurance company name the finder should recognise, add it to `CARRIERS` in `core/insurance_scan.py`.
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.
