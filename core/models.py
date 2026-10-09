@@ -25,6 +25,8 @@ from . import branding
 
 REMINDER_FIELDS = ("first_name", "company", "kind", "day", "time", "address")
 REMINDER_DEFAULT = "Hi {first_name}, this is {company}. A reminder that your {kind} is scheduled for {day} starting around {time} at {address}. Reply STOP to opt out."
+REVIEW_FIELDS = ("first_name", "company", "link")
+REVIEW_DEFAULT = "Hi {first_name}, thank you for choosing {company}! If you were happy with our work, would you take a minute to leave us a review? It really helps a small business: {link}"
 
 
 def cents(**kwargs):
@@ -986,6 +988,41 @@ class ReminderSent(Timestamped):
         return f"{self.get_status_display()} reminder to {self.to_number}"
 
 
+class ReviewRequest(Timestamped):
+    """
+    One ask for a review after a finished job (see core/reviews.py). The customer's page is /r/<token>/.
+    One row per job: asking again updates it. 'skipped' means we chose not to ask this customer.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ready to ask"
+        ASKED = "asked", "Asked"
+        SKIPPED = "skipped", "Not asking"
+
+    class Channel(models.TextChoices):
+        TEXT = "sms", "Text"
+        EMAIL = "email", "Email"
+
+    job = models.OneToOneField(Job, on_delete=models.CASCADE, related_name="review_request")
+    token = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    channel = models.CharField(max_length=6, choices=Channel.choices, blank=True)
+    asked_at = models.DateTimeField(null=True, blank=True)
+    asked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    asked_count = models.PositiveSmallIntegerField(default=0)
+    view_count = models.PositiveIntegerField(default=0)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    clicked_at = models.DateTimeField(null=True, blank=True, help_text="They pressed the button that goes to your Google review page.")
+    feedback = models.TextField(blank=True)
+    feedback_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-asked_at", "-created_at"]
+
+    def __str__(self):
+        return f"Review request for {self.job_id} ({self.get_status_display()})"
+
+
 class SavedFilter(Timestamped):
     """A named set of filters for one list page ("Unassigned installs", "Insurance jobs this month"). See core/saved_filters.py."""
 
@@ -1029,6 +1066,8 @@ class BrandSettings(models.Model):
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")
+    review_url = models.URLField("Google review link", max_length=300, blank=True, help_text="Where happy customers leave a review. In your Google Business Profile choose 'Ask for reviews' and paste the short link here. It must start with https://.")
+    review_message = models.TextField("Review request text", blank=True, help_text="Leave empty for the standard wording. You can use {first_name}, {company} and {link} (the link is required so the customer can reach the review page).")
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon")
@@ -1049,6 +1088,18 @@ class BrandSettings(models.Model):
             raise ValidationError({"reminder_message": "The reminder text has a stray { or } in it. Use only {first_name}, {company}, {kind}, {day}, {time} and {address}."})
         if bad:
             raise ValidationError({"reminder_message": "Unknown placeholder {" + bad[0] + "}. Use only {first_name}, {company}, {kind}, {day}, {time} and {address}."})
+        if self.review_url and not self.review_url.lower().startswith("https://"):
+            raise ValidationError({"review_url": "The review link must start with https://"})
+        if self.review_message.strip():
+            try:
+                names = [n for _, n, _, _ in string.Formatter().parse(self.review_message) if n is not None]
+            except ValueError:
+                raise ValidationError({"review_message": "The review text has a stray { or } in it. Use only {first_name}, {company} and {link}."})
+            unknown = [n for n in names if n not in REVIEW_FIELDS]
+            if unknown:
+                raise ValidationError({"review_message": "Unknown placeholder {" + unknown[0] + "}. Use only {first_name}, {company} and {link}."})
+            if "link" not in names:
+                raise ValidationError({"review_message": "Put {link} in the text so the customer can reach the review page."})
 
     def save(self, *args, **kwargs):
         self.pk = 1                                   # one company, one row

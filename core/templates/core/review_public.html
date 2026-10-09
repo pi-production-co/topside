@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>{% if gone %}Page not available{% else %}Thank you{% if company %} - {{ company }}{% endif %}{% endif %}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: {{ color }}; --good: #047857; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; line-height: 1.5; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 60px; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 26px 24px; margin-top: 14px; text-align: center; }
+  .card.left { text-align: left; }
+  .card img { max-height: 64px; max-width: 220px; margin-bottom: 8px; }
+  h1 { margin: 0 0 8px; font-size: 1.5rem; }
+  h2 { margin: 0 0 8px; font-size: 1.1rem; }
+  p { margin: 0 0 12px; }
+  .small { color: var(--muted); font-size: .9rem; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 16px 20px; font-size: 1.1rem; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; text-decoration: none; text-align: center; }
+  .btn.plain { background: #fff; color: var(--text); border: 1px solid var(--line); font-weight: 650; font-size: 1rem; padding: 12px 16px; width: auto; display: inline-block; }
+  label { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+  input[type=text], textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; font-size: 1rem; }
+  textarea { min-height: 110px; }
+  .banner { border-radius: 10px; padding: 12px 14px; font-weight: 650; margin-top: 14px; border: 1px solid var(--good); background: #ecfdf5; color: #065f46; }
+  .banner.err { border-color: var(--bad); background: #fef2f2; color: #991b1b; }
+  details summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+{% if gone %}
+  <div class="card"><h1>This page isn't available</h1><p class="small">The link may be old or incomplete.{% if company %} Thank you for choosing {{ company }}{% if phone %}; you can reach us at {{ phone }}{% endif %}.{% endif %}</p></div>
+{% else %}
+  {% for m in flash %}<div class="banner{% if m.level_tag != 'success' %} err{% endif %}" role="status">{{ m }}</div>{% endfor %}
+  <div class="card">
+    {% if logo_url %}<img src="{{ logo_url }}" alt="">{% endif %}
+    <h1>Thank you, {{ first }}!</h1>
+    <p>{% if company %}{{ company }} is a small business, and{% else %}We're a small business, and{% endif %} honest reviews help other homeowners find us. If you have a minute, we'd really appreciate yours.</p>
+    {% if has_review_link %}<a class="btn" href="{% url 'review_go' token %}">Leave a review</a>{% else %}<p class="small">Our review page isn't ready yet. Thank you anyway!</p>{% endif %}
+  </div>
+  <div class="card left">
+    <h2>Something we should know or fix?</h2>
+    <p class="small">You can also tell us privately. A real person reads this and will follow up.{% if phone %} Or call {{ phone }}.{% endif %}</p>
+    <details>
+      <summary>Write to us privately</summary>
+      <form method="post" action="" data-once>{% csrf_token %}
+        <label for="f-msg">Your message</label>
+        <textarea id="f-msg" name="message" maxlength="2000" required></textarea>
+        <label for="f-name">Your name</label>
+        <input id="f-name" type="text" name="name" maxlength="120" autocomplete="name">
+        <p style="margin:14px 0 0"><button type="submit" class="btn plain">Send privately</button></p>
+      </form>
+    </details>
+  </div>
+{% endif %}
+</div>
+<script>
+  document.querySelectorAll("form[data-once]").forEach(function (f) {
+    f.addEventListener("submit", function () { f.querySelectorAll("button[type=submit]").forEach(function (b) { b.disabled = true; }); });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{% load money %}
+<div class="rv-card" data-job="{{ r.job.pk }}">
+  <div class="rv-top">
+    <span><span class="rv-who">{{ r.customer }}</span> <span class="rv-sub">&middot; {{ r.number }} &middot; finished {% if r.days_ago == 0 %}today{% elif r.days_ago == 1 %}yesterday{% else %}{{ r.days_ago }} days ago{% endif %}</span></span>
+    <span>
+      {% if r.balance %}<span class="rv-chip warn" title="This customer still owes money on this job">Balance {{ r.balance|cents_fmt }}</span>{% endif %}
+      {% if mode == "asked" %}<span class="rv-chip {% if r.state == 'clicked' %}sent{% elif r.state == 'feedback' %}skip{% endif %}">{{ r.state_label }}</span>{% endif %}
+    </span>
+  </div>
+  <div class="rv-sub">{{ r.address }}{% if r.phone %} &middot; {{ r.phone }}{% endif %}{% if r.email %} &middot; {{ r.email }}{% endif %}</div>
+  {% if mode == "asked" %}<div class="rv-sub">Asked by {{ r.req.get_channel_display|lower }} {% if r.asked_ago == 0 %}today{% else %}{{ r.asked_ago }} day{{ r.asked_ago|pluralize }} ago{% endif %}{% if r.req.asked_count > 1 %} ({{ r.req.asked_count }} times){% endif %}.</div>{% endif %}
+  {% if r.req.feedback %}<div class="rv-msg"><b>Private feedback:</b> {{ r.req.feedback|linebreaksbr }}</div>{% endif %}
+  {% if mode != "skipped" %}
+    {% if mode == "ready" %}<div class="rv-msg">{{ r.message }}</div>{% endif %}
+    <div class="rv-acts">
+      {% if r.too_soon %}<span class="rv-why">Asked recently. You can ask again after {{ reask_days }} days.</span>
+      {% else %}
+        {% if r.can_text and r.sms_link %}<a class="rv-btn{% if not p.review_url %} plain{% endif %}" href="{{ r.sms_link }}" data-act="mark_text" {% if not p.review_url %}disabled{% endif %}>Text from my phone</a>{% endif %}
+        {% if texting and r.can_text %}<button type="button" class="rv-btn plain" data-act="send_text" {% if not p.review_url %}disabled{% endif %}>Send text now</button>{% endif %}
+        {% if r.can_email %}<a class="rv-btn plain" href="{{ r.mail_link }}" data-act="mark_email" {% if not p.review_url %}disabled{% endif %}>Open in my email</a>
+        {% if mailing %}<button type="button" class="rv-btn plain" data-act="send_email" {% if not p.review_url %}disabled{% endif %}>Send email now</button>{% endif %}{% endif %}
+        {% if r.opted_out %}<span class="rv-why">Asked not to get texts.</span>{% endif %}
+        {% if not r.can_text and not r.can_email and not r.opted_out %}<span class="rv-why">No phone or email on file.</span>{% endif %}
+      {% endif %}
+      {% if mode == "ready" %}<button type="button" class="rv-btn plain" data-act="skip" data-confirm="Don't ask this customer for a review?">Don't ask</button>{% endif %}
+    </div>
+  {% else %}
+    <div class="rv-acts"><button type="button" class="rv-btn plain" data-act="unskip">Ask anyway</button></div>
+  {% endif %}
+</div>

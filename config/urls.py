@@ -3,10 +3,12 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import estimate_views, photo_views, views
+from core import estimate_views, photo_views, review_views, views
 
 urlpatterns = [
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
+    path("r/<str:token>/", review_views.review_public, name="review_public"),
+    path("r/<str:token>/go/", review_views.review_go, name="review_go"),
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
     path("admin/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),
@@ -34,6 +36,8 @@ urlpatterns = [
     path("admin/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
     path("admin/invoice/<int:pk>/print/", admin.site.admin_view(views.invoice_print), name="invoice_print"),
     path("admin/day-sheet/", admin.site.admin_view(views.day_sheet), name="day_sheet"),
+    path("admin/reviews/", admin.site.admin_view(review_views.review_requests), name="review_requests"),
+    path("admin/reviews/act/", admin.site.admin_view(review_views.review_act), name="review_act"),
     path("admin/reminders/", admin.site.admin_view(views.reminders_page), name="reminders"),
     path("admin/reminders/send/", admin.site.admin_view(views.reminder_send), name="reminder_send"),
     path("admin/time-corrections/decide/", admin.site.admin_view(views.time_correction_decide), name="time_correction_decide"),

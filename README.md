@@ -192,6 +192,28 @@ estimate (never cost or margin), a big **Accept estimate** button, **Not for me*
   estimate terms you print.
 - Migration `0011_estimate_share` adds the link fields (run `python manage.py migrate`; Render does it on deploy).
 
+## Review requests
+
+**Pipeline -> Review requests** helps you ask customers for a Google review after a job is finished.
+
+- **One-time setup:** in Setup -> Branding, section "Review requests", paste your Google review link (in your Google Business
+  Profile choose "Ask for reviews" and copy the short link; it must start with https://). You can also change the wording; keep
+  `{link}` in it. Until the link is set, the buttons stay off.
+- **Who is listed:** jobs with a completed date in the last 60 days (not lost jobs) that haven't been asked or skipped.
+  A "Balance" tag warns you when the customer still owes money, so you can decide whether it's a good moment to ask.
+- **Asking:** **Text from my phone** records the ask and opens your phone's texting app with the message ready (works with no
+  Twilio account). **Open in my email** does the same for email. **Send text now** / **Send email now** send straight from the
+  CRM when Twilio / email are set up. Customers who replied STOP are never texted. The same customer can't be asked again for
+  14 days. Every ask is saved on the job's messages. **Don't ask** parks a customer you'd rather not bother ("Ask anyway" undoes it).
+- **The customer's page:** the message holds a private link to a thank-you page with a big **Leave a review** button (it goes
+  to your Google review page) and, equally visible, a **Write to us privately** box. Both are always offered. Google does not
+  allow businesses to ask only happy customers for public reviews, so this page never filters who sees the review button.
+- **Seeing results:** each asked customer shows *Not opened yet*, *Opened the page*, *Went to your review page* or *Sent private
+  feedback*, with totals at the top. Private feedback is shown on the page, saved on the job's messages, and emailed to the
+  company email when email is set up. The CRM can't see whether a review was actually posted on Google; it only knows the
+  button was pressed.
+- Migration `0012_review_requests` adds the new tables and settings (`python manage.py migrate`).
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

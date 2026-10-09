@@ -183,6 +183,15 @@ def may_profit(user):
     return can("invoice") and can("timeentry") and can("materialorder")
 
 
+def may_reviews(user):
+    """Asking customers for reviews: people who can see jobs and log messages on them."""
+    return (user.has_perm("core.view_job") or user.has_perm("core.change_job")) and user.has_perm("core.add_communication")
+
+
+def sees_reviews(request):
+    return may_reviews(request.user)
+
+
 def sees_profit(request):
     return may_profit(request.user)
 

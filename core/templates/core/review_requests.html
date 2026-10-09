@@ -1,0 +1,98 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rv {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 900px;
+  }
+  .dark .rv { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .rv * { box-sizing: border-box; }
+  .rv a { color: var(--accent); text-decoration: none; }
+  .rv h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .rv .lead { color: var(--muted); margin: 0 0 16px; font-size: .92rem; }
+  .rv h2 { margin: 22px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .rv-note { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: .9rem; background: var(--bg-soft); }
+  .rv-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 16px; margin-bottom: 10px; }
+  .rv-card.busy { opacity: .5; pointer-events: none; }
+  .rv-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .rv-who { font-weight: 750; }
+  .rv-sub { color: var(--muted); font-size: .86rem; }
+  .rv-msg { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg-soft); font-size: .86rem; overflow-wrap: anywhere; }
+  .rv-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rv-btn { min-height: 38px; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .rv-btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .rv-chip { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .rv-chip.sent { color: var(--good); border-color: var(--good); }
+  .rv-chip.failed, .rv-chip.skip { color: var(--bad); border-color: var(--bad); }
+  .rv-why { color: var(--muted); font-size: .84rem; }
+  .rv-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+  .rv table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  .rv td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  .rv-btn.plain { background: transparent; color: var(--text); border-color: var(--line-strong); font-weight: 650; }
+  .rv-btn { text-decoration: none; display: inline-flex; align-items: center; }
+  .rv a.rv-btn { color: #fff; }
+  .rv a.rv-btn.plain { color: var(--text); }
+  .rv-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+  .rv-stat { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; background: var(--bg); min-width: 110px; }
+  .rv-stat b { display: block; font-size: 1.3rem; }
+  .rv-stat span { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  .rv-chip.warn { color: var(--warn); border-color: var(--warn); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="rv" id="rv-root" data-csrf="{{ csrf_token }}" data-url="{{ act_url }}">
+  <h1>Review requests</h1>
+  <p class="lead">Ask happy customers for a Google review after a job is finished. Jobs finished in the last {{ p.window }} days are listed. Each customer gets a private link to a thank-you page with a button to your review page, and a box to tell you privately if something wasn't right.</p>
+
+  {% if not p.review_url %}<div class="rv-note"><b>Add your Google review link first.</b> There is nowhere to send customers yet, so the buttons are off. {% if can_branding %}<a href="{{ branding_url }}">Paste it in Setup &rarr; Branding</a> (section &ldquo;Review requests&rdquo;).{% else %}Ask the owner to add it in Setup &rarr; Branding.{% endif %}</div>{% endif %}
+
+  <div class="rv-stats">
+    <div class="rv-stat"><b>{{ p.stats.asked }}</b><span>Asked ({{ p.since_days }} days)</span></div>
+    <div class="rv-stat"><b>{{ p.stats.opened }}</b><span>Opened</span></div>
+    <div class="rv-stat"><b>{{ p.stats.clicked }}</b><span>Went to review page</span></div>
+    <div class="rv-stat"><b>{{ p.stats.feedback }}</b><span>Private feedback</span></div>
+  </div>
+
+  <h2>Ready to ask</h2>
+  {% for r in p.ready %}{% include "core/_review_row.html" with mode="ready" %}
+  {% empty %}<div class="rv-empty">Nobody to ask right now. Jobs show up here after they get a completed date.</div>{% endfor %}
+
+  {% if p.asked %}
+  <h2>Asked</h2>
+  {% for r in p.asked %}{% include "core/_review_row.html" with mode="asked" %}{% endfor %}
+  {% endif %}
+
+  {% if p.skipped %}
+  <h2>Not asking</h2>
+  {% for r in p.skipped %}{% include "core/_review_row.html" with mode="skipped" %}{% endfor %}
+  {% endif %}
+</div>
+
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('rv-root'), Kit = window.BoardKit;
+  if (!root || !Kit) return;
+  Kit.setCsrf(root.dataset.csrf);
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b || b.hasAttribute('disabled')) return;
+    var card = b.closest('.rv-card'), href = b.getAttribute('href');
+    if (href) e.preventDefault();
+    if (b.dataset.confirm && !window.confirm(b.dataset.confirm)) return;
+    card.classList.add('busy');
+    Kit.post(root.dataset.url, { job: +card.dataset.job, action: b.dataset.act }).then(function (res) {
+      card.classList.remove('busy');
+      if (!res.ok) return Kit.show(res.error || 'That did not work.', 'error');
+      Kit.show(res.summary, 'ok');
+      if (href) window.location.href = href;               // open the phone's text or email app now that it is recorded
+      setTimeout(function () { window.location.reload(); }, href ? 2500 : 900);
+    }).catch(function () { card.classList.remove('busy'); Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
+  });
+})();
+</script>
+{% endblock %}
