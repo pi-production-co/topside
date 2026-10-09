@@ -90,7 +90,8 @@
   .sb-foot { margin-top: 10px; font-size: .78rem; color: var(--muted); }
 
   /* drag to reschedule */
-  .sb-bar.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .sb-bar.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .sb-ghost.touch { box-shadow: 0 14px 30px rgba(0,0,0,.35); transform: scale(1.04); }
   .sb-dragging, .sb-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
   .sb-dragging .sb-cell:hover::after { content: none; }
   .sb-origin { opacity: .3; }
@@ -182,7 +183,7 @@
   <div class="sb-legend">
     {% for key, label in kinds %}<span><i style="background: var(--k-{{ key }})"></i>{{ label }}</span>{% endfor %}
     <span><b style="color:var(--danger)">&#9888;</b> Double-booked</span>
-    <span>Click a visit for details &middot; click an empty day to add{% if can_edit %} &middot; <b>drag a visit to move it</b>{% endif %}</span>
+    <span>Click a visit for details &middot; click an empty day to add{% if can_edit %} &middot; <b>drag a visit to move it</b> (on a touchscreen, press and hold first){% endif %}</span>
   </div>
 
   <div class="sb-scroll">
@@ -314,6 +315,7 @@
   }
   function endDrag() {
     cancelAnimationFrame(raf); raf = null;
+    if (drag && drag.timer) { clearTimeout(drag.timer); drag.timer = null; }
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
@@ -326,25 +328,46 @@
     clearHighlights();
   }
 
+  Kit.guardTouch(root, function () { return !!(drag && drag.started && drag.touch); });
+  var LIFT = 48;                                   // on a touchscreen the carried visit floats above the finger so it can be seen
+
   root.addEventListener('pointerdown', function (e) {
-    if (!cfg.canEdit || e.button !== 0 || e.pointerType === 'touch') return;   // mouse / pen only
+    var touch = e.pointerType === 'touch';
+    if (!cfg.canEdit || (touch ? !e.isPrimary : e.button !== 0)) return;
     var bar = e.target.closest('.sb-bar');
     if (!bar || !bar.dataset.entry) return;
+    if (drag) { endDrag(); drag = null; }
     var lane = bar.closest('.sb-lane');
-    drag = { bar: bar, laneKey: lane.dataset.lane, x0: e.clientX, y0: e.clientY, started: false,
-             grabIdx: dayIndexAt(e.clientX), target: null, ghost: null };
+    drag = { bar: bar, laneKey: lane.dataset.lane, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false,
+             grabIdx: dayIndexAt(e.clientX), target: null, ghost: null, touch: touch, timer: null };
+    if (touch) drag.timer = setTimeout(armTouch, Kit.HOLD_MS);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
     window.addEventListener('keydown', onKey);
   });
 
+  function armTouch() {                           // the finger stayed put long enough: pick the visit up
+    if (!drag || drag.started) return;
+    drag.timer = null;
+    startDrag({ clientX: drag.x, clientY: drag.y });
+    lastEvent = { clientX: drag.x, clientY: drag.y };
+    place(drag.x, drag.y);
+    updateTarget(drag.x, drag.y);
+    Kit.buzz();
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function place(x, y) {
+    drag.ghost.style.left = (x - drag.offX) + 'px';
+    drag.ghost.style.top = (y - drag.offY - (drag.touch ? LIFT : 0)) + 'px';
+  }
+
   function startDrag(e) {
     drag.started = true;
     var rect = drag.bar.getBoundingClientRect();
     var g = drag.bar.cloneNode(true);
     g.removeAttribute('href'); g.removeAttribute('style');
-    g.classList.add('sb-ghost');
+    g.classList.add('sb-ghost'); if (drag.touch) g.classList.add('touch');
     g.style.width = rect.width + 'px'; g.style.height = rect.height + 'px';
     drag.offX = e.clientX - rect.left; drag.offY = e.clientY - rect.top;
     root.appendChild(g);
@@ -375,8 +398,10 @@
     if (!drag || !drag.started || !lastEvent) return;
     var s = root.querySelector('.sb-scroll'), r = s.getBoundingClientRect(), x = lastEvent.clientX, step = 0;
     if (x < r.left + 56) step = -16; else if (x > r.right - 56) step = 16;
-    if (step) {
-      s.scrollLeft += step;
+    var stepY = Kit.edgeStepY(lastEvent.clientY);
+    if (step || stepY) {
+      if (step) s.scrollLeft += step;
+      if (stepY) window.scrollBy(0, stepY);
       updateTarget(lastEvent.clientX, lastEvent.clientY);
       raf = requestAnimationFrame(frame);
     }
@@ -384,13 +409,18 @@
 
   function onMove(e) {
     if (!drag) return;
+    drag.x = e.clientX; drag.y = e.clientY;
     if (!drag.started) {
-      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;     // small wiggles are still clicks
+      var moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+      if (drag.touch) {                                                        // not held long enough yet: moving means they are scrolling
+        if (moved > Kit.SLOP) { endDrag(); drag = null; }
+        return;
+      }
+      if (moved < 6) return;                                                   // small wiggles are still clicks
       startDrag(e);
     }
     lastEvent = e;
-    drag.ghost.style.left = (e.clientX - drag.offX) + 'px';
-    drag.ghost.style.top = (e.clientY - drag.offY) + 'px';
+    place(e.clientX, e.clientY);
     updateTarget(e.clientX, e.clientY);
     if (!raf) raf = requestAnimationFrame(frame);
   }

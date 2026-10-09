@@ -94,6 +94,16 @@ window.BoardKit = (function () {
              (i.text ? '<div>' + esc(i.text) + '</div>' : '') + '</div>';
     }).join('');
   }
-  return { show: show, post: post, esc: esc, setCsrf: function (t) { csrf = t; }, logForm: logForm, wireLog: wireLog, undoLog: undoLog, logItems: logItems, canLog: logCfg.types.length > 0 };
+  /* Touch: press and hold ~0.4 s to pick something up (a quick swipe still scrolls the page). */
+  var HOLD_MS = 400, SLOP = 10, EDGE = 70;
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {} }
+  /* Stop the page scrolling under a finger that is carrying something, and the phone's long-press menu. */
+  function guardTouch(root, isDragging) {
+    root.addEventListener('touchmove', function (e) { if (isDragging()) e.preventDefault(); }, { passive: false });
+    root.addEventListener('contextmenu', function (e) { if (isDragging()) e.preventDefault(); });
+  }
+  /* How far to scroll the page up or down while a finger is near the top or bottom edge of the screen. */
+  function edgeStepY(y) { return y < EDGE ? -14 : (y > window.innerHeight - EDGE ? 14 : 0); }
+  return { show: show, post: post, esc: esc, HOLD_MS: HOLD_MS, SLOP: SLOP, buzz: buzz, guardTouch: guardTouch, edgeStepY: edgeStepY, setCsrf: function (t) { csrf = t; }, logForm: logForm, wireLog: wireLog, undoLog: undoLog, logItems: logItems, canLog: logCfg.types.length > 0 };
 })();
 </script>

@@ -40,7 +40,8 @@
 
   .pb-card { --t: var(--t-retail); background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--t); border-radius: 8px; padding: 8px 10px; font-size: .8rem; line-height: 1.35; position: relative; }
   .pb-card.t-insurance { --t: var(--t-insurance); } .pb-card.t-repair { --t: var(--t-repair); } .pb-card.t-commercial { --t: var(--t-commercial); }
-  .pb-card.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .pb-card.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .pb-ghost.touch { box-shadow: 0 14px 30px rgba(0,0,0,.35); transform: scale(1.04); }
   .pb-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
   .pb-card .n { display: flex; justify-content: space-between; gap: 8px; }
   .pb-card .n a { font-weight: 700; color: var(--text); text-decoration: none; }
@@ -139,7 +140,7 @@
       </div>
     </div>
   </div>
-  <p class="pb-foot">{% if can_edit %}Click a card for details; drag it to another stage to move it. {% endif %}Orange-red age = {{ stale_days }}+ days in the same stage. Stage changes are logged on the job.</p>
+  <p class="pb-foot">{% if can_edit %}Click a card for details; drag it to another stage to move it (on a touchscreen, press and hold first). {% endif %}Orange-red age = {{ stale_days }}+ days in the same stage. Stage changes are logged on the job.</p>
 <div id="pb-panel-bg" class="pb-panel-bg" hidden>
   <aside class="pb-panel" role="dialog" aria-modal="true" aria-labelledby="pb-panel-title" id="pb-panel"></aside>
 </div>
@@ -178,6 +179,7 @@
   }
   function end() {
     cancelAnimationFrame(raf); raf = null;
+    if (drag && drag.timer) { clearTimeout(drag.timer); drag.timer = null; }
     window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel); window.removeEventListener('keydown', onKey);
     if (drag) { if (drag.ghost) drag.ghost.remove(); drag.card.classList.remove('pb-origin'); }
@@ -186,18 +188,37 @@
   }
   function applies(col, track) { var a = col.dataset.applies; return a === 'both' || a === track; }
 
+  Kit.guardTouch(root, function () { return !!(drag && drag.started && drag.touch); });
+  var LIFT = 48;                                   // on a touchscreen the carried card floats above the finger so it can be seen
   root.addEventListener('pointerdown', function (e) {
-    if (!cfg.canEdit || e.button !== 0 || e.pointerType === 'touch') return;
+    var touch = e.pointerType === 'touch';
+    if (!cfg.canEdit || (touch ? !e.isPrimary : e.button !== 0)) return;
     var card = e.target.closest('.pb-card');
     if (!card) return;
-    drag = { card: card, from: card.closest('.pb-col'), x0: e.clientX, y0: e.clientY, started: false, target: null, ghost: null };
+    if (drag) { end(); drag = null; }
+    drag = { card: card, from: card.closest('.pb-col'), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, target: null, ghost: null, touch: touch, timer: null };
+    if (touch) drag.timer = setTimeout(arm, Kit.HOLD_MS);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel); window.addEventListener('keydown', onKey);
   });
+  function arm() {                                 // the finger stayed put long enough: pick the card up
+    if (!drag || drag.started) return;
+    drag.timer = null;
+    start({ clientX: drag.x, clientY: drag.y });
+    last = { clientX: drag.x, clientY: drag.y };
+    place(drag.x, drag.y);
+    target(drag.x, drag.y);
+    Kit.buzz();
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function place(x, y) {
+    drag.ghost.style.left = (x - drag.offX) + 'px';
+    drag.ghost.style.top = (y - drag.offY - (drag.touch ? LIFT : 0)) + 'px';
+  }
   function start(e) {
     drag.started = true;
     var r = drag.card.getBoundingClientRect(), g = drag.card.cloneNode(true);
-    g.classList.add('pb-ghost'); g.style.width = r.width + 'px';
+    g.classList.add('pb-ghost'); if (drag.touch) g.classList.add('touch'); g.style.width = r.width + 'px';
     drag.offX = e.clientX - r.left; drag.offY = e.clientY - r.top;
     root.appendChild(g); drag.ghost = g; drag.card.classList.add('pb-origin'); root.classList.add('pb-dragging');
     var track = drag.card.dataset.track;
@@ -215,13 +236,24 @@
     if (!drag || !drag.started || !last) return;
     var s = root.querySelector('.pb-scroll'), r = s.getBoundingClientRect(), step = 0;
     if (last.clientX < r.left + 60) step = -18; else if (last.clientX > r.right - 60) step = 18;
-    if (step) { s.scrollLeft += step; target(last.clientX, last.clientY); raf = requestAnimationFrame(frame); }
+    var stepY = Kit.edgeStepY(last.clientY);
+    if (step || stepY) {
+      if (step) s.scrollLeft += step;
+      if (stepY) window.scrollBy(0, stepY);
+      target(last.clientX, last.clientY); raf = requestAnimationFrame(frame);
+    }
   }
   function onMove(e) {
     if (!drag) return;
-    if (!drag.started) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; start(e); }
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!drag.started) {
+      var moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+      if (drag.touch) { if (moved > Kit.SLOP) { end(); drag = null; } return; }      // not held long enough yet: moving means they are scrolling
+      if (moved < 6) return;
+      start(e);
+    }
     last = e;
-    drag.ghost.style.left = (e.clientX - drag.offX) + 'px'; drag.ghost.style.top = (e.clientY - drag.offY) + 'px';
+    place(e.clientX, e.clientY);
     target(e.clientX, e.clientY);
     if (!raf) raf = requestAnimationFrame(frame);
   }

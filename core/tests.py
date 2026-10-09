@@ -6171,3 +6171,31 @@ class AppIconTests(_BrandHelpers):
         self.assertEqual(corner(), (185, 28, 28))                     # SVG can't be resized here: stock icon in brand color
         self.save_brand(icon=SimpleUploadedFile("broken.png", b"not a picture", content_type="image/png"))
         self.assertEqual(corner(), (185, 28, 28))
+
+
+# ---------------------------------------------------------------------------
+# Touch support on the boards (the drag itself is JavaScript; these check it is wired in and offered)
+# ---------------------------------------------------------------------------
+class BoardTouchWiringTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.job("scheduled", name="Pat Hayes", address="1 Main")
+
+    def test_both_boards_carry_the_touch_code_and_hint(self):
+        for name, hint in (("pipeline_board", "press and hold first"), ("schedule_board", "press and hold first")):
+            with self.subTest(board=name):
+                html = self.client.get(reverse(name)).content.decode()
+                self.assertIn(hint, html)
+                self.assertIn("Kit.guardTouch", html)
+                self.assertIn("Kit.HOLD_MS", html)
+                self.assertIn("-webkit-touch-callout: none", html)
+                self.assertNotIn("e.pointerType === 'touch') return", html)       # the old "mouse only" switch is gone
+
+    def test_the_shared_helpers_exist(self):
+        html = self.client.get(reverse("pipeline_board")).content.decode()
+        for name in ("HOLD_MS", "SLOP", "buzz", "guardTouch", "edgeStepY"):
+            self.assertIn(name, html)
+
+    def test_people_who_cannot_edit_get_no_drag_hint(self):
+        self.limited_user("view_job", "view_stagedefinition", "view_contact", "view_property", "view_scheduleentry")
+        self.assertNotIn("press and hold first", self.client.get(reverse("pipeline_board")).content.decode())

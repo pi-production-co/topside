@@ -234,6 +234,14 @@ phones** setting (default: the company name) is the label under the icon, and th
 (or the stock roof in your brand color). If you change the name or icon, people already added need to remove and re-add it.
 Migration `0013_login_and_app_name` adds the new settings (`python manage.py migrate`).
 
+## Using the boards on a touchscreen
+
+The Pipeline and Schedule boards now work with a finger on a phone or tablet. **Press and hold** a card (or a visit) for
+about half a second until it lifts and the phone buzzes, then slide it to its new stage or day and let go. It floats a little
+above your finger so you can see where it will land, and the board scrolls on its own when you carry it near an edge of the
+screen. A quick **swipe** still scrolls the page, and a quick **tap** still opens the details. Dropping it outside the board
+cancels the move, and every move can still be undone from the message at the bottom. Mouse and pen work as before (just drag).
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.
