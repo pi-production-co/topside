@@ -138,6 +138,18 @@ def drop_date_suffix(name):
     return re.sub(r"\s+\d{4}\.\d{2}(\.\d{2})?$", "", name).strip() or name
 
 
+def unique_hid(base, day, seen):
+    """The Housecall Pro ID we store for a job. A number used twice gets the day added, so every job keeps its own ID."""
+    seen[base] += 1
+    hid = base
+    if seen[base] > 1:
+        hid = f"{base}~{day:%Y%m%d}"
+        while hid in seen:
+            hid += "+"
+        seen[hid] += 1
+    return hid[:100]
+
+
 def split_address(raw):
     """'2609 Shenandoah Valley Dr, Little Rock, AR 72212' -> street, city, state, zip"""
     raw = clean(raw)
@@ -357,14 +369,9 @@ def make_plan(customers, jobs, now=None):
         start = to_local(j["start"])
         if not created:
             problems["bad_date"] += 1
-        hid = j["num"] or f"row-{len(plan_jobs) + 1}"
-        selected_numbers[hid] += 1
-        seen_numbers[hid] += 1
-        if seen_numbers[hid] > 1:
-            hid = f"{hid}~{(created or start or now).date():%Y%m%d}"
-            while hid in seen_numbers:
-                hid += "+"
-            seen_numbers[hid] += 1
+        base = j["num"] or f"row-{len(plan_jobs) + 1}"
+        selected_numbers[base] += 1
+        hid = unique_hid(base, (created or start or now).date(), seen_numbers)
         stage = STATUS_STAGE[status] or "paid"
         cdate = (created or start or now)
         plan_jobs.append({
@@ -457,6 +464,8 @@ def start(import_id):
         return "That import no longer exists."
     if HcpImport.objects.filter(status=HcpImport.Status.RUNNING, heartbeat__gte=timezone.now() - timedelta(seconds=STALE_SECONDS)).exclude(pk=imp.pk).exists():
         return "Another import is still running. Wait for it to finish."
+    if imp.summary.get("kind") == "people":
+        return "That upload is for adding people, not for the main import."
     if is_running(imp):
         return ""
     if imp.status not in (HcpImport.Status.PREVIEW, HcpImport.Status.RUNNING, HcpImport.Status.FAILED) or not imp.payload:
@@ -628,3 +637,99 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
 
 def discard(import_id):
     HcpImport.objects.filter(pk=import_id).exclude(status=HcpImport.Status.RUNNING).update(status=HcpImport.Status.DISCARDED, payload={})
+
+
+# --------------------------------------------------------------------------
+# People: add employees named in the jobs report, then put them on the visits that were imported without anyone
+# --------------------------------------------------------------------------
+RECENT_DAYS = 365
+
+
+def plan_people(jobs, now=None):
+    """From the parsed jobs report: every employee name (with how often and when last seen) and who belongs on which future visit."""
+    now = now or timezone.now()
+    count, last = Counter(), {}
+    visits, seen, kept = {}, Counter(), 0
+    for j in jobs:
+        status = j["status"].strip().lower()
+        if status not in STATUS_STAGE:
+            continue
+        amount, _ = cents(j["amount"])
+        done = status == "completed"
+        if done and amount <= 0:
+            continue
+        kept += 1
+        created, start = to_local(j["created"]), to_local(j["start"])
+        hid = unique_hid(j["num"] or f"row-{kept}", (created or start or now).date(), seen)
+        day = (start or created or now).date()
+        for name in j["employees"]:
+            count[name] += 1
+            if name not in last or day > last[name]:
+                last[name] = day
+        if j["employees"] and not done and start and start >= now:
+            visits[hid] = j["employees"]
+    cutoff = (now - timedelta(days=RECENT_DAYS)).date()
+    names = [{"n": n, "jobs": count[n], "last": last[n].isoformat(), "recent": last[n] >= cutoff} for n in sorted(count, key=lambda x: (-count[x], x))]
+    return {"kind": "people", "names": names, "visits": visits}
+
+
+def people_summary(plan):
+    have = {e.name.strip().lower() for e in Employee.objects.all()}
+    names = [dict(n, exists=n["n"].strip().lower() in have) for n in plan["names"]]
+    hids = list(plan["visits"])
+    waiting = 0
+    for i in range(0, len(hids), 5000):
+        waiting += ScheduleEntry.objects.filter(job__hcp_id__in=hids[i:i + 5000], employees__isnull=True, assigned_crew__isnull=True,
+                                                starts_at__gte=timezone.now()).count()
+    return {"kind": "people", "names": names, "visits_in_file": len(hids), "visits_waiting": waiting}
+
+
+def build_people(user, jobs_stream):
+    jobs = parse_jobs(jobs_stream)
+    if not jobs:
+        raise ImportFileError("The job file has no jobs in it.")
+    plan = plan_people(jobs)
+    if not plan["names"]:
+        raise ImportFileError("No employee names were found in that file. Is the 'Assigned employees' column filled in?")
+    fresh_connection()
+    return HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=pack(plan), summary=people_summary(plan),
+                                    total_steps=len(plan["names"]))
+
+
+def apply_people(import_id, chosen):
+    """chosen = {name: role} for the people to add. Adds them (skipping anyone already there), then fills in empty future visits."""
+    imp = HcpImport.objects.get(pk=import_id)
+    if imp.status != HcpImport.Status.PREVIEW or imp.summary.get("kind") != "people":
+        raise ImportFileError("That upload has already been used or thrown away.")
+    plan = unpack(imp.payload)
+    roles = dict(Employee.Role.choices)
+    known = {n["n"] for n in plan["names"]}
+    result = Counter()
+    with transaction.atomic():
+        by_name = {e.name.strip().lower(): e for e in Employee.objects.all()}
+        for name, role in chosen.items():
+            if name not in known:
+                continue
+            if role not in roles:
+                raise ImportFileError(f"'{role}' isn't a role.")
+            if name.strip().lower() in by_name:
+                result["people_existing"] += 1
+                continue
+            by_name[name.strip().lower()] = Employee.objects.create(name=clean(name, 200), role=role)
+            result["people_added"] += 1
+        through = ScheduleEntry.employees.through
+        hids = list(plan["visits"])
+        now = timezone.now()
+        rows = []
+        for i in range(0, len(hids), 2000):
+            entries = (ScheduleEntry.objects.filter(job__hcp_id__in=hids[i:i + 2000], employees__isnull=True, assigned_crew__isnull=True, starts_at__gte=now)
+                       .select_related("job"))
+            for entry in entries:
+                ids = {by_name[n.strip().lower()].pk for n in plan["visits"].get(entry.job.hcp_id, []) if n.strip().lower() in by_name}
+                if ids:
+                    rows += [through(scheduleentry_id=entry.pk, employee_id=pk) for pk in ids]
+                    result["visits_filled"] += 1
+        through.objects.bulk_create(rows, ignore_conflicts=True)
+    HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.DONE, payload={}, result=dict(result), done_steps=imp.total_steps,
+                                               message="Finished.")
+    return result

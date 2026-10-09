@@ -6940,3 +6940,116 @@ class HcpPageTests(HcpBase):
         self.assertTrue(roles.may_hcp_import(self.boss))
         for role in ("office", "sales", "pm", "dispatcher"):
             self.assertNotIn(("core", "delete_job"), roles.codenames(role))
+
+
+class HcpPeopleTests(HcpBase):
+    def jobs_csv(self, rows):
+        return csv_text(JOB_COLS, rows)
+
+    def future(self, days=5):
+        return (timezone.now() + timedelta(days=days)).replace(microsecond=0).isoformat()
+
+    def imported_visit(self, employees="Miguel Diaz, Cody Davis", num=1):
+        """Import one open job with a future visit, with nobody in the CRM yet."""
+        rows = [hjob(num, "Pat Hayes", status="Scheduled", **{"Job scheduled start date": self.future(), "Assigned employees": employees})]
+        self.run_import([cust("100", "Pat", "Hayes")], rows)
+        return rows
+
+    def test_names_are_counted_and_old_ones_are_unticked_by_default(self):
+        old = hjob(1, "Pat Hayes", **{"Assigned employees": "Retired Rick", "Job scheduled start date": "2021-03-03T08:00:00-06:00"})
+        new = hjob(2, "Pat Hayes", **{"Assigned employees": "Miguel Diaz, Cody Davis", "Job scheduled start date": (timezone.now() - timedelta(days=10)).isoformat()})
+        new2 = hjob(3, "Pat Hayes", **{"Assigned employees": "Miguel Diaz", "Job scheduled start date": (timezone.now() - timedelta(days=20)).isoformat()})
+        plan = hcp.plan_people(hcp.parse_jobs(stream(self.jobs_csv([old, new, new2]))))
+        by = {n["n"]: n for n in plan["names"]}
+        self.assertEqual([n["n"] for n in plan["names"]][0], "Miguel Diaz")
+        self.assertEqual((by["Miguel Diaz"]["jobs"], by["Miguel Diaz"]["recent"], by["Retired Rick"]["recent"]), (2, True, False))
+
+    def test_adds_chosen_people_and_fills_only_empty_future_visits(self):
+        self.imported_visit()
+        self.assertEqual(ScheduleEntry.objects.get().employees.count(), 0)
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz, Cody Davis"})])))
+        self.assertEqual((imp.summary["visits_waiting"], imp.summary["visits_in_file"]), (1, 1))
+        result = hcp.apply_people(imp.pk, {"Miguel Diaz": "crew_lead", "Cody Davis": "laborer"})
+        self.assertEqual((result["people_added"], result["visits_filled"]), (2, 1))
+        self.assertEqual(Employee.objects.get(name="Miguel Diaz").role, "crew_lead")
+        self.assertEqual(sorted(ScheduleEntry.objects.get().employees.values_list("name", flat=True)), ["Cody Davis", "Miguel Diaz"])
+        imp.refresh_from_db()
+        self.assertEqual((imp.status, imp.payload), ("done", {}))
+
+    def test_unticked_people_are_not_added_and_existing_ones_not_duplicated(self):
+        Employee.objects.create(name="miguel diaz", role="owner")
+        self.imported_visit()
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz, Cody Davis"})])))
+        self.assertEqual({n["n"]: n["exists"] for n in imp.summary["names"]}, {"Miguel Diaz": True, "Cody Davis": False})
+        result = hcp.apply_people(imp.pk, {"Miguel Diaz": "laborer"})
+        self.assertEqual((result["people_added"], result["people_existing"]), (0, 1))
+        self.assertEqual(Employee.objects.filter(name__iexact="miguel diaz").count(), 1)
+        self.assertFalse(Employee.objects.filter(name="Cody Davis").exists())
+        self.assertEqual(list(ScheduleEntry.objects.get().employees.values_list("name", flat=True)), ["miguel diaz"])
+
+    def test_visits_that_already_have_people_or_a_crew_are_left_alone(self):
+        self.imported_visit()
+        v = ScheduleEntry.objects.get()
+        v.assigned_crew = Crew.objects.create(name="Crew A")
+        v.save()
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz"})])))
+        self.assertEqual(imp.summary["visits_waiting"], 0)
+        self.assertEqual(hcp.apply_people(imp.pk, {"Miguel Diaz": "laborer"})["visits_filled"], 0)
+
+    def test_duplicate_job_numbers_still_find_the_right_visit(self):
+        rows = [hjob(7, "Pat Hayes", status="Scheduled", **{"Job scheduled start date": self.future(3), "Assigned employees": "Ann One"}),
+                hjob(7, "Pat Hayes", status="Scheduled", **{"Job scheduled start date": self.future(4), "Assigned employees": "Bob Two",
+                                                            "Job created date": "2021-05-05T09:00:00-05:00"})]
+        self.run_import([cust("100", "Pat", "Hayes")], rows)
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv(rows)))
+        hcp.apply_people(imp.pk, {"Ann One": "laborer", "Bob Two": "laborer"})
+        got = {e.job.hcp_id: list(e.employees.values_list("name", flat=True)) for e in ScheduleEntry.objects.select_related("job")}
+        self.assertEqual(sorted(got.values()), [["Ann One"], ["Bob Two"]])
+
+    def test_a_bad_role_or_reused_upload_is_refused(self):
+        self.imported_visit()
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz"})])))
+        with self.assertRaises(hcp.ImportFileError):
+            hcp.apply_people(imp.pk, {"Miguel Diaz": "emperor"})
+        self.assertFalse(Employee.objects.filter(name="Miguel Diaz").exists())
+        hcp.apply_people(imp.pk, {"Miguel Diaz": "laborer"})
+        with self.assertRaises(hcp.ImportFileError):
+            hcp.apply_people(imp.pk, {"Miguel Diaz": "laborer"})
+
+    def test_file_without_employee_names_is_explained(self):
+        with self.assertRaises(hcp.ImportFileError):
+            hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes")])))
+
+    def test_pages_end_to_end(self):
+        self.imported_visit()
+        url = reverse("hcp_people")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        r = self.client.post(url, {"jobs": SimpleUploadedFile("j.csv", self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz, Cody Davis"})]).encode())})
+        imp = HcpImport.objects.latest("pk")
+        self.assertRedirects(r, reverse("hcp_people_review", args=[imp.pk]), fetch_redirect_response=False)
+        html = self.client.get(reverse("hcp_people_review", args=[imp.pk])).content.decode()
+        self.assertIn("Miguel Diaz", html)
+        self.assertIn("Nothing has been changed yet", html)
+        self.client.post(reverse("hcp_people_review", args=[imp.pk]), {"add_0": "on", "role_0": "crew_lead", "add_1": "on", "role_1": "laborer", "action": "apply"})
+        self.assertEqual(Employee.objects.filter(name__in=["Miguel Diaz", "Cody Davis"]).count(), 2)
+        self.assertIn("Employees added", self.client.get(reverse("hcp_people_review", args=[imp.pk])).content.decode())
+        self.assertEqual(self.client.post(reverse("hcp_people_review", args=[imp.pk]), {"add_0": "on", "action": "apply"}, follow=True).status_code, 200)
+        self.assertEqual(Employee.objects.filter(name__in=["Miguel Diaz", "Cody Davis"]).count(), 2)
+
+    def test_wrong_file_and_permissions(self):
+        r = self.client.post(reverse("hcp_people"), {"jobs": SimpleUploadedFile("c.csv", csv_text(CUST_COLS, [cust("1", "A", "B")]).encode())}, follow=True)
+        self.assertIn("job export", r.content.decode())
+        self.limited_user("view_job", "add_job", "add_contact")
+        self.assertEqual(self.client.get(reverse("hcp_people")).status_code, 403)
+
+    def test_main_import_pages_do_not_mix_up_with_people_uploads(self):
+        self.imported_visit()
+        imp = hcp.build_people(self.boss, stream(self.jobs_csv([hjob(1, "Pat Hayes", status="Scheduled", **{
+            "Job scheduled start date": self.future(), "Assigned employees": "Miguel Diaz"})])))
+        self.assertRedirects(self.client.get(reverse("hcp_review", args=[imp.pk])), reverse("hcp_people_review", args=[imp.pk]), fetch_redirect_response=False)
+        self.assertIn("adding people", hcp.start(imp.pk))

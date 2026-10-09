@@ -11,7 +11,7 @@ from django.views.decorators.cache import never_cache
 
 from . import backup
 from . import hcp_import as hcp
-from .models import HcpImport
+from .models import Employee, HcpImport
 from .roles import may_hcp_import
 
 log = logging.getLogger(__name__)
@@ -66,6 +66,8 @@ def _get(pk):
 def hcp_review(request, pk):
     _guard(request)
     imp = _get(pk)
+    if imp.summary.get("kind") == "people":
+        return HttpResponseRedirect(reverse("hcp_people_review", args=[pk]))
     context = {**admin.site.each_context(request), "title": "Import from Housecall Pro", "imp": imp, "s": imp.summary, "r": imp.result,
                "act_url": reverse("hcp_act", args=[pk]), "status_url": reverse("hcp_status", args=[pk]),
                "running": hcp.is_running(imp)}
@@ -95,3 +97,60 @@ def hcp_status(request, pk):
     imp = _get(pk)
     return JsonResponse({"status": imp.status, "done": imp.done_steps, "total": imp.total_steps, "message": imp.message,
                          "stalled": imp.status == HcpImport.Status.RUNNING and not hcp.is_running(imp)})
+
+
+# --------------------------------------------------------------------------
+# People: add employees from the jobs report, and put them on the imported visits
+# --------------------------------------------------------------------------
+def hcp_people(request):
+    _guard(request)
+    if request.method == "POST":
+        jobs = request.FILES.get("jobs")
+        if not jobs:
+            messages.error(request, "Choose the job export file.")
+        elif jobs.size > MAX_UPLOAD:
+            messages.error(request, "That file is too big (over 120 MB).")
+        else:
+            try:
+                imp = hcp.build_people(request.user, _text(jobs))
+            except hcp.ImportFileError as exc:
+                messages.error(request, str(exc))
+            except Exception as exc:  # noqa: BLE001
+                log.exception("HCP people: reading the file failed")
+                hcp.fresh_connection()
+                messages.error(request, f"Something went wrong while reading the file ({type(exc).__name__}: {str(exc)[:160]}). Nothing was changed.")
+            else:
+                return HttpResponseRedirect(reverse("hcp_people_review", args=[imp.pk]))
+        return HttpResponseRedirect(reverse("hcp_people"))
+    context = {**admin.site.each_context(request), "title": "Add people from Housecall Pro", "imp": None}
+    return render(request, "core/hcp_people.html", context)
+
+
+@never_cache
+def hcp_people_review(request, pk):
+    _guard(request)
+    imp = _get(pk)
+    if imp.summary.get("kind") != "people":
+        raise Http404
+    if request.method == "POST":
+        if imp.status != HcpImport.Status.PREVIEW:
+            messages.error(request, "That upload has already been used.")
+            return HttpResponseRedirect(reverse("hcp_people_review", args=[pk]))
+        if request.POST.get("action") == "discard":
+            hcp.discard(pk)
+            messages.success(request, "Thrown away. Nothing was changed.")
+            return HttpResponseRedirect(reverse("hcp_people"))
+        chosen = {}
+        for i, n in enumerate(imp.summary["names"]):
+            if request.POST.get(f"add_{i}") and not n["exists"]:
+                chosen[n["n"]] = request.POST.get(f"role_{i}") or "laborer"
+        try:
+            hcp.apply_people(pk, chosen)
+        except hcp.ImportFileError as exc:
+            messages.error(request, str(exc))
+        return HttpResponseRedirect(reverse("hcp_people_review", args=[pk]))
+    imp = HcpImport.objects.defer("payload").get(pk=pk)
+    context = {**admin.site.each_context(request), "title": "Add people from Housecall Pro", "imp": imp, "s": imp.summary, "r": imp.result,
+               "roles": Employee.Role.choices, "new_count": sum(1 for n in imp.summary["names"] if not n["exists"]),
+               "employees_url": reverse("admin:core_employee_changelist")}
+    return render(request, "core/hcp_people.html", context)

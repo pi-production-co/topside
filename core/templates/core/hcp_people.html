@@ -1,0 +1,77 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:820px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .hi label { display:block; font-weight:650; font-size:.9rem; margin:10px 0 4px; }
+  .hi label small { display:block; font-weight:400; color:var(--muted); }
+  .hi input[type=file] { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  /* Unfold's script wants a hidden text box three levels above every file picker */
+  .hi-btn { margin-top:14px; min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .hi-msgs li.success { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .hi td, .hi th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .hi th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .hi select { border:1px solid var(--line); border-radius:8px; padding:5px 8px; background:var(--bg); color:var(--text); }
+  .hi-scroll { overflow-x:auto; }
+  .hi-btn.plain { background:transparent; color:var(--text); border-color:var(--line); }
+  .hi-acts { display:flex; gap:10px; flex-wrap:wrap; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi">
+  <h1>Add people from Housecall Pro</h1>
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if not imp %}
+  <p class="lead">Your job report lists who was assigned to each job. This reads those names so you can add the right people as employees in one go, then puts them on the upcoming visits that were imported without anyone. Upload the same jobs file you used for the import.</p>
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <h2>Upload the job export</h2>
+    <label>Job export <small>The same jobs report CSV from Housecall Pro.</small></label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="jobs" accept=".csv,text/csv" required></div></div></div>
+    <button class="hi-btn" type="submit">Read the file</button>
+  </form>
+
+  {% elif imp.status == "done" %}
+  <div class="hi-note good"><b>Done.</b> The uploaded data has been deleted from the server.</div>
+  <div class="hi-card"><table>
+    <tr><td>Employees added</td><td>{{ r.people_added|default:0 }}</td></tr>
+    <tr><td>Already in the CRM (left alone)</td><td>{{ r.people_existing|default:0 }}</td></tr>
+    <tr><td>Upcoming visits that now have people on them</td><td>{{ r.visits_filled|default:0 }}</td></tr>
+  </table></div>
+  <p class="lead">Added people have no login and no pay rate yet. Open each under Employees to link a login or set a pay rate.</p>
+  <a class="hi-btn" href="{{ employees_url }}" style="text-decoration:none;display:inline-flex;align-items:center">Open Employees</a>
+
+  {% else %}
+  <p class="lead">Tick the people to add as employees and pick a role for each. Anyone already in your CRM is left alone. People with no recent jobs are unticked, since they are probably former staff. Nothing has been changed yet.</p>
+  <form method="post">{% csrf_token %}
+    <div class="hi-card hi-scroll"><table>
+      <tr><th></th><th>Name</th><th>Jobs</th><th>Last seen</th><th>Role</th></tr>
+      {% for n in s.names %}<tr>
+        <td>{% if n.exists %}<span title="Already an employee">&#10003;</span>{% else %}<input type="checkbox" name="add_{{ forloop.counter0 }}" id="a{{ forloop.counter0 }}"{% if n.recent %} checked{% endif %}>{% endif %}</td>
+        <td><label for="a{{ forloop.counter0 }}">{{ n.n }}</label>{% if n.exists %} <small>(already in the CRM)</small>{% endif %}</td>
+        <td>{{ n.jobs }}</td><td>{{ n.last }}</td>
+        <td>{% if not n.exists %}<select name="role_{{ forloop.counter0 }}" aria-label="Role for {{ n.n }}">{% for v, label in roles %}<option value="{{ v }}"{% if v == "laborer" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}</td>
+      </tr>{% endfor %}
+    </table></div>
+    <p class="lead">{{ s.visits_waiting }} upcoming visit{{ s.visits_waiting|pluralize }} {{ s.visits_waiting|pluralize:"is,are" }} waiting for people. They are filled in for everyone you add (and everyone already in the CRM) when you press the button.</p>
+    <div class="hi-acts">
+      <button class="hi-btn" type="submit" name="action" value="apply">Add the ticked people and fill in the visits</button>
+      <button class="hi-btn plain" type="submit" name="action" value="discard">Throw this away</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

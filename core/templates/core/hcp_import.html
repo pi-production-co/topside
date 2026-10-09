@@ -44,8 +44,12 @@
     <button class="hi-btn" type="submit">Read the files and show me what would happen</button>
   </form>
 
+  <div class="hi-card"><h2>After importing: add your people</h2>
+    <p class="lead" style="margin:0 0 8px">Add your employees from the names in the jobs report, and put them on the upcoming visits that were imported without anyone.</p>
+    <a class="hi-btn" style="margin-top:0" href="{% url 'hcp_people' %}">Add people from Housecall Pro</a></div>
+
   {% if recent %}<div class="hi-card"><h2>Earlier uploads</h2><table>
-    {% for i in recent %}<tr><td>{{ i.created_at|date:"M j, Y g:i A" }}</td><td>{{ i.get_status_display }}</td><td><a href="{% url 'hcp_review' i.pk %}">Open</a></td></tr>{% endfor %}
+    {% for i in recent %}<tr><td>{{ i.created_at|date:"M j, Y g:i A" }}</td><td>{{ i.get_status_display }}</td><td><a href="{% if i.summary.kind == 'people' %}{% url 'hcp_people_review' i.pk %}{% else %}{% url 'hcp_review' i.pk %}{% endif %}">Open</a>{% if i.summary.kind == 'people' %} (people){% endif %}</td></tr>{% endfor %}
   </table></div>{% endif %}
 </div>
 {% endblock %}
