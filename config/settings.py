@@ -272,6 +272,7 @@ UNFOLD = {
                     {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
                     {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
                     {"title": "Unpaid invoices", "icon": "payments", "link": reverse_lazy("unpaid_invoices"), "permission": "core.roles.sees_invoice"},
+                    {"title": "Job profit", "icon": "monitoring", "link": reverse_lazy("profit_report"), "permission": "core.roles.sees_profit"},
                     {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("admin:core_insuranceclaim_changelist"), "permission": "core.roles.sees_claim"},
                     {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist"), "permission": "core.roles.sees_measurement"},
                 ],

@@ -1,0 +1,27 @@
+<style>
+  .pr { --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb; --accent: var(--color-primary-600, #7c3aed); --bad: #b91c1c; color: var(--text); }
+  .dark .pr { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --bad: #f87171; }
+  .pr * { box-sizing: border-box; }
+  .pr a { color: var(--accent); text-decoration: none; }
+  .pr h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .pr .lead { color: var(--muted); margin: 0 0 14px; font-size: .92rem; }
+  .pr-h { margin: 22px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .pr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .pr-tile { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 14px; }
+  .pr-tile .l { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+  .pr-tile .v { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pr-tile .s { color: var(--muted); font-size: .8rem; }
+  .pr-tile.bad .v { color: var(--bad); }
+  .pr-notes { margin: 0 0 6px; padding: 8px 14px 8px 30px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); font-size: .88rem; }
+  .pr-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .pr-t { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  .pr-t th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 7px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+  .pr-t td { padding: 8px 7px; border-top: 1px solid var(--line); vertical-align: top; }
+  .pr-t .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pr-t .neg { color: var(--bad); font-weight: 700; }
+  .pr-t .sub { color: var(--muted); font-size: .78rem; }
+  .pr-t .flag { color: #b45309; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  .pr-t tfoot td { font-weight: 800; border-top: 2px solid var(--line-strong); }
+  .pr-foot { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+  .pr-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+</style>

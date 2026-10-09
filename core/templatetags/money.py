@@ -12,3 +12,13 @@ def dollars(cents):
         return ""
     whole = round(abs(cents) / 100)
     return f"{'-' if cents < 0 else ''}${whole:,}"
+
+
+@register.filter
+def cents_fmt(cents):
+    """Exact dollars and cents: 123456 -> $1,234.56 ; negatives as -$12.34."""
+    try:
+        cents = int(cents or 0)
+    except (TypeError, ValueError):
+        return ""
+    return f"{'-' if cents < 0 else ''}${abs(cents) / 100:,.2f}"

@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+{% include "core/_profit_styles.html" %}
+<style>
+  .pr-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .pr-filters select, .pr-filters input[type=search] { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .9rem; }
+  .pr-btn { min-height: 38px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 650; font-size: .88rem; cursor: pointer; }
+  .pr-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="pr" style="max-width: 1200px">
+  <h1>Job profit</h1>
+  <p class="lead">What each job brought in, what it cost, and what was left. Costs and margins are for the office only and never appear on anything a customer sees.</p>
+  <form class="pr-filters" method="get" id="pr-form">
+    <select name="basis" aria-label="Which date">{% for k, label in bases %}<option value="{{ k }}"{% if f.basis == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="period" aria-label="Period">{% for k, label in periods %}<option value="{{ k }}"{% if f.period == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="type" aria-label="Job type"><option value="">All job types</option>{% for k, label in types %}<option value="{{ k }}"{% if f.type == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="rep" aria-label="Sales rep"><option value="">All sales reps</option>{% for p in reps %}<option value="{{ p.id }}"{% if f.rep == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+    <select name="sort" aria-label="Sort">{% for k, label in sorts %}<option value="{{ k }}"{% if f.sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <input type="search" name="q" value="{{ f.q }}" placeholder="Job #, customer, address" aria-label="Search jobs">
+    <button class="pr-btn primary" type="submit">Show</button>
+    <span style="flex:1"></span>
+    <a class="pr-btn" href="{{ csv_url }}">Download CSV</a>
+    <a class="pr-btn" href="{{ print_url }}" target="_blank" rel="noopener">Print view</a>
+  </form>
+  {% include "core/_saved_filters.html" %}
+  {% include "core/_profit_body.html" %}
+</div>
+<script>
+  (function () { var f = document.getElementById('pr-form'); if (!f) return;
+    f.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', function () { f.submit(); }); }); })();
+</script>
+{% endblock %}

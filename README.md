@@ -148,6 +148,25 @@ job's communication history.
 `Job.cost_summary()` returns contract total, collected, materials, in-house labor, sub labor,
 total cost, and margin. It is shown read-only on each job in the admin.
 
+## Job profit report
+
+**Sales & money -> Job profit** (`/admin/profit/`) lists every finished job with what it brought in, what it cost and what was
+left, plus totals and breakdowns by job type and by sales rep. Built for the owner, accounting and executives.
+
+- **Who sees it:** anyone who can view invoices, time entries *and* material orders. By default that is Owner, Office and
+  Project manager. Sales, Dispatcher, crew and laborers get "not allowed" and never see the sidebar link.
+- **Which jobs:** jobs with a completed date (or a sold date; switch with the first dropdown) inside the chosen period
+  (this year by default). Filter by job type, sales rep, or search a job number, customer or address.
+- **How cost is worked out:** exactly like the cost summary on the job form: materials on ordered (not draft) material
+  orders, in-house labor (hours x the pay rate saved on each time entry, finished entries only), and subcontractor
+  payments less chargebacks. A test keeps the two in agreement.
+- **Labor is wages only.** Payroll taxes, workers' comp, insurance, truck and overhead are not included, so real margin is lower.
+- **Margin %** is added up only over jobs that have a contract total.
+- **Flags** under the customer name: *no costs* (margin may be overstated), *unapproved* hours, *no contract total*;
+  jobs that lost money show a red margin.
+- **Download CSV** gives a spreadsheet for accounting (dollars as plain numbers, with a TOTAL row). **Print view** is a clean
+  landscape page marked "Confidential" (use the browser's Print > Save as PDF).
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

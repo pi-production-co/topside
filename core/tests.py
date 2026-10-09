@@ -5242,7 +5242,7 @@ class SavedFilterPageTests(DashboardBase):
         self.assertEqual(self.client.get(reverse("saved_filters") + f"?path={self.path}").status_code, 302)
 
     def test_bar_appears_on_each_supported_page(self):
-        pages = [reverse(n) for n in ("visit_list", "customer_directory", "pipeline_board", "unpaid_invoices",
+        pages = [reverse(n) for n in ("visit_list", "customer_directory", "pipeline_board", "unpaid_invoices", "profit_report",
                                       "admin:core_job_changelist", "admin:core_invoice_changelist", "admin:core_estimate_changelist",
                                       "admin:core_contact_changelist", "admin:core_property_changelist", "admin:core_timeentry_changelist", "admin:core_insuranceclaim_changelist",
                                       "admin:core_scheduleentry_changelist")]
@@ -5252,3 +5252,226 @@ class SavedFilterPageTests(DashboardBase):
                 self.assertIn('id="sf-root"', html)
                 self.assertIn(reverse("saved_filters"), html)
         self.assertEqual(set(sfmod.allowed_paths()), set(pages))
+
+
+# ---------------------------------------------------------------------------
+# Job profit report
+# ---------------------------------------------------------------------------
+from django.contrib.auth.models import Group  # noqa: E402
+from . import profit as profitmod  # noqa: E402
+from .models import MaterialOrder, MaterialOrderLine, SubPayment, SubWorkOrder, Subcontractor, Supplier  # noqa: E402
+
+
+class ProfitBase(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.today = date(2026, 10, 15)
+        self.crew = Employee.objects.create(name="Al Crew", role="laborer")
+        EmployeePayRate.objects.create(employee=self.crew, hourly_rate_cents=2500, effective_from=date(2020, 1, 1))
+        self.supplier = Supplier.objects.create(name="ABC Supply")
+        self.sub = Subcontractor.objects.create(company="Top Crew LLC")
+
+    def done(self, name="Pat Hayes", address="1 Main", contract=1000000, completed=date(2026, 9, 1), sold=date(2026, 8, 1), **kw):
+        return self.job("complete", name=name, address=address, contract_total_cents=contract, completed_at=completed, sold_at=sold, **kw)
+
+    def material(self, job, qty, unit, status="delivered"):
+        o = MaterialOrder.objects.create(job=job, supplier=self.supplier, status=status)
+        MaterialOrderLine.objects.create(order=o, description="Shingles", quantity=qty, unit_cost_cents=unit)
+
+    def hours(self, job, hrs, approved=True, closed=True):
+        start = timezone.now() - timedelta(days=3)
+        e = TimeEntry.objects.create(employee=self.crew, job=job, clock_in=start, clock_out=start + timedelta(hours=hrs) if closed else None)
+        if approved:
+            TimeEntry.objects.filter(pk=e.pk).update(approved_at=timezone.now())
+        return e
+
+    def sub_pay(self, job, cents_, kind="draw"):
+        wo = SubWorkOrder.objects.filter(job=job).first() or SubWorkOrder.objects.create(
+            job=job, subcontractor=self.sub, scope="Install", agreed_squares=10, rate_per_square_cents=10000)
+        SubPayment.objects.create(work_order=wo, kind=kind, amount_cents=cents_, paid_at=date(2026, 9, 2))
+
+
+class ProfitNumbersTests(ProfitBase):
+    def build(self, **p):
+        p.setdefault("period", "all")
+        return profitmod.build(p, today=self.today)
+
+    def test_matches_the_job_forms_cost_summary(self):
+        a = self.done()
+        self.material(a, Decimal("12.5"), 4567)
+        self.material(a, 3, 1000, status="draft")                  # drafts never count
+        self.hours(a, 8)
+        self.hours(a, 2, approved=False)
+        self.hours(a, 5, closed=False)                             # still clocked in: not counted yet
+        self.sub_pay(a, 200000)
+        self.sub_pay(a, 50000, kind="final")
+        self.sub_pay(a, 30000, kind="chargeback")
+        self.invoice(a, 600000, paid=250000)
+        b = self.done(name="Lee Smith", address="2 Elm", contract=0)
+        self.material(b, 1, 999)
+        for job in (a, b):
+            row = next(r for r in self.build()["rows"] if r["id"] == job.pk)
+            cs = job.cost_summary()
+            self.assertEqual(
+                (row["contract"], row["collected"], row["materials"], row["labor"], row["subs"], row["cost"], row["margin"], row["pct"], row["unapproved"]),
+                (cs["contract_total_cents"], cs["collected_cents"], cs["materials_cents"], cs["in_house_labor_cents"], cs["sub_labor_cents"],
+                 cs["total_cost_cents"], cs["margin_cents"], cs["margin_pct"], cs["unapproved_time_entries"]), job.job_number)
+        row = next(r for r in self.build()["rows"] if r["id"] == a.pk)
+        self.assertEqual((row["labor"], row["subs"], row["unapproved"]), (25000, 220000, 1))
+
+    def test_flags(self):
+        loss = self.done(name="Loss", contract=100000)
+        self.material(loss, 1, 150000)
+        nocost = self.done(name="NoCost", address="3", contract=100000)
+        nocontract = self.done(name="NoContract", address="4", contract=0)
+        unappr = self.done(name="Unappr", address="5", contract=500000)
+        self.hours(unappr, 1, approved=False)
+        flags = {r["customer"]: r["flags"] for r in self.build()["rows"]}
+        self.assertEqual(flags["Loss"], ["loss"])
+        self.assertEqual(flags["NoCost"], ["no_costs"])
+        self.assertEqual(flags["NoContract"], ["no_contract"])
+        self.assertEqual(flags["Unappr"], ["unapproved"])
+        t = self.build()["total"]
+        self.assertEqual((t["losses"], t["no_costs"], t["no_contract"], t["unapproved_jobs"]), (1, 1, 1, 1))
+
+    def test_totals_and_percent_ignore_jobs_without_a_contract(self):
+        a = self.done(contract=1000000)
+        self.material(a, 1, 400000)                                # margin 600000
+        b = self.done(name="B", address="2", contract=0)
+        self.material(b, 1, 50000)                                 # a cost with nothing sold: counts in cost, not in %
+        t = self.build()["total"]
+        self.assertEqual((t["jobs"], t["contract"], t["cost"], t["margin"]), (2, 1000000, 450000, 550000))
+        self.assertEqual(t["pct"], 60.0)
+
+    def test_period_and_basis(self):
+        self.done(name="Recent", address="1", completed=date(2026, 10, 1), sold=date(2025, 12, 1))
+        self.done(name="Old", address="2", completed=date(2025, 6, 1), sold=date(2025, 5, 1))
+        self.job("estimate", name="Open", address="3", contract_total_cents=1)                # never completed: never in the report
+        names = lambda **p: sorted(r["customer"] for r in self.build(**p)["rows"])            # noqa: E731
+        self.assertEqual(names(period="ytd"), ["Recent"])
+        self.assertEqual(names(period="last_year"), ["Old"])
+        self.assertEqual(names(period="30d"), ["Recent"])
+        self.assertEqual(names(period="all"), ["Old", "Recent"])
+        self.assertEqual(names(period="ytd", basis="sold"), [])                                # Recent was sold last year
+        self.assertEqual(names(period="last_year", basis="sold"), ["Old", "Recent"])
+        self.assertEqual(names(period="90d"), ["Recent"])
+
+    def test_type_rep_and_search_filters(self):
+        self.done(name="Retail Rita", address="1 Oak", sales_rep=self.rep)
+        self.done(name="Claim Carl", address="2 Pine", job_type="insurance")
+        names = lambda **p: sorted(r["customer"] for r in self.build(**p)["rows"])            # noqa: E731
+        self.assertEqual(names(type="insurance"), ["Claim Carl"])
+        self.assertEqual(names(rep=str(self.rep.pk)), ["Retail Rita"])
+        self.assertEqual(names(q="pine"), ["Claim Carl"])
+        self.assertEqual(names(q="rita"), ["Retail Rita"])
+        self.assertEqual(self.build(rep="x", type="bogus")["filters"]["rep"], None)
+
+    def test_sorts(self):
+        small = self.done(name="Small", address="1", contract=100000, completed=date(2026, 9, 1))
+        self.material(small, 1, 120000)                            # -20%
+        big = self.done(name="Big", address="2", contract=2000000, completed=date(2026, 9, 3))
+        self.material(big, 1, 500000)                              # 75%
+        mid = self.done(name="Mid", address="3", contract=1000000, completed=date(2026, 9, 2))
+        self.material(mid, 1, 600000)                              # 40%
+        order = lambda s: [r["customer"] for r in self.build(sort=s)["rows"]]                 # noqa: E731
+        self.assertEqual(order("newest"), ["Big", "Mid", "Small"])
+        self.assertEqual(order("worst"), ["Small", "Mid", "Big"])
+        self.assertEqual(order("best"), ["Big", "Mid", "Small"])
+        self.assertEqual(order("margin"), ["Big", "Mid", "Small"])
+        self.assertEqual(order("loss"), ["Small", "Mid", "Big"])
+        self.assertEqual(order("contract"), ["Big", "Mid", "Small"])
+
+    def test_clean_falls_back_on_nonsense(self):
+        f = profitmod.clean({"basis": "x", "period": "x", "sort": "x", "type": "x", "rep": "-1", "q": "  " + "z" * 300})
+        self.assertEqual((f["basis"], f["period"], f["sort"], f["type"], f["rep"]), ("completed", "ytd", "newest", "", None))
+        self.assertEqual(len(f["q"]), 100)
+
+    def test_groups(self):
+        self.done(name="A", address="1", sales_rep=self.rep, contract=300000)
+        self.done(name="B", address="2", contract=500000, job_type="insurance")
+        r = self.build()
+        self.assertEqual([g["name"] for g in r["by_rep"]], ["No sales rep", "Sam Sales"])
+        self.assertEqual([g["name"] for g in r["by_type"]], ["Insurance", "Retail"])
+
+
+class ProfitCsvTests(ProfitBase):
+    def test_csv_rows_total_and_formula_guard(self):
+        a = self.done(name="=HYPERLINK(\"x\")", address="@home", contract=1000000)
+        self.material(a, 1, 250050)
+        text = profitmod.as_csv(profitmod.build({"period": "all"}, today=self.today))
+        import csv as _csv, io as _io
+        rows = list(_csv.reader(_io.StringIO(text)))
+        self.assertEqual(rows[0][0], "Job")
+        self.assertEqual(rows[1][1], "'=HYPERLINK(\"x\")")
+        self.assertEqual(rows[1][2], "'@home")
+        self.assertEqual((rows[1][8], rows[1][10], rows[1][13], rows[1][14], rows[1][15]), ("10000.00", "2500.50", "2500.50", "7499.50", "75.0"))
+        self.assertEqual((rows[-1][0], rows[-1][8], rows[-1][14]), ("TOTAL", "10000.00", "7499.50"))
+
+    def test_empty_report_still_has_header_and_total(self):
+        rows = profitmod.as_csv(profitmod.build({"period": "all"}, today=self.today)).strip().splitlines()
+        self.assertEqual(len(rows), 2)
+
+
+class ProfitPageTests(ProfitBase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("profit_report")
+        self.job_a = self.done(name="Pat Hayes", address="1 Main", completed=timezone.localdate())
+        self.material(self.job_a, 1, 400000)
+
+    def test_page_shows_numbers_and_links(self):
+        html = self.client.get(self.url).content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertIn("$10,000.00", html)
+        self.assertIn("$4,000.00", html)
+        self.assertIn("60.0%", html)
+        self.assertIn("format=csv", html)
+        self.assertIn("print=1", html)
+        self.assertIn(reverse("admin:core_job_change", args=[self.job_a.pk]), html)
+
+    def test_csv_download(self):
+        r = self.client.get(self.url + "?format=csv")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r["Content-Type"].startswith("text/csv"))
+        self.assertIn("attachment; filename=\"job-profit-", r["Content-Disposition"])
+        self.assertIn("Pat Hayes", r.content.decode())
+
+    def test_print_view_has_no_job_links_and_is_marked_confidential(self):
+        html = self.client.get(self.url + "?print=1").content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertIn("Confidential", html)
+        self.assertNotIn(reverse("admin:core_job_change", args=[self.job_a.pk]), html)
+
+    def test_names_are_escaped(self):
+        Contact.objects.filter(pk=self.job_a.primary_contact_id).update(name="<i>X</i> Pat")
+        for suffix in ("", "?print=1"):
+            self.assertNotIn("<i>X</i>", self.client.get(self.url + suffix).content.decode())
+
+    def test_empty_state(self):
+        html = self.client.get(self.url + "?type=insurance").content.decode()
+        self.assertIn("No jobs match", html)
+
+    def test_bad_filters_do_not_break_the_page(self):
+        self.assertEqual(self.client.get(self.url + "?period=zzz&sort=zzz&rep=abc&basis=").status_code, 200)
+
+    def test_who_may_see_it(self):
+        self.assertIn(self.url, self.client.get(reverse("admin:index")).content.decode())
+        from .roles import ensure_groups, group_name, may_profit
+        ensure_groups()
+        allowed = {"owner": True, "office": True, "pm": True, "sales": False, "dispatcher": False, "crew_lead": False, "laborer": False}
+        for i, (role, ok) in enumerate(allowed.items()):
+            with self.subTest(role=role):
+                u = get_user_model().objects.create_user(f"u{i}", password="pw", is_staff=True)
+                u.groups.add(Group.objects.get(name=group_name(role)))
+                u = get_user_model().objects.get(pk=u.pk)
+                self.assertEqual(may_profit(u), ok)
+                self.client.force_login(u)
+                self.assertEqual(self.client.get(self.url).status_code, 200 if ok else 403)
+                self.assertEqual(self.client.get(self.url + "?format=csv").status_code, 200 if ok else 403)
+                self.assertEqual(self.client.get(self.url + "?print=1").status_code, 200 if ok else 403)
+
+    def test_limited_user_denied_and_anonymous_redirected(self):
+        self.limited_user("view_invoice")
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)

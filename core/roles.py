@@ -176,6 +176,17 @@ def sees_reminders(request):
     return request.user.has_perm("core.change_scheduleentry")
 
 
+def may_profit(user):
+    """Job costs and margins: only people who can already see invoices, time entries and material orders."""
+    def can(model):
+        return user.has_perm(f"core.view_{model}") or user.has_perm(f"core.change_{model}")
+    return can("invoice") and can("timeentry") and can("materialorder")
+
+
+def sees_profit(request):
+    return may_profit(request.user)
+
+
 sees_employee = _sees("employee")
 sees_crew = _sees("crew")
 sees_sub = _sees("subcontractor")

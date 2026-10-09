@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import profit, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -896,6 +896,37 @@ def saved_filters_api(request):
         return _fail("The request was not understood. Refresh the page and try again.")
     except (moves.MoveError, saved_filters.SavedFilterError) as exc:
         return _fail(str(exc))
+
+
+def profit_report(request):
+    """Job profit: contract, collected, costs and margin per job, with totals by job type and sales rep. CSV and print views."""
+    from django.core.exceptions import PermissionDenied
+    from django.http import HttpResponse
+
+    from .roles import may_profit
+
+    if not may_profit(request.user):
+        raise PermissionDenied
+    report = profit.build(request.GET)
+    f = report["filters"]
+    keep = {k: v for k, v in {"basis": f["basis"], "period": f["period"], "sort": f["sort"], "type": f["type"], "rep": f["rep"] or "", "q": f["q"]}.items() if v}
+    query = urlencode(keep)
+    if request.GET.get("format") == "csv":
+        resp = HttpResponse(profit.as_csv(report), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="job-profit-{timezone.localdate():%Y%m%d}.csv"'
+        return resp
+    lo, hi = report["range"]
+    label = dict(profit.PERIODS)[f["period"]] + (f" ({lo:%b} {lo.day}, {lo.year} to {hi:%b} {hi.day}, {hi.year})" if lo else "")
+    context = {
+        "r": report, "f": f, "bases": profit.BASES, "periods": profit.PERIODS, "sorts": profit.SORTS,
+        "types": Job.JobType.choices, "reps": profit.reps(), "label": label, "basis_label": dict(profit.BASES)[f["basis"]],
+        "csv_url": f"{reverse('profit_report')}?{query}&format=csv", "print_url": f"{reverse('profit_report')}?{query}&print=1",
+        "company": branding.site_title(request),
+    }
+    if request.GET.get("print") == "1":
+        return render(request, "core/profit_print.html", context)
+    context.update(admin.site.each_context(request), title="Job profit")
+    return render(request, "core/profit.html", context)
 
 
 def _may_invoices(user):
