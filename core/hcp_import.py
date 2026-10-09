@@ -342,9 +342,11 @@ def make_plan(customers, jobs, now=None):
         if not (ok_a and ok_d):
             problems["bad_amount"] += 1
         day_list = []
+        naive = amount
         if members:
-            amount = sum(cents(m["amount"])[0] for _n, m in members)
-            due = sum(cents(m["due"])[0] for _n, m in members)
+            naive = sum(cents(m["amount"])[0] for _n, m in members)
+            amount, _rep = job_merge.counted([cents(m["amount"])[0] for _n, m in members])
+            due, _rep = job_merge.counted([cents(m["due"])[0] for _n, m in members])
             open_ones = [m for _n, m in members if m["status"].strip().lower() != "completed"]
             if open_ones and status == "completed":
                 j = dict(j, status=open_ones[-1]["status"], start=open_ones[-1]["start"], employees=open_ones[-1]["employees"])
@@ -409,7 +411,7 @@ def make_plan(customers, jobs, now=None):
             "n": j["num"], "h": hid[:100], "c": idx, "p": pidx, "t": job_type_for(j["desc"], c["cm"]), "s": stage, "a": amount, "d": due,
             "cr": cdate.isoformat(), "dn": (start or cdate).date().isoformat() if done else "", "st": start.isoformat() if start and not done else "",
             "e": j["employees"], "ds": j["desc"][:300], "nr": c["nr"] and done,
-            **({"days": day_list} if day_list else {}),
+            **({"days": day_list, "an": naive} if day_list else {}),
         })
     problems["duplicate_numbers"] = sorted(k for k, v in selected_numbers.items() if v > 1)
     for c in plan_customers:
@@ -702,6 +704,11 @@ def _add_days(plan_jobs, employees, now, totals):
     visits, notes = [], []
     for p in plan_jobs:
         job = parents[p["h"]]
+        # Earlier runs added a repeated amount twice. Fix only a total that is exactly that doubled figure (never one edited by hand).
+        if p.get("an") and p["an"] != p["a"] and job.contract_total_cents == p["an"]:
+            job.contract_total_cents = p["a"]
+            job.save(update_fields=["contract_total_cents", "updated_at"])
+            totals["totals_fixed"] += 1
         have = set(ScheduleEntry.objects.filter(job=job).exclude(hcp_ref="").values_list("hcp_ref", flat=True))
         has_visit = ScheduleEntry.objects.filter(job=job).exists()
         main = p["n"] or p["h"]

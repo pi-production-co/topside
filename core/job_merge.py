@@ -40,6 +40,21 @@ def split_number(number):
     return (m.group(1), int(m.group(2))) if m else None
 
 
+def counted(amounts):
+    """Add up segment amounts, counting a repeated non-zero amount once.
+
+    Housecall Pro sometimes puts the whole price on two segments of one job (an entry slip); added together
+    the job would be counted twice. Returns (total, repeated) where repeated is True when that happened."""
+    seen, total, repeated = set(), 0, False
+    for a in amounts:
+        if a > 0 and a in seen:
+            repeated = True
+            continue
+        seen.add(a)
+        total += a
+    return total, repeated
+
+
 def find():
     """Families of imported jobs that are really one job. Returns a list of dicts, biggest first."""
     jobs = (Job.objects.filter(hcp_id__gt="").select_related("stage", "primary_contact", "site")
@@ -56,9 +71,10 @@ def find():
             continue
         members.sort(key=lambda m: (m[0], m[1].pk))
         parent = members[0][1]
-        out.append({
+        total, repeated = counted([j.contract_total_cents for _, j in members])
+        out.append({"repeated": repeated,
             "base": base, "parent": parent, "members": [{"suffix": n, "job": j, "number": number_of(j)} for n, j in members],
-            "children": [j for _, j in members[1:]], "total_cents": sum(j.contract_total_cents for _, j in members),
+            "children": [j for _, j in members[1:]], "total_cents": total,
             "customer": parent.primary_contact.name, "address": str(parent.site),
         })
         out[-1]["total_dollars"] = f"{out[-1]['total_cents'] / 100:,.2f}"
@@ -126,7 +142,7 @@ def merge(parent_id, child_ids):
         parent_number = number_of(parent) or parent.job_number
         _file_under(parent, _day_for(parent, parent_number))
         days += 1
-        total, merged = parent.contract_total_cents, []
+        amounts, merged = [parent.contract_total_cents], []
         open_stages = []
         for child in children:
             number = number_of(child) or child.job_number
@@ -134,7 +150,7 @@ def merge(parent_id, child_ids):
             _file_under(child, day)
             stuck = _move_everything(child, parent)
             days += 1
-            total += child.contract_total_cents
+            amounts.append(child.contract_total_cents)
             if child.stage.key not in CLOSED_STAGES:
                 open_stages.append(child.stage)
             child.refresh_from_db()
@@ -144,6 +160,7 @@ def merge(parent_id, child_ids):
                 continue
             child.delete()
             merged.append(number)
+        total, repeated = counted(amounts)
         parent.contract_total_cents = total
         fields = ["contract_total_cents", "updated_at"]
         if open_stages and parent.stage.key in CLOSED_STAGES:
@@ -152,7 +169,8 @@ def merge(parent_id, child_ids):
             fields += ["stage", "completed_at"]
         parent.save(update_fields=fields)
         if merged:
-            Note.objects.create(job=parent, body="Merged Housecall Pro segments into this job as days: " + ", ".join(merged) + ".", visit=None)
+            Note.objects.create(job=parent, body="Merged Housecall Pro segments into this job as days: " + ", ".join(merged) + "."
+                                + (" The same amount was on more than one segment, so it was counted once." if repeated else ""), visit=None)
     return {"merged": len(merged), "days": days, "kept": kept}
 
 

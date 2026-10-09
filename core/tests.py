@@ -7533,6 +7533,22 @@ class HcpSegmentImportTests(HcpBase):
         plan = self.plan(self.CUSTS, self.segs(("2100-1", "Completed", "$0.00", {}), ("2100-2", "Completed", "$0.00", {})))
         self.assertEqual(plan["jobs"], [])
 
+    def test_repeated_amount_is_counted_once_and_old_double_is_fixed(self):
+        plan = self.plan(self.CUSTS, self.segs(("2200-1", "Completed", "$4800.00", {}), ("2200-2", "Completed", "$4800.00", {})))
+        self.assertEqual(plan["jobs"][0]["a"], 480000)
+        self.run_import(self.CUSTS, self.segs(("2200-1", "Completed", "$4800.00", {})))
+        job = Job.objects.get(hcp_id="2200-1")
+        Job.objects.filter(pk=job.pk).update(contract_total_cents=960000)   # the old double count
+        files = self.segs(("2200-1", "Completed", "$4800.00", {}), ("2200-2", "Completed", "$4800.00", {}))
+        imp = self.run_import(self.CUSTS, files)
+        job.refresh_from_db()
+        self.assertEqual(job.contract_total_cents, 480000)
+        self.assertEqual(imp.result["totals_fixed"], 1)
+        Job.objects.filter(pk=job.pk).update(contract_total_cents=777700)   # edited by hand: left alone
+        self.run_import(self.CUSTS, files)
+        job.refresh_from_db()
+        self.assertEqual(job.contract_total_cents, 777700)
+
     def test_open_segment_makes_the_job_open(self):
         future = (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%dT08:00:00-05:00")
         plan = self.plan(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Scheduled", "$0.00", {"Job scheduled start date": future})))
@@ -7597,6 +7613,16 @@ class JobMergeTests(PipelineTestBase):
         groups = jm.find()
         self.assertEqual(len(groups), 1)
         self.assertEqual((groups[0]["base"], [m["number"] for m in groups[0]["members"]]), ("1800", ["1800-1", "1800-2"]))
+
+    def test_merge_counts_a_repeated_amount_once(self):
+        parent, child = self.seg("235365-1", total=480000), self.seg("235365-2", total=480000)
+        g = jm.find()[0]
+        self.assertTrue(g["repeated"])
+        self.assertEqual(g["total_dollars"], "4,800.00")
+        jm.merge(parent.pk, [child.pk])
+        parent.refresh_from_db()
+        self.assertEqual(parent.contract_total_cents, 480000)
+        self.assertEqual(jm.counted([500, 0, 300, 0]), (800, False))
 
     def test_suffix_order_is_numeric(self):
         for n in ("5-1", "5-2", "5-10"):

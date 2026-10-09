@@ -337,3 +337,8 @@ Housecall Pro can only start a time clock on a job, so every extra day of work b
 Payroll (export approved hours instead), 1099 filing (export per-sub annual totals),
 commission (add a `commission_rules` table once the rules are known; all inputs already exist),
 multi-tenancy, customer portal, online booking.
+
+### Repeated amounts on segments (r42)
+Housecall Pro sometimes puts the full price on two segments of one job. When segments of one job carry the same
+non-zero amount, Topside counts it once (importer and Merge job segments). The merge page says when it did.
+Re-importing the same files also corrects a job whose total is exactly the old doubled figure; totals you edited by hand are left alone.

@@ -42,7 +42,7 @@
     {% for g in families %}
     <div class="fam">
       <header><label class="ch"><input type="checkbox" name="family" value="{{ g.parent.pk }}" checked aria-label="Merge family {{ g.base }}"> <b>{{ g.base }}</b></label>
-        <span>{{ g.customer }}</span><span class="sm">{{ g.address }}</span><span class="sm" style="margin-left:auto">Total after merge: ${{ g.total_dollars }}</span></header>
+        <span>{{ g.customer }}</span><span class="sm">{{ g.address }}</span><span class="sm" style="margin-left:auto">{% if g.repeated %}Same amount on more than one segment, counted once. {% endif %}Total after merge: ${{ g.total_dollars }}</span></header>
       <table>
         <tr><th>Housecall Pro number</th><th>Becomes</th><th>Stage</th><th>Created</th><th class="n">Amount</th><th class="n">Notes</th><th class="n">Photos</th><th class="n">Hours</th></tr>
         {% for m in g.members %}
