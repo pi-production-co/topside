@@ -73,6 +73,7 @@
   .md-req .chip.denied { color: var(--bad); border-color: var(--bad); }
   .md-req .chip.pending { color: var(--warn); border-color: var(--warn); }
   .md-req .why { flex-basis: 100%; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+  .md-heads { margin: 6px 0 2px; background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 6px 10px; font-weight: 700; font-size: .92rem; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -129,6 +130,7 @@
     <div class="md-card md-visit{% if not v.live %} off{% endif %}" style="--k: var(--k-{{ v.kind_key }})" data-visit="{{ v.id }}">
       <div class="md-vh"><span class="md-kind">{{ v.kind }}</span><span class="md-when">{{ v.when }}</span></div>
       <div class="md-st {{ v.status }}">{{ v.status_label }}</div>
+      {% if v.heads_up %}<div class="md-heads">&#9888; {{ v.heads_up }}</div>{% endif %}
       <div class="md-cust">{{ v.customer }} <span class="md-meta">&middot; {{ v.job_number }}</span></div>
       <div class="md-addr"><a href="{{ v.maps_url }}" target="_blank" rel="noopener">{{ v.address }} &rarr; Directions</a></div>
       {% if v.phone %}<div class="md-meta"><a href="tel:{{ v.tel }}">{{ v.phone }}</a></div>{% endif %}

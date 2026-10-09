@@ -66,6 +66,7 @@
     <dl class="row">
       <dt>Customer</dt><dd><b>{{ v.customer }}</b>{% if v.job %} &middot; {{ v.job }}{% endif %}{% if v.phone %} &middot; <a href="{{ v.phone|tel_href }}">{{ v.phone }}</a>{% endif %}</dd>
       <dt>Address</dt><dd>{% if v.address|maps_href %}<a href="{{ v.address|maps_href }}">{{ v.address }}</a>{% else %}{{ v.address }}{% endif %}</dd>
+      {% if v.heads_up %}<dt>Heads-up</dt><dd class="note" style="font-weight:800">&#9888; {{ v.heads_up }}</dd>{% endif %}
       {% if v.named %}<dt>Only</dt><dd>{{ v.named|join:", " }}</dd>{% endif %}
       {% if v.site_notes %}<dt>Site</dt><dd class="note">{{ v.site_notes }}</dd>{% endif %}
       {% if v.visit_notes %}<dt>Notes</dt><dd class="note">{{ v.visit_notes }}</dd>{% endif %}

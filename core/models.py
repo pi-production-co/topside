@@ -184,6 +184,7 @@ class Job(Timestamped):
     sales_rep = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
     lead_source = models.CharField(max_length=100, blank=True)
+    heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
     contract_total_cents = cents()
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
@@ -973,6 +974,23 @@ class ReminderSent(Timestamped):
 
     def __str__(self):
         return f"{self.get_status_display()} reminder to {self.to_number}"
+
+
+class SavedFilter(Timestamped):
+    """A named set of filters for one list page ("Unassigned installs", "Insurance jobs this month"). See core/saved_filters.py."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_filters")
+    path = models.CharField(max_length=200, help_text="The page it belongs to, like /admin/core/job/")
+    name = models.CharField(max_length=60)
+    query = models.CharField(max_length=1000, help_text="The filter part of the address, like stage__id__exact=3&job_type=insurance")
+    shared = models.BooleanField(default=False, help_text="Everyone on the team sees it, not just you.")
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["user", "path", "name"], name="uniq_saved_filter_name_per_user_page")]
+
+    def __str__(self):
+        return f"{self.name} ({self.path})"
 
 
 class BrandSettings(models.Model):

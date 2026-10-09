@@ -33,7 +33,7 @@ def _visit(e):
         "id": e.pk, "time": f"{_clock(e.starts_at)} - {_clock(e.ends_at)}", "kind": e.get_kind_display(),
         "status": e.status, "status_label": e.get_status_display(), "flag": e.status in (e.Status.RAINED_OUT,),
         "job": job.job_number or "", "customer": c.name, "phone": c.phone, "address": where,
-        "site_notes": (site.notes or "").strip(), "visit_notes": (e.notes or "").strip(),
+        "heads_up": job.heads_up, "site_notes": (site.notes or "").strip(), "visit_notes": (e.notes or "").strip(),
         "named": sorted(p.name for p in e.employees.all()),
         "multi_day": timezone.localtime(e.ends_at).date() != timezone.localtime(e.starts_at).date(),
         "ends_on": f"{timezone.localtime(e.ends_at):%a %b} {timezone.localtime(e.ends_at).day}",

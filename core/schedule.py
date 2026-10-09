@@ -106,6 +106,7 @@ class Bar:
             who.append("People: " + ", ".join(people))
         lines = [
             f"{e.get_kind_display()} - {e.job.job_number}",
+            *([f"HEADS-UP: {e.job.heads_up}"] if e.job.heads_up else []),
             str(site),
             self.time_label,
             f"Status: {e.get_status_display()}",

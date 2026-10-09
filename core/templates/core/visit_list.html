@@ -48,6 +48,7 @@
     .vl-visit { grid-template-columns: 1fr auto; }
     .vl-visit .who, .vl-visit .note { grid-column: 1 / -1; }
   }
+  .headsup { background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 3px 9px; margin-left: 8px; font-weight: 650; white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -68,6 +69,7 @@
     </form>
   </div>
 
+  {% include "core/_saved_filters.html" %}
   <div id="cd-live">
     <div class="cd-bar">
       <span><b>{{ v.total_visits }}</b> visit{{ v.total_visits|pluralize }} for <b>{{ v.total_customers }}</b> customer{{ v.total_customers|pluralize }}{% if v.q %} matching &ldquo;{{ v.q }}&rdquo;{% endif %}</span>
@@ -92,7 +94,7 @@
           {% for j in c.jobs %}
           <div class="cd-jobhead">
             <a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span>
-            <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}</span><span class="cd-sub">{{ j.stage }}</span>
+            <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}</span><span class="cd-sub">{{ j.stage }}</span>{% if j.heads_up %}<span class="headsup">&#9888; {{ j.heads_up }}</span>{% endif %}
           </div>
           {% for i in j.visits %}
           <div class="vl-visit{% if i.status_key == 'cancelled' or i.status_key == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ i.kind_key }})">
@@ -209,6 +211,7 @@
     var who = [d.crew, d.sub ? d.sub + ' (sub)' : '', (d.people || []).join(', ') || (d.crew_members || []).join(', ')].filter(Boolean).join(' \u00b7 ');
     var html = '<div class="vl-pop" role="dialog" aria-modal="true"><h2>' + esc(d.kind) + ' \u00b7 ' + esc(d.status) + '</h2>' +
       '<div class="sub">' + esc(d.when) + '</div><dl>' +
+      (d.heads_up ? row('Heads-up', '<div class="headsup">&#9888; ' + esc(d.heads_up) + '</div>') : '') +
       row('Customer', '<a href="' + esc(d.customer_url) + '">' + esc(d.client) + '</a>') +
       row('Phone', tel ? '<a href="tel:' + tel + '">' + esc(d.phone) + '</a>' : esc(d.phone)) +
       row('Address', maps ? '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(d.address) + '</a>' : '') +

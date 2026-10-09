@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
 from .models import Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -305,6 +305,7 @@ def schedule_entry_detail(request, pk):
         "phone": contact.phone,
         "address": address,
         "site_notes": site.notes,
+        "heads_up": job.heads_up,
         "rep": job.sales_rep.name if job.sales_rep_id else "",
         "crew": crew.name if crew else "",
         "crew_members": crew_members,
@@ -363,6 +364,7 @@ def pipeline_job_detail(request, pk):
         "email": contact.email,
         "address": address,
         "site_notes": site.notes,
+        "heads_up": job.heads_up,
         "job_type": job.get_job_type_display(),
         "type_key": job.job_type,
         "stage": job.stage.label,
@@ -875,6 +877,25 @@ def reminder_send(request):
         return _fail("That visit no longer exists. Refresh the page.", 404)
     admin.site._registry[ScheduleEntry].log_change(request, row.schedule_entry, f"Reminder text sent to {row.to_number}.")
     return JsonResponse({"ok": True, "summary": f"Reminder sent to {row.contact.name if row.contact else row.to_number}."})
+
+
+def saved_filters_api(request):
+    """The saved-views bar on list pages: GET lists them for a page, POST saves or deletes one."""
+    try:
+        if request.method == "GET":
+            return JsonResponse({"ok": True, "filters": saved_filters.listing(request.user, request.GET.get("path", ""))})
+        if request.method != "POST":
+            return _fail("GET or POST required.", 405)
+        data = _json_body(request)
+        if data.get("action") == "save":
+            f, created = saved_filters.save(request.user, data.get("path"), data.get("name"), data.get("query"), data.get("shared"))
+            return JsonResponse({"ok": True, "summary": f"Saved \"{f.name}\".", "filters": saved_filters.listing(request.user, f.path)})
+        if data.get("action") == "delete":
+            f = saved_filters.delete(request.user, data.get("id"))
+            return JsonResponse({"ok": True, "summary": f"Removed \"{f.name}\".", "filters": saved_filters.listing(request.user, f.path)})
+        return _fail("The request was not understood. Refresh the page and try again.")
+    except (moves.MoveError, saved_filters.SavedFilterError) as exc:
+        return _fail(str(exc))
 
 
 def _may_invoices(user):

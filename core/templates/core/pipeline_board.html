@@ -79,6 +79,7 @@
   .pb-panel footer select { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .85rem; flex: 1; min-width: 140px; }
   .pb-panel .pb-sec { margin: 16px 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .pb-foot { margin-top: 8px; font-size: .78rem; color: var(--muted); }
+  .headsup { background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 5px 9px; font-weight: 650; white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -108,6 +109,7 @@
     </form>
   </div>
 
+  {% include "core/_saved_filters.html" %}
   <div id="pb-live">
     <div class="pb-chips">
       <span class="pb-chip">{{ board.job_count }} job{{ board.job_count|pluralize }}</span>
@@ -250,6 +252,7 @@
     var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.address);
     var h = '<header style="--t: var(--t-' + esc(v.type_key) + ')"><h2 id="pb-panel-title">' + esc(v.client) + '<small>' + esc(v.job_number) + ' &middot; ' + esc(v.job_type) + '</small></h2>' +
             '<button type="button" class="close" data-panel="close" aria-label="Close">&times;</button></header><div class="body"><dl>' +
+      (v.heads_up ? row('Heads-up', '<div class="headsup">&#9888; ' + esc(v.heads_up) + '</div>') : '') +
       row('Stage', '<b>' + esc(v.stage) + '</b> <span class="sub">&middot; ' + v.days_in_stage + ' day' + (v.days_in_stage === 1 ? '' : 's') + '</span>') +
       row('Value', v.value ? '<b>$' + esc(v.value) + '</b>' + (v.sold_at ? ' <span class="sub">&middot; sold ' + esc(v.sold_at) + '</span>' : '') : '<span class="sub">No contract total yet</span>') +
       row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '') + (v.email ? '<br><a href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '')) +

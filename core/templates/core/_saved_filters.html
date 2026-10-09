@@ -1,0 +1,90 @@
+<div class="sf" id="sf-root" data-url="{% url 'saved_filters' %}" data-csrf="{{ csrf_token }}" hidden>
+  <style>
+    .sf { --sf-line: #d1d5db; --sf-muted: #6b7280; --sf-text: #111827; --sf-bg: #ffffff; --sf-accent: var(--color-primary-600, #7c3aed);
+          display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 12px; font-size: .86rem; color: var(--sf-text); }
+    .dark .sf { --sf-line: #3a4150; --sf-muted: #9ca3af; --sf-text: #f3f4f6; --sf-bg: #111827; --sf-accent: var(--color-primary-400, #a78bfa); }
+    .sf[hidden] { display: none; }
+    .sf-label { color: var(--sf-muted); font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+    .sf-chip { display: inline-flex; align-items: center; border: 1px solid var(--sf-line); border-radius: 999px; background: var(--sf-bg); overflow: hidden; }
+    .sf-chip.on { border-color: var(--sf-accent); box-shadow: 0 0 0 1px var(--sf-accent); }
+    .sf-chip button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 4px 11px; min-height: 30px; }
+    .sf-chip button.go { font-weight: 650; }
+    .sf-chip button.x { color: var(--sf-muted); padding: 4px 9px 4px 2px; font-size: 1.05rem; line-height: 1; }
+    .sf-chip button.x.armed { color: #b91c1c; font-weight: 700; }
+    .sf-chip .team { color: var(--sf-muted); font-size: .72rem; margin-left: -4px; padding-right: 8px; }
+    .sf-add { border: 1px dashed var(--sf-line); border-radius: 999px; background: transparent; color: var(--sf-accent); font: inherit; font-weight: 650; padding: 4px 12px; min-height: 30px; cursor: pointer; }
+    .sf-form { display: inline-flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+    .sf-form input[type=text] { border: 1px solid var(--sf-line); border-radius: 8px; padding: 4px 10px; min-height: 32px; background: var(--sf-bg); color: var(--sf-text); width: 190px; font: inherit; }
+    .sf-form button { border: 1px solid var(--sf-line); border-radius: 8px; background: var(--sf-bg); color: var(--sf-text); font: inherit; font-weight: 650; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+    .sf-form button.ok { background: var(--sf-accent); border-color: var(--sf-accent); color: #fff; }
+    .sf-msg { color: var(--sf-muted); }
+    .sf-msg.err { color: #b91c1c; }
+  </style>
+  <span class="sf-label">Saved views</span>
+  <span id="sf-chips" style="display:contents"></span>
+  <button type="button" class="sf-add" id="sf-add">&#43; Save this view</button>
+  <span class="sf-form" id="sf-form" hidden>
+    <input type="text" id="sf-name" maxlength="60" placeholder="Name, like Unassigned installs" aria-label="Name for this view">
+    <label><input type="checkbox" id="sf-share"> Share with the team</label>
+    <button type="button" class="ok" id="sf-save">Save</button>
+    <button type="button" id="sf-cancel">Cancel</button>
+  </span>
+  <span class="sf-msg" id="sf-msg" role="status"></span>
+  <script>
+  (function () {
+    var root = document.getElementById('sf-root'); if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+    var api = root.dataset.url, csrf = root.dataset.csrf, path = location.pathname;
+    var chips = document.getElementById('sf-chips'), msg = document.getElementById('sf-msg'), form = document.getElementById('sf-form'), add = document.getElementById('sf-add');
+    var nameBox = document.getElementById('sf-name'), share = document.getElementById('sf-share'), items = [];
+    var DROP = { page: 1, p: 1, csrfmiddlewaretoken: 1, _changelist_filters: 1, _popup: 1, _to_field: 1 };
+    function norm(search) {
+      var p = new URLSearchParams(search), out = [];
+      p.forEach(function (v, k) { if (!DROP[k] && v.trim()) out.push(k + '=' + v); });
+      return out.sort().join('&');
+    }
+    function say(t, bad) { msg.textContent = t || ''; msg.className = 'sf-msg' + (bad ? ' err' : ''); }
+    function call(body) {
+      return fetch(api, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); });
+    }
+    function draw() {
+      var here = norm(location.search); chips.textContent = '';
+      items.forEach(function (f) {
+        var c = document.createElement('span'); c.className = 'sf-chip' + (norm('?' + f.query) === here ? ' on' : '');
+        var go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = f.name; go.title = f.mine ? 'Open this view' : 'Shared by ' + f.owner;
+        go.addEventListener('click', function () { location.href = path + '?' + f.query; });
+        c.appendChild(go);
+        if (!f.mine || f.shared) { var t = document.createElement('span'); t.className = 'team'; t.textContent = f.mine ? 'team' : f.owner; c.appendChild(t); }
+        if (f.can_delete) {
+          var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.title = 'Remove this saved view'; x.setAttribute('aria-label', 'Remove ' + f.name);
+          x.addEventListener('click', function () {
+            if (!x.classList.contains('armed')) { x.classList.add('armed'); x.textContent = 'Remove?'; setTimeout(function () { x.classList.remove('armed'); x.textContent = '×'; }, 3000); return; }
+            call({ action: 'delete', id: f.id }).then(function (res) { if (!res.ok) return say(res.error, true); items = res.filters; draw(); say(res.summary); });
+          });
+          c.appendChild(x);
+        }
+        chips.appendChild(c);
+      });
+    }
+    add.addEventListener('click', function () {
+      if (!norm(location.search)) return say('Set some filters or a search first, then save the view.', true);
+      say(''); add.hidden = true; form.hidden = false; nameBox.focus();
+    });
+    document.getElementById('sf-cancel').addEventListener('click', function () { form.hidden = true; add.hidden = false; say(''); });
+    function doSave() {
+      call({ action: 'save', path: path, name: nameBox.value, query: location.search, shared: share.checked }).then(function (res) {
+        if (!res.ok) return say(res.error, true);
+        items = res.filters; form.hidden = true; add.hidden = false; nameBox.value = ''; share.checked = false; draw(); say(res.summary);
+      }).catch(function () { say('Could not reach the server. Nothing was saved.', true); });
+    }
+    document.getElementById('sf-save').addEventListener('click', doSave);
+    nameBox.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSave(); } if (e.key === 'Escape') document.getElementById('sf-cancel').click(); });
+    window.addEventListener('popstate', draw);
+    fetch(api + '?path=' + encodeURIComponent(path), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.ok) return;                                  // a page that can't save views simply shows nothing
+      items = res.filters; root.hidden = false; draw();
+      setInterval(function () { if (!form.hidden) return; draw(); }, 1500);   // live-filter pages change the address without reloading
+    });
+  })();
+  </script>
+</div>

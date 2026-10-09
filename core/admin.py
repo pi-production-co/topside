@@ -171,7 +171,8 @@ class PropertyInline(TabularInline):
 # --------------------------------------------------------------------------
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
-    list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at")
+    list_before_template = "core/_saved_filters.html"
+    list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
     list_filter = ("job_type", "stage", "sales_rep")
@@ -184,6 +185,10 @@ class JobAdmin(ModelAdmin):
         c = obj.primary_contact
         return format_html('<a href="{}" class="font-semibold text-primary-600 dark:text-primary-500">{}</a>', reverse("customer_page", args=[c.pk]), c.name)
 
+    @admin.display(description="Heads-up", ordering="heads_up")
+    def heads_up_col(self, obj):
+        return format_html('<span style="color:#b45309;font-weight:600">&#9888; {}</span>', obj.heads_up) if obj.heads_up else "-"
+
     @admin.display(description="Phone")
     def customer_phone(self, obj):
         return links.phone_html(obj.primary_contact.phone, with_text=False) or "-"
@@ -192,6 +197,7 @@ class JobAdmin(ModelAdmin):
             "Details",
             {
                 "fields": (
+                    "heads_up",
                     ("job_number", "job_type", "stage"),
                     "photos_link",
                     ("site", "primary_contact"),
@@ -283,6 +289,7 @@ def _geocode_and_report(request, prop, changed_fields):
 
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("name", "call_link", "email_link", "source", "page_link")
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
@@ -315,6 +322,7 @@ class ContactAdmin(ModelAdmin):
 
 @admin.register(m.Property)
 class PropertyAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     form = PropertyForm
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
@@ -361,6 +369,7 @@ class StageDefinitionAdmin(ModelAdmin):
 
 @admin.register(m.ScheduleEntry)
 class ScheduleEntryAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("starts_at", "ends_at", "kind", "job", "assigned_crew", "assigned_subcontractor", "status", "conflict_count")
     list_filter = ("kind", "status", "assigned_crew", "assigned_subcontractor")
     search_fields = ("job__job_number", "job__primary_contact__name", "job__primary_contact__phone", "job__site__address", "job__site__city", "assigned_crew__name", "assigned_subcontractor__company")
@@ -410,6 +419,7 @@ class ScheduleEntryAdmin(ModelAdmin):
 
 @admin.register(m.TimeEntry)
 class TimeEntryAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("employee", "job", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
     list_filter = ("source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
     date_hierarchy = "clock_in"
@@ -452,6 +462,7 @@ class SubWorkOrderAdmin(ModelAdmin):
 
 @admin.register(m.Estimate)
 class EstimateAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("job", "version", "tier", "status", "total")
     list_filter = ("status", "tier")
     autocomplete_fields = ("job",)
@@ -472,6 +483,7 @@ class EstimateAdmin(ModelAdmin):
 
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("job", "kind", "status", "due_date", "total", "balance", "print_col")
     list_filter = ("kind", "status")
     autocomplete_fields = ("job",)
@@ -517,6 +529,7 @@ class MeasurementReportAdmin(ModelAdmin):
 
 @admin.register(m.InsuranceClaim)
 class InsuranceClaimAdmin(ModelAdmin):
+    list_before_template = "core/_saved_filters.html"
     list_display = ("job", "carrier", "claim_number", "status", "date_of_loss")
     list_filter = ("status", "carrier")
     search_fields = ("claim_number", "carrier")

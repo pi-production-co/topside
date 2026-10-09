@@ -105,7 +105,7 @@
               {% endif %}
               {% if row.jobs %}
                 <ul class="plain">{% for j in row.jobs %}
-                  <li><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a> <span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span> &middot; {{ j.stage.label }}</li>
+                  <li><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a> <span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span> &middot; {{ j.stage.label }}{% if j.heads_up %} <span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</li>
                 {% endfor %}</ul>
               {% else %}<div class="cp-empty">No jobs here yet.</div>{% endif %}
               <p style="margin:8px 0 0"><a href="{% url 'admin:core_property_change' row.prop.pk %}">Edit property</a>{% if can_add_job %} &middot; <a href="{{ add_job_url }}?primary_contact={{ contact.pk }}&amp;site={{ row.prop.pk }}">+ Job at this address</a>{% endif %}</p>
@@ -133,7 +133,7 @@
             <thead><tr><th>Job</th><th>Property</th><th>Stage</th><th>Rep</th><th class="num">Value</th></tr></thead>
             <tbody>{% for j in jobs %}
               <tr>
-                <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span></td>
+                <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span>{% if j.heads_up %}<br><span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</td>
                 <td>{% if j.site.address|maps_href %}<a href="{{ j.site.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.site.address }}</a>{% else %}{{ j.site.address }}{% endif %}</td>
                 <td>{{ j.stage.label }}</td>
                 <td>{{ j.sales_rep.name|default:"" }}</td>

@@ -5112,3 +5112,143 @@ class DaySheetTests(MyDayBase):
         nobody.user_permissions.set(Permission.objects.filter(codename="view_scheduleentry"))
         self.client.force_login(get_user_model().objects.get(pk=nobody.pk))
         self.assertEqual(self.client.get(reverse("day_sheet")).status_code, 200)
+
+
+# ---------------------------------------------------------------------------
+# r28: job heads-up note, saved filters
+# ---------------------------------------------------------------------------
+from . import saved_filters as sfmod  # noqa: E402
+from .models import SavedFilter  # noqa: E402
+
+
+class HeadsUpTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        Job.objects.filter(pk=self.job1.pk).update(heads_up="Call before arriving - dog")
+        self.job1.refresh_from_db()
+        self.v = self.visit(days=1)
+
+    def test_schedule_and_pipeline_detail_and_tooltip(self):
+        self.client.force_login(self.boss)
+        d = self.client.get(reverse("schedule_entry_detail", args=[self.v.pk])).json()
+        self.assertEqual(d["heads_up"], "Call before arriving - dog")
+        p = self.client.get(reverse("pipeline_job_detail", args=[self.job1.pk])).json()
+        self.assertEqual(p["heads_up"], "Call before arriving - dog")
+        e = ScheduleEntry.objects.select_related("job__site").get(pk=self.v.pk)
+        quiet = self.visit(job=self.job2, days=1)
+        self.assertEqual(self.job2.heads_up, "")
+        self.assertEqual(ScheduleEntry.objects.get(pk=quiet.pk).job.heads_up, "")
+
+    def test_my_day_day_sheet_visit_list_customer_page_and_job_list_show_it(self):
+        self.visit(days=0)
+        self.client.force_login(self.al_user)
+        self.assertIn("Call before arriving - dog", self.client.get(reverse("myday")).content.decode())
+        self.assertEqual(myday.build_my_day(self.al).upcoming[0]["visits"][0]["heads_up"], "Call before arriving - dog")
+        self.client.force_login(self.boss)
+        day = timezone.localtime(self.v.starts_at).date()
+        self.assertEqual(dsheet.build(day)["groups"][0]["visits"][0]["heads_up"], "Call before arriving - dog")
+        self.assertIn("Call before arriving", self.client.get(reverse("day_sheet") + f"?date={day}").content.decode())
+        self.assertIn("Call before arriving", self.client.get(reverse("visit_list")).content.decode())
+        self.assertIn("Call before arriving", self.client.get(reverse("customer_page", args=[self.job1.primary_contact_id])).content.decode())
+        self.assertIn("Call before arriving", self.client.get(reverse("admin:core_job_changelist")).content.decode())
+
+    def test_job_form_has_the_field_first_and_it_is_escaped(self):
+        self.client.force_login(self.boss)
+        Job.objects.filter(pk=self.job1.pk).update(heads_up="<script>x</script>")
+        html = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk])).content.decode()
+        self.assertIn('name="heads_up"', html)
+        self.assertNotIn("<script>x</script>", self.client.get(reverse("visit_list")).content.decode())
+        self.assertNotIn("<script>x</script>", self.client.get(reverse("admin:core_job_changelist")).content.decode())
+
+
+class SavedFilterLogicTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.path = reverse("admin:core_job_changelist")
+        self.other = get_user_model().objects.create_user("other", password="pw", is_staff=True)
+
+    def test_clean_query(self):
+        self.assertEqual(sfmod.clean_query("?stage__id__exact=3&p=2&page=4&q=roof+leak&csrfmiddlewaretoken=x&empty="), "stage__id__exact=3&q=roof+leak")
+        for bad in ("", "?p=2", "?page=1&_popup=1", None, 5):
+            with self.assertRaises(sfmod.SavedFilterError):
+                sfmod.clean_query(bad)
+        with self.assertRaises(sfmod.SavedFilterError):
+            sfmod.clean_query("q=" + "a" * 1100)
+
+    def test_save_validates_page_and_name_and_overwrites_same_name(self):
+        f, created = sfmod.save(self.boss, self.path, "  Insurance   jobs ", "job_type=insurance")
+        self.assertEqual((f.name, created), ("Insurance jobs", True))
+        f2, created2 = sfmod.save(self.boss, self.path, "insurance jobs", "job_type=insurance&stage__id__exact=2", shared=True)
+        self.assertEqual((f2.pk, created2, f2.shared), (f.pk, False, True))
+        self.assertEqual(SavedFilter.objects.count(), 1)
+        for args in ((self.path, "", "a=1"), (self.path, "x" * 61, "a=1"), ("/admin/auth/user/", "ok", "a=1"), ("https://evil.example/", "ok", "a=1"), (self.path, "ok", "")):
+            with self.subTest(args=args), self.assertRaises(sfmod.SavedFilterError):
+                sfmod.save(self.boss, *args)
+
+    def test_private_vs_shared_listing_and_delete_rights(self):
+        mine = sfmod.save(self.boss, self.path, "Mine", "a=1")[0]
+        shared = sfmod.save(self.boss, self.path, "Team view", "a=2", shared=True)[0]
+        names = lambda u: [x["name"] for x in sfmod.listing(u, self.path)]      # noqa: E731
+        self.assertEqual(names(self.boss), ["Mine", "Team view"])
+        self.assertEqual(names(self.other), ["Team view"])                        # private ones stay private
+        with self.assertRaises(sfmod.SavedFilterError):
+            sfmod.delete(self.other, shared.pk)                                   # not theirs
+        self.assertFalse(sfmod.listing(self.other, self.path)[0]["can_delete"])
+        sfmod.delete(self.boss, mine.pk)
+        with self.assertRaises(sfmod.SavedFilterError):
+            sfmod.delete(self.boss, mine.pk)
+        with self.assertRaises(sfmod.SavedFilterError):
+            sfmod.delete(self.boss, True)
+        self.assertEqual(sfmod.delete(self.boss, shared.pk).name, "Team view")
+
+    def test_superuser_can_remove_anyones_and_per_user_cap(self):
+        theirs = sfmod.save(self.other, self.path, "Theirs", "a=1", shared=True)[0]
+        self.assertTrue(sfmod.listing(self.boss, self.path)[0]["can_delete"])
+        sfmod.delete(self.boss, theirs.pk)
+        for i in range(sfmod.PER_USER_MAX):
+            sfmod.save(self.other, self.path, f"v{i}", f"a={i}")
+        with self.assertRaises(sfmod.SavedFilterError):
+            sfmod.save(self.other, self.path, "one too many", "a=1")
+        sfmod.save(self.other, self.path, "v0", "a=999")                          # renaming an existing one is still fine
+
+
+class SavedFilterPageTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.path = reverse("admin:core_job_changelist")
+
+    def post(self, body):
+        import json as _json
+        return self.client.post(reverse("saved_filters"), _json.dumps(body), content_type="application/json")
+
+    def test_api_save_list_delete(self):
+        r = self.post({"action": "save", "path": self.path, "name": "Insurance", "query": "?job_type=insurance&p=3"}).json()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["filters"][0]["query"], "job_type=insurance")
+        got = self.client.get(reverse("saved_filters") + f"?path={self.path}").json()
+        self.assertEqual([f["name"] for f in got["filters"]], ["Insurance"])
+        r = self.post({"action": "delete", "id": got["filters"][0]["id"]}).json()
+        self.assertTrue(r["ok"] and r["filters"] == [])
+
+    def test_api_errors(self):
+        self.assertFalse(self.post({"action": "save", "path": self.path, "name": "", "query": "a=1"}).json()["ok"])
+        self.assertFalse(self.post({"action": "save", "path": "/somewhere/else/", "name": "x", "query": "a=1"}).json()["ok"])
+        self.assertFalse(self.post({"action": "zap"}).json()["ok"])
+        self.assertFalse(self.client.get(reverse("saved_filters") + "?path=/nope/").json()["ok"])
+        self.assertEqual(self.client.put(reverse("saved_filters")).status_code, 405)
+
+    def test_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("saved_filters") + f"?path={self.path}").status_code, 302)
+
+    def test_bar_appears_on_each_supported_page(self):
+        pages = [reverse(n) for n in ("visit_list", "customer_directory", "pipeline_board", "unpaid_invoices",
+                                      "admin:core_job_changelist", "admin:core_invoice_changelist", "admin:core_estimate_changelist",
+                                      "admin:core_contact_changelist", "admin:core_property_changelist", "admin:core_timeentry_changelist", "admin:core_insuranceclaim_changelist",
+                                      "admin:core_scheduleentry_changelist")]
+        for url in pages:
+            with self.subTest(url=url):
+                html = self.client.get(url).content.decode()
+                self.assertIn('id="sf-root"', html)
+                self.assertIn(reverse("saved_filters"), html)
+        self.assertEqual(set(sfmod.allowed_paths()), set(pages))

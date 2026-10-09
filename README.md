@@ -130,6 +130,19 @@ job's communication history.
   yet assigned) for a day: times, customer and phone, tap-for-directions address, gate codes and notes. After 2 PM it
   opens on tomorrow. Press *Print all sheets*; no prices are ever shown.
 
+## Heads-up notes and saved views
+
+- **Heads-up** is a short warning on a job ("Call before arriving", "Customer works nights, no early noise"). Type it
+  at the top of the job form. It then shows, with a yellow warning mark, on the schedule pop-up and bar tooltip,
+  pipeline panel, visit list and its pop-up, the crew's My day card, the printed crew day sheet, the customer's
+  page, and as a column in the Jobs list. Property notes (gate codes, dogs) still live on the property; use Heads-up
+  for things about *this job*.
+- **Saved views**: on the visit list, customers, pipeline, unpaid invoices and the Jobs, Contacts, Properties,
+  Invoices, Estimates, Time entries, Claims and Schedule entries lists, set your filters or search, press
+  **+ Save this view**, and give it a name. It shows up as a button above the list. Tick *Share with the team* to
+  let everyone use it; otherwise it is only yours. The x removes one (shared ones can be removed by their owner or
+  the CRM's superuser).
+
 ## Job costing
 
 `Job.cost_summary()` returns contract total, collected, materials, in-house labor, sub labor,

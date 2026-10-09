@@ -28,6 +28,7 @@ urlpatterns = [
     path("admin/myday/clock/", admin.site.admin_view(views.my_day_clock), name="myday_clock"),
     path("admin/myday/correction/", admin.site.admin_view(views.my_day_correction), name="myday_correction"),
     path("admin/time-corrections/", admin.site.admin_view(views.time_corrections_page), name="time_corrections"),
+    path("admin/saved-filters/", admin.site.admin_view(views.saved_filters_api), name="saved_filters"),
     path("admin/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
     path("admin/invoice/<int:pk>/print/", admin.site.admin_view(views.invoice_print), name="invoice_print"),
     path("admin/day-sheet/", admin.site.admin_view(views.day_sheet), name="day_sheet"),

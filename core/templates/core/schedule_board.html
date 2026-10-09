@@ -138,6 +138,7 @@
   .sb-btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
   .sb-btn.primary { background: var(--color-primary-600, #2563eb); border-color: var(--color-primary-600, #2563eb); color: #fff; }
   .sb-btn.primary:hover { background: var(--color-primary-700, #1d4ed8); border-color: var(--color-primary-700, #1d4ed8); }
+  .headsup { background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 5px 9px; font-weight: 650; white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -465,6 +466,7 @@
     var h = '<header style="--k: var(--k-' + esc(v.kind_key) + ')"><h2 id="sb-panel-title">' + esc(v.kind) + ' &middot; ' + esc(v.job_number) +
             '<small>' + esc(v.client) + '</small></h2><button type="button" class="close" data-panel="close" aria-label="Close">&times;</button></header>';
     h += '<div class="body"><dl>' +
+      (v.heads_up ? row('Heads-up', '<div class="headsup">&#9888; ' + esc(v.heads_up) + '</div>') : '') +
       row('Status', '<span class="status">' + esc(v.status) + '</span>') +
       row('When', esc(v.when)) +
       row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small style="color:var(--muted)">' + esc(v.site_notes) + '</small>' : '')) +

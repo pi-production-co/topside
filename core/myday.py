@@ -173,7 +173,7 @@ def _card(emp, entry, named, today_open):
         "day": s.date(), "customer": job.primary_contact.name,
         "address": address, "maps_url": maps,
         "phone": phone, "tel": "".join(ch for ch in phone if ch.isdigit() or ch == "+"),
-        "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
+        "heads_up": job.heads_up, "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
         "live": entry.status in LIVE,
         "can_start": entry.status in ("planned", "confirmed"),
         "can_done": entry.status in LIVE,

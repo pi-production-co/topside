@@ -52,6 +52,7 @@ class JobGroup:
     type_label: str
     stage: str
     address: str
+    heads_up: str = ""
     visits: list = field(default_factory=list)
 
 
@@ -124,7 +125,7 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
     rows = list(qs.order_by("starts_at").values(
         "id", "kind", "status", "starts_at", "ends_at", "notes", "created_at",
         "assigned_crew__name", "assigned_subcontractor__company",
-        "job_id", "job__job_number", "job__job_type", "job__stage__label",
+        "job_id", "job__job_number", "job__job_type", "job__stage__label", "job__heads_up",
         "job__primary_contact_id", "job__primary_contact__name", "job__primary_contact__phone", "job__primary_contact__email",
         "job__site__address", "job__site__city", "job__site__zip_code",
     ))
@@ -167,7 +168,7 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
         job = next((j for j in cust.jobs if j.id == r["job_id"]), None)
         if not job:
             job = JobGroup(id=r["job_id"], number=r["job__job_number"] or f"#{r['job_id']}", type_key=r["job__job_type"],
-                           type_label=type_labels.get(r["job__job_type"], r["job__job_type"]), stage=r["job__stage__label"], address=address)
+                           type_label=type_labels.get(r["job__job_type"], r["job__job_type"]), stage=r["job__stage__label"], address=address, heads_up=r["job__heads_up"])
             cust.jobs.append(job)
         rain_day = rain_label = ""
         if r["kind"] in WEATHER_KINDS and r["status"] in RAINABLE_STATUSES:

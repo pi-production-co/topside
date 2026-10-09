@@ -20,6 +20,7 @@
     </form>
   </div>
 
+{% include "core/_saved_filters.html" %}
   <div id="cd-live">
     <div class="cd-bar">
       <span><b>{{ d.total }}</b> customer{{ d.total|pluralize }}{% if d.q %} matching &ldquo;{{ d.q }}&rdquo;{% endif %}</span>

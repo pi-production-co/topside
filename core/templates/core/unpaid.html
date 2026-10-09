@@ -49,6 +49,7 @@
     {% for a in r.aging %}{% if a.count %}<div class="up-tile"><div class="lbl">{{ a.label }}</div><div class="val">{{ a.total }}</div><div class="sub">{{ a.count }} invoice{{ a.count|pluralize }}</div></div>{% endif %}{% endfor %}
     <div class="up-tile"><div class="lbl">All owed to you</div><div class="val">{{ r.owed_total }}</div><div class="sub">including not yet due</div></div>
   </div>
+{% include "core/_saved_filters.html" %}
   <div class="up-tabs"><a href="?show=all" class="{% if r.show == 'all' %}on{% endif %}">Overdue and coming due</a><a href="?show=overdue" class="{% if r.show == 'overdue' %}on{% endif %}">Overdue only</a></div>
 
   <h2>Past due ({{ r.overdue|length }})</h2>
