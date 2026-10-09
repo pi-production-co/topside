@@ -1,5 +1,6 @@
 """Setup > Import from Housecall Pro: upload the two exports, review what would happen, then import (see core/hcp_import.py)."""
 import io
+import logging
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -13,6 +14,7 @@ from . import hcp_import as hcp
 from .models import HcpImport
 from .roles import may_hcp_import
 
+log = logging.getLogger(__name__)
 MAX_UPLOAD = 120 * 1024 * 1024
 
 
@@ -39,6 +41,9 @@ def hcp_import(request):
                 imp = hcp.build_import(request.user, _text(cust), _text(jobs))
             except hcp.ImportFileError as exc:
                 messages.error(request, str(exc))
+            except Exception as exc:  # noqa: BLE001 - say what went wrong instead of a bare server error; the full trace is in the server log
+                log.exception("HCP import: reading the files failed")
+                messages.error(request, f"Something went wrong while reading the files ({type(exc).__name__}: {str(exc)[:160]}). Nothing was imported.")
             else:
                 return HttpResponseRedirect(reverse("hcp_review", args=[imp.pk]))
         return HttpResponseRedirect(reverse("hcp_import"))

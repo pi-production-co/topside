@@ -18,10 +18,13 @@ Rules (agreed with the owner):
 Pure data layer (no HTML) so it can be unit-tested; the pages are in core/hcp_views.py.
 """
 import csv
+import gc
 import hashlib
 import io
+import logging
 import re
 import threading
+import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -33,6 +36,8 @@ from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
+
+log = logging.getLogger(__name__)
 
 MAX_ROWS = 250_000
 MAX_PROPERTIES_PER_CUSTOMER = 25
@@ -395,16 +400,23 @@ def summarize(plan, now=None):
 
 def build_import(user, customers_stream, jobs_stream):
     """Read both files and save a plan for review. Raises ImportFileError for a wrong or unreadable file."""
+    began = time.monotonic()
     customers = parse_customers(customers_stream)
     jobs = parse_jobs(jobs_stream)
+    log.warning("HCP import: read %s customers and %s jobs in %.1fs", len(customers), len(jobs), time.monotonic() - began)
     if not customers:
         raise ImportFileError("The customer file has no customers in it.")
     if not jobs:
         raise ImportFileError("The job file has no jobs in it.")
     plan = make_plan(customers, jobs)
+    del customers, jobs                       # free the raw rows before the plan is saved (keeps memory down on a small server)
+    gc.collect()
+    log.warning("HCP import: plan built at %.1fs (%s customers, %s jobs)", time.monotonic() - began, len(plan["customers"]), len(plan["jobs"]))
     summary = summarize(plan)
-    return HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=plan, summary=summary,
-                                    total_steps=len(plan["customers"]))
+    imp = HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=plan, summary=summary,
+                                   total_steps=len(plan["customers"]))
+    log.warning("HCP import: saved for review at %.1fs", time.monotonic() - began)
+    return imp
 
 
 # --------------------------------------------------------------------------

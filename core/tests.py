@@ -6867,6 +6867,14 @@ class HcpPageTests(HcpBase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(HcpImport.objects.count(), 0)
 
+    def test_an_unexpected_failure_shows_a_message_not_a_server_error(self):
+        from unittest import mock
+        with mock.patch.object(hcp, "build_import", side_effect=RuntimeError("disk full")), self.assertLogs("core.hcp_views", "ERROR"):
+            r = self.upload([cust("1", "Pat", "Hayes")], [hjob(1, "Pat Hayes")], follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Something went wrong while reading the files (RuntimeError: disk full)", r.content.decode())
+        self.assertEqual(HcpImport.objects.count(), 0)
+
     def test_start_and_status_and_done_page(self):
         self.upload([cust("1", "Pat", "Hayes")], [hjob(1, "Pat Hayes")])
         imp = HcpImport.objects.get()
