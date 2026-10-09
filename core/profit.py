@@ -64,7 +64,7 @@ def build(params, today=None):
     f = clean(params)
     field = "completed_at" if f["basis"] == "completed" else "sold_at"
     lo, hi = _period(f["period"], today)
-    qs = Job.objects.select_related("primary_contact", "site", "stage", "sales_rep").filter(**{f"{field}__isnull": False})
+    qs = Job.objects.select_related("primary_contact", "site", "stage", "sales_rep").filter(**{f"{field}__isnull": False}).filter(hcp_id="")
     if lo:
         qs = qs.filter(**{f"{field}__gte": lo, f"{field}__lte": hi})
     if f["type"]:

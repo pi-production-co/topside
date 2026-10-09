@@ -1,0 +1,583 @@
+"""
+One-time import of customers and jobs from Housecall Pro exports.
+
+Two steps, so nothing is created until the person has looked at what would happen:
+  1. `make_plan(customers_csv, jobs_csv)` reads the two CSV files, keeps only the columns we use, matches each job to its
+     customer, and returns a plain-data "plan" (stored on a HcpImport row) with a summary and a list of things worth a look.
+  2. `run(import_id)` creates the records in batches. It can be stopped and started again: anything already imported is
+     recognised by its Housecall Pro ID (Contact.hcp_id / Job.hcp_id) and skipped, so nobody is ever duplicated.
+
+Rules (agreed with the owner):
+  * Every open job is imported; finished jobs only when the job amount is above $0.
+  * Finished jobs land in the Paid stage, so they stay off the busy boards. Any balance owed is kept as a note on the job.
+  * Jobs belong to a customer found by NAME (street address breaks ties). People who only appear on jobs (old history) become
+    customers with a name and address only.
+  * Open jobs with a start date still in the future get a visit on the schedule; past ones do not.
+  * Nothing is overwritten: existing customers are only linked (by Housecall Pro ID, or the same mobile number).
+
+Pure data layer (no HTML) so it can be unit-tested; the pages are in core/hcp_views.py.
+"""
+import csv
+import hashlib
+import io
+import re
+import threading
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import close_old_connections, transaction
+from django.utils import timezone
+
+from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
+
+MAX_ROWS = 250_000
+MAX_PROPERTIES_PER_CUSTOMER = 25
+VISIT_HOURS = 4
+BATCH = 300
+STALE_SECONDS = 120
+NOTE_CAP = 2000
+
+CUSTOMER_NEEDS = ["ID", "Display Name"]
+JOB_NEEDS = ["Job #", "Customer name", "Job status", "Address", "Job created date", "Job amount", "Due amount"]
+STATUS_STAGE = {"completed": None, "scheduled": "scheduled", "needs scheduling": "contracted", "in progress": "in_progress"}
+SECRET_BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+class ImportFileError(Exception):
+    """A file that isn't the export we expected; the message is shown to the person."""
+
+
+# --------------------------------------------------------------------------
+# Small cleaners
+# --------------------------------------------------------------------------
+def clean(value, limit=None):
+    text = SECRET_BAD_CHARS.sub("", (value or "")).strip()
+    text = re.sub(r"[ \t]+", " ", text)
+    return text[:limit] if limit else text
+
+
+def norm_street(value):
+    return re.sub(r"[^a-z0-9]", "", (value or "").split(",")[0].lower())
+
+
+def tokens(value):
+    return " ".join(sorted(set(re.findall(r"[a-z]+", (value or "").lower()))))
+
+
+def digits(value):
+    return re.sub(r"\D", "", value or "")
+
+
+def phone(value):
+    d = digits(value)
+    if len(d) == 11 and d[0] == "1":
+        d = d[1:]
+    return f"{d[:3]}-{d[3:6]}-{d[6:]}" if len(d) == 10 else clean(value, 40)
+
+
+def cents(value):
+    text = (value or "").replace("$", "").replace(",", "").strip()
+    if not text:
+        return 0, True
+    try:
+        n = Decimal(text)
+    except InvalidOperation:
+        return 0, False
+    if not n.is_finite():
+        return 0, False
+    return int((n * 100).quantize(Decimal(1))), True
+
+
+def job_number(value):
+    """Housecall Pro writes numbers like ="18-1" so Excel keeps them as text."""
+    text = clean(value)
+    m = re.fullmatch(r'=?"?(.*?)"?', text)
+    return (m.group(1) if m else text).strip()
+
+
+def to_local(value):
+    """'2020-11-23T07:51:21-06:00' -> an aware datetime, or None."""
+    text = clean(value)
+    if not text:
+        return None
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if timezone.is_naive(dt):
+        dt = timezone.make_aware(dt)
+    return timezone.localtime(dt)
+
+
+def person_name(first, last, display, company="", business=False):
+    name = f"{first} {last}".strip()
+    if not name:
+        display = display.strip()
+        if "," in display:
+            a, b = display.split(",", 1)
+            display = f"{b.strip()} {a.strip()}".strip()
+        name = display
+    if business and company.strip():
+        name = company.strip()
+    return clean(name, 200) or "Unnamed customer"
+
+
+def drop_date_suffix(name):
+    return re.sub(r"\s+\d{4}\.\d{2}(\.\d{2})?$", "", name).strip() or name
+
+
+def split_address(raw):
+    """'2609 Shenandoah Valley Dr, Little Rock, AR 72212' -> street, city, state, zip"""
+    raw = clean(raw)
+    m = re.fullmatch(r"(?P<street>.+?),\s*(?P<city>[^,]+),\s*(?P<st>[A-Za-z]{2})\s*(?P<zip>\d{5}(?:-\d{4})?)?", raw)
+    if m:
+        return m["street"], m["city"], m["st"].upper(), m["zip"] or ""
+    return raw, "", "", ""
+
+
+# --------------------------------------------------------------------------
+# Reading the files
+# --------------------------------------------------------------------------
+def _rows(stream, needs, what):
+    csv.field_size_limit(10 ** 8)
+    try:
+        reader = csv.reader(stream)
+        header = next(reader)
+    except (StopIteration, csv.Error, UnicodeDecodeError):
+        raise ImportFileError(f"The {what} file looks empty or isn't a CSV file.")
+    header = [h.strip().lstrip("﻿") for h in header]
+    missing = [n for n in needs if n not in header]
+    if missing:
+        raise ImportFileError(f"That doesn't look like the {what} export. Missing columns: {', '.join(missing)}.")
+    index = {h: i for i, h in enumerate(header)}
+    count = 0
+    try:
+        for row in reader:
+            if not any(cell.strip() for cell in row):
+                continue
+            count += 1
+            if count > MAX_ROWS:
+                raise ImportFileError(f"The {what} file has too many rows (over {MAX_ROWS:,}).")
+            yield index, row
+    except (csv.Error, UnicodeDecodeError):
+        raise ImportFileError(f"The {what} file couldn't be read. Export it again as CSV.")
+
+
+def _cell(index, row, name):
+    i = index.get(name)
+    return row[i] if i is not None and i < len(row) else ""
+
+
+def parse_customers(stream):
+    out = []
+    address_cols = None
+    for index, row in _rows(stream, CUSTOMER_NEEDS, "customer"):
+        if address_cols is None:
+            slots = sorted({int(m.group(1)) for h in index for m in [re.fullmatch(r"Address_(\d+) Street Line 1", h)] if m})
+            address_cols = slots
+        g = lambda name: _cell(index, row, name)
+        addresses = []
+        for n in address_cols:
+            street, line2 = clean(g(f"Address_{n} Street Line 1")), clean(g(f"Address_{n} Street Line 2"))
+            if not street:
+                continue
+            addresses.append({"s": clean(f"{street}, {line2}" if line2 else street, 200), "c": clean(g(f"Address_{n} City"), 100),
+                              "st": clean(g(f"Address_{n} State"))[:2].upper(), "z": clean(g(f"Address_{n} Postal Code"), 10),
+                              "n": clean(g(f"Address_{n} Notes"))})
+        business = g("Customer Type").strip().lower() == "business"
+        tags = g("Tags").lower()
+        out.append({
+            "id": clean(g("ID"), 100), "first": clean(g("First Name")), "last": clean(g("Last Name")), "display": clean(g("Display Name")),
+            "company": clean(g("Company")), "business": business, "mobile": g("Mobile Number"), "home": g("Home Number"), "work": g("Work Number"),
+            "email": clean(g("Email")), "source": clean(g("Lead Source"), 100), "notes": clean(g("Notes")),
+            "notify": g("Customer notifications enabled").strip().lower() != "false",
+            "dns": g("Do Not Service").strip().lower() == "true", "created": g("Customer created at"),
+            "no_review": "no review" in tags, "commercial": business or "commercial" in tags, "addresses": addresses,
+        })
+    return out
+
+
+def parse_jobs(stream):
+    out = []
+    for index, row in _rows(stream, JOB_NEEDS, "job"):
+        g = lambda name: _cell(index, row, name)
+        out.append({
+            "num": job_number(g("Job #")), "customer": clean(g("Customer name")), "desc": clean(g("Job description")),
+            "status": clean(g("Job status")), "address": clean(g("Address")), "created": g("Job created date"),
+            "start": g("Job scheduled start date"), "employees": [clean(p) for p in g("Assigned employees").split(",") if clean(p)],
+            "amount": g("Job amount"), "due": g("Due amount"),
+        })
+    return out
+
+
+# --------------------------------------------------------------------------
+# Building the plan
+# --------------------------------------------------------------------------
+def job_type_for(desc, commercial):
+    if commercial:
+        return Job.JobType.COMMERCIAL
+    low = desc.lower()
+    if any(w in low for w in ("repair", "callback", "maintenance", "pmp")):
+        return Job.JobType.REPAIR
+    return Job.JobType.RETAIL
+
+
+def make_plan(customers, jobs, now=None):
+    """Returns {"customers": [...], "jobs": [...], "problems": {...}, "counts": {...}} (all plain data, JSON-safe)."""
+    now = now or timezone.now()
+    problems = {"bad_email": 0, "bad_phone": 0, "no_address_job": 0, "ambiguous": 0, "bad_amount": 0, "bad_date": 0,
+                "truncated_addresses": 0, "unknown_status": Counter(), "duplicate_numbers": []}
+    plan_customers, by_tokens, by_id = [], defaultdict(list), {}
+
+    for raw in customers:
+        if not raw["id"] or raw["id"] in by_id:
+            continue
+        name = person_name(raw["first"], raw["last"], raw["display"], raw["company"], raw["business"])
+        mobile, home, work = phone(raw["mobile"]), phone(raw["home"]), phone(raw["work"])
+        number = next((p for p in (mobile, home, work) if p), "")
+        if number and len(digits(number)) != 10:
+            problems["bad_phone"] += 1
+        email = raw["email"]
+        if email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                problems["bad_email"] += 1
+                email = ""
+        props, seen = [], set()
+        for a in raw["addresses"]:
+            key = norm_street(a["s"])
+            if key and key not in seen:
+                seen.add(key)
+                props.append(a)
+        if len(props) > MAX_PROPERTIES_PER_CUSTOMER:
+            problems["truncated_addresses"] += 1
+            props = props[:MAX_PROPERTIES_PER_CUSTOMER]
+        created = to_local(raw["created"])
+        c = {
+            "id": raw["id"], "name": name, "ph": number, "em": email[:254], "so": raw["source"] or "Housecall Pro",
+            "oo": not raw["notify"], "nt": raw["notes"][:NOTE_CAP], "dns": raw["dns"], "cr": created.isoformat() if created else "",
+            "nr": raw["no_review"], "cm": raw["commercial"], "derived": False,
+            "pr": [{"s": a["s"], "c": a["c"], "st": a["st"], "z": a["z"], "n": a["n"]} for a in props],
+            "pk": {norm_street(a["s"]): i for i, a in enumerate(props)},
+            "pref": "sms" if mobile else ("email" if email else "call"),
+        }
+        by_id[raw["id"]] = len(plan_customers)
+        plan_customers.append(c)
+        for label in {tokens(raw["display"]), tokens(f"{raw['first']} {raw['last']}")}:
+            if label:
+                by_tokens[label].append(len(plan_customers) - 1)
+
+    derived = {}
+    plan_jobs, seen_numbers, selected_numbers = [], Counter(), Counter()
+    skipped_zero = Counter()
+    for j in jobs:
+        status = j["status"].strip().lower()
+        if status not in STATUS_STAGE:
+            problems["unknown_status"][j["status"] or "(blank)"] += 1
+            continue
+        amount, ok_a = cents(j["amount"])
+        due, ok_d = cents(j["due"])
+        if not (ok_a and ok_d):
+            problems["bad_amount"] += 1
+        done = status == "completed"
+        if done and amount <= 0:
+            skipped_zero["completed"] += 1
+            continue
+        street, city, st, zipc = split_address(j["address"])
+        label = tokens(j["customer"])
+        cands = by_tokens.get(label, [])
+        idx = None
+        if len(cands) == 1:
+            idx = cands[0]
+        elif len(cands) > 1:
+            same = [i for i in cands if norm_street(street) in plan_customers[i]["pk"]]
+            idx = same[0] if same else cands[0]
+            if len(same) != 1:
+                problems["ambiguous"] += 1
+        if idx is None:
+            name = drop_date_suffix(clean(j["customer"], 200)) or "Unnamed customer"
+            key = f"{label or j['customer'].lower()}|{norm_street(street)}"
+            if key not in derived:
+                hid = "job-" + hashlib.sha1(key.encode()).hexdigest()[:16]
+                derived[key] = len(plan_customers)
+                plan_customers.append({"id": hid, "name": name, "ph": "", "em": "", "so": "Housecall Pro (old job)", "oo": False, "nt": "",
+                                       "dns": False, "cr": "", "nr": False, "cm": False, "derived": True, "pr": [], "pk": {}, "pref": "sms"})
+            idx = derived[key]
+        c = plan_customers[idx]
+        pkey = norm_street(street)
+        if not street:
+            problems["no_address_job"] += 1
+            pidx = 0 if c["pr"] else None
+            if pidx is None:
+                c["pr"].append({"s": "(no address on file)", "c": "", "st": "", "z": "", "n": ""})
+                c["pk"][""] = 0
+                pidx = 0
+        else:
+            if pkey not in c["pk"]:
+                if len(c["pr"]) >= MAX_PROPERTIES_PER_CUSTOMER:
+                    pidx = 0
+                else:
+                    c["pk"][pkey] = len(c["pr"])
+                    c["pr"].append({"s": clean(street, 200), "c": clean(city, 100), "st": st, "z": zipc, "n": ""})
+                    pidx = c["pk"][pkey]
+            else:
+                pidx = c["pk"][pkey]
+        created = to_local(j["created"])
+        start = to_local(j["start"])
+        if not created:
+            problems["bad_date"] += 1
+        hid = j["num"] or f"row-{len(plan_jobs) + 1}"
+        selected_numbers[hid] += 1
+        seen_numbers[hid] += 1
+        if seen_numbers[hid] > 1:
+            hid = f"{hid}~{(created or start or now).date():%Y%m%d}"
+            while hid in seen_numbers:
+                hid += "+"
+            seen_numbers[hid] += 1
+        stage = STATUS_STAGE[status] or "paid"
+        cdate = (created or start or now)
+        plan_jobs.append({
+            "n": j["num"], "h": hid[:100], "c": idx, "p": pidx, "t": job_type_for(j["desc"], c["cm"]), "s": stage, "a": amount, "d": due,
+            "cr": cdate.isoformat(), "dn": (start or cdate).date().isoformat() if done else "", "st": start.isoformat() if start and not done else "",
+            "e": j["employees"], "ds": j["desc"][:300], "nr": c["nr"] and done,
+        })
+    problems["duplicate_numbers"] = sorted(k for k, v in selected_numbers.items() if v > 1)
+    for c in plan_customers:
+        c.pop("pk", None)
+    counts = {
+        "customers_in_file": len(customers), "jobs_in_file": len(jobs), "jobs_selected": len(plan_jobs),
+        "jobs_skipped_zero": skipped_zero["completed"], "customers_from_jobs": sum(1 for c in plan_customers if c["derived"]),
+    }
+    problems["unknown_status"] = dict(problems["unknown_status"])
+    return {"customers": plan_customers, "jobs": plan_jobs, "problems": problems, "counts": counts}
+
+
+# --------------------------------------------------------------------------
+# The summary shown on the review page (compares the plan with what is already in the CRM)
+# --------------------------------------------------------------------------
+def summarize(plan, now=None):
+    now = now or timezone.now()
+    cust, jobs = plan["customers"], plan["jobs"]
+    ids = [c["id"] for c in cust]
+    have = set()
+    for i in range(0, len(ids), 5000):
+        have |= set(Contact.objects.filter(hcp_id__in=ids[i:i + 5000]).values_list("hcp_id", flat=True))
+    phones = {digits(p): pk for pk, p in Contact.objects.filter(hcp_id="").exclude(phone="").values_list("pk", "phone")}
+    linkable = sum(1 for c in cust if c["id"] not in have and c["ph"] and digits(c["ph"]) in phones)
+    hids = [j["h"] for j in jobs]
+    jobs_have = set()
+    for i in range(0, len(hids), 5000):
+        jobs_have |= set(Job.objects.filter(hcp_id__in=hids[i:i + 5000]).values_list("hcp_id", flat=True))
+    names = {e.name.strip().lower() for e in Employee.objects.all()}
+    stage_keys = set(StageDefinition.objects.values_list("key", flat=True))
+    need = {j["s"] for j in jobs}
+    open_jobs = [j for j in jobs if j["st"] or j["s"] in ("scheduled", "contracted", "in_progress")]
+    visits = [j for j in open_jobs if j["st"] and datetime.fromisoformat(j["st"]) >= now]
+    past = [j for j in open_jobs if j["st"] and datetime.fromisoformat(j["st"]) < now]
+    unmatched = Counter(n for j in visits for n in j["e"] if n.strip().lower() not in names)
+    by_stage = Counter(j["s"] for j in jobs)
+    return {
+        "customers": len(cust), "customers_new": len(cust) - len(have) - linkable, "customers_have": len(have), "customers_linked": linkable,
+        "customers_from_jobs": plan["counts"]["customers_from_jobs"], "properties": sum(len(c["pr"]) for c in cust),
+        "jobs": len(jobs), "jobs_new": len(jobs) - len(jobs_have & set(hids)), "jobs_have": len(jobs_have & set(hids)),
+        "jobs_open": sum(1 for j in jobs if j["s"] != "paid"), "jobs_done": sum(1 for j in jobs if j["s"] == "paid"),
+        "owing": sum(1 for j in jobs if j["d"] > 0), "owing_cents": sum(j["d"] for j in jobs if j["d"] > 0),
+        "visits": len(visits), "past_open": len(past), "unmatched_employees": dict(unmatched.most_common(30)),
+        "missing_stages": sorted(need - stage_keys), "by_stage": dict(by_stage), "skipped_zero": plan["counts"]["jobs_skipped_zero"],
+        "problems": plan["problems"], "opted_out": sum(1 for c in cust if c["oo"]), "do_not_service": sum(1 for c in cust if c["dns"]),
+    }
+
+
+def build_import(user, customers_stream, jobs_stream):
+    """Read both files and save a plan for review. Raises ImportFileError for a wrong or unreadable file."""
+    customers = parse_customers(customers_stream)
+    jobs = parse_jobs(jobs_stream)
+    if not customers:
+        raise ImportFileError("The customer file has no customers in it.")
+    if not jobs:
+        raise ImportFileError("The job file has no jobs in it.")
+    plan = make_plan(customers, jobs)
+    summary = summarize(plan)
+    return HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=plan, summary=summary,
+                                    total_steps=len(plan["customers"]))
+
+
+# --------------------------------------------------------------------------
+# Doing the import
+# --------------------------------------------------------------------------
+def is_running(imp):
+    return imp.status == HcpImport.Status.RUNNING and imp.heartbeat and (timezone.now() - imp.heartbeat).total_seconds() < STALE_SECONDS
+
+
+def start(import_id):
+    """Start (or restart) the import. Returns an error message, or '' when started."""
+    imp = HcpImport.objects.filter(pk=import_id).first()
+    if imp is None:
+        return "That import no longer exists."
+    if HcpImport.objects.filter(status=HcpImport.Status.RUNNING, heartbeat__gte=timezone.now() - timedelta(seconds=STALE_SECONDS)).exclude(pk=imp.pk).exists():
+        return "Another import is still running. Wait for it to finish."
+    if is_running(imp):
+        return ""
+    if imp.status not in (HcpImport.Status.PREVIEW, HcpImport.Status.RUNNING, HcpImport.Status.FAILED) or not imp.payload:
+        return "That import can't be started."
+    if imp.summary.get("missing_stages"):
+        return "Some job stages are missing (" + ", ".join(imp.summary["missing_stages"]) + "). Add them under Setup > Stages first."
+    HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.RUNNING, heartbeat=timezone.now(), message="Starting…")
+    if getattr(settings, "HCP_IMPORT_SYNC", False):
+        run(imp.pk)
+    else:
+        threading.Thread(target=_thread, args=(imp.pk,), daemon=True, name=f"hcp-import-{imp.pk}").start()
+    return ""
+
+
+def _thread(import_id):
+    try:
+        run(import_id)
+    finally:
+        close_old_connections()
+
+
+def run(import_id, batch=BATCH):
+    imp = HcpImport.objects.get(pk=import_id)
+    plan = imp.payload
+    try:
+        customers, jobs = plan["customers"], plan["jobs"]
+        by_customer = defaultdict(list)
+        for j in jobs:
+            by_customer[j["c"]].append(j)
+        stages = {s.key: s for s in StageDefinition.objects.all()}
+        missing = {j["s"] for j in jobs} - set(stages)
+        if missing:
+            raise RuntimeError("Missing job stages: " + ", ".join(sorted(missing)))
+        employees = {e.name.strip().lower(): e for e in Employee.objects.all()}
+        linked_phone = {digits(p): pk for pk, p in Contact.objects.filter(hcp_id="").exclude(phone="").values_list("pk", "phone")}
+        now = timezone.now()
+        totals = Counter()
+        for start in range(0, len(customers), batch):
+            rows = list(range(start, min(start + batch, len(customers))))
+            with transaction.atomic():
+                _batch(rows, customers, by_customer, stages, employees, linked_phone, now, totals)
+            HcpImport.objects.filter(pk=imp.pk).update(done_steps=rows[-1] + 1, heartbeat=timezone.now(), result=dict(totals),
+                                                       message=f"{rows[-1] + 1:,} of {len(customers):,} customers done")
+        HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.DONE, payload={}, result=dict(totals), done_steps=len(customers),
+                                                   heartbeat=timezone.now(), message="Finished.")
+    except Exception as exc:  # noqa: BLE001 - shown to the person, who can press Continue
+        HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.FAILED, message=f"Stopped: {str(exc)[:240]}", heartbeat=timezone.now())
+
+
+def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, totals):
+    chunk = [(i, customers[i]) for i in rows]
+    have = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for _, c in chunk])}
+    fresh = []
+    for _, c in chunk:
+        if c["id"] in have:
+            totals["customers_existing"] += 1
+            continue
+        pk = linked_phone.get(digits(c["ph"])) if c["ph"] else None
+        if pk:
+            contact = Contact.objects.filter(pk=pk, hcp_id="").first()
+            if contact:
+                contact.hcp_id = c["id"]
+                contact.save(update_fields=["hcp_id", "updated_at"])
+                have[c["id"]] = contact
+                linked_phone.pop(digits(c["ph"]), None)
+                totals["customers_linked"] += 1
+                continue
+        fresh.append(c)
+    if fresh:
+        Contact.objects.bulk_create([Contact(name=c["name"], phone=c["ph"][:40], email=c["em"], preferred_contact=c["pref"], sms_opt_out=c["oo"],
+                                             source=c["so"][:100], hcp_id=c["id"]) for c in fresh])
+        made = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for c in fresh])}
+        stamp = []
+        for c in fresh:
+            obj = made[c["id"]]
+            when = datetime.fromisoformat(c["cr"]) if c["cr"] else None
+            if when:
+                obj.created_at = when
+                stamp.append(obj)
+            have[c["id"]] = obj
+        if stamp:
+            Contact.objects.bulk_update(stamp, ["created_at"])
+        totals["customers_created"] += len(fresh)
+
+    # properties
+    cids = [have[c["id"]].pk for _, c in chunk]
+    props = {(p.contact_id, norm_street(p.address)): p for p in Property.objects.filter(contact_id__in=cids)}
+    new_props = []
+    for _, c in chunk:
+        contact = have[c["id"]]
+        for n, a in enumerate(c["pr"]):
+            if (contact.pk, norm_street(a["s"])) in props:
+                continue
+            notes = a["n"]
+            if n == 0 and c["nt"]:
+                notes = (notes + "\n\n" if notes else "") + "From Housecall Pro: " + c["nt"]
+            if n == 0 and c["dns"]:
+                notes = "DO NOT SERVICE (marked in Housecall Pro).\n" + notes
+            new_props.append(Property(contact=contact, address=a["s"][:200], city=a["c"][:100], state=a["st"][:2], zip_code=a["z"][:10], notes=notes))
+            props[(contact.pk, norm_street(a["s"]))] = None
+    if new_props:
+        Property.objects.bulk_create(new_props)
+        totals["properties_created"] += len(new_props)
+    props = {(p.contact_id, norm_street(p.address)): p for p in Property.objects.filter(contact_id__in=cids)}
+
+    # jobs
+    wanted = [(c, j) for i, c in chunk for j in by_customer.get(i, [])]
+    if not wanted:
+        return
+    existing = set(Job.objects.filter(hcp_id__in=[j["h"] for _, j in wanted]).values_list("hcp_id", flat=True))
+    todo = [(c, j) for c, j in wanted if j["h"] not in existing]
+    totals["jobs_existing"] += len(wanted) - len(todo)
+    if not todo:
+        return
+    objs = []
+    for c, j in todo:
+        contact = have[c["id"]]
+        prop = props.get((contact.pk, norm_street(c["pr"][j["p"]]["s"]))) or next(p for (cid, _), p in props.items() if cid == contact.pk and p)
+        objs.append(Job(site=prop, primary_contact=contact, job_type=j["t"], stage=stages[j["s"]], contract_total_cents=max(j["a"], 0),
+                        sold_at=datetime.fromisoformat(j["cr"]).date(), completed_at=date.fromisoformat(j["dn"]) if j["dn"] else None,
+                        hcp_id=j["h"], lead_source=c["so"][:100]))
+    Job.objects.bulk_create(objs)
+    made = {job.hcp_id: job for job in Job.objects.filter(hcp_id__in=[j["h"] for _, j in todo])}
+    notes, visits, links, skips, stamp = [], [], [], [], []
+    for c, j in todo:
+        job = made[j["h"]]
+        job.job_number = f"J{job.pk:05d}"
+        job.created_at = datetime.fromisoformat(j["cr"])
+        stamp.append(job)
+        body = f"Imported from Housecall Pro job #{j['n'] or j['h']}" + (f": {j['ds']}" if j["ds"] else "") + (f". Balance due when imported: ${j['d'] / 100:,.2f}." if j["d"] > 0 else ".")
+        notes.append(Note(job=job, body=body))
+        if j["st"] and datetime.fromisoformat(j["st"]) >= now:
+            start_at = datetime.fromisoformat(j["st"])
+            visits.append((ScheduleEntry(job=job, kind=ScheduleEntry.Kind.INSTALL, starts_at=start_at, ends_at=start_at + timedelta(hours=VISIT_HOURS),
+                                         notes="Imported from Housecall Pro. The length of the visit is a guess."), j["e"]))
+        if j["nr"] and j["dn"] and date.fromisoformat(j["dn"]) >= (now - timedelta(days=90)).date():
+            skips.append(ReviewRequest(job=job, token=hashlib.sha256(f"hcp{job.pk}{now}".encode()).hexdigest()[:40], status=ReviewRequest.Status.SKIPPED))
+    Job.objects.bulk_update(stamp, ["job_number", "created_at"])
+    Note.objects.bulk_create(notes)
+    if skips:
+        ReviewRequest.objects.bulk_create(skips)
+    if visits:
+        ScheduleEntry.objects.bulk_create([v for v, _ in visits])
+        entries = {e.job_id: e for e in ScheduleEntry.objects.filter(job_id__in=[v.job_id for v, _ in visits])}
+        through = ScheduleEntry.employees.through
+        rows_ = []
+        for v, names in visits:
+            for name in names:
+                emp = employees.get(name.strip().lower())
+                if emp:
+                    rows_.append(through(scheduleentry_id=entries[v.job_id].pk, employee_id=emp.pk))
+                else:
+                    totals["employee_names_unmatched"] += 1
+        through.objects.bulk_create(rows_, ignore_conflicts=True)
+        totals["visits_created"] += len(visits)
+    totals["jobs_created"] += len(todo)
+
+
+def discard(import_id):
+    HcpImport.objects.filter(pk=import_id).exclude(status=HcpImport.Status.RUNNING).update(status=HcpImport.Status.DISCARDED, payload={})

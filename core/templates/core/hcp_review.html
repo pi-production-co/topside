@@ -1,0 +1,128 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:820px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .hi-note.bad { border-color:var(--bad); }
+  .hi-note.good { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .hi td { padding:6px 8px; border-top:1px solid var(--line); }
+  .hi td:last-child { text-align:right; font-variant-numeric:tabular-nums; font-weight:650; }
+  .hi ul { list-style:disc; margin:6px 0 0 18px; padding:0; font-size:.88rem; }
+  .hi-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .hi-btn.plain { background:transparent; color:var(--text); border-color:var(--line); }
+  .hi-bar { height:14px; border-radius:7px; background:var(--bg-soft); border:1px solid var(--line); overflow:hidden; }
+  .hi-bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
+  .hi-acts { display:flex; gap:10px; flex-wrap:wrap; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi" id="hi-root" data-status-url="{{ status_url }}" data-state="{{ imp.status }}">
+  <h1>Import from Housecall Pro</h1>
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if imp.status == "done" %}
+    <div class="hi-note good"><b>Finished.</b> Your Housecall Pro history is in. The uploaded data has been deleted from the server.</div>
+    <div class="hi-card"><h2>What was created</h2><table>
+      <tr><td>New customers</td><td>{{ r.customers_created|default:0 }}</td></tr>
+      <tr><td>Customers matched to someone already in the CRM</td><td>{{ r.customers_linked|default:0 }}</td></tr>
+      <tr><td>Customers already imported earlier (skipped)</td><td>{{ r.customers_existing|default:0 }}</td></tr>
+      <tr><td>Addresses</td><td>{{ r.properties_created|default:0 }}</td></tr>
+      <tr><td>Jobs</td><td>{{ r.jobs_created|default:0 }}</td></tr>
+      <tr><td>Visits put on the schedule</td><td>{{ r.visits_created|default:0 }}</td></tr>
+    </table></div>
+    <p class="lead">Finished jobs are in the Paid stage (any balance owed is a note on the job), so they stay off the Pipeline unless you choose &ldquo;Show paid / lost&rdquo;. Search any customer to see their history. Addresses are not on the map yet; the geocoding command can add those later.</p>
+    <a class="hi-btn" href="{% url 'customer_directory' %}" style="text-decoration:none;display:inline-flex;align-items:center">Open Customers</a>
+
+  {% elif imp.status == "running" or imp.status == "failed" %}
+    <p class="lead">Importing in the background. You can leave this page; it keeps going.</p>
+    <div class="hi-card">
+      <div class="hi-bar"><div id="hi-fill" style="width:{% widthratio imp.done_steps imp.total_steps 100 %}%"></div></div>
+      <p id="hi-msg" class="lead" style="margin:8px 0 0">{{ imp.message }}</p>
+    </div>
+    <form method="post" action="{{ act_url }}" id="hi-resume" {% if imp.status == "running" and running %}hidden{% endif %}>{% csrf_token %}
+      <input type="hidden" name="action" value="start">
+      <p class="lead"><span id="hi-why">{% if imp.status == "failed" %}It stopped part way.{% else %}It looks stalled (the server may have restarted).{% endif %}</span> Pressing Continue is safe: nothing already imported is duplicated.</p>
+      <button class="hi-btn" type="submit">Continue</button>
+    </form>
+
+  {% else %}
+    <p class="lead">Here is what the import would do. Nothing has been created yet.</p>
+    {% if s.missing_stages %}<div class="hi-note bad"><b>Add these job stages first:</b> {{ s.missing_stages|join:", " }} (Setup &rarr; Job stages). The import can't start without them.</div>{% endif %}
+    <div class="hi-card"><h2>Customers</h2><table>
+      <tr><td>Customers that would be created</td><td>{{ s.customers_new }}</td></tr>
+      <tr><td>&nbsp;&nbsp;of those, only known from old jobs (name and address only)</td><td>{{ s.customers_from_jobs }}</td></tr>
+      <tr><td>Matched to someone already in the CRM by mobile number (not duplicated)</td><td>{{ s.customers_linked }}</td></tr>
+      <tr><td>Already imported before (skipped)</td><td>{{ s.customers_have }}</td></tr>
+      <tr><td>Addresses (properties)</td><td>{{ s.properties }}</td></tr>
+      <tr><td>Marked &ldquo;Do not text&rdquo; (notifications were off)</td><td>{{ s.opted_out }}</td></tr>
+      <tr><td>Marked &ldquo;Do not service&rdquo; (shown in the address notes)</td><td>{{ s.do_not_service }}</td></tr>
+    </table></div>
+    <div class="hi-card"><h2>Jobs</h2><table>
+      <tr><td>Jobs that would be created</td><td>{{ s.jobs_new }}</td></tr>
+      <tr><td>&nbsp;&nbsp;open jobs (scheduled, needs scheduling, in progress)</td><td>{{ s.jobs_open }}</td></tr>
+      <tr><td>&nbsp;&nbsp;finished history (amount above $0)</td><td>{{ s.jobs_done }}</td></tr>
+      <tr><td>Finished jobs left out because the amount is $0</td><td>{{ s.skipped_zero }}</td></tr>
+      <tr><td>Already imported before (skipped)</td><td>{{ s.jobs_have }}</td></tr>
+      <tr><td>Visits that would go on the schedule (start date still ahead)</td><td>{{ s.visits }}</td></tr>
+      <tr><td>Open jobs whose start date has already passed (no visit made)</td><td>{{ s.past_open }}</td></tr>
+      <tr><td>Jobs where the customer still owed money ({{ s.owing_cents|cents_fmt }} in all)</td><td>{{ s.owing }}</td></tr>
+    </table>
+    <p class="lead" style="margin:8px 0 0">Money owed is kept as a note on each job. Invoices are not created.</p></div>
+
+    {% with p=s.problems %}
+    {% if p.duplicate_numbers or s.unmatched_employees or p.bad_email or p.bad_phone or p.no_address_job or p.ambiguous or p.bad_amount or p.bad_date or p.unknown_status or p.truncated_addresses %}
+    <div class="hi-card"><h2>Worth a look (none of these stop the import)</h2><ul>
+      {% if p.duplicate_numbers %}<li>{{ p.duplicate_numbers|length }} job number{{ p.duplicate_numbers|length|pluralize }} used more than once in Housecall Pro ({{ p.duplicate_numbers|join:", " }}). Each is still imported as its own job.</li>{% endif %}
+      {% if p.ambiguous %}<li>{{ p.ambiguous }} job{{ p.ambiguous|pluralize }} had several customers with the same name; the one at the same address was used when possible.</li>{% endif %}
+      {% if s.unmatched_employees %}<li>Employee names not in your CRM (the visit is created without them): {% for n, c in s.unmatched_employees.items %}{{ n }} ({{ c }}){% if not forloop.last %}, {% endif %}{% endfor %}.</li>{% endif %}
+      {% if p.bad_email %}<li>{{ p.bad_email }} email address{{ p.bad_email|pluralize:"es" }} looked invalid and will be left blank.</li>{% endif %}
+      {% if p.bad_phone %}<li>{{ p.bad_phone }} phone number{{ p.bad_phone|pluralize }} did not have 10 digits and are kept as typed.</li>{% endif %}
+      {% if p.no_address_job %}<li>{{ p.no_address_job }} job{{ p.no_address_job|pluralize }} had no address.</li>{% endif %}
+      {% if p.truncated_addresses %}<li>{{ p.truncated_addresses }} customer{{ p.truncated_addresses|pluralize }} had more than 25 addresses; only the first 25 are kept.</li>{% endif %}
+      {% if p.bad_amount %}<li>{{ p.bad_amount }} job amount{{ p.bad_amount|pluralize }} could not be read and were treated as $0.</li>{% endif %}
+      {% if p.bad_date %}<li>{{ p.bad_date }} job{{ p.bad_date|pluralize }} had no readable created date.</li>{% endif %}
+      {% for name, n in p.unknown_status.items %}<li>{{ n }} job{{ n|pluralize }} with status &ldquo;{{ name }}&rdquo; left out (not a status this importer knows).</li>{% endfor %}
+    </ul></div>
+    {% endif %}{% endwith %}
+
+    <form method="post" action="{{ act_url }}" class="hi-acts">{% csrf_token %}
+      <button class="hi-btn" type="submit" name="action" value="start"{% if s.missing_stages %} disabled{% endif %}>Import everything above</button>
+      <button class="hi-btn plain" type="submit" name="action" value="discard">Throw this away</button>
+    </form>
+    <p class="lead" style="margin-top:10px">Importing takes a few minutes and keeps running if you close the page.</p>
+  {% endif %}
+</div>
+
+{% if imp.status == "running" or imp.status == "failed" %}
+<script>
+(function () {
+  var root = document.getElementById('hi-root'), fill = document.getElementById('hi-fill'), msg = document.getElementById('hi-msg'), resume = document.getElementById('hi-resume');
+  var timer = setInterval(poll, 2500);
+  function poll() {
+    fetch(root.dataset.statusUrl, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.total) fill.style.width = Math.round(100 * d.done / d.total) + '%';
+      msg.textContent = d.message || '';
+      if (d.status === 'done') { clearInterval(timer); window.location.reload(); }
+      else if (d.status === 'failed' || d.stalled) { resume.hidden = false; }
+      else { resume.hidden = true; }
+    }).catch(function () {});
+  }
+  poll();
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1122,3 +1122,33 @@ class BrandSettings(models.Model):
                 before, after = getattr(old, name), getattr(self, name)
                 if before and before.name != (after.name if after else ""):
                     before.storage.delete(before.name)
+
+
+# --------------------------------------------------------------------------
+# One-time import from Housecall Pro (see core/hcp_import.py)
+# --------------------------------------------------------------------------
+class HcpImport(Timestamped):
+    """One upload of Housecall Pro exports: the plan is kept only until it is imported or thrown away."""
+
+    class Status(models.TextChoices):
+        PREVIEW = "preview", "Ready to review"
+        RUNNING = "running", "Importing"
+        DONE = "done", "Finished"
+        FAILED = "failed", "Stopped"
+        DISCARDED = "discarded", "Thrown away"
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PREVIEW)
+    payload = models.JSONField(default=dict, blank=True, help_text="The cleaned-up customers and jobs. Emptied when the import finishes.")
+    summary = models.JSONField(default=dict, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    total_steps = models.PositiveIntegerField(default=0)
+    done_steps = models.PositiveIntegerField(default=0)
+    message = models.CharField(max_length=300, blank=True)
+    heartbeat = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Housecall Pro import {self.created_at:%b %d} ({self.get_status_display()})"

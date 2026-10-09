@@ -1,0 +1,51 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:820px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .hi label { display:block; font-weight:650; font-size:.9rem; margin:10px 0 4px; }
+  .hi label small { display:block; font-weight:400; color:var(--muted); }
+  .hi input[type=file] { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  /* Unfold's script wants a hidden text box three levels above every file picker */
+  .hi-btn { margin-top:14px; min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .hi-msgs li.success { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .hi td { padding:6px 8px; border-top:1px solid var(--line); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi">
+  <h1>Import from Housecall Pro</h1>
+  <p class="lead">Bring your customers and job history over from Housecall Pro. You upload two exports, look at exactly what would be created, and only then confirm. Nothing changes until you press Import.</p>
+
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if backup_state != "ok" %}<div class="hi-note"><b>Make a backup first.</b> {% if backup_state == "none" %}There are no backups yet.{% else %}Your last backup is a while ago.{% endif %} <a href="{{ backups_url }}">Open Backups</a>, press the backup button, then come back here.</div>{% endif %}
+
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <h2>1. Upload the two files</h2>
+    <label>Customer export <small>The customer list CSV from Housecall Pro.</small></label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="customers" accept=".csv,text/csv" required></div></div></div>
+    <label>Job export <small>The jobs report CSV from Housecall Pro.</small></label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="jobs" accept=".csv,text/csv" required></div></div></div>
+    <p class="lead" style="margin-top:10px">Reading the files can take up to a minute. Keep this page open. The files themselves are not saved; only the cleaned-up list is kept until you import or throw it away.</p>
+    <button class="hi-btn" type="submit">Read the files and show me what would happen</button>
+  </form>
+
+  {% if recent %}<div class="hi-card"><h2>Earlier uploads</h2><table>
+    {% for i in recent %}<tr><td>{{ i.created_at|date:"M j, Y g:i A" }}</td><td>{{ i.get_status_display }}</td><td><a href="{% url 'hcp_review' i.pk %}">Open</a></td></tr>{% endfor %}
+  </table></div>{% endif %}
+</div>
+{% endblock %}

@@ -167,6 +167,33 @@ left, plus totals and breakdowns by job type and by sales rep. Built for the own
 - **Download CSV** gives a spreadsheet for accounting (dollars as plain numbers, with a TOTAL row). **Print view** is a clean
   landscape page marked "Confidential" (use the browser's Print > Save as PDF).
 
+## Import from Housecall Pro
+
+**Setup -> Import from Housecall Pro** (`/admin/import/`, owner only) brings customers and job history over from two
+Housecall Pro CSV exports (the customer export and the jobs report). It is meant to be run once, but is safe to run again.
+
+1. **Make a backup** first (Setup -> Backups).
+2. **Upload both files.** They are read, matched up and cleaned, and a **review page** shows exactly what would be created.
+   Nothing is created yet, and the uploaded files themselves are not kept.
+3. **Press Import.** It runs in the background (a few minutes) and keeps going if you close the page. If the server restarts
+   part way, press **Continue**: nothing already imported is duplicated.
+
+What it does:
+- **Jobs imported:** every open job (scheduled, needs scheduling, in progress), and finished jobs only when the amount is above $0.
+- **Finished jobs** go in the **Paid** stage, so they stay off the Pipeline (use "Show paid / lost" to see them). Money still owed
+  is written in a note on the job; no invoices are created. Imported jobs are left out of the Job profit report because their
+  costs are unknown.
+- **Open jobs** keep their stage. Ones with a start date still ahead get a 4-hour visit on the Schedule (the length is a guess),
+  with people matched by name; names not in your Employees are skipped.
+- **Customers** come from the customer export (mobile, email, lead source, address notes). People who only appear on old
+  jobs become customers with a name and address only. Jobs are matched to customers by name (any order), using the street
+  to tell apart people with the same name; the same street alone never matches a different person.
+- **Existing records are never changed.** A customer already in the CRM with the same mobile number is linked, not duplicated.
+- Customers with notifications off in Housecall Pro get **Do not text**. "Do Not Service" is written at the top of the address notes.
+  Customers tagged "No Review" are not asked for reviews.
+- Every imported customer and job keeps its Housecall Pro ID (`hcp_id`), which is how repeat imports skip what is already there.
+- Addresses are not placed on the map yet; run `python manage.py geocode_properties` to add them later.
+
 ## Insurance claim tracker
 
 **Sales & money -> Insurance claims** (`/admin/claims/`) shows every insurance job in one place: what the insurance company

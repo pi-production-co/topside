@@ -200,6 +200,15 @@ def sees_claims_page(request):
     return may_claims(request.user)
 
 
+def may_hcp_import(user):
+    """The one-time Housecall Pro import: only people who can add AND delete jobs (the owner)."""
+    return user.has_perm("core.add_job") and user.has_perm("core.delete_job") and user.has_perm("core.add_contact")
+
+
+def sees_hcp_import(request):
+    return may_hcp_import(request.user)
+
+
 def sees_profit(request):
     return may_profit(request.user)
 
