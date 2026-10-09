@@ -1,0 +1,104 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tc {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 860px;
+  }
+  .dark .tc { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .tc * { box-sizing: border-box; }
+  .tc a { color: var(--accent); text-decoration: none; }
+  .tc h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .tc .lead { color: var(--muted); margin: 0 0 18px; font-size: .92rem; }
+  .tc h2 { margin: 24px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .tc-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; margin-bottom: 12px; }
+  .tc-card.busy { opacity: .5; pointer-events: none; }
+  .tc-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .tc-who { font-weight: 750; font-size: 1.02rem; }
+  .tc-job { color: var(--muted); font-size: .88rem; }
+  .tc-delta { font-weight: 750; font-variant-numeric: tabular-nums; }
+  .tc-grid { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 12px; margin: 10px 0; font-size: .9rem; }
+  .tc-grid dt { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .tc-grid dd { margin: 0; overflow-wrap: anywhere; }
+  .tc-grid .old { text-decoration: line-through; color: var(--muted); }
+  .tc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tc-acts input { flex: 1 1 200px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .9rem; }
+  .tc-btn { min-height: 38px; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .tc-btn.good { background: var(--good); border-color: var(--good); color: #fff; }
+  .tc-btn.bad { color: var(--bad); }
+  .tc-chip { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .tc-chip.approved { color: var(--good); border-color: var(--good); }
+  .tc-chip.denied { color: var(--bad); border-color: var(--bad); }
+  .tc-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="tc" id="tc-root" data-csrf="{{ csrf_token }}" data-url="{{ decide_url }}">
+  <h1>Time corrections</h1>
+  <p class="lead">Crew members ask here to fix their hours. Approving changes the real time entry and approves those hours too. Denying leaves the hours as they were. <a href="{{ entries_url }}">All time entries</a></p>
+
+  <h2 id="tc-waiting-h">Waiting for you <span id="tc-count">{{ page.waiting|length }}</span></h2>
+  <div id="tc-waiting">
+    {% for c in page.waiting %}
+    <div class="tc-card" data-id="{{ c.id }}">
+      <div class="tc-top"><span><span class="tc-who">{{ c.who }}</span> <span class="tc-job">&middot; {{ c.job }}</span></span><span class="tc-delta" title="Change in paid hours">{{ c.change }}</span></div>
+      <dl class="tc-grid">
+        {% if c.old %}<dt>Was</dt><dd class="old">{{ c.old }}</dd>{% endif %}
+        <dt>{% if c.old %}Now{% else %}Missed shift{% endif %}</dt><dd><b>{{ c.new }}</b></dd>
+        <dt>Why</dt><dd>{{ c.reason }}</dd>
+        <dt>Asked</dt><dd>{{ c.sent }}</dd>
+      </dl>
+      <div class="tc-acts">
+        <input type="text" maxlength="300" placeholder="Note back to them (optional)" aria-label="Note">
+        <button type="button" class="tc-btn good" data-decide="approve">Approve</button>
+        <button type="button" class="tc-btn bad" data-decide="deny">Deny</button>
+      </div>
+    </div>
+    {% empty %}<div class="tc-empty" id="tc-none">Nothing waiting. All caught up.</div>{% endfor %}
+  </div>
+
+  {% if page.done %}
+  <h2>Already decided</h2>
+  {% for c in page.done %}
+  <div class="tc-card">
+    <div class="tc-top"><span><span class="tc-who">{{ c.who }}</span> <span class="tc-job">&middot; {{ c.job }}</span></span><span class="tc-chip {{ c.status }}">{{ c.status_label }}</span></div>
+    <dl class="tc-grid">
+      {% if c.old %}<dt>Was</dt><dd class="old">{{ c.old }}</dd>{% endif %}
+      <dt>{% if c.old %}Asked for{% else %}Missed shift{% endif %}</dt><dd>{{ c.new }}</dd>
+      <dt>Why</dt><dd>{{ c.reason }}</dd>
+      {% if c.decided %}<dt>Decided</dt><dd>{{ c.decided }}{% if c.note %} &middot; &ldquo;{{ c.note }}&rdquo;{% endif %}</dd>{% endif %}
+    </dl>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('tc-root'), Kit = window.BoardKit;
+  if (!root || !Kit) return;
+  Kit.setCsrf(root.dataset.csrf);
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-decide]'); if (!b) return;
+    var card = b.closest('.tc-card'), note = card.querySelector('input').value;
+    if (b.dataset.decide === 'deny' && !b.classList.contains('armed')) {            // denying: ask once
+      b.classList.add('armed'); b.textContent = 'Really deny?'; setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Deny'; }, 4000); return;
+    }
+    card.classList.add('busy');
+    Kit.post(root.dataset.url, { id: +card.dataset.id, decision: b.dataset.decide, note: note }).then(function (res) {
+      if (!res.ok) { card.classList.remove('busy'); return Kit.show(res.error || 'That did not work.', 'error'); }
+      card.remove();
+      var n = root.querySelectorAll('#tc-waiting .tc-card').length; document.getElementById('tc-count').textContent = n;
+      if (!n && !document.getElementById('tc-none')) document.getElementById('tc-waiting').innerHTML = '<div class="tc-empty" id="tc-none">Nothing waiting. All caught up.</div>';
+      Kit.show(res.summary, 'ok');
+    }).catch(function () { card.classList.remove('busy'); Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
+  });
+})();
+</script>
+{% endblock %}

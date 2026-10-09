@@ -1,0 +1,96 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rm {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 860px;
+  }
+  .dark .rm { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .rm * { box-sizing: border-box; }
+  .rm a { color: var(--accent); text-decoration: none; }
+  .rm h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; }
+  .rm .lead { color: var(--muted); margin: 0 0 16px; font-size: .92rem; }
+  .rm h2 { margin: 22px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .rm-note { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: .9rem; background: var(--bg-soft); }
+  .rm-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 16px; margin-bottom: 10px; }
+  .rm-card.busy { opacity: .5; pointer-events: none; }
+  .rm-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .rm-who { font-weight: 750; }
+  .rm-sub { color: var(--muted); font-size: .86rem; }
+  .rm-msg { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg-soft); font-size: .86rem; overflow-wrap: anywhere; }
+  .rm-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rm-btn { min-height: 38px; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .rm-btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .rm-chip { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .rm-chip.sent { color: var(--good); border-color: var(--good); }
+  .rm-chip.failed, .rm-chip.skip { color: var(--bad); border-color: var(--bad); }
+  .rm-why { color: var(--muted); font-size: .84rem; }
+  .rm-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+  .rm table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  .rm td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="rm" id="rm-root" data-csrf="{{ csrf_token }}" data-url="{{ send_url }}">
+  <h1>Reminder texts</h1>
+  <p class="lead">The next two days of visits and who would get a text. Material deliveries are left out, and nobody is texted twice for the same visit time.</p>
+
+  {% if not configured %}<div class="rm-note"><b>Texting isn't set up yet,</b> so the Send buttons are off. Add your Twilio details on Render (see &ldquo;Appointment reminder texts&rdquo; in the README).</div>{% endif %}
+  <div class="rm-note" style="border-color: var(--line-strong)">
+    {% if auto_on %}Automatic reminders are <b>on</b>: tomorrow's visits are texted from {{ send_hour }}:00 on, by the hourly job.{% else %}Automatic reminders are <b>off</b>. Sending by hand works either way.{% endif %}
+    {% if can_branding %}<a href="{{ branding_url }}">Change this in Setup &rarr; Branding</a>{% endif %}
+  </div>
+
+  {% for g in groups %}
+  <h2>{{ g.label }} &middot; {{ g.date|date:"M j" }}</h2>
+  {% for r in g.rows %}
+  <div class="rm-card" data-entry="{{ r.entry.id }}">
+    <div class="rm-top">
+      <span><span class="rm-who">{{ r.contact.name }}</span> <span class="rm-sub">&middot; {{ r.entry.get_kind_display }} at {{ r.entry.starts_at|time:"g:i A" }}</span></span>
+      {% if r.state == "sent" %}<span class="rm-chip sent">Sent</span>{% elif r.state == "skip" %}<span class="rm-chip skip">Won't send</span>{% else %}<span class="rm-chip">Ready</span>{% endif %}
+    </div>
+    <div class="rm-sub">{{ r.entry.job.site }}{% if r.number %} &middot; {{ r.number }}{% endif %}</div>
+    {% if r.state != "skip" %}<div class="rm-msg">{{ r.message }}</div>{% endif %}
+    <div class="rm-acts">
+      {% if r.state == "ready" %}<button type="button" class="rm-btn" data-send {% if not configured %}disabled{% endif %}>Send now</button>{% endif %}
+      {% if r.why %}<span class="rm-why">{{ r.why }}</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% empty %}
+  <div class="rm-empty">No visits in the next two days.</div>
+  {% endfor %}
+
+  {% if recent %}
+  <h2>Recent texts</h2>
+  <div class="rm-card"><table>
+    {% for x in recent %}<tr><td>{{ x.created_at|date:"M j, g:i A" }}</td><td>{{ x.contact.name|default:x.to_number }}</td><td><span class="rm-chip {{ x.status }}">{{ x.get_status_display }}</span>{% if x.error %} <span class="rm-why">{{ x.error }}</span>{% endif %}</td><td class="rm-why">{% if x.manual %}by hand{% else %}automatic{% endif %}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+</div>
+
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('rm-root'), Kit = window.BoardKit;
+  if (!root || !Kit) return;
+  Kit.setCsrf(root.dataset.csrf);
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-send]'); if (!b) return;
+    var card = b.closest('.rm-card');
+    card.classList.add('busy');
+    Kit.post(root.dataset.url, { entry: +card.dataset.entry }).then(function (res) {
+      card.classList.remove('busy');
+      if (!res.ok) return Kit.show(res.error || 'That did not work.', 'error');
+      b.remove(); card.querySelector('.rm-chip').textContent = 'Sent'; card.querySelector('.rm-chip').className = 'rm-chip sent';
+      Kit.show(res.summary, 'ok');
+    }).catch(function () { card.classList.remove('busy'); Kit.show('Could not reach the server. Nothing was sent.', 'error'); });
+  });
+})();
+</script>
+{% endblock %}

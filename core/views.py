@@ -8,9 +8,9 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import attention, backup, branding, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import attention, backup, corrections, branding, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
 from . import schedule as sched
-from .models import Job, ScheduleEntry
+from .models import Job, ScheduleEntry, TimeEntry
 
 
 def _parse_date(value, default):
@@ -644,13 +644,13 @@ def dashboard(request):
     may_time = _may(u, "timeentry")
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
-        d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time,
+        d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"),
         urls={
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
             "pipeline": reverse("pipeline_board"), "estimates": admin_url("estimate") + "?status__exact=sent",
             "invoices": admin_url("invoice") + "?status__exact=sent",
-            "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
+            "time_corrections": reverse("time_corrections"), "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
         },
     ) if (any(show.values()) or may_time) else []
     checked = any(show.values()) or may_time
@@ -722,6 +722,7 @@ def my_day(request):
         context["date_line"] = f"{context['day'].today:%A}, {context['day'].today:%B} {context['day'].today.day}"
         context["clock_url"] = reverse("myday_clock")
         context["visit_url"] = reverse("myday_visit")
+        context["correction_url"] = reverse("myday_correction")
     return render(request, "core/my_day.html", context)
 
 
@@ -772,6 +773,108 @@ def my_day_visit(request):
         return _fail(str(exc))
     admin.site._registry[ScheduleEntry].log_change(request, res["entry"], f"My day: {res['summary']}.")
     return JsonResponse({"ok": True, "summary": res["summary"]})
+
+
+def my_day_correction(request):
+    """Crew: ask the office to fix a time, add a forgotten shift, or take a request back."""
+    got = _myday_post(request)
+    if isinstance(got, JsonResponse):
+        return got
+    emp, data = got
+    action = data.get("action")
+    try:
+        if action == "fix":
+            c = corrections.request_fix(emp, data.get("entry"), data.get("clock_in"), data.get("clock_out"), data.get("break_minutes", 0), data.get("reason"))
+            return JsonResponse({"ok": True, "summary": "Sent to the office. Your hours change once they approve it.", "id": c.pk})
+        if action == "add":
+            c = corrections.request_add(emp, data.get("job"), data.get("clock_in"), data.get("clock_out"), data.get("break_minutes", 0), data.get("reason"))
+            return JsonResponse({"ok": True, "summary": "Sent to the office. The shift is added once they approve it.", "id": c.pk})
+        if action == "withdraw":
+            corrections.withdraw(emp, data.get("id"))
+            return JsonResponse({"ok": True, "summary": "Request withdrawn."})
+        return _fail("The request was not understood. Refresh the page and try again.")
+    except corrections.CorrectionError as exc:
+        return _fail(str(exc))
+
+
+def time_corrections_page(request):
+    """Office: the waiting requests to fix hours, with Approve / Deny, and the recent ones already decided."""
+    from django.core.exceptions import PermissionDenied
+
+    if not request.user.has_perm("core.change_timeentry"):
+        raise PermissionDenied
+    context = {
+        **admin.site.each_context(request),
+        "title": "Time corrections",
+        "page": corrections.review_page(),
+        "decide_url": reverse("time_correction_decide"),
+        "entries_url": reverse("admin:core_timeentry_changelist"),
+    }
+    return render(request, "core/time_corrections.html", context)
+
+
+def time_correction_decide(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    if not request.user.has_perm("core.change_timeentry"):
+        return _fail("You don't have permission to approve time.", 403)
+    try:
+        data = _json_body(request)
+        c = corrections.decide(data.get("id"), request.user, data.get("decision"), data.get("note", ""))
+    except (moves.MoveError, corrections.CorrectionError) as exc:
+        return _fail(str(exc))
+    if c.time_entry_id:
+        admin.site._registry[TimeEntry].log_change(request, c.time_entry, f"Time correction {c.get_status_display().lower()}: {c.employee.name}.")
+    return JsonResponse({"ok": True, "summary": f"{c.employee.name}: {c.get_status_display().lower()}."})
+
+
+def reminders_page(request):
+    """Office: the next two days of visits, who would be texted, and a Send button for each."""
+    from django.core.exceptions import PermissionDenied
+
+    if not request.user.has_perm("core.change_scheduleentry"):
+        raise PermissionDenied
+    brand = branding.current(request)
+    rows = reminders.plan(days=1 + 1)
+    local = timezone.localdate()
+    days = {}
+    for r in rows:
+        d = timezone.localtime(r["entry"].starts_at).date()
+        days.setdefault(d, []).append(r)
+    groups = [{"label": "Today" if d == local else "Tomorrow" if d == local + timedelta(days=1) else f"{d:%A}", "date": d, "rows": rs} for d, rs in sorted(days.items())]
+    recent = list(reminders.ReminderSent.objects.select_related("contact", "schedule_entry__job")[:12])
+    context = {
+        **admin.site.each_context(request),
+        "title": "Reminder texts",
+        "groups": groups,
+        "recent": recent,
+        "configured": sms.configured(),
+        "auto_on": brand.reminders_on,
+        "send_hour": brand.reminder_send_hour,
+        "send_url": reverse("reminder_send"),
+        "branding_url": reverse("admin:core_brandsettings_changelist"),
+        "can_branding": request.user.has_perm("core.change_brandsettings"),
+    }
+    return render(request, "core/reminders.html", context)
+
+
+def reminder_send(request):
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    if not request.user.has_perm("core.change_scheduleentry"):
+        return _fail("You don't have permission to send reminders.", 403)
+    try:
+        data = _json_body(request)
+        entry_id = data.get("entry")
+        if isinstance(entry_id, bool) or not isinstance(entry_id, int):
+            return _fail("The request was not understood. Refresh the page and try again.")
+        row = reminders.send_one(entry_id, manual=True)
+    except (moves.MoveError, sms.SmsError) as exc:
+        return _fail(str(exc))
+    except ScheduleEntry.DoesNotExist:
+        return _fail("That visit no longer exists. Refresh the page.", 404)
+    admin.site._registry[ScheduleEntry].log_change(request, row.schedule_entry, f"Reminder text sent to {row.to_number}.")
+    return JsonResponse({"ok": True, "summary": f"Reminder sent to {row.contact.name if row.contact else row.to_number}."})
 
 
 def crew_days(request):

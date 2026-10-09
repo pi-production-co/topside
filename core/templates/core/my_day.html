@@ -62,13 +62,24 @@
   .md-tot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-weight: 700; }
   .md-ent { display: flex; justify-content: space-between; gap: 10px; font-size: .88rem; padding: 3px 0; }
   .md-empty { color: var(--muted); padding: 6px 0; }
+  .md-fix h3 { margin: 0; font-size: 1rem; }
+  .md-fix .md-field { display: block; margin-top: 10px; font-size: .84rem; color: var(--muted); font-weight: 600; }
+  .md-fix .md-field input, .md-fix .md-field select { display: block; width: 100%; margin-top: 4px; min-height: 46px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); font-size: .95rem; font-weight: 400; }
+  .md-fix .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  @media (max-width: 460px) { .md-fix .pair { grid-template-columns: 1fr; } }
+  .md-req { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); font-size: .88rem; }
+  .md-req .chip { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .md-req .chip.approved { color: var(--good); border-color: var(--good); }
+  .md-req .chip.denied { color: var(--bad); border-color: var(--bad); }
+  .md-req .chip.pending { color: var(--warn); border-color: var(--warn); }
+  .md-req .why { flex-basis: 100%; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="md" id="md-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-visit-url="{{ visit_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
+<div class="md" id="md-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-visit-url="{{ visit_url }}" data-correction-url="{{ correction_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
   <div class="md-top">
     <div><h1 class="md-hi">{% if emp %}{% if read_only %}{{ emp.name }}&rsquo;s day{% else %}My day{% endif %}{% else %}My day{% endif %}</h1>{% if emp %}<div class="md-date">{{ date_line }}</div>{% endif %}</div>
   </div>
@@ -90,7 +101,7 @@
       <div class="st">Clocked in</div>
       <div class="big" data-since="{{ day.clock.since_iso }}">{{ day.clock.running }}</div>
       <div class="sub">since {{ day.clock.since }} on {{ day.clock.job }}</div>
-      {% if day.clock.from_before_today %}<div class="md-warn">You have been clocked in since before today. Clock out, and tell the office if your hours need fixing.</div>{% endif %}
+      {% if day.clock.from_before_today %}<div class="md-warn">You have been clocked in since before today. Clock out now, then use &ldquo;Fix a time&rdquo; at the bottom of the page to tell the office when you really finished.</div>{% endif %}
       {% if not read_only %}
       <div class="md-row">
         <label class="md-brk">Unpaid break
@@ -152,6 +163,39 @@
       <div class="md-week">{% for w in day.week %}<span class="{% if w.today %}today{% endif %}">{{ w.label }}</span><span class="bar"><i style="width:{{ w.pct }}%"></i></span><span class="t {% if w.today %}today{% endif %}">{{ w.hours }}</span>{% endfor %}</div>
       <div class="md-tot"><span>This week</span><span>{{ day.week_total }}</span></div>
     </div>
+
+    {% if not read_only %}
+    <div class="md-h">Hours wrong?</div>
+    <div class="md-card md-fix" id="md-fix" data-now="{{ day.fix.now_iso }}">
+      <h3>Forgot to clock out, clocked in late, or missed a shift?</h3>
+      <div class="md-meta">Tell the office the right times. Your hours change once they approve it.</div>
+      <div class="md-row"><button type="button" class="md-btn sm" data-fix="toggle" aria-expanded="false">Fix a time</button></div>
+      <div id="md-fixpanel" hidden>
+        <label class="md-field">What needs fixing?
+          <select id="md-fix-which">
+            <option value="">Pick one&hellip;</option>
+            {% for f in day.fix.fixable %}<option value="{{ f.id }}" data-in="{{ f.in }}" data-out="{{ f.out }}" data-brk="{{ f.brk }}"{% if f.pending %} disabled{% endif %}>{{ f.label }}{% if f.pending %} (waiting for the office){% endif %}</option>{% endfor %}
+            <option value="add">A shift I never clocked at all</option>
+          </select>
+        </label>
+        <label class="md-field" id="md-fix-jobwrap" hidden>Which job?
+          <select id="md-fix-job">{% for label, jobs in day.job_groups %}<optgroup label="{{ label }}">{% for jid, jl in jobs %}<option value="{{ jid }}">{{ jl }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+        </label>
+        <div class="pair">
+          <label class="md-field">Started<input type="datetime-local" id="md-fix-in" max="{{ day.fix.now_iso }}"></label>
+          <label class="md-field">Finished<input type="datetime-local" id="md-fix-out" max="{{ day.fix.now_iso }}"></label>
+        </div>
+        <label class="md-field">Unpaid break (minutes)<input type="number" id="md-fix-brk" min="0" max="240" step="5" value="0" inputmode="numeric"></label>
+        <label class="md-field">What happened?<input type="text" id="md-fix-why" maxlength="300" placeholder="Forgot to clock out, left at 3:30"></label>
+        <div class="md-row"><button type="button" class="md-btn primary" data-fix="send">Send to the office</button></div>
+      </div>
+      {% if day.fix.requests %}
+      <div class="md-h" style="margin:16px 0 4px">Your requests</div>
+      {% for r in day.fix.requests %}<div class="md-req"><span>{{ r.text }}</span><span><span class="chip {{ r.status }}">{{ r.status_label }}</span>{% if r.status == "pending" %} <button type="button" class="md-btn sm" data-fix="withdraw" data-id="{{ r.id }}">Withdraw</button>{% endif %}</span>
+        {% if r.note %}<span class="why">Office: {{ r.note }}</span>{% elif r.reason %}<span class="why">{{ r.reason }}</span>{% endif %}</div>{% endfor %}
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
   {% endif %}
 </div>
@@ -188,6 +232,20 @@
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || root.dataset.readOnly === '1') return;
+    if (b.dataset.fix === 'toggle') {
+      var p = document.getElementById('md-fixpanel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); return;
+    }
+    if (b.dataset.fix === 'send') {
+      var which = document.getElementById('md-fix-which').value;
+      if (!which) return Kit.show('Pick which time needs fixing first.', 'error');
+      var body = { action: which === 'add' ? 'add' : 'fix', clock_in: document.getElementById('md-fix-in').value, clock_out: document.getElementById('md-fix-out').value,
+                   break_minutes: parseInt(document.getElementById('md-fix-brk').value || '0', 10), reason: document.getElementById('md-fix-why').value };
+      if (which === 'add') body.job = +document.getElementById('md-fix-job').value; else body.entry = +which;
+      return send(root.dataset.correctionUrl, body, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok'); }); });
+    }
+    if (b.dataset.fix === 'withdraw') {
+      return send(root.dataset.correctionUrl, { action: 'withdraw', id: +b.dataset.id }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok'); }); });
+    }
     if (b.dataset.clock === 'in') {
       var job = b.dataset.job ? +b.dataset.job : +(document.getElementById('md-job') || {}).value;
       var body = { action: 'in', job: job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
@@ -203,6 +261,14 @@
       var card = b.closest('[data-visit]');
       return send(root.dataset.visitUrl, { visit: +card.dataset.visit, status: b.dataset.status }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok'); }); });
     }
+  });
+  root.addEventListener('change', function (e) {                 // picking an entry fills in its current times
+    if (e.target.id !== 'md-fix-which') return;
+    var o = e.target.selectedOptions[0], add = e.target.value === 'add';
+    document.getElementById('md-fix-jobwrap').hidden = !add;
+    document.getElementById('md-fix-in').value = add || !e.target.value ? '' : o.dataset.in;
+    document.getElementById('md-fix-out').value = add || !e.target.value ? '' : o.dataset.out;
+    document.getElementById('md-fix-brk').value = add || !e.target.value ? 0 : o.dataset.brk;
   });
   document.addEventListener('click', function (e) { if (!e.target.closest('[data-confirm]')) disarm(); });
 })();

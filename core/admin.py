@@ -575,6 +575,10 @@ class BrandSettingsAdmin(ModelAdmin):
             "description": "Your contact details and terms, printed on every estimate you give or email to a customer.",
             "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms"),
         }),
+        ("Appointment reminder texts", {
+            "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
+            "fields": ("reminders_on", "reminder_send_hour", "reminder_message"),
+        }),
     )
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):

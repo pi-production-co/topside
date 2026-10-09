@@ -1782,6 +1782,7 @@ from django.test import override_settings
 
 from . import branding
 from .models import BrandSettings
+from .models import REMINDER_DEFAULT
 
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\xa0\xa0\x00\x00\x00\x00IEND\xaeB`\x82")
@@ -1915,7 +1916,7 @@ class BrandSettingsTests(PipelineTestBase):
 
     def test_admin_form_saves_name_and_color(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
-        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "estimate_valid_days": "30", "_save": "Save"})
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()
         self.assertEqual((b.company_name, b.primary_color), ("Ridgeline Roofing", "#1e40af"))
@@ -1924,7 +1925,7 @@ class BrandSettingsTests(PipelineTestBase):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
         r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {
             "company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "company_phone": "501-555-0101", "company_email": "hi@ridge.test",
-            "company_address": "1 Main", "license_number": "L-1", "estimate_valid_days": "45", "estimate_terms": "Net 10.", "_save": "Save"})
+            "company_address": "1 Main", "license_number": "L-1", "estimate_valid_days": "45", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "estimate_terms": "Net 10.", "_save": "Save"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()
         self.assertEqual((b.company_phone, b.company_email, b.license_number, b.estimate_valid_days, b.estimate_terms), ("501-555-0101", "hi@ridge.test", "L-1", 45, "Net 10."))
@@ -1939,7 +1940,7 @@ class BrandSettingsTests(PipelineTestBase):
     def test_admin_form_uploads_then_clears_a_logo(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
         url = reverse("admin:core_brandsettings_change", args=[1])
-        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "_save": "Save"}
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
         self.assertEqual(self.client.post(url, {**base, "logo": self.png()}).status_code, 302)
         b = BrandSettings.objects.get()
         self.assertTrue(b.logo and b.logo.storage.exists(b.logo.name))
@@ -4464,3 +4465,450 @@ class GlobalSearchTests(PipelineTestBase):
         self.assertNotIn(reverse("admin:core_job_change", args=[self.hayes.pk]), html)
         u.user_permissions.clear()
         self.assertNotIn("Pat Hayes", self.client.get(reverse("admin:search") + "?s=hayes").content.decode())
+
+
+# ---------------------------------------------------------------------------
+# r26: time corrections
+# ---------------------------------------------------------------------------
+from unittest import mock  # noqa: E402
+
+from . import corrections as corr  # noqa: E402
+from . import reminders as rem  # noqa: E402
+from . import sms as smsmod  # noqa: E402
+from .models import ReminderSent, TimeCorrection  # noqa: E402
+
+
+def iso_local(dt):
+    return timezone.localtime(dt).strftime("%Y-%m-%dT%H:%M")
+
+
+class CorrectionBase(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.now = timezone.now()
+        self.cin = self.now - timedelta(days=2, hours=9)
+        self.cout = self.now - timedelta(days=2, hours=1)
+        self.entry = TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=self.cin, clock_out=self.cout, break_minutes=30)
+
+    def fix(self, **kw):
+        a = dict(emp=self.al, entry_id=self.entry.pk, clock_in=iso_local(self.cin), clock_out=iso_local(self.cout + timedelta(hours=1)),
+                 break_minutes=30, reason="Forgot to clock out", now=self.now)
+        a.update(kw)
+        return corr.request_fix(a.pop("emp"), a.pop("entry_id"), a.pop("clock_in"), a.pop("clock_out"), a.pop("break_minutes"), a.pop("reason"), now=a.pop("now"))
+
+
+class CorrectionRequestTests(CorrectionBase):
+    def test_fix_request_leaves_the_real_entry_alone(self):
+        c = self.fix()
+        self.assertEqual(c.status, "pending")
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.clock_out, self.cout.replace(second=self.entry.clock_out.second, microsecond=self.entry.clock_out.microsecond))
+        self.assertEqual(c.old_clock_out, self.entry.clock_out)
+
+    def test_cannot_fix_someone_elses_entry_or_an_open_one(self):
+        with self.assertRaises(corr.CorrectionError):
+            self.fix(emp=self.bo)
+        open_ = TimeEntry.objects.create(employee=self.bo, job=self.job1, clock_in=self.now - timedelta(hours=2))
+        with self.assertRaises(corr.CorrectionError) as cm:
+            self.fix(emp=self.bo, entry_id=open_.pk)
+        self.assertIn("Clock out first", str(cm.exception))
+
+    def test_validation(self):
+        bad = [
+            dict(clock_out=iso_local(self.cin - timedelta(hours=1))),             # finish before start
+            dict(clock_out=iso_local(self.now + timedelta(hours=3))),             # in the future
+            dict(clock_out=iso_local(self.cin + timedelta(hours=25))),            # shift over 24 h
+            dict(break_minutes=9999), dict(break_minutes=True), dict(break_minutes=-1),
+            dict(reason="  "), dict(clock_in="nonsense"), dict(clock_in=""),
+            dict(clock_out=iso_local(self.cout)),                                  # unchanged
+        ]
+        for kw in bad:
+            with self.subTest(kw=kw), self.assertRaises(corr.CorrectionError):
+                self.fix(**kw)
+        self.assertEqual(TimeCorrection.objects.count(), 0)
+
+    def test_break_longer_than_shift_and_too_old(self):
+        with self.assertRaises(corr.CorrectionError):
+            self.fix(clock_out=iso_local(self.cin + timedelta(minutes=20)), break_minutes=60)
+        old = TimeEntry.objects.create(employee=self.al, job=self.job1, clock_in=self.now - timedelta(days=30, hours=8), clock_out=self.now - timedelta(days=30))
+        with self.assertRaises(corr.CorrectionError):
+            self.fix(entry_id=old.pk, clock_in=iso_local(old.clock_in), clock_out=iso_local(old.clock_out + timedelta(hours=1)))
+
+    def test_overlap_with_another_entry_is_refused(self):
+        TimeEntry.objects.create(employee=self.al, job=self.job2, clock_in=self.cout + timedelta(minutes=30), clock_out=self.cout + timedelta(hours=3))
+        with self.assertRaises(corr.CorrectionError):
+            self.fix()                                                           # new finish runs into it
+
+    def test_one_waiting_request_per_entry_and_withdraw(self):
+        c = self.fix()
+        with self.assertRaises(corr.CorrectionError):
+            self.fix(clock_out=iso_local(self.cout + timedelta(hours=2)))
+        corr.withdraw(self.al, c.pk)
+        with self.assertRaises(corr.CorrectionError):
+            corr.withdraw(self.al, c.pk)                                         # already withdrawn
+        self.fix(clock_out=iso_local(self.cout + timedelta(hours=2)))            # now allowed again
+        with self.assertRaises(corr.CorrectionError):
+            corr.withdraw(self.bo, c.pk)
+
+    def test_add_a_missed_shift(self):
+        a, b = self.now - timedelta(days=1, hours=9), self.now - timedelta(days=1, hours=1)
+        c = corr.request_add(self.al, self.job2.pk, iso_local(a), iso_local(b), 30, "Phone died", now=self.now)
+        self.assertIsNone(c.time_entry)
+        self.assertEqual(TimeEntry.objects.filter(job=self.job2).count(), 0)
+        with self.assertRaises(corr.CorrectionError):
+            corr.request_add(self.al, self.job2.pk, iso_local(a), iso_local(b), 30, "Phone died", now=self.now)    # duplicate
+        with self.assertRaises(corr.CorrectionError):
+            corr.request_add(self.al, 99999, iso_local(a), iso_local(b), 30, "x", now=self.now)
+
+
+class CorrectionDecisionTests(CorrectionBase):
+    def test_approve_applies_times_and_approves_hours(self):
+        c = self.fix()
+        corr.decide(c.pk, self.boss, "approve", "ok", now=self.now)
+        self.entry.refresh_from_db()
+        self.assertEqual(iso_local(self.entry.clock_out), iso_local(self.cout + timedelta(hours=1)))
+        self.assertIsNotNone(self.entry.approved_at)
+        c.refresh_from_db()
+        self.assertEqual((c.status, c.decided_by, c.decision_note), ("approved", self.boss, "ok"))
+        with self.assertRaises(corr.CorrectionError):
+            corr.decide(c.pk, self.boss, "deny", now=self.now)                   # already decided
+
+    def test_deny_changes_nothing(self):
+        c = self.fix()
+        corr.decide(c.pk, self.boss, "deny", now=self.now)
+        self.entry.refresh_from_db()
+        self.assertEqual(iso_local(self.entry.clock_out), iso_local(self.cout))
+        self.assertIsNone(self.entry.approved_at)
+
+    def test_approving_a_missed_shift_creates_an_approved_manual_entry(self):
+        a, b = self.now - timedelta(days=1, hours=9), self.now - timedelta(days=1, hours=1)
+        c = corr.request_add(self.al, self.job2.pk, iso_local(a), iso_local(b), 0, "Phone died", now=self.now)
+        corr.decide(c.pk, self.boss, "approve", now=self.now)
+        e = TimeEntry.objects.get(job=self.job2)
+        self.assertEqual((e.employee, e.source), (self.al, "manual"))
+        self.assertIsNotNone(e.approved_at)
+        self.assertEqual(e.hourly_rate_cents, 2500)
+
+    def test_approval_rechecks_overlap_and_open_entry(self):
+        c = self.fix()
+        TimeEntry.objects.create(employee=self.al, job=self.job2, clock_in=self.cout + timedelta(minutes=30), clock_out=self.cout + timedelta(hours=3))
+        with self.assertRaises(corr.CorrectionError):
+            corr.decide(c.pk, self.boss, "approve", now=self.now)
+        c.refresh_from_db()
+        self.assertEqual(c.status, "pending")
+
+    def test_bad_decision_word(self):
+        c = self.fix()
+        with self.assertRaises(corr.CorrectionError):
+            corr.decide(c.pk, self.boss, "maybe")
+
+
+class CorrectionPageTests(CorrectionBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.al_user)
+
+    def test_my_day_endpoint_fix_add_withdraw(self):
+        r = self.post("myday_correction", {"action": "fix", "entry": self.entry.pk, "clock_in": iso_local(self.cin),
+                                           "clock_out": iso_local(self.cout + timedelta(hours=1)), "break_minutes": 30, "reason": "late out"}).json()
+        self.assertTrue(r["ok"], r)
+        r2 = self.post("myday_correction", {"action": "withdraw", "id": r["id"]}).json()
+        self.assertTrue(r2["ok"])
+        self.assertFalse(self.post("myday_correction", {"action": "fix", "entry": self.entry.pk}).json()["ok"])
+        self.assertFalse(self.post("myday_correction", {"action": "zap"}).json()["ok"])
+        self.assertEqual(self.client.get(reverse("myday_correction")).status_code, 405)
+
+    def test_my_day_shows_panel_with_fixable_entries(self):
+        html = self.client.get(reverse("myday")).content.decode()
+        self.assertIn("data-correction-url", html)
+        self.assertIn(iso_local(self.cout), html)
+
+    def test_unlinked_login_cannot_post(self):
+        u = get_user_model().objects.create_user("nolink", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.post("myday_correction", {"action": "withdraw", "id": 1}).status_code, 403)
+
+    def test_office_page_permissions_and_decide(self):
+        c = self.fix()
+        self.assertEqual(self.client.get(reverse("time_corrections")).status_code, 403)     # crew can't see it
+        self.assertEqual(self.post("time_correction_decide", {"id": c.pk, "decision": "approve"}).status_code, 403)
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("time_corrections")).content.decode()
+        self.assertIn("Al Laborer", html)
+        self.assertIn("Forgot to clock out", html)
+        r = self.post("time_correction_decide", {"id": c.pk, "decision": "approve"}).json()
+        self.assertTrue(r["ok"])
+        self.assertFalse(self.post("time_correction_decide", {"id": c.pk, "decision": "approve"}).json()["ok"])
+        self.assertIn("Already decided", self.client.get(reverse("time_corrections")).content.decode())
+
+    def test_script_in_reason_is_escaped(self):
+        self.fix(reason="<script>alert(1)</script>")
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("time_corrections")).content.decode()
+        self.assertNotIn("<script>alert(1)", html)
+
+    def test_needs_attention_item_only_for_approvers(self):
+        self.fix()
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(reverse("admin:index")), "time corrections" if False else reverse("time_corrections"))
+        d = dash.build_dashboard("month", today=timezone.localdate())
+        base = dict(schedule=False, pipeline=False, money=False, time_clock=False, now=self.now)
+        keys = {i["key"] for i in att.build_attention(d, corrections=True, **base)}
+        self.assertIn("time_corrections", keys)
+        keys = {i["key"] for i in att.build_attention(d, corrections=False, **base)}
+        self.assertNotIn("time_corrections", keys)
+
+
+# ---------------------------------------------------------------------------
+# r26: appointment reminder texts
+# ---------------------------------------------------------------------------
+class SmsTests(TestCase):
+    def test_normalize(self):
+        n = smsmod.normalize
+        self.assertEqual(n("(501) 555-0123"), "+15015550123")
+        self.assertEqual(n("1-501-555-0123"), "+15015550123")
+        self.assertEqual(n("+44 20 7946 0958"), "+442079460958")
+        for bad in ("", None, "555-0123", "12345", "+12"):
+            self.assertEqual(n(bad), "")
+
+    def test_not_configured_never_calls_out(self):
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(smsmod, "_post") as post:
+            self.assertFalse(smsmod.configured())
+            with self.assertRaises(smsmod.SmsError):
+                smsmod.send("5015550123", "hi")
+            post.assert_not_called()
+
+    def test_sends_with_from_or_messaging_service(self):
+        env = {"TWILIO_ACCOUNT_SID": "ACx", "TWILIO_AUTH_TOKEN": "t", "TWILIO_FROM": "+15005550006"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(smsmod, "_post", return_value={"sid": "SM1"}) as post:
+            self.assertEqual(smsmod.send("5015550123", "hi"), "SM1")
+            self.assertEqual(post.call_args[0][1], {"To": "+15015550123", "Body": "hi", "From": "+15005550006"})
+        with mock.patch.dict("os.environ", {**env, "TWILIO_FROM": "MG123"}), mock.patch.object(smsmod, "_post", return_value={}) as post:
+            smsmod.send("5015550123", "hi")
+            self.assertEqual(post.call_args[0][1]["MessagingServiceSid"], "MG123")
+        with mock.patch.dict("os.environ", env), self.assertRaises(smsmod.SmsError):
+            smsmod.send("123", "hi")
+
+
+TWILIO_ENV = {"TWILIO_ACCOUNT_SID": "ACx", "TWILIO_AUTH_TOKEN": "t", "TWILIO_FROM": "+15005550006"}
+
+
+class ReminderBase(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(get_user_model().objects.get(username="boss"))
+        self.crew = Crew.objects.create(name="Crew A")
+        self.local_now = timezone.localtime().replace(hour=17, minute=0, second=0, microsecond=0)
+        self.now = self.local_now
+        self.hayes = self.job("scheduled", name="Pat Hayes", address="12 Oak St")
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(phone="(501) 555-0123")
+        self.env = mock.patch.dict("os.environ", TWILIO_ENV)
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.fake = mock.patch.object(smsmod, "_post", return_value={"sid": "SMabc"})
+        self.post = self.fake.start()
+        self.addCleanup(self.fake.stop)
+
+    def visit(self, job=None, hours_from_now=15, kind="install", **kw):
+        s = self.now + timedelta(hours=hours_from_now)
+        return ScheduleEntry.objects.create(job=job or self.hayes, kind=kind, starts_at=s, ends_at=s + timedelta(hours=4), assigned_crew=self.crew, **kw)
+
+    def brand(self, **kw):
+        b = BrandSettings.objects.filter(pk=1).first() or BrandSettings()
+        for k, v in kw.items():
+            setattr(b, k, v)
+        b.save()
+        return b
+
+
+class ReminderMessageTests(ReminderBase):
+    def test_default_message_fills_every_blank(self):
+        self.brand(company_name="Summit Roofing")
+        v = self.visit()
+        text = rem.render_message(v)
+        self.assertIn("Hi Pat,", text)
+        self.assertIn("Summit Roofing", text)
+        self.assertIn("install", text)
+        self.assertIn("12 Oak St, Little Rock", text)
+        self.assertIn("STOP", text)
+        self.assertNotIn("{", text)
+
+    def test_company_name_ending_in_a_period_does_not_double_it(self):
+        self.brand(company_name="Summit Roofing Co.")
+        self.assertIn("this is Summit Roofing Co. A reminder", rem.render_message(self.visit()))
+
+    def test_broken_template_falls_back_and_form_rejects_it(self):
+        v = self.visit()
+        BrandSettings.objects.filter(pk=1).update(reminder_message="Hi {nope}") if BrandSettings.objects.filter(pk=1).exists() else None
+        b = self.brand()
+        BrandSettings.objects.filter(pk=1).update(reminder_message="Hi {first_name} {")
+        self.assertIn("Hi Pat", rem.render_message(v, BrandSettings.objects.get(pk=1)))
+        from django.core.exceptions import ValidationError
+        for bad in ("Hi {nope}", "Hi {", "{0}"):
+            b.reminder_message = bad
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                b.clean()
+        b.reminder_message = "Hi {first_name}, see you {day} at {time}."
+        b.clean()
+
+
+class ReminderSendTests(ReminderBase):
+    def test_send_one_logs_everything_and_never_doubles(self):
+        v = self.visit()
+        row = rem.send_one(v.pk, manual=True, now=self.now)
+        self.assertEqual((row.status, row.provider_id, row.to_number), ("sent", "SMabc", "+15015550123"))
+        c = Communication.objects.get(job=self.hayes)
+        self.assertEqual((c.channel, c.direction), ("sms", "out"))
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        self.assertEqual(self.post.call_count, 1)
+        v.starts_at += timedelta(hours=1)
+        v.ends_at += timedelta(hours=1)
+        v.save()
+        rem.send_one(v.pk, now=self.now)                                         # moved: reminded again
+        self.assertEqual(self.post.call_count, 2)
+
+    def test_refuses_opted_out_past_cancelled_and_numberless(self):
+        v = self.visit()
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(sms_opt_out=True)
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(sms_opt_out=False, phone="")
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(phone="5015550123")
+        ScheduleEntry.objects.filter(pk=v.pk).update(status="cancelled")
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        past = self.visit(hours_from_now=-3)
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(past.pk, now=self.now)
+        self.assertEqual(self.post.call_count, 0)
+
+    def test_twilio_stop_reply_marks_customer_do_not_text(self):
+        v = self.visit()
+        self.post.side_effect = smsmod.SmsError("unsubscribed", smsmod.OPTED_OUT_CODE)
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        self.assertTrue(Contact.objects.get(pk=self.hayes.primary_contact_id).sms_opt_out)
+        self.assertEqual(ReminderSent.objects.get().status, "failed")
+        self.assertEqual(Communication.objects.count(), 0)
+
+    def test_failure_is_recorded_without_blocking_retry(self):
+        v = self.visit()
+        self.post.side_effect = smsmod.SmsError("boom")
+        with self.assertRaises(smsmod.SmsError):
+            rem.send_one(v.pk, now=self.now)
+        self.post.side_effect = None
+        rem.send_one(v.pk, now=self.now)
+        self.assertEqual(sorted(ReminderSent.objects.values_list("status", flat=True)), ["failed", "sent"])
+
+
+class ReminderPlanTests(ReminderBase):
+    def test_plan_rows(self):
+        a = self.visit()
+        self.visit(kind="delivery")
+        self.visit(status="cancelled")
+        self.visit(hours_from_now=80)                                            # beyond two days
+        other = self.job("scheduled", name="No Phone", address="1 A St")
+        self.visit(job=other)
+        sms_off = self.job("scheduled", name="Never Text", address="2 B St")
+        Contact.objects.filter(pk=sms_off.primary_contact_id).update(phone="5015550199", sms_opt_out=True)
+        self.visit(job=sms_off)
+        caller = self.job("scheduled", name="Phone Person", address="3 C St")
+        Contact.objects.filter(pk=caller.primary_contact_id).update(phone="5015550188", preferred_contact="call")
+        self.visit(job=caller)
+        rows = {r["contact"].name: r for r in rem.plan(self.now, days=1)}
+        self.assertEqual(set(rows), {"Pat Hayes", "No Phone", "Never Text", "Phone Person"})
+        self.assertEqual((rows["Pat Hayes"]["state"], rows["Pat Hayes"]["auto"]), ("ready", True))
+        self.assertEqual(rows["No Phone"]["state"], "skip")
+        self.assertEqual(rows["Never Text"]["state"], "skip")
+        self.assertEqual((rows["Phone Person"]["state"], rows["Phone Person"]["auto"]), ("ready", False))
+        rem.send_one(a.pk, now=self.now)
+        self.assertEqual({r["contact"].name: r for r in rem.plan(self.now, days=1)}["Pat Hayes"]["state"], "sent")
+
+
+class ReminderAutoTests(ReminderBase):
+    def tomorrow_visit(self, **kw):
+        local = timezone.localtime(self.now)
+        s = timezone.make_aware(datetime.combine(local.date() + timedelta(days=1), time(8, 0)))
+        return ScheduleEntry.objects.create(job=kw.pop("job", self.hayes), kind="install", starts_at=s, ends_at=s + timedelta(hours=8), assigned_crew=self.crew, **kw)
+
+    def test_off_by_default_and_too_early_and_unconfigured(self):
+        self.tomorrow_visit()
+        self.assertIn("off", rem.run_auto(self.now)["note"])
+        self.brand(reminders_on=True, reminder_send_hour=16)
+        early = self.now.replace(hour=9)
+        self.assertIn("early", rem.run_auto(early)["note"])
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertIn("not set up", rem.run_auto(self.now)["note"])
+        self.assertEqual(self.post.call_count, 0)
+
+    def test_sends_tomorrows_once_only(self):
+        v = self.tomorrow_visit()
+        later = self.job("scheduled", name="Later", address="9 Z St")
+        Contact.objects.filter(pk=later.primary_contact_id).update(phone="5015550177")
+        s = v.starts_at + timedelta(days=1)
+        ScheduleEntry.objects.create(job=later, kind="install", starts_at=s, ends_at=s + timedelta(hours=4), assigned_crew=self.crew)
+        self.brand(reminders_on=True, reminder_send_hour=16)
+        r = rem.run_auto(self.now)
+        self.assertEqual((r["sent"], r["failed"]), (1, 0))
+        self.assertEqual(self.post.call_count, 1)
+        rem.run_auto(self.now)
+        rem.run_auto(self.now + timedelta(hours=1))
+        self.assertEqual(self.post.call_count, 1)
+
+    def test_failures_retry_up_to_three_times(self):
+        self.tomorrow_visit()
+        self.brand(reminders_on=True, reminder_send_hour=16)
+        self.post.side_effect = smsmod.SmsError("down")
+        for _ in range(5):
+            rem.run_auto(self.now)
+        self.assertEqual(self.post.call_count, rem.MAX_TRIES)
+
+    def test_management_command_runs(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("send_reminders", stdout=out)
+        self.assertIn("Reminders:", out.getvalue())
+
+
+class ReminderPageTests(ReminderBase):
+    def test_page_lists_visits_and_send_button_works(self):
+        v = self.visit()
+        html = self.client.get(reverse("reminders")).content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertIn("data-send", html)
+        r = self.client.post(reverse("reminder_send"), '{"entry": %d}' % v.pk, content_type="application/json").json()
+        self.assertTrue(r["ok"], r)
+        self.assertIn("Sent", self.client.get(reverse("reminders")).content.decode())
+        r = self.client.post(reverse("reminder_send"), '{"entry": %d}' % v.pk, content_type="application/json").json()
+        self.assertFalse(r["ok"])
+        self.assertFalse(self.client.post(reverse("reminder_send"), '{"entry": "x"}', content_type="application/json").json()["ok"])
+        self.assertEqual(self.client.post(reverse("reminder_send"), '{"entry": 99999}', content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.get(reverse("reminder_send")).status_code, 405)
+
+    def test_buttons_off_when_not_configured(self):
+        self.visit()
+        with mock.patch.dict("os.environ", {}, clear=True):
+            html = self.client.get(reverse("reminders")).content.decode()
+        self.assertIn("isn&#x27;t set up yet", html.replace("isn't", "isn&#x27;t")) if "isn't" in html else self.assertIn("set up yet", html)
+        self.assertIn("disabled", html)
+
+    def test_permissions(self):
+        u = get_user_model().objects.create_user("nobody", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("reminders")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("reminder_send"), '{"entry": 1}', content_type="application/json").status_code, 403)
+
+    def test_customer_name_is_escaped(self):
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(name="<b>Bold</b> Pat")
+        self.visit()
+        self.assertNotIn("<b>Bold</b>", self.client.get(reverse("reminders")).content.decode())
+
+    def test_branding_form_has_reminder_fields(self):
+        html = self.client.get(reverse("admin:core_brandsettings_change", args=[self.brand().pk])).content.decode()
+        for name in ("reminders_on", "reminder_send_hour", "reminder_message"):
+            self.assertIn(f'name="{name}"', html)

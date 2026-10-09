@@ -22,7 +22,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import moves
+from . import corrections, moves
 from .models import Job, ScheduleEntry, TimeEntry
 from .pipeline import CLOSED_KEYS
 
@@ -98,6 +98,7 @@ class MyDay:
     week_total: str = ""
     today_total: str = ""
     job_groups: list = field(default_factory=list)      # [(group label, [(job id, label)])]
+    fix: dict = field(default_factory=dict)             # see corrections.for_my_day
 
 
 def fmt_hours(hours):
@@ -332,6 +333,7 @@ def build_my_day(emp, today=None, now=None):
     return MyDay(
         name=emp.name, today=today, clock=clock, today_visits=todays, upcoming=upcoming, entries_today=today_rows,
         week=week, week_total=fmt_hours(sum(per_day.values())), today_total=fmt_hours(per_day.get(today, 0.0)), job_groups=groups,
+        fix=corrections.for_my_day(emp, now),
     )
 
 

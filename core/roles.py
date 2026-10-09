@@ -166,6 +166,16 @@ sees_invoice = _sees("invoice")
 sees_claim = _sees("insuranceclaim")
 sees_measurement = _sees("measurementreport")
 sees_timeentry = _sees("timeentry")
+
+
+def sees_corrections(request):
+    return request.user.has_perm("core.change_timeentry")
+
+
+def sees_reminders(request):
+    return request.user.has_perm("core.change_scheduleentry")
+
+
 sees_employee = _sees("employee")
 sees_crew = _sees("crew")
 sees_sub = _sees("subcontractor")

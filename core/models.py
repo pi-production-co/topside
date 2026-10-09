@@ -11,14 +11,20 @@ Conventions
   invoices minus payments.
 * Single tenant on purpose: there is no company_id.
 """
+import string
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
 from . import branding
+
+
+REMINDER_FIELDS = ("first_name", "company", "kind", "day", "time", "address")
+REMINDER_DEFAULT = "Hi {first_name}, this is {company}. A reminder that your {kind} is scheduled for {day} starting around {time} at {address}. Reply STOP to opt out."
 
 
 def cents(**kwargs):
@@ -71,6 +77,7 @@ class Contact(Timestamped):
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
+    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
 
@@ -669,6 +676,52 @@ class TimeEntry(Timestamped):
         return int((self.hours * self.hourly_rate_cents).quantize(Decimal(1)))
 
 
+class TimeCorrection(Timestamped):
+    """
+    A crew member's request to fix their hours: change a finished time entry, or add a shift they
+    forgot to clock. Nothing changes until the office approves it (see core/corrections.py).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting"
+        APPROVED = "approved", "Approved"
+        DENIED = "denied", "Denied"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="time_corrections")
+    time_entry = models.ForeignKey(TimeEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="corrections", help_text="The entry to fix. Empty means a shift that was never clocked.")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="time_corrections")
+    clock_in = models.DateTimeField(help_text="The times the person says are right.")
+    clock_out = models.DateTimeField()
+    break_minutes = models.PositiveSmallIntegerField(default=0)
+    old_clock_in = models.DateTimeField(null=True, blank=True, help_text="What the entry said when the request was made.")
+    old_clock_out = models.DateTimeField(null=True, blank=True)
+    old_break_minutes = models.PositiveSmallIntegerField(default=0)
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decided_by = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.employee} {self.clock_in:%b %d} ({self.get_status_display()})"
+
+    @property
+    def hours(self):
+        secs = (self.clock_out - self.clock_in).total_seconds() - self.break_minutes * 60
+        return Decimal(max(secs, 0)) / Decimal(3600)
+
+    @property
+    def old_hours(self):
+        if not (self.old_clock_in and self.old_clock_out):
+            return Decimal(0)
+        secs = (self.old_clock_out - self.old_clock_in).total_seconds() - self.old_break_minutes * 60
+        return Decimal(max(secs, 0)) / Decimal(3600)
+
+
 class SubWorkOrder(Timestamped):
     class Status(models.TextChoices):
         OFFERED = "offered", "Offered"
@@ -895,6 +948,33 @@ class Communication(Timestamped):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
 
 
+class ReminderSent(Timestamped):
+    """One appointment-reminder text, sent or tried. Stops the same visit being texted twice (see core/reminders.py)."""
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    schedule_entry = models.ForeignKey("ScheduleEntry", on_delete=models.CASCADE, related_name="reminders")
+    starts_at = models.DateTimeField(help_text="When the visit was due to start. A visit moved to a new time is reminded again.")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="reminders")
+    to_number = models.CharField(max_length=20)
+    body = models.TextField()
+    status = models.CharField(max_length=6, choices=Status.choices)
+    error = models.CharField(max_length=300, blank=True)
+    provider_id = models.CharField(max_length=60, blank=True)
+    manual = models.BooleanField(default=False, help_text="Sent by someone pressing the button, not by the schedule.")
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["schedule_entry", "starts_at"], condition=Q(status="sent"), name="uniq_reminder_sent_per_visit_time"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_status_display()} reminder to {self.to_number}"
+
+
 class BrandSettings(models.Model):
     """
     The company's look: name, brand color, logos. There is only ever one row
@@ -917,6 +997,9 @@ class BrandSettings(models.Model):
     license_number = models.CharField("License number", max_length=60, blank=True, help_text="Contractor license, printed on estimates.")
     estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
+    reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
+    reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
+    reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon")
@@ -927,6 +1010,16 @@ class BrandSettings(models.Model):
 
     def __str__(self):
         return self.company_name
+
+    def clean(self):
+        super().clean()
+        try:
+            bad = [n for _, n, _, _ in string.Formatter().parse(self.reminder_message or "") if n is not None and n not in REMINDER_FIELDS]
+            string.Formatter().vformat(self.reminder_message or "", (), {k: "x" for k in REMINDER_FIELDS})
+        except (ValueError, IndexError, KeyError):
+            raise ValidationError({"reminder_message": "The reminder text has a stray { or } in it. Use only {first_name}, {company}, {kind}, {day}, {time} and {address}."})
+        if bad:
+            raise ValidationError({"reminder_message": "Unknown placeholder {" + bad[0] + "}. Use only {first_name}, {company}, {kind}, {day}, {time} and {address}."})
 
     def save(self, *args, **kwargs):
         self.pk = 1                                   # one company, one row

@@ -87,6 +87,35 @@ Until those are set the button explains that email isn't set up, and offers to o
 - **Subs (per square):** `SubWorkOrder` holds agreed vs. final (as-built) squares; payouts and
   chargebacks live in `SubPayment`.
 
+## Fixing hours (time corrections)
+
+A crew member who forgot to clock out (or in) opens **My day**, taps **Fix a time**, and asks for the right
+times with a short reason. Nothing changes until the office opens **Crews & labor -> Time corrections** and
+presses Approve, which applies the times *and* approves those hours. Rules: own entries only, last 14 days, finish
+after start, shift 24 hours or less, nothing in the future, no overlap with their other entries. Pending requests
+show up in the dashboard's "Needs attention" card.
+
+## Appointment reminder texts
+
+Texts the customer the day before a visit ("Hi Pat, this is Summit Roofing. A reminder that your tear-off is
+scheduled for Thursday, Oct 9 starting around 8:00 AM at 12 Oak St. Reply STOP to opt out.").
+
+1. **Get a Twilio number** (twilio.com). US business texting must be registered ("A2P 10DLC"); approval takes days
+   to a couple of weeks, so start early. Until then you can test with Twilio's trial number to your own phone.
+2. **In the Render dashboard -> Environment**, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`
+   (your number like `+15015550123`, or a Messaging Service id starting `MG`). Nothing is stored in the code.
+3. **Customers must have agreed to get texts.** Reminders go to the job's main contact if
+   their preferred contact is Text. Tick **Do not text** on a contact to stop them. If a customer replies STOP,
+   Twilio blocks further texts and the CRM ticks that box for you the next time it tries.
+4. **By hand:** *Schedule -> Reminder texts* lists the next two days and has a Send now button per visit. Works as
+   soon as step 2 is done.
+5. **Automatically:** in *Setup -> Branding -> Appointment reminder texts* tick the box, pick the hour, and edit the
+   wording if you like. Then un-comment the cron block at the bottom of `render.yaml` (it runs
+   `python manage.py send_reminders` every hour; it only texts once it is past your hour, and never twice).
+
+Material deliveries are never texted. A visit moved to a new time is reminded again. Every text is kept in the
+job's communication history.
+
 ## Job costing
 
 `Job.cost_summary()` returns contract total, collected, materials, in-house labor, sub labor,

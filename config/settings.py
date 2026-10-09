@@ -257,6 +257,7 @@ UNFOLD = {
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Customers", "icon": "groups", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
                     {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist"), "permission": "core.roles.sees_contact"},
@@ -278,6 +279,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Time entries", "icon": "schedule", "link": reverse_lazy("admin:core_timeentry_changelist"), "permission": "core.roles.sees_timeentry"},
+                    {"title": "Time corrections", "icon": "edit_calendar", "link": reverse_lazy("time_corrections"), "permission": "core.roles.sees_corrections"},
                     {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist"), "permission": "core.roles.sees_employee"},
                     {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist"), "permission": "core.roles.sees_crew"},
                     {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist"), "permission": "core.roles.sees_sub"},

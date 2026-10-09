@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .dashboard import ACTIVE_VISIT
+from . import corrections as corr
 from .models import Estimate, ScheduleEntry, TimeEntry
 
 LOOKAHEAD_DAYS = 14          # same window as the dashboard's "nobody assigned" count
@@ -57,7 +58,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -103,6 +104,11 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         waiting_hours = TimeEntry.objects.filter(clock_out__isnull=False, approved_at__isnull=True).count()
         if waiting_hours:
             items.append(_item("approve_hours", "warn", waiting_hours, f"{_plural(waiting_hours, 'time entry is', 'time entries are')} waiting for approval", urls.get("approve_hours", "")))
+
+    if corrections:
+        n = corr.pending_count()
+        if n:
+            items.append(_item("time_corrections", "warn", n, f"{_plural(n, 'request to fix hours is', 'requests to fix hours are')} waiting for you", urls.get("time_corrections", "")))
 
     items.sort(key=lambda i: 0 if i["level"] == "bad" else 1)
     return items
