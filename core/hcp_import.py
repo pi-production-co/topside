@@ -38,7 +38,7 @@ from django.core.validators import validate_email
 from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
-from . import insurance_scan
+from . import insurance_scan, job_merge
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
@@ -316,15 +316,43 @@ def make_plan(customers, jobs, now=None):
     derived = {}
     plan_jobs, seen_numbers, selected_numbers = [], Counter(), Counter()
     skipped_zero = Counter()
+    # Housecall Pro "segments" (1800-1, 1800-2 ...) are extra days of one job: the lowest number stands for the job, the rest become its days.
+    families = defaultdict(list)
+    for j in jobs:
+        parts = job_merge.split_number(j["num"])
+        if parts and j["status"].strip().lower() in STATUS_STAGE:
+            families[(parts[0], tokens(j["customer"]), norm_street(split_address(j["address"])[0]))].append((parts[1], j))
+    family_of, family_members = {}, {}
+    for key, members in families.items():
+        if len({n for n, _ in members}) >= 2:
+            members.sort(key=lambda m: (m[0], m[1]["num"]))
+            family_members[key] = members
+            for _n, mj in members:
+                family_of[id(mj)] = key
     for j in jobs:
         status = j["status"].strip().lower()
         if status not in STATUS_STAGE:
             problems["unknown_status"][j["status"] or "(blank)"] += 1
             continue
+        members = family_members.get(family_of.get(id(j)))
+        if members and members[0][1] is not j:
+            continue                                         # a later segment: it becomes a day of the family's main job
         amount, ok_a = cents(j["amount"])
         due, ok_d = cents(j["due"])
         if not (ok_a and ok_d):
             problems["bad_amount"] += 1
+        day_list = []
+        if members:
+            amount = sum(cents(m["amount"])[0] for _n, m in members)
+            due = sum(cents(m["due"])[0] for _n, m in members)
+            open_ones = [m for _n, m in members if m["status"].strip().lower() != "completed"]
+            if open_ones and status == "completed":
+                j = dict(j, status=open_ones[-1]["status"], start=open_ones[-1]["start"], employees=open_ones[-1]["employees"])
+                status = j["status"].strip().lower()
+            for _n, m in members:
+                when = to_local(m["start"]) or to_local(m["created"]) or now
+                day_list.append({"r": m["num"], "d": when.isoformat(), "ds": m["desc"][:300], "e": m["employees"],
+                                 "o": m["status"].strip().lower() != "completed"})
         done = status == "completed"
         if done and amount <= 0:
             skipped_zero["completed"] += 1
@@ -381,13 +409,15 @@ def make_plan(customers, jobs, now=None):
             "n": j["num"], "h": hid[:100], "c": idx, "p": pidx, "t": job_type_for(j["desc"], c["cm"]), "s": stage, "a": amount, "d": due,
             "cr": cdate.isoformat(), "dn": (start or cdate).date().isoformat() if done else "", "st": start.isoformat() if start and not done else "",
             "e": j["employees"], "ds": j["desc"][:300], "nr": c["nr"] and done,
+            **({"days": day_list} if day_list else {}),
         })
     problems["duplicate_numbers"] = sorted(k for k, v in selected_numbers.items() if v > 1)
     for c in plan_customers:
         c.pop("pk", None)
     counts = {
         "customers_in_file": len(customers), "jobs_in_file": len(jobs), "jobs_selected": len(plan_jobs),
-        "jobs_skipped_zero": skipped_zero["completed"], "customers_from_jobs": sum(1 for c in plan_customers if c["derived"]),
+        "jobs_skipped_zero": skipped_zero["completed"], "segment_jobs": sum(1 for j in plan_jobs if j.get("days")),
+        "segment_days": sum(len(j["days"]) for j in plan_jobs if j.get("days")), "customers_from_jobs": sum(1 for c in plan_customers if c["derived"]),
     }
     problems["unknown_status"] = dict(problems["unknown_status"])
     return {"customers": plan_customers, "jobs": plan_jobs, "problems": problems, "counts": counts}
@@ -423,6 +453,7 @@ def summarize(plan, now=None):
         "jobs": len(jobs), "jobs_new": len(jobs) - len(jobs_have & set(hids)), "jobs_have": len(jobs_have & set(hids)),
         "jobs_open": sum(1 for j in jobs if j["s"] != "paid"), "jobs_done": sum(1 for j in jobs if j["s"] == "paid"),
         "owing": sum(1 for j in jobs if j["d"] > 0), "owing_cents": sum(j["d"] for j in jobs if j["d"] > 0),
+        "segment_jobs": plan["counts"].get("segment_jobs", 0), "segment_days": plan["counts"].get("segment_days", 0),
         "visits": len(visits), "past_open": len(past), "unmatched_employees": dict(unmatched.most_common(30)),
         "missing_stages": sorted(need - stage_keys), "by_stage": dict(by_stage), "skipped_zero": plan["counts"]["jobs_skipped_zero"],
         "problems": plan["problems"], "opted_out": sum(1 for c in cust if c["oo"]), "do_not_service": sum(1 for c in cust if c["dns"]),
@@ -592,6 +623,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
     existing = set(Job.objects.filter(hcp_id__in=[j["h"] for _, j in wanted]).values_list("hcp_id", flat=True))
     todo = [(c, j) for c, j in wanted if j["h"] not in existing]
     totals["jobs_existing"] += len(wanted) - len(todo)
+    _add_days([j for _, j in wanted if j["h"] in existing and j.get("days")], employees, now, totals)
     if not todo:
         return
     objs = []
@@ -603,39 +635,92 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
                         hcp_id=j["h"], lead_source=c["so"][:100]))
     Job.objects.bulk_create(objs)
     made = {job.hcp_id: job for job in Job.objects.filter(hcp_id__in=[j["h"] for _, j in todo])}
-    notes, visits, links, skips, stamp = [], [], [], [], []
+    notes, visits, skips, stamp = [], [], [], []
     for c, j in todo:
         job = made[j["h"]]
         job.job_number = f"J{job.pk:05d}"
         job.created_at = datetime.fromisoformat(j["cr"])
         stamp.append(job)
         body = f"Imported from Housecall Pro job #{j['n'] or j['h']}" + (f": {j['ds']}" if j["ds"] else "") + (f". Balance due when imported: ${j['d'] / 100:,.2f}." if j["d"] > 0 else ".")
-        notes.append(Note(job=job, body=body))
-        if j["st"] and datetime.fromisoformat(j["st"]) >= now:
+        notes.append((job, body, j["n"] or j["h"] if j.get("days") else ""))
+        if j.get("days"):
+            for d in j["days"]:
+                visits.append(_day_entry(job, d, now))
+                if d["r"] != (j["n"] or j["h"]) and d["ds"]:
+                    notes.append((job, f"Housecall Pro job #{d['r']}: {d['ds']}", d["r"]))
+        elif j["st"] and datetime.fromisoformat(j["st"]) >= now:
             start_at = datetime.fromisoformat(j["st"])
             visits.append((ScheduleEntry(job=job, kind=ScheduleEntry.Kind.INSTALL, starts_at=start_at, ends_at=start_at + timedelta(hours=VISIT_HOURS),
                                          notes="Imported from Housecall Pro. The length of the visit is a guess."), j["e"]))
         if j["nr"] and j["dn"] and date.fromisoformat(j["dn"]) >= (now - timedelta(days=90)).date():
             skips.append(ReviewRequest(job=job, token=hashlib.sha256(f"hcp{job.pk}{now}".encode()).hexdigest()[:40], status=ReviewRequest.Status.SKIPPED))
     Job.objects.bulk_update(stamp, ["job_number", "created_at"])
-    Note.objects.bulk_create(notes)
     if skips:
         ReviewRequest.objects.bulk_create(skips)
-    if visits:
-        ScheduleEntry.objects.bulk_create([v for v, _ in visits])
-        entries = {e.job_id: e for e in ScheduleEntry.objects.filter(job_id__in=[v.job_id for v, _ in visits])}
-        through = ScheduleEntry.employees.through
-        rows_ = []
-        for v, names in visits:
-            for name in names:
-                emp = employees.get(name.strip().lower())
-                if emp:
-                    rows_.append(through(scheduleentry_id=entries[v.job_id].pk, employee_id=emp.pk))
-                else:
-                    totals["employee_names_unmatched"] += 1
-        through.objects.bulk_create(rows_, ignore_conflicts=True)
-        totals["visits_created"] += len(visits)
+    day_of = _make_visits(visits, employees, totals)
+    Note.objects.bulk_create([Note(job=job, body=body, visit=day_of.get((job.pk, ref)) if ref else None) for job, body, ref in notes])
     totals["jobs_created"] += len(todo)
+
+
+def _day_entry(job, d, now):
+    """(visit, employee names) for one segment day of a job."""
+    when = datetime.fromisoformat(d["d"])
+    if when.hour == 0 and when.minute == 0:
+        when = when.replace(hour=7)
+    finished = not d["o"] or when < now - timedelta(hours=job_merge.DAY_HOURS)
+    return (ScheduleEntry(job=job, kind=ScheduleEntry.Kind.INSTALL, starts_at=when, ends_at=when + timedelta(hours=job_merge.DAY_HOURS), hcp_ref=d["r"][:100],
+                          status=ScheduleEntry.Status.DONE if finished else ScheduleEntry.Status.PLANNED,
+                          notes="Day from Housecall Pro job " + d["r"] + ". The length of the day is a guess."), d["e"])
+
+
+def _make_visits(visits, employees, totals):
+    """Save (visit, names) pairs. Returns {(job id, hcp_ref): saved visit}."""
+    if not visits:
+        return {}
+    ScheduleEntry.objects.bulk_create([v for v, _ in visits])
+    saved = {(e.job_id, e.hcp_ref): e for e in ScheduleEntry.objects.filter(job_id__in={v.job_id for v, _ in visits})}
+    through = ScheduleEntry.employees.through
+    rows = []
+    for v, names in visits:
+        entry = saved[(v.job_id, v.hcp_ref)]
+        for name in names:
+            emp = employees.get(name.strip().lower())
+            if emp:
+                rows.append(through(scheduleentry_id=entry.pk, employee_id=emp.pk))
+            else:
+                totals["employee_names_unmatched"] += 1
+    through.objects.bulk_create(rows, ignore_conflicts=True)
+    totals["visits_created"] += len(visits)
+    return saved
+
+
+def _add_days(plan_jobs, employees, now, totals):
+    """For jobs that were imported before: add the segment days that are not there yet (re-importing the same files)."""
+    if not plan_jobs:
+        return
+    parents = {j.hcp_id: j for j in Job.objects.filter(hcp_id__in=[p["h"] for p in plan_jobs])}
+    visits, notes = [], []
+    for p in plan_jobs:
+        job = parents[p["h"]]
+        have = set(ScheduleEntry.objects.filter(job=job).exclude(hcp_ref="").values_list("hcp_ref", flat=True))
+        has_visit = ScheduleEntry.objects.filter(job=job).exists()
+        main = p["n"] or p["h"]
+        refs = [d["r"] for d in p["days"]]
+        separate = set(Job.objects.filter(hcp_id__in=[r for r in refs if r != main]).values_list("hcp_id", flat=True))
+        for d in p["days"]:
+            if d["r"] in have:
+                continue
+            if d["r"] == main and has_visit:
+                continue                                       # the main job already has its own visit(s)
+            if d["r"] in separate:
+                totals["days_waiting_for_merge"] += 1          # it is still its own job: merge it first (Setup > Merge job segments)
+                continue
+            visits.append(_day_entry(job, d, now))
+            if d["ds"] and d["r"] != main:
+                notes.append((job, f"Housecall Pro job #{d['r']}: {d['ds']}", d["r"]))
+    day_of = _make_visits(visits, employees, totals)
+    Note.objects.bulk_create([Note(job=job, body=body, visit=day_of.get((job.pk, ref))) for job, body, ref in notes])
+    totals["days_added"] += len(visits)
 
 
 def discard(import_id):

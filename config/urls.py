@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, photo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, merge_views, photo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
@@ -45,6 +45,7 @@ urlpatterns = [
     path("admin/import/<int:pk>/act/", admin.site.admin_view(hcp_views.hcp_act), name="hcp_act"),
     path("admin/import/<int:pk>/status/", admin.site.admin_view(hcp_views.hcp_status), name="hcp_status"),
     path("admin/people/sort/", admin.site.admin_view(sort_views.people_sort_page), name="people_sort"),
+    path("admin/import/merge/", admin.site.admin_view(merge_views.merge_jobs_page), name="merge_jobs"),
     path("admin/import/insurance/", admin.site.admin_view(sort_views.insurance_scan_page), name="insurance_scan"),
     path("admin/crews/match/", admin.site.admin_view(crew_views.crew_match_page), name="crew_match"),
     path("admin/claims/", admin.site.admin_view(claim_views.claims_tracker), name="claims_tracker"),

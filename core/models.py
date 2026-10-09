@@ -19,6 +19,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.utils import timezone
 
 from . import branding
 
@@ -605,6 +606,7 @@ class ScheduleEntry(Timestamped):
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PLANNED)
     rescheduled_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="rescheduled_to")
     notes = models.TextField(blank=True)
+    hcp_ref = models.CharField(max_length=100, blank=True, help_text="The Housecall Pro job number this day came from, like 1800-3 (days that were separate jobs there). See core/job_merge.py.")
 
     class Meta:
         ordering = ["starts_at"]
@@ -936,12 +938,22 @@ class Note(Timestamped):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     body = models.TextField()
     pinned = models.BooleanField(default=False)
+    visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="day_notes", editable=False,
+                              help_text="The day (visit) this note belongs to, so the job page can show notes day by day.")
 
     class Meta:
         ordering = ["-pinned", "-created_at"]
 
     def __str__(self):
         return self.body[:60]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.visit_id is None and self.job_id:        # a new note goes on today's visit when there is exactly one
+            today = timezone.localdate()
+            todays = [v for v in ScheduleEntry.objects.filter(job_id=self.job_id).exclude(status__in=["cancelled", "rained_out"]) if timezone.localtime(v.starts_at).date() == today]
+            if len(todays) == 1:
+                self.visit_id = todays[0].pk
+        super().save(*args, **kwargs)
 
 
 class Communication(Timestamped):

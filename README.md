@@ -311,6 +311,14 @@ On the Schedule page, the **Show: everyone** button (next to People / Crews) ope
 * Visits that need an assignment always stay visible, so nothing unassigned can hide. Double-booking counts only cover the lanes you are showing.
 * **Saved views** work here too: pick people, press "Save this view", name it ("Install crews") and share it with the team if you like. It always opens on the current week.
 
+## Days: one job, many days (Housecall Pro segments)
+
+Housecall Pro can only start a time clock on a job, so every extra day of work became a new numbered "segment": 1800-1 is the job and 1800-2, 1800-3 ... are its extra days. In Topside a job has **days** (its visits), and the time clock, photos and notes already hang off a day.
+* **Setup &rarr; Merge job segments** (owner only) finds families of imported jobs with the same number base, customer and address, and shows them side by side. Tick the ones to merge: the lowest number stays as the job and takes the whole total (amounts are added), every segment becomes a day labelled with its Housecall Pro number, its notes, photos, hours, invoices and anything else move across filed under that day, and the emptied segment job is removed. Anything that can't move (for example two estimates with the same version) is left where it is and reported. If an extra segment was still open, a finished job is reopened at that stage.
+* **Re-importing** the same Housecall Pro files now attaches segments to their job as days instead of making separate jobs, including the $0 "clock-in" days that were left out before. Segments that are still their own jobs wait until you have merged them (the result says how many).
+* The **job page** gets a **Days** section (for jobs with two or more visits): Day 1, Day 2 ... each with who worked it, hours, photos and notes. A note added while the job has exactly one visit today goes on that visit; otherwise it is a general note.
+* Not built yet: line items per day. For now the total sits on the job.
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

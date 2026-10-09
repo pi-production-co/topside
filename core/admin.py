@@ -178,7 +178,7 @@ class JobAdmin(ModelAdmin):
     list_filter = ("job_type", "stage", "sales_rep")
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
-    readonly_fields = ("job_number", "cost_summary_display", "photos_link")
+    readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
 
     @admin.display(description="Customer", ordering="primary_contact__name")
     def customer_link(self, obj):
@@ -229,6 +229,20 @@ class JobAdmin(ModelAdmin):
         NoteInline,
         StageHistoryInline,
     ]
+
+    @admin.display(description="Day by day")
+    def days_display(self, obj):
+        from django.template.loader import render_to_string
+        from . import job_days
+        info = job_days.build(obj) if obj and obj.pk else None
+        return render_to_string("core/_job_days.html", {"info": info}) if info else "-"
+
+    def get_fieldsets(self, request, obj=None):
+        from . import job_days
+        sets = list(super().get_fieldsets(request, obj))
+        if obj is not None and obj.pk and job_days.build(obj):
+            sets.insert(1, ("Days", {"description": "What happened on each day of this job: who worked it, the hours, photos and notes.", "fields": ("days_display",)}))
+        return sets
 
     @admin.display(description="Contract")
     def contract_total(self, obj):

@@ -1,0 +1,28 @@
+<div class="jd" style="max-width:860px">
+  <style>
+    .jd .day { border:1px solid rgba(128,128,128,.35); border-radius:10px; padding:10px 14px; margin-bottom:10px; }
+    .jd .day h4 { margin:0 0 4px; font-size:.98rem; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
+    .jd .day h4 small, .jd .meta { opacity:.7; font-weight:400; font-size:.82rem; }
+    .jd ul { margin:6px 0 0; padding-left:18px; list-style:disc; }
+    .jd li { margin:2px 0; overflow-wrap:anywhere; }
+    .jd .thumbs { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+    .jd .thumbs img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid rgba(128,128,128,.4); }
+    .jd .ref { font-size:.72rem; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid rgba(128,128,128,.5); }
+  </style>
+  {% for d in info.days %}
+  <div class="day">
+    <h4>Day {{ d.n }} &middot; {{ d.date|date:"D, M j, Y" }}{% if d.ref %} <span class="ref" title="The Housecall Pro job number this day came from">{{ d.ref }}</span>{% endif %}
+      <small>{{ d.kind }} &middot; {{ d.status }}{% if d.who %} &middot; {{ d.who }}{% endif %}</small></h4>
+    <div class="meta">{% if d.hours %}{{ d.hours }} hours logged{% else %}No hours logged{% endif %} &middot; {{ d.photo_count }} photo{{ d.photo_count|pluralize }} &middot; {{ d.notes|length }} note{{ d.notes|length|pluralize }}</div>
+    {% if d.notes %}<ul>{% for n in d.notes %}<li>{{ n.body|truncatechars:400 }}{% if n.author %} <span class="meta">&mdash; {{ n.author }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if d.thumbs %}<div class="thumbs">{% for f in d.thumbs %}<a href="{{ f.file.url }}" target="_blank" rel="noopener"><img src="{{ f.thumb.url }}" alt="{{ f.caption|default:'Photo' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% if info.loose %}
+  <div class="day">
+    <h4>Not on a particular day</h4>
+    <div class="meta">{{ info.loose.photos }} photo{{ info.loose.photos|pluralize }}{% if info.loose.hours %} &middot; {{ info.loose.hours }} hours{% endif %} &middot; {{ info.loose.notes|length }} note{{ info.loose.notes|length|pluralize }}</div>
+    {% if info.loose.notes %}<ul>{% for n in info.loose.notes %}<li>{{ n.body|truncatechars:300 }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endif %}
+</div>

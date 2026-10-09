@@ -76,6 +76,7 @@
       <tr><td>&nbsp;&nbsp;open jobs (scheduled, needs scheduling, in progress)</td><td>{{ s.jobs_open }}</td></tr>
       <tr><td>&nbsp;&nbsp;finished history (amount above $0)</td><td>{{ s.jobs_done }}</td></tr>
       <tr><td>Finished jobs left out because the amount is $0</td><td>{{ s.skipped_zero }}</td></tr>
+      {% if s.segment_jobs %}<tr><td>Jobs made of numbered segments (1800-1, 1800-2 ...): the segments become days of one job ($0 days included)</td><td>{{ s.segment_jobs }} jobs, {{ s.segment_days }} days</td></tr>{% endif %}
       <tr><td>Already imported before (skipped)</td><td>{{ s.jobs_have }}</td></tr>
       <tr><td>Visits that would go on the schedule (start date still ahead)</td><td>{{ s.visits }}</td></tr>
       <tr><td>Open jobs whose start date has already passed (no visit made)</td><td>{{ s.past_open }}</td></tr>

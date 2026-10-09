@@ -7488,3 +7488,245 @@ class AutoCrewMatchTests(PipelineTestBase):
     def test_setting_is_on_the_branding_page(self):
         self.assertContains(self.client.get(reverse("admin:core_brandsettings_change", args=[1])) if BrandSettings.objects.filter(pk=1).exists()
                             else self.client.get(reverse("admin:core_brandsettings_changelist"), follow=True), "auto_crew_match")
+
+
+# --------------------------------------------------------------------------
+# Housecall Pro segments: one job, many days
+# --------------------------------------------------------------------------
+from . import job_merge as jm  # noqa: E402
+from . import job_days as jdays  # noqa: E402
+from .models import Estimate  # noqa: E402
+
+
+class SegmentNumberTests(TestCase):
+    def test_split_number(self):
+        self.assertEqual(jm.split_number("1800-2"), ("1800", 2))
+        self.assertEqual(jm.split_number("29000871-5"), ("29000871", 5))
+        self.assertIsNone(jm.split_number("1800"))
+        self.assertIsNone(jm.split_number("J00012"))
+        self.assertEqual(jm.split_number("18-1~20210302"[:4]), ("18", 1))
+
+
+class HcpSegmentImportTests(HcpBase):
+    CUSTS = [cust("c1", "Pat", "Hayes")]
+
+    def segs(self, *rows):
+        return [hjob(n, "Pat Hayes", status=st, amount=a, **kw) for n, st, a, kw in rows]
+
+    def test_family_becomes_one_job_with_days(self):
+        plan = self.plan(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$0.00", {}), ("1800-3", "Completed", "$0.00", {})))
+        self.assertEqual(len(plan["jobs"]), 1)
+        job = plan["jobs"][0]
+        self.assertEqual((job["n"], job["a"], len(job["days"])), ("1800-1", 500000, 3))
+        self.assertEqual((plan["counts"]["segment_jobs"], plan["counts"]["segment_days"]), (1, 3))
+
+    def test_not_a_family_when_customer_differs_or_alone(self):
+        custs = self.CUSTS + [cust("c2", "Lee", "Moss")]
+        jobs = [hjob("1800-1", "Pat Hayes"), hjob("1800-2", "Lee Moss", address="9 Elm St, Little Rock, AR 72205"), hjob("55-1", "Pat Hayes")]
+        plan = self.plan(custs, jobs)
+        self.assertEqual(len(plan["jobs"]), 3)
+        self.assertFalse(any(j.get("days") for j in plan["jobs"]))
+
+    def test_amounts_add_up_and_zero_dollar_family_is_skipped(self):
+        plan = self.plan(self.CUSTS, self.segs(("2000-1", "Completed", "$100.00", {}), ("2000-2", "Completed", "$250.00", {})))
+        self.assertEqual(plan["jobs"][0]["a"], 35000)
+        plan = self.plan(self.CUSTS, self.segs(("2100-1", "Completed", "$0.00", {}), ("2100-2", "Completed", "$0.00", {})))
+        self.assertEqual(plan["jobs"], [])
+
+    def test_open_segment_makes_the_job_open(self):
+        future = (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%dT08:00:00-05:00")
+        plan = self.plan(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Scheduled", "$0.00", {"Job scheduled start date": future})))
+        job = plan["jobs"][0]
+        self.assertEqual(job["s"], "scheduled")
+        self.assertTrue(any(d["o"] for d in job["days"]))
+
+    def test_import_creates_days_and_notes_on_them(self):
+        imp = self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$0.00", {"Job description": "Day two, tear off"}),
+                                                    ("1800-3", "Completed", "$0.00", {})))
+        job = Job.objects.get(hcp_id="1800-1")
+        self.assertEqual(Job.objects.count(), 1)
+        self.assertEqual(job.contract_total_cents, 500000)
+        days = list(job.schedule_entries.order_by("starts_at", "hcp_ref"))
+        self.assertEqual(sorted(d.hcp_ref for d in days), ["1800-1", "1800-2", "1800-3"])
+        self.assertTrue(all(d.status == "done" for d in days))
+        note = job.notes.get(body__contains="1800-2")
+        self.assertEqual(note.visit.hcp_ref, "1800-2")
+        self.assertEqual(job.notes.get(body__startswith="Imported").visit.hcp_ref, "1800-1")
+        self.assertEqual(imp.result["visits_created"], 3)
+
+    def test_reimport_adds_missing_days_to_an_existing_job_once(self):
+        self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {})))
+        job = Job.objects.get(hcp_id="1800-1")
+        self.assertEqual(job.schedule_entries.count(), 0)
+        files = self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$0.00", {}), ("1800-3", "Completed", "$0.00", {}))
+        imp = self.run_import(self.CUSTS, files)
+        self.assertEqual(job.schedule_entries.count(), 3)
+        self.assertEqual(imp.result["days_added"], 3)
+        self.run_import(self.CUSTS, files)
+        self.assertEqual(job.schedule_entries.count(), 3)
+        self.assertEqual(Job.objects.count(), 1)
+
+    def test_segment_that_is_still_its_own_job_waits_for_the_merge(self):
+        self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {})))
+        other = Job.objects.get(hcp_id="1800-1")
+        Job.objects.create(site=other.site, primary_contact=other.primary_contact, stage=other.stage, hcp_id="1800-2", contract_total_cents=100)
+        imp = self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$100.00", {}), ("1800-3", "Completed", "$0.00", {})))
+        refs = sorted(other.schedule_entries.values_list("hcp_ref", flat=True))
+        self.assertEqual(refs, ["1800-1", "1800-3"])
+        self.assertEqual(imp.result["days_waiting_for_merge"], 1)
+
+
+class JobMergeTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.contact = Contact.objects.create(name="Pat Hayes")
+        self.site = Property.objects.create(contact=self.contact, address="12 Oak St", city="Little Rock")
+        self.emp = Employee.objects.create(name="Cody", role="laborer")
+
+    def seg(self, number, stage="paid", total=0, **kw):
+        j = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.s[stage], hcp_id=number, contract_total_cents=total, **kw)
+        Note.objects.create(job=j, body=f"Imported from Housecall Pro job #{number}")
+        return j
+
+    def test_find_groups_by_base_customer_and_site(self):
+        self.seg("1800-1"); self.seg("1800-2"); self.seg("1900-1")
+        other = Contact.objects.create(name="Lee Moss")
+        site2 = Property.objects.create(contact=other, address="3 Elm", city="LR")
+        Job.objects.create(site=site2, primary_contact=other, stage=self.s["paid"], hcp_id="1800-3")
+        groups = jm.find()
+        self.assertEqual(len(groups), 1)
+        self.assertEqual((groups[0]["base"], [m["number"] for m in groups[0]["members"]]), ("1800", ["1800-1", "1800-2"]))
+
+    def test_suffix_order_is_numeric(self):
+        for n in ("5-1", "5-2", "5-10"):
+            self.seg(n)
+        self.assertEqual([m["number"] for m in jm.find()[0]["members"]], ["5-1", "5-2", "5-10"])
+
+    def test_merge_moves_everything_under_days(self):
+        parent, c2, c3 = self.seg("1800-1", total=500000), self.seg("1800-2"), self.seg("1800-3")
+        t = timezone.now() - timedelta(days=5)
+        TimeEntry.objects.create(employee=self.emp, job=c2, clock_in=t, clock_out=t + timedelta(hours=8))
+        JobFile.objects.create(job=c3, file="job_files/x.jpg", kind="photo")
+        inv = Invoice.objects.create(job=c3, status="sent")
+        r = jm.merge(parent.pk, [c2.pk, c3.pk])
+        self.assertEqual((r["merged"], r["kept"]), (2, []))
+        self.assertEqual(list(Job.objects.values_list("hcp_id", flat=True)), ["1800-1"])
+        parent.refresh_from_db()
+        self.assertEqual(parent.contract_total_cents, 500000)
+        days = {d.hcp_ref: d for d in parent.schedule_entries.all()}
+        self.assertEqual(sorted(days), ["1800-1", "1800-2", "1800-3"])
+        self.assertEqual(TimeEntry.objects.get().schedule_entry, days["1800-2"])
+        self.assertEqual(JobFile.objects.get().visit, days["1800-3"])
+        self.assertEqual(Note.objects.get(body__contains="#1800-3").visit, days["1800-3"])
+        self.assertEqual(Note.objects.get(body__contains="#1800-3").job, parent)
+        inv.refresh_from_db()
+        self.assertEqual(inv.job, parent)
+        self.assertTrue(parent.notes.filter(body__startswith="Merged Housecall Pro segments").exists())
+
+    def test_existing_visits_become_the_days(self):
+        parent, c2 = self.seg("7-1"), self.seg("7-2")
+        t = timezone.now() + timedelta(days=2)
+        v = ScheduleEntry.objects.create(job=c2, kind="install", starts_at=t, ends_at=t + timedelta(hours=4))
+        jm.merge(parent.pk, [c2.pk])
+        v.refresh_from_db()
+        self.assertEqual((v.job, v.hcp_ref), (parent, "7-2"))
+        self.assertEqual(parent.schedule_entries.count(), 2)          # the real visit plus the day made for the parent
+
+    def test_open_segment_reopens_a_finished_job(self):
+        parent, c2 = self.seg("8-1", stage="paid"), self.seg("8-2", stage="scheduled")
+        jm.merge(parent.pk, [c2.pk])
+        parent.refresh_from_db()
+        self.assertEqual(parent.stage.key, "scheduled")
+        self.assertIsNone(parent.completed_at)
+
+    def test_amounts_add(self):
+        parent, c2 = self.seg("9-1", total=1000), self.seg("9-2", total=250)
+        jm.merge(parent.pk, [c2.pk])
+        parent.refresh_from_db()
+        self.assertEqual(parent.contract_total_cents, 1250)
+
+    def test_segment_with_something_that_cannot_move_is_kept(self):
+        parent, c2 = self.seg("6-1"), self.seg("6-2")
+        Estimate.objects.create(job=parent, version=1, tier="single")
+        Estimate.objects.create(job=c2, version=1, tier="single")
+        r = jm.merge(parent.pk, [c2.pk])
+        self.assertEqual((r["merged"], r["kept"]), (0, ["6-2"]))
+        self.assertTrue(Job.objects.filter(hcp_id="6-2").exists())
+        self.assertEqual(Estimate.objects.filter(job=c2).count(), 1)
+
+    def test_merge_all_and_idempotent(self):
+        for n in ("1-1", "1-2", "2-1", "2-2", "2-3"):
+            self.seg(n)
+        r = jm.merge_all()
+        self.assertEqual((r["families"], r["merged"]), (2, 3))
+        self.assertEqual(jm.merge_all()["families"], 0)
+
+    def test_page(self):
+        self.seg("1800-1"); self.seg("1800-2")
+        r = self.client.get(reverse("merge_jobs"))
+        self.assertContains(r, "1800-2")
+        p = jm.find()[0]["parent"].pk
+        r = self.client.post(reverse("merge_jobs"), {"family": [str(p)]}, follow=True)
+        self.assertContains(r, "now hold 2 days")
+        self.assertEqual(Job.objects.count(), 1)
+        self.assertContains(self.client.post(reverse("merge_jobs"), {}, follow=True), "nothing changed")
+        self.assertContains(self.client.get(reverse("merge_jobs")), "No families")
+
+    def test_page_owner_only(self):
+        u = get_user_model().objects.create_user("nope", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("merge_jobs")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("merge_jobs"), {}).status_code, 403)
+
+
+class JobDaysTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.j = self.job()
+        self.emp = Employee.objects.create(name="Cody", role="laborer")
+
+    def visit(self, days_ago, **kw):
+        t = timezone.now() - timedelta(days=days_ago)
+        return ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=t, ends_at=t + timedelta(hours=8), **kw)
+
+    def test_needs_two_visits(self):
+        self.visit(1)
+        self.assertIsNone(jdays.build(self.j))
+
+    def test_days_with_notes_hours_photos(self):
+        a, b = self.visit(3, hcp_ref="1-1"), self.visit(2, hcp_ref="1-2")
+        Note.objects.create(job=self.j, body="Tear off done", visit=a)
+        Note.objects.create(job=self.j, body="General note")
+        t = a.starts_at
+        TimeEntry.objects.create(employee=self.emp, job=self.j, schedule_entry=b, clock_in=t, clock_out=t + timedelta(hours=6))
+        JobFile.objects.create(job=self.j, file="job_files/a.jpg", kind="photo", visit=a)
+        info = jdays.build(self.j)
+        self.assertEqual([d["n"] for d in info["days"]], [1, 2])
+        self.assertEqual([n.body for n in info["days"][0]["notes"]], ["Tear off done"])
+        self.assertEqual((info["days"][0]["photo_count"], float(info["days"][1]["hours"])), (1, 6.0))
+        self.assertEqual([n.body for n in info["loose"]["notes"]], ["General note"])
+
+    def test_job_page_shows_days(self):
+        self.visit(3, hcp_ref="1-1"); self.visit(2, hcp_ref="1-2")
+        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]))
+        self.assertContains(r, "Day 1")
+        self.assertContains(r, "1-2")
+
+    def test_job_page_without_days_has_no_days_section(self):
+        self.visit(1)
+        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]))
+        self.assertNotContains(r, "Day 1")
+
+    def test_new_note_goes_on_todays_visit_when_exactly_one(self):
+        self.visit(0)
+        n = Note.objects.create(job=self.j, body="Rain at 2pm")
+        self.assertIsNotNone(n.visit_id)
+        self.visit(0)
+        n2 = Note.objects.create(job=self.j, body="Two visits today now")
+        self.assertIsNone(n2.visit_id)
+
+    def test_new_note_with_no_visit_today_is_general(self):
+        self.visit(5)
+        self.assertIsNone(Note.objects.create(job=self.j, body="Later").visit_id)
