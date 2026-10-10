@@ -7885,3 +7885,6 @@ class ChangeJobNumberTests(HcpBase):
         self.assertEqual(self.job.job_number, "29000200")
         self.assertTrue(self.job.notes.filter(body__contains="changed from 29000117 to 29000200").exists())
         self.assertTrue(search.search("29000200")["jobs"])
+        old = search.search("29000117")                                  # the number it used to have still finds it
+        self.assertEqual([j["id"] for j in old["jobs"]], [self.job.pk])
+        self.assertTrue(old["customers"])

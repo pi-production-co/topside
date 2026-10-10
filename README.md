@@ -353,5 +353,5 @@ the job number change with it (235365-1 for estimate version 1).
 New jobs (r46): on Setup > Job numbers, type the number the next job should have (the page suggests the highest number in use plus one). New jobs
 made in Topside then count up from it, skipping any number already taken. Leave it unset and new jobs get J numbers.
 
-Renumbering (r47): owner and admin logins see a "Change job number" box on the job page. A number another job already has is refused
-(the message names that job), and a note on the job records the old and new numbers. The Housecall Pro number stays in the Housecall Pro ID, which search reads.
+Renumbering (r47, r48): owner and admin logins see a "Change job number" box on the job page. A number another job already has is refused
+(the message names that job), and a note on the job records the old and new numbers. The Housecall Pro number stays in the Housecall Pro ID, and a number a job used to have (read from those notes) still finds the job in search.
