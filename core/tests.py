@@ -3619,7 +3619,7 @@ class PhotoPagesTests(PhotoBase):
     def test_job_page_links_to_the_gallery(self):
         self.make()
         self.client.force_login(self.boss)
-        r = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]))
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]) + "?edit=1")
         self.assertContains(r, reverse("job_photos", args=[self.job1.pk]))
         self.assertContains(r, "1 photo")
 
@@ -4039,7 +4039,7 @@ class EstimatePrintTests(EstimateBase):
     def test_buttons_and_fields_are_on_the_admin_pages(self):
         link = reverse("estimate_print", args=[self.est.pk])
         self.assertContains(self.client.get(reverse("admin:core_estimate_change", args=[self.est.pk])), link)
-        self.assertContains(self.client.get(reverse("admin:core_job_change", args=[self.job.pk])), link)
+        self.assertContains(self.client.get(reverse("admin:core_job_change", args=[self.job.pk]) + "?edit=1"), link)
         brand = self.client.get(reverse("admin:core_brandsettings_change", args=[1]))
         for name in ("company_phone", "license_number", "estimate_terms", "estimate_valid_days"):
             self.assertContains(brand, f'name="{name}"')
@@ -5155,7 +5155,7 @@ class HeadsUpTests(MyDayBase):
     def test_job_form_has_the_field_first_and_it_is_escaped(self):
         self.client.force_login(self.boss)
         Job.objects.filter(pk=self.job1.pk).update(heads_up="<script>x</script>")
-        html = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk])).content.decode()
+        html = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]) + "?edit=1").content.decode()
         self.assertIn('name="heads_up"', html)
         self.assertNotIn("<script>x</script>", self.client.get(reverse("visit_list")).content.decode())
         self.assertNotIn("<script>x</script>", self.client.get(reverse("admin:core_job_changelist")).content.decode())
@@ -7766,13 +7766,13 @@ class JobDaysTests(PipelineTestBase):
 
     def test_job_page_shows_days(self):
         self.visit(3, hcp_ref="1-1"); self.visit(2, hcp_ref="1-2")
-        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]))
+        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]) + "?edit=1")
         self.assertContains(r, "Day 1")
         self.assertContains(r, "1-2")
 
     def test_job_page_without_days_has_no_days_section(self):
         self.visit(1)
-        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]))
+        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]) + "?edit=1")
         self.assertNotContains(r, "Day 1")
 
     def test_new_note_goes_on_todays_visit_when_exactly_one(self):
@@ -7864,7 +7864,7 @@ class ChangeJobNumberTests(HcpBase):
         self.stage = StageDefinition.objects.first()
         self.job = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000117")
         self.other = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000118")
-        self.url = reverse("admin:core_job_change", args=[self.job.pk])
+        self.url = reverse("admin:core_job_change", args=[self.job.pk]) + "?edit=1"
 
     def test_owner_sees_the_box_and_other_roles_do_not(self):
         self.assertContains(self.client.get(self.url), "new_job_number")
@@ -7947,7 +7947,7 @@ class SplitDayTests(PipelineTestBase):
             job_split.split(self.job.pk, other.pk)
 
     def test_button_and_view_are_for_owner_and_admin_only(self):
-        r = self.client.get(reverse("admin:core_job_change", args=[self.job.pk]))
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job.pk]) + "?edit=1")
         self.assertContains(r, "Split into its own job")
         self.assertEqual(r.content.decode().count(">Split into its own job<"), 1)      # only the later day has the button
         r = self.client.post(reverse("split_day", args=[self.job.pk]), {"visit": self.d2.pk, "price": "$179"})
@@ -8055,3 +8055,67 @@ class LandingPageTests(TestCase):
     def test_demo_copy_says_so(self):
         with override_settings(DEMO_MODE=True):
             self.assertContains(self.client.get("/"), "fictional")
+
+
+class JobOverviewTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.j = self.job("scheduled", name="Pat Hayes", contract_total_cents=1000000, heads_up="Call before arriving")
+        self.j.primary_contact.phone = "501-555-0100"
+        self.j.primary_contact.save()
+        self.invoice(self.j, 600000, paid=250000)
+        Note.objects.create(job=self.j, body="Gate code is 1234", pinned=True)
+        now = timezone.now()
+        ScheduleEntry.objects.create(job=self.j, kind="install", starts_at=now + timedelta(days=2), ends_at=now + timedelta(days=2, hours=8))
+        ScheduleEntry.objects.create(job=self.j, kind="inspection", starts_at=now - timedelta(days=9), ends_at=now - timedelta(days=9) + timedelta(hours=1), status="done")
+        self.change = reverse("admin:core_job_change", args=[self.j.pk])
+
+    def test_opening_a_job_shows_the_overview_not_the_form(self):
+        r = self.client.get(self.change)
+        self.assertRedirects(r, reverse("job_overview", args=[self.j.pk]), fetch_redirect_response=False)
+        html = self.client.get(self.change, follow=True).content.decode()
+        for want in ("Pat Hayes", "Call before arriving", "$10,000.00", "$2,500.00", "$7,500.00", "Gate code is 1234", "tel:5015550100", "Edit", "Earlier days (1)"):
+            self.assertIn(want, html)
+        self.assertNotIn('name="_save"', html)
+
+    def test_edit_button_opens_the_form(self):
+        r = self.client.get(self.change + "?edit=1")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'name="_save"')
+
+    def test_saving_returns_to_the_overview(self):
+        r = self.client.get(self.change + "?edit=1")
+        # post only what the form needs, the way the edit page does
+        form = r.context["adminform"].form
+        post = {}
+        for name, field in form.fields.items():
+            val = form.initial.get(name)
+            if val is not None and not hasattr(val, "pk") and not isinstance(val, (list, dict)):
+                post[name] = val
+        post.update({"site": self.j.site_id, "primary_contact": self.j.primary_contact_id, "stage": self.j.stage_id, "job_type": self.j.job_type,
+                     "heads_up": "Call first", "contract_total_cents": 1000000})
+        for prefix in [fs.formset.prefix for fs in r.context["inline_admin_formsets"]]:
+            post.update({f"{prefix}-TOTAL_FORMS": 0, f"{prefix}-INITIAL_FORMS": 0, f"{prefix}-MIN_NUM_FORMS": 0, f"{prefix}-MAX_NUM_FORMS": 1000})
+        r = self.client.post(self.change + "?edit=1", {**post, "_save": "Save"})
+        self.assertRedirects(r, reverse("job_overview", args=[self.j.pk]), fetch_redirect_response=False)
+        self.j.refresh_from_db()
+        self.assertEqual(self.j.heads_up, "Call first")
+
+    def test_money_hidden_without_invoice_permission(self):
+        self.limited_user("view_job", "view_property", "view_contact", "view_scheduleentry", "view_note")
+        html = self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertNotIn("contract total", html)
+        self.assertNotIn(">Edit<", html)
+
+    def test_needs_permission_and_unknown_job(self):
+        self.limited_user("view_contact")
+        self.assertEqual(self.client.get(reverse("job_overview", args=[self.j.pk])).status_code, 403)
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("job_overview", args=[999999])).status_code, 404)
+
+    def test_data_layer(self):
+        from core import job_overview
+        d = job_overview.build(self.j)
+        self.assertEqual((d["money"]["contract"], d["money"]["collected"], d["money"]["to_collect"], d["money"]["invoiced"]), (1000000, 250000, 750000, 600000))
+        self.assertEqual((len(d["upcoming"]), len(d["earlier"]), d["counts"]["visits"], d["counts"]["notes"]), (1, 1, 2, 1))

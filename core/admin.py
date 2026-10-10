@@ -267,6 +267,9 @@ class JobAdmin(ModelAdmin):
         return render_to_string("core/_job_days.html", {"info": info, "job_id": obj.pk}) if info else "-"
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # Opening an existing job shows the read-only overview; the Edit button adds ?edit=1 to get the form.
+        if object_id and request.method == "GET" and not {"edit", "_popup", "_to_field"} & set(request.GET):
+            return HttpResponseRedirect(reverse("job_overview", args=[object_id]))
         _request_here.request = request            # the Days section needs to know who is looking (thread-local, so requests do not mix)
         try:
             response = super().changeform_view(request, object_id, form_url, extra_context)
@@ -275,6 +278,17 @@ class JobAdmin(ModelAdmin):
             return response
         finally:
             _request_here.request = None
+
+    def response_change(self, request, obj):
+        """After saving, go back to the overview (or stay in the form for 'Save and continue editing')."""
+        response = super().response_change(request, obj)
+        if "_popup" in request.POST or not isinstance(response, HttpResponseRedirect):
+            return response
+        if "_continue" in request.POST:
+            return HttpResponseRedirect(reverse("admin:core_job_change", args=[obj.pk]) + "?edit=1")
+        if "_save" in request.POST:
+            return HttpResponseRedirect(reverse("job_overview", args=[obj.pk]))
+        return response
 
     def _may_renumber(self, request, obj):
         return obj is not None and obj.pk is not None and roles.may_change_job_number(request.user)

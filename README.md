@@ -390,3 +390,11 @@ Estimates, invoices and payments stay where they are, so check both totals after
 ## Landing page (r52)
 
 The bare address (for example app.topsidecrm.com/) shows the company name, logo and a Sign in button that goes to /admin/. It shows nothing private. On the demo copy it also says DEMO.
+
+## Job overview (r53)
+
+Opening a job (from the list, search, the schedule, the customer page) now shows a read-only overview: customer and place with tap-to-call, text and
+map links, the money (contract, invoiced, collected, still to collect, margin for people allowed to see costs), upcoming and earlier days, and recent
+notes and photos. The Edit button opens the full form (`/admin/core/job/<id>/change/?edit=1`). Saving returns to the overview; Save and continue
+editing stays in the form. Money is hidden from logins that cannot see invoices. Code: `core/job_overview.py`, `core/job_overview_views.py`,
+`core/templates/core/job_overview.html`, and the redirect in `JobAdmin.changeform_view`.

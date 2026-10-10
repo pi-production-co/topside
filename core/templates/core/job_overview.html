@@ -1,0 +1,147 @@
+{% extends "admin/base_site.html" %}
+{% load tz %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jo { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1100px; }
+  .dark .jo { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .jo * { box-sizing:border-box; }
+  .jo-top { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:10px; }
+  .jo-top h1 { margin:0; font-size:1.7rem; font-weight:750; }
+  .jo-badge { display:inline-block; padding:2px 12px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-weight:700; font-size:.82rem; }
+  .jo-badge.type { border-color:var(--line); color:var(--muted); }
+  .jo-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .jo-btn { display:inline-flex; align-items:center; min-height:40px; padding:8px 18px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-weight:700; text-decoration:none; }
+  .jo-btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .jo-heads { border:1px solid var(--warn); background:var(--bg-soft); border-radius:10px; padding:10px 14px; margin-bottom:12px; color:var(--warn); font-weight:650; }
+  .jo-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:14px; }
+  .jo-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; }
+  .jo-card h2 { margin:0 0 8px; font-size:.78rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .jo-card dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:.93rem; }
+  .jo-card dt { color:var(--muted); }
+  .jo-card dd { margin:0; overflow-wrap:anywhere; }
+  .jo a { color:var(--accent); }
+  .jo a.jo-btn { color:var(--text); }
+  .jo a.jo-btn.primary { color:#fff; }
+  .jo-big { font-size:1.5rem; font-weight:750; font-variant-numeric:tabular-nums; }
+  .jo-money { display:grid; grid-template-columns:repeat(2,1fr); gap:8px 14px; margin-bottom:8px; }
+  .jo-money div span { display:block; color:var(--muted); font-size:.78rem; }
+  .jo-money b { font-variant-numeric:tabular-nums; font-size:1.05rem; }
+  .jo ul.plain { list-style:none; margin:0; padding:0; }
+  .jo ul.plain li { padding:6px 0; border-top:1px solid var(--line); font-size:.92rem; }
+  .jo ul.plain li:first-child { border-top:0; }
+  .jo .sm { color:var(--muted); font-size:.82rem; }
+  .jo .st { font-size:.72rem; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid var(--line); margin-left:6px; }
+  .jo .st.in_progress, .jo .st.confirmed { border-color:var(--accent); color:var(--accent); }
+  .jo .st.done { border-color:var(--good); color:var(--good); }
+  .jo .st.rained_out, .jo .st.cancelled { border-color:var(--bad); color:var(--bad); }
+  .jo details { margin-top:8px; }
+  .jo summary { cursor:pointer; color:var(--accent); font-weight:650; font-size:.9rem; min-height:32px; display:flex; align-items:center; }
+  .jo-thumbs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .jo-thumbs img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
+  .jo-bar { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 16px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--bg-soft); }
+  .jo-bar a { padding:6px 12px; border-radius:8px; text-decoration:none; font-size:.88rem; font-weight:650; color:var(--text); }
+  .jo-bar a:hover { background:var(--bg); outline:1px solid var(--line); }
+  .jo-bar a small { color:var(--muted); font-weight:600; }
+  .jo-pin { color:var(--warn); }
+  @media (max-width:600px) { .jo-actions { margin-left:0; width:100%; } .jo-btn { flex:1; justify-content:center; } }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="jo">
+  <div class="jo-top">
+    <h1>{{ job.job_number }}</h1>
+    <span class="jo-badge">{{ job.stage.label }}</span>
+    <span class="jo-badge type">{{ job.get_job_type_display }}</span>
+    <div class="jo-actions">
+      <a class="jo-btn" href="{{ list_url }}">All jobs</a>
+      {% if can_edit %}<a class="jo-btn primary" href="{{ edit_url }}">Edit</a>{% endif %}
+    </div>
+  </div>
+  {% if job.heads_up %}<div class="jo-heads">&#9888; {{ job.heads_up }}</div>{% endif %}
+
+  <div class="jo-bar" aria-label="More about this job">
+    <a href="{{ edit_url }}">Details</a>
+    <a href="{{ edit_url }}">Days <small>{{ info.counts.visits }}</small></a>
+    {% if can_see_money %}<a href="{{ edit_url }}">Estimates <small>{{ info.counts.estimates }}</small></a>
+    <a href="{{ edit_url }}">Invoices <small>{{ info.counts.invoices }}</small></a>{% endif %}
+    <a href="{{ edit_url }}">Materials <small>{{ info.counts.material_orders }}</small></a>
+    <a href="{{ edit_url }}">Time <small>{{ info.counts.time_entries }}</small></a>
+    <a href="{{ edit_url }}">Subs <small>{{ info.counts.sub_work_orders }}</small></a>
+    <a href="{{ photos_url }}">Photos <small>{{ info.photo_count }}</small></a>
+    <a href="{{ edit_url }}">Notes <small>{{ info.counts.notes }}</small></a>
+  </div>
+
+  <div class="jo-grid">
+    <section class="jo-card">
+      <h2>Customer and place</h2>
+      <p style="margin:0 0 8px"><a href="{{ customer_url }}" style="font-size:1.15rem;font-weight:750">{{ job.primary_contact.name }}</a></p>
+      <dl>
+        {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}</dd>{% endif %}
+        {% if job.primary_contact.email %}<dt>Email</dt><dd>{{ email_link }}</dd>{% endif %}
+        <dt>Address</dt><dd>{{ address_link }}</dd>
+        {% if job.sales_rep %}<dt>Sales rep</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}
+        {% if job.project_manager %}<dt>Project manager</dt><dd>{{ job.project_manager.name }}</dd>{% endif %}
+        {% if job.lead_source %}<dt>Lead source</dt><dd>{{ job.lead_source }}</dd>{% endif %}
+        {% if job.sold_at %}<dt>Sold</dt><dd>{{ job.sold_at|date:"M j, Y" }}</dd>{% endif %}
+        {% if job.completed_at %}<dt>Completed</dt><dd>{{ job.completed_at|date:"M j, Y" }}</dd>{% endif %}
+        {% if job.hcp_id %}<dt>Housecall Pro</dt><dd>{{ job.hcp_id }}</dd>{% endif %}
+      </dl>
+    </section>
+
+    {% if can_see_money %}
+    <section class="jo-card">
+      <h2>Money</h2>
+      <div class="jo-big">{{ money_fmt.contract }}</div>
+      <div class="sm" style="margin-bottom:8px">contract total</div>
+      <div class="jo-money">
+        <div><span>Invoiced</span><b>{{ money_fmt.invoiced }}</b></div>
+        <div><span>Collected</span><b>{{ money_fmt.collected }}</b></div>
+        <div><span>Still to collect</span><b>{{ money_fmt.to_collect }}</b></div>
+        {% if can_see_costs %}<div><span>Margin{% if info.money.margin_pct is not None %} ({{ info.money.margin_pct }}%){% endif %}</span><b>{{ money_fmt.margin }}</b></div>{% endif %}
+      </div>
+      {% if info.invoices %}
+      <details><summary>Invoices ({{ info.invoices|length }})</summary>
+        <ul class="plain">{% for i in info.invoices %}<li>{{ i.inv.get_kind_display }} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>
+      </details>{% endif %}
+      {% if can_see_costs %}<details><summary>Costs</summary>
+        <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.</p>
+      </details>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="jo-card">
+      <h2>Schedule</h2>
+      {% if info.upcoming %}
+      <ul class="plain">{% for r in info.upcoming %}
+        <li><a href="{% url 'admin:core_scheduleentry_change' r.visit.pk %}"><b>{{ r.visit.starts_at|localtime|date:"D M j" }}</b></a> &middot; {{ r.visit.get_kind_display }}<span class="st {{ r.visit.status }}">{{ r.visit.get_status_display }}</span>
+          <div class="sm">{{ r.visit.starts_at|localtime|time:"g:i A" }} to {{ r.visit.ends_at|localtime|time:"g:i A" }}{% if r.who %} &middot; {{ r.who }}{% endif %}</div></li>{% endfor %}
+      </ul>
+      {% if info.more_upcoming %}<p class="sm" style="margin:6px 0 0">and {{ info.more_upcoming }} more</p>{% endif %}
+      {% else %}<p class="sm" style="margin:0">Nothing coming up.</p>{% endif %}
+      {% if info.earlier %}
+      <details><summary>Earlier days ({{ info.earlier|length }})</summary>
+        <ul class="plain">{% for r in info.earlier %}
+          <li><a href="{% url 'admin:core_scheduleentry_change' r.visit.pk %}">Day {{ r.n }} &middot; {{ r.visit.starts_at|localtime|date:"M j, Y" }}</a> &middot; {{ r.visit.get_kind_display }}<span class="st {{ r.visit.status }}">{{ r.visit.get_status_display }}</span>{% if r.ref %} <span class="sm">({{ r.ref }})</span>{% endif %}{% if r.who %}<div class="sm">{{ r.who }}</div>{% endif %}</li>{% endfor %}
+        </ul>
+      </details>{% endif %}
+      {% if add_visit_url %}<p style="margin:10px 0 0"><a href="{{ add_visit_url }}">+ Add a visit</a></p>{% endif %}
+    </section>
+
+    <section class="jo-card">
+      <h2>Recent activity</h2>
+      {% if info.thumbs %}<div class="jo-thumbs">{% for f in info.thumbs %}<a href="{{ photos_url }}"><img src="{{ f.thumb.url }}" alt="{{ f.caption|default:'Job photo' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+      <p class="sm" style="margin:0 0 6px"><a href="{{ photos_url }}">{{ info.photo_count }} photo{{ info.photo_count|pluralize }}</a>{% if info.hours %} &middot; {{ info.hours }} hours logged{% endif %}</p>
+      {% if info.notes_recent %}
+      <ul class="plain">{% for n in info.notes_recent %}<li>{% if n.pinned %}<span class="jo-pin" title="Pinned">&#9733;</span> {% endif %}{{ n.body|truncatechars:220 }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}</div></li>{% endfor %}</ul>
+      {% else %}<p class="sm" style="margin:0">No notes yet.</p>{% endif %}
+      {% if info.notes_all|length > info.notes_recent|length %}
+      <details><summary>All notes ({{ info.counts.notes }})</summary>
+        <ul class="plain">{% for n in info.notes_all %}<li>{% if n.pinned %}<span class="jo-pin">&#9733;</span> {% endif %}{{ n.body|linebreaksbr }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}</div></li>{% endfor %}</ul>
+      </details>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

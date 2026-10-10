@@ -1,0 +1,30 @@
+"""The read-only job overview page (see core/job_overview.py)."""
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+
+from . import job_overview, links, roles
+from .models import Job
+
+
+def job_overview_page(request, pk):
+    u = request.user
+    if not (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
+        raise PermissionDenied
+    job = get_object_or_404(Job.objects.select_related("site", "primary_contact", "stage", "sales_rep", "project_manager"), pk=pk)
+    info = job_overview.build(job)
+    site = job.site
+    address = ", ".join(x for x in (site.address, site.city, " ".join(x for x in (site.state, site.zip_code) if x)) if x)
+    can_edit = u.has_perm("core.change_job")
+    c = job.primary_contact
+    money = {k: f"${info['money'][k] / 100:,.2f}" for k in ("contract", "invoiced", "collected", "to_collect", "cost", "margin")}
+    return render(request, "core/job_overview.html", {
+        "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
+        "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
+        "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
+        "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),
+        "customer_url": reverse("customer_page", args=[job.primary_contact_id]),
+        "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",
+        "can_see_money": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"), "can_see_costs": roles.may_profit(u),
+        "title": job.job_number or "Job",
+    })

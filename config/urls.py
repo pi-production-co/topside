@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, merge_views, numbers_views, photo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, job_overview_views, merge_views, numbers_views, photo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -14,6 +14,7 @@ urlpatterns = [
     path("brand/app-icon-<int:size>.png", views.app_icon_png, name="app_icon"),
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
+    path("admin/jobs/<int:pk>/overview/", admin.site.admin_view(job_overview_views.job_overview_page), name="job_overview"),
     path("admin/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),
     path("admin/schedule/move/", admin.site.admin_view(views.schedule_move), name="schedule_move"),
     path("admin/schedule/undo/", admin.site.admin_view(views.schedule_undo), name="schedule_undo"),
