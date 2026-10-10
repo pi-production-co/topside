@@ -7961,3 +7961,84 @@ class SplitDayTests(PipelineTestBase):
         r = self.client.post(reverse("split_day", args=[self.job.pk]), {"visit": self.d2.pk, "price": "abc"}, follow=True)
         self.assertContains(r, "dollar amount")
         self.assertEqual(Job.objects.count(), 1)
+
+
+from django.core.management.base import CommandError  # noqa: E402
+
+
+class DemoPackageTests(TestCase):
+    """The fictional Housecall Pro files used to demo the importer, and the guarded reset for the demo copy."""
+
+    def setUp(self):
+        call_command("seed_stages", verbosity=0)
+
+    def loaded(self):
+        from core import demo_hcp
+        custs, jobs = demo_hcp.build()
+        imp = hcp.build_import(None, stream(demo_hcp.to_csv(demo_hcp.CUST_COLS, custs)), stream(demo_hcp.to_csv(demo_hcp.JOB_COLS, jobs)))
+        with override_settings(HCP_IMPORT_SYNC=True):
+            self.assertEqual(hcp.start(imp.pk), "")
+        imp.refresh_from_db()
+        return imp
+
+    def test_files_are_fictional_and_stable(self):
+        from core import demo_hcp
+        a, b = demo_hcp.build(), demo_hcp.build()
+        self.assertEqual(a, b)
+        text = demo_hcp.to_csv(demo_hcp.JOB_COLS, a[1]) + demo_hcp.to_csv(demo_hcp.CUST_COLS, a[0])
+        self.assertNotIn("@gmail", text)
+        for row in a[0]:
+            self.assertTrue(row["Email"] == "" or row["Email"].endswith("example.com") or "@" not in row["Email"] or row["Email"].split("@")[-1].startswith("example"), row["Email"])
+
+    def test_quirks_come_through_the_importer(self):
+        imp = self.loaded()
+        self.assertEqual(imp.status, "done", imp.message)
+        # multi-day job: one job, $11,850 once, extra days at $0
+        job = Job.objects.get(hcp_id="29000410-1")
+        self.assertEqual(job.contract_total_cents, 1185000)
+        self.assertFalse(Job.objects.filter(hcp_id__in=["29000410-2", "29000410-3"]).exists())
+        # entry slip counted once
+        self.assertEqual(Job.objects.get(hcp_id="29000430-1").contract_total_cents, 480000)
+        # repeat service: main job plus four separate $179 jobs
+        self.assertEqual(Job.objects.get(hcp_id="29000450-1").contract_total_cents, 480000)
+        self.assertEqual(Job.objects.filter(hcp_id__startswith="29000450-", contract_total_cents=17900).count(), 4)
+        # long commercial job: twelve days, one price
+        big = Job.objects.get(hcp_id="29000500-1")
+        self.assertEqual(big.contract_total_cents, 14200000)
+        self.assertEqual(big.schedule_entries.count(), 12)
+        self.assertEqual(Job.objects.get(hcp_id="29000103").job_number, "29000103")
+
+    def test_running_twice_changes_nothing(self):
+        self.loaded()
+        n = (Job.objects.count(), Contact.objects.count())
+        self.loaded()
+        self.assertEqual((Job.objects.count(), Contact.objects.count()), n)
+
+    def test_reset_refuses_when_not_a_demo(self):
+        self.loaded()
+        n = Job.objects.count()
+        with override_settings(DEMO_MODE=False), self.assertRaises(CommandError):
+            call_command("demo_reset", verbosity=0)
+        self.assertEqual(Job.objects.count(), n)
+
+    def test_reset_in_demo_mode_reloads(self):
+        self.loaded()
+        n = Job.objects.count()
+        with override_settings(DEMO_MODE=True):
+            call_command("demo_reset", "--load", verbosity=0)
+        self.assertEqual(Job.objects.count(), n)
+
+    def test_badge_only_in_demo_mode(self):
+        from core import branding
+        self.assertIsNone(branding.environment_badge())
+        with override_settings(DEMO_MODE=True):
+            self.assertEqual(branding.environment_badge()[1], "warning")
+
+    def test_admin_shows_badge_in_demo_mode(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_superuser("demoboss", "d@example.com", "pw-for-test-1")
+        self.client.force_login(u)
+        with override_settings(DEMO_MODE=True):
+            html = self.client.get("/admin/").content.decode()
+        self.assertIn("DEMO - fictional data", html)
+        self.assertNotIn("DEMO - fictional data", self.client.get("/admin/").content.decode())

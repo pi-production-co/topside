@@ -25,6 +25,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 # On your own computer none of the DJANGO_* settings below are needed. On the web host they are set in its dashboard.
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+# A demo copy of the app (fictional data only). Set CRM_DEMO=1 on the separate demo service; see README "Demo copy".
+DEMO_MODE = os.environ.get("CRM_DEMO", "") == "1"
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "django-insecure-_@22#4f#m(i2nok^_j7bv^aq36m@dj-jkglx3iwi^8&3c4nsk)"
 if not DEBUG and SECRET_KEY.startswith("django-insecure"):
@@ -233,6 +235,7 @@ UNFOLD = {
     "SITE_LOGO": "core.branding.site_logo",
     "SITE_SYMBOL": "roofing",
     "SITE_FAVICONS": "core.branding.site_favicons",
+    "ENVIRONMENT": "core.branding.environment_badge",   # a DEMO badge on the demo copy only
     "SITE_URL": None,                                   # no "Return to site" link: this app has no public website
     "LOGIN": {"image": "core.branding.login_image"},
     "COLORS": {"primary": "core.branding.primary_palette"},

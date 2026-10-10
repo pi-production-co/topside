@@ -319,6 +319,28 @@ Housecall Pro can only start a time clock on a job, so every extra day of work b
 * The **job page** gets a **Days** section (for jobs with two or more visits): Day 1, Day 2 ... each with who worked it, hours, photos and notes. A note added while the job has exactly one visit today goes on that visit; otherwise it is a general note.
 * Not built yet: line items per day. For now the total sits on the job.
 
+## Demo copy (r51)
+
+A separate copy of Topside with fictional data, for showing it to people without any real customer information.
+It is built around the Housecall Pro move: the demo files contain the quirks real exports have, and the importer handles them in front of the audience.
+
+What the fictional files contain: finished and open jobs; a multi-day job (29000410-1, -2, -3: one price, extra days at $0);
+an entry slip (29000430-1 and -2 both $4,800, counted once); repeat gutter cleanings that stay their own jobs (29000450);
+a twelve-day commercial job; insurance jobs with claim numbers; a subcontractor crew; customers marked Do Not Service, with
+notifications off, with a bad email, and tagged No Review; and a few bad rows (no address, a repeated job number).
+Names are made up, phones are 501-555-xxxx, emails end in example.com.
+
+Set it up (once):
+1. Render > New > Blueprint > this repo > Blueprint file path `render-demo.yaml`. It makes its own web service and database and sets `CRM_DEMO=1`.
+   Do not add the real app's R2, email, Twilio or Maps keys to it.
+2. In the demo service's Shell: `python manage.py createsuperuser`, then `python manage.py demo_reset --load`.
+3. Log in. A DEMO badge shows beside your name. Setup > Import from Housecall Pro shows the finished import result.
+
+To show the import live instead: run `python manage.py demo_reset` (clears), then `python manage.py demo_hcp_files --out demo_files`
+and upload `customers.csv` and `jobs.csv` at Setup > Import from Housecall Pro.
+
+`demo_reset` refuses to run unless `CRM_DEMO=1`, so it cannot wipe the real app. Photos on the demo copy are saved on its own server and are not kept.
+
 ## Suggested build order
 
 1. **Data in:** enter ~10 real jobs by hand in the admin; fix whatever feels wrong in the model.

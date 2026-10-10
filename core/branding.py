@@ -226,6 +226,12 @@ def _images(light, dark):
 
 
 # ---- hooks Unfold calls (dotted paths in config/settings.py) ----------------
+def environment_badge(request=None):
+    """The badge beside the user menu: only on the demo copy, so nobody mistakes it for the real app."""
+    from django.conf import settings
+    return ["DEMO - fictional data", "warning"] if getattr(settings, "DEMO_MODE", False) else None
+
+
 def site_title(request=None):
     return current(request).company_name or STOCK_NAME
 
