@@ -33,7 +33,7 @@
 {% block content %}
 <div class="cm">
   <h1>Merge job segments</h1>
-  <p class="lead">Housecall Pro only lets a crew start the time clock on a job, so every extra day of work was added as a new numbered segment: 1800-1 is the job, 1800-2 and 1800-3 are extra days. In Topside a job has days of its own. For each family below, the lowest number stays as <b>the job</b> and takes the whole total (the amounts are added). Every other segment becomes a <b>day</b> on that job, with its notes, photos and hours filed under it, and the Housecall Pro number kept on the day so you can still search for it.</p>
+  <p class="lead">Housecall Pro only lets a crew start the time clock on a job, so every extra day of work was added as a new numbered segment: 1800-1 is the job, 1800-2 and 1800-3 are extra days. In Topside a job has days of its own. For each family below, the lowest number stays as <b>the job</b> and takes the whole total. Extra days are entered at $0, so a segment with a price of its own is separate work (a repeat service, say) and stays its own job. Every other segment becomes a <b>day</b> on that job, with its notes, photos and hours filed under it, and the Housecall Pro number kept on the day so you can still search for it.</p>
   {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if families %}
   <form method="post">{% csrf_token %}
@@ -51,6 +51,7 @@
           <td class="n">{{ m.job.n_notes }}</td><td class="n">{{ m.job.n_files }}</td><td class="n">{{ m.job.n_hours }}</td></tr>
         {% endfor %}
       </table>
+      {% if g.separate %}<p class="sm" style="margin:6px 0 0">Stays its own job (it has a price of its own): {% for x in g.separate %}{{ x.number }} (${{ x.dollars }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     </div>{% endfor %}
     <button class="cm-btn" type="submit" onclick="return confirm('Merge the ticked families? The emptied segment jobs are removed.');">Merge ticked jobs</button>
   </form>

@@ -40,6 +40,12 @@ def split_number(number):
     return (m.group(1), int(m.group(2))) if m else None
 
 
+def stays_separate(main_amount, amount):
+    """True for a later segment that is really its own job. Extra days are entered at $0 (or repeat the main amount by mistake),
+    so a segment with a different price of its own is separate work, such as a repeat service."""
+    return main_amount > 0 and amount > 0 and amount != main_amount
+
+
 def counted(amounts):
     """Add up segment amounts. A later segment with exactly the main segment's amount is counted once, not twice.
 
@@ -72,9 +78,14 @@ def find():
         if len({n for n, _ in members}) < 2:
             continue
         members.sort(key=lambda m: (m[0], m[1].pk))
+        main_amount = members[0][1].contract_total_cents
+        separate = [(n, j) for n, j in members[1:] if stays_separate(main_amount, j.contract_total_cents)]
+        members = [m for m in members if m not in separate]
+        if len({n for n, _ in members}) < 2:
+            continue
         parent = members[0][1]
         total, repeated = counted([j.contract_total_cents for _, j in members])
-        out.append({"repeated": repeated,
+        out.append({"repeated": repeated, "separate": [{"number": number_of(j), "dollars": f"{j.contract_total_cents / 100:,.2f}"} for _, j in separate],
             "base": base, "parent": parent, "members": [{"suffix": n, "job": j, "number": number_of(j)} for n, j in members],
             "children": [j for _, j in members[1:]], "total_cents": total,
             "customer": parent.primary_contact.name, "address": str(parent.site),

@@ -324,8 +324,10 @@ def make_plan(customers, jobs, now=None):
             families[(parts[0], tokens(j["customer"]), norm_street(split_address(j["address"])[0]))].append((parts[1], j))
     family_of, family_members = {}, {}
     for key, members in families.items():
+        members.sort(key=lambda m: (m[0], m[1]["num"]))
+        main_amount = cents(members[0][1]["amount"])[0]
+        members = [m for i, m in enumerate(members) if i == 0 or not job_merge.stays_separate(main_amount, cents(m[1]["amount"])[0])]
         if len({n for n, _ in members}) >= 2:
-            members.sort(key=lambda m: (m[0], m[1]["num"]))
             family_members[key] = members
             for _n, mj in members:
                 family_of[id(mj)] = key

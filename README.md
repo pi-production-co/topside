@@ -355,3 +355,8 @@ made in Topside then count up from it, skipping any number already taken. Leave 
 
 Renumbering (r47, r48): owner and admin logins see a "Change job number" box on the job page. A number another job already has is refused
 (the message names that job), and a note on the job records the old and new numbers. The Housecall Pro number stays in the Housecall Pro ID, and a number a job used to have (read from those notes) still finds the job in search.
+
+Repeat services (r49): extra days of a Housecall Pro job are entered at $0, so a later segment with a different price of its own (a repeat
+service such as gutter cleaning) stays its own job, both in new imports and on Merge job segments (the page lists them under the family).
+A later segment that repeats the main amount is still an extra day counted once. If the main segment is $0 nothing is split off.
+There is no time-gap rule, so long commercial jobs with segments months apart still merge. Segments already merged earlier are not split back out.

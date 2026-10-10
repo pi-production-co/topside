@@ -7528,8 +7528,8 @@ class HcpSegmentImportTests(HcpBase):
         self.assertFalse(any(j.get("days") for j in plan["jobs"]))
 
     def test_amounts_add_up_and_zero_dollar_family_is_skipped(self):
-        plan = self.plan(self.CUSTS, self.segs(("2000-1", "Completed", "$100.00", {}), ("2000-2", "Completed", "$250.00", {})))
-        self.assertEqual(plan["jobs"][0]["a"], 35000)
+        plan = self.plan(self.CUSTS, self.segs(("2000-1", "Completed", "$100.00", {}), ("2000-2", "Completed", "$0.00", {}), ("2000-3", "Completed", "$100.00", {})))
+        self.assertEqual((len(plan["jobs"]), plan["jobs"][0]["a"], len(plan["jobs"][0]["days"])), (1, 10000, 3))
         plan = self.plan(self.CUSTS, self.segs(("2100-1", "Completed", "$0.00", {}), ("2100-2", "Completed", "$0.00", {})))
         self.assertEqual(plan["jobs"], [])
 
@@ -7557,6 +7557,15 @@ class HcpSegmentImportTests(HcpBase):
         self.assertEqual(job.contract_total_cents, 480000)
         r = self.client.get(reverse("hcp_review", args=[imp.pk]))
         self.assertContains(r, "Job totals that differ")
+
+    def test_segment_with_its_own_price_stays_a_separate_job(self):
+        plan = self.plan(self.CUSTS, self.segs(("235365-1", "Completed", "$4800.00", {}), ("235365-2", "Completed", "$179.00", {}),
+                                               ("235365-3", "Completed", "$179.00", {}), ("235365-4", "Completed", "$0.00", {})))
+        by = {j["n"]: j for j in plan["jobs"]}
+        self.assertEqual(sorted(by), ["235365-1", "235365-2", "235365-3"])
+        self.assertEqual((by["235365-1"]["a"], len(by["235365-1"]["days"])), (480000, 2))     # the job plus its $0 day
+        self.assertNotIn("days", by["235365-2"])
+        self.assertEqual(by["235365-3"]["a"], 17900)
 
     def test_open_segment_makes_the_job_open(self):
         future = (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%dT08:00:00-05:00")
@@ -7594,8 +7603,8 @@ class HcpSegmentImportTests(HcpBase):
     def test_segment_that_is_still_its_own_job_waits_for_the_merge(self):
         self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {})))
         other = Job.objects.get(hcp_id="1800-1")
-        Job.objects.create(site=other.site, primary_contact=other.primary_contact, stage=other.stage, hcp_id="1800-2", contract_total_cents=100)
-        imp = self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$100.00", {}), ("1800-3", "Completed", "$0.00", {})))
+        Job.objects.create(site=other.site, primary_contact=other.primary_contact, stage=other.stage, hcp_id="1800-2", contract_total_cents=0)
+        imp = self.run_import(self.CUSTS, self.segs(("1800-1", "Completed", "$5000.00", {}), ("1800-2", "Completed", "$0.00", {}), ("1800-3", "Completed", "$0.00", {})))
         refs = sorted(other.schedule_entries.values_list("hcp_ref", flat=True))
         self.assertEqual(refs, ["1800-1", "1800-3"])
         self.assertEqual(imp.result["days_waiting_for_merge"], 1)
@@ -7633,6 +7642,17 @@ class JobMergeTests(PipelineTestBase):
         self.assertEqual(parent.contract_total_cents, 480000)
         self.assertEqual(jm.counted([500, 0, 300, 0]), (800, False))
         self.assertEqual(jm.counted([480000, 480000, 17900, 17900, 17900, 17900]), (551600, True))   # repeat jobs of the same price are real
+
+    def test_find_leaves_out_segments_with_their_own_price(self):
+        self.seg("9-1", total=480000); self.seg("9-2", total=0); self.seg("9-3", total=17900); self.seg("9-4", total=17900); self.seg("9-5", total=480000)
+        g = jm.find()[0]
+        self.assertEqual([m["number"] for m in g["members"]], ["9-1", "9-2", "9-5"])
+        self.assertEqual([x["number"] for x in g["separate"]], ["9-3", "9-4"])
+        self.assertEqual(g["total_dollars"], "4,800.00")
+        jm.merge(g["parent"].pk, [j.pk for j in g["children"]])
+        self.assertEqual(sorted(Job.objects.values_list("hcp_id", flat=True)), ["9-1", "9-3", "9-4"])
+        self.assertEqual(jm.find(), [])
+        self.assertFalse(jm.stays_separate(0, 500))
 
     def test_suffix_order_is_numeric(self):
         for n in ("5-1", "5-2", "5-10"):
