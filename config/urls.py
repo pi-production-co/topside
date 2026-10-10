@@ -6,6 +6,7 @@ from django.urls import path, re_path
 from core import claim_views, crew_views, hcp_views, estimate_views, merge_views, numbers_views, photo_views, review_views, sort_views, views
 
 urlpatterns = [
+    path("", views.landing, name="landing"),
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
     path("r/<str:token>/go/", review_views.review_go, name="review_go"),

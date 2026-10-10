@@ -386,3 +386,7 @@ There is no time-gap rule, so long commercial jobs with segments months apart st
 Split a day out (r50): on a job's Days section, owner and admin logins see "Split into its own job" on each later day that came from a Housecall
 Pro segment. The day's visit, notes, photos and hours move to a new job (the Housecall Pro number becomes its job number when free); you may type its price.
 Estimates, invoices and payments stay where they are, so check both totals afterwards. A note on each job records the split. The job's own first day cannot be split.
+
+## Landing page (r52)
+
+The bare address (for example app.topsidecrm.com/) shows the company name, logo and a Sign in button that goes to /admin/. It shows nothing private. On the demo copy it also says DEMO.

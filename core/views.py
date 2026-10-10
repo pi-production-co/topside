@@ -1217,3 +1217,14 @@ def media_file(request, path):
     if not on_disk:
         raise Http404
     return headers(FileResponse(open(local, "rb"), content_type=ctype, as_attachment=download))
+
+
+def landing(request):
+    """The page at the bare address (app.example.com/): the company name and a Sign in button. Nothing private is shown."""
+    from django.conf import settings
+    from django.shortcuts import render
+
+    from . import branding
+    b = branding.current(request)
+    return render(request, "core/landing.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR,
+                                                 "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})

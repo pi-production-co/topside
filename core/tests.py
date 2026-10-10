@@ -8042,3 +8042,16 @@ class DemoPackageTests(TestCase):
             html = self.client.get("/admin/").content.decode()
         self.assertIn("DEMO - fictional data", html)
         self.assertNotIn("DEMO - fictional data", self.client.get("/admin/").content.decode())
+
+
+class LandingPageTests(TestCase):
+    def test_root_shows_sign_in_without_login(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Sign in")
+        self.assertContains(r, "/admin/")
+        self.assertNotContains(r, "fictional")
+
+    def test_demo_copy_says_so(self):
+        with override_settings(DEMO_MODE=True):
+            self.assertContains(self.client.get("/"), "fictional")
