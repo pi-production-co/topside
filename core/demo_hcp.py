@@ -125,7 +125,7 @@ def build(today=None, seed=7, customers=60):
         status = ["Scheduled", "Needs scheduling", "In Progress"][i % 3]
         start = today + timedelta(days=rnd.randint(2, 21)) if status == "Scheduled" else (today - timedelta(days=1) if status == "In Progress" else None)
         add_job(n, c, rnd.choice(["Roof replacement", "Gutter replacement", "Inspection and estimate", "Storm repair"]), status,
-                rnd.choice([0, 350000, 780000, 1325000]), today - timedelta(days=rnd.randint(1, 20)), start, rnd.sample(CREW + SUBS, 2) if start else ())
+                (0 if status == "Needs scheduling" else rnd.choice([350000, 780000, 1325000])), today - timedelta(days=rnd.randint(1, 20)), start, rnd.sample(CREW + SUBS, 2) if start else ())
 
     n += 5                                                              # the odd bad rows the importer should cope with
     add_job(n, homeowners[56], "No address on file", "Completed", 54000, today - timedelta(days=200), people=["Tina Park"])

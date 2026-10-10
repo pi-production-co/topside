@@ -8,6 +8,10 @@ from . import job_overview, links, roles
 from .models import Job
 
 
+# The edit form's tabs (Unfold names a tab after its inline's prefix); a #name on the address opens that tab.
+TABS = ("schedule_entries", "estimates", "invoices", "material_orders", "time_entries", "sub_work_orders", "notes")
+
+
 def job_overview_page(request, pk):
     u = request.user
     if not (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
@@ -23,6 +27,7 @@ def job_overview_page(request, pk):
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
+        "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),
         "customer_url": reverse("customer_page", args=[job.primary_contact_id]),
         "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",

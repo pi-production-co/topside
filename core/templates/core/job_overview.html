@@ -65,14 +65,14 @@
 
   <div class="jo-bar" aria-label="More about this job">
     <a href="{{ edit_url }}">Details</a>
-    <a href="{{ edit_url }}">Days <small>{{ info.counts.visits }}</small></a>
-    {% if can_see_money %}<a href="{{ edit_url }}">Estimates <small>{{ info.counts.estimates }}</small></a>
-    <a href="{{ edit_url }}">Invoices <small>{{ info.counts.invoices }}</small></a>{% endif %}
-    <a href="{{ edit_url }}">Materials <small>{{ info.counts.material_orders }}</small></a>
-    <a href="{{ edit_url }}">Time <small>{{ info.counts.time_entries }}</small></a>
-    <a href="{{ edit_url }}">Subs <small>{{ info.counts.sub_work_orders }}</small></a>
+    <a href="{{ tab.schedule_entries }}">Days <small>{{ info.counts.visits }}</small></a>
+    {% if can_see_money %}<a href="{{ tab.estimates }}">Estimates <small>{{ info.counts.estimates }}</small></a>
+    <a href="{{ tab.invoices }}">Invoices <small>{{ info.counts.invoices }}</small></a>{% endif %}
+    <a href="{{ tab.material_orders }}">Materials <small>{{ info.counts.material_orders }}</small></a>
+    <a href="{{ tab.time_entries }}">Time <small>{{ info.counts.time_entries }}</small></a>
+    <a href="{{ tab.sub_work_orders }}">Subs <small>{{ info.counts.sub_work_orders }}</small></a>
     <a href="{{ photos_url }}">Photos <small>{{ info.photo_count }}</small></a>
-    <a href="{{ edit_url }}">Notes <small>{{ info.counts.notes }}</small></a>
+    <a href="{{ tab.notes }}">Notes <small>{{ info.counts.notes }}</small></a>
   </div>
 
   <div class="jo-grid">

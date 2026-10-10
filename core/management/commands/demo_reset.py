@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
-from core import demo_hcp, hcp_import as hcp
+from core import demo_hcp, demo_seed, hcp_import as hcp
 from core.models import Contact, Employee, HcpImport, Job, Subcontractor
 
 
@@ -40,4 +40,6 @@ class Command(BaseCommand):
             if err:
                 raise CommandError(err)
             imp.refresh_from_db()
+            made = demo_seed.add_invoices()
+            self.stdout.write(f"Added {made} demo invoices with payments.")
             self.stdout.write(self.style.SUCCESS(f"Loaded the fictional data ({imp.message}). Open Setup > Import from Housecall Pro to see the result page."))

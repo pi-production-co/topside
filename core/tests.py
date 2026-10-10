@@ -8021,6 +8021,21 @@ class DemoPackageTests(TestCase):
             call_command("demo_reset", verbosity=0)
         self.assertEqual(Job.objects.count(), n)
 
+    def test_demo_reload_adds_invoices_and_payments(self):
+        from core.models import Invoice, Payment
+        with override_settings(DEMO_MODE=True):
+            call_command("demo_reset", "--load", verbosity=0)
+        self.assertGreater(Invoice.objects.count(), 20)
+        job = Job.objects.get(hcp_id="29000410-1")
+        self.assertEqual(job.invoices.count(), 1)
+        self.assertEqual(job.cost_summary()["collected_cents"], 1185000)
+        self.assertTrue(Payment.objects.exists())
+        self.assertFalse(Job.objects.filter(stage__key="paid", invoices__isnull=True, contract_total_cents__gt=0).exists())
+        n = Invoice.objects.count()
+        from core import demo_seed
+        self.assertEqual(demo_seed.add_invoices(), 0)           # asking again adds nothing
+        self.assertEqual(Invoice.objects.count(), n)
+
     def test_reset_in_demo_mode_reloads(self):
         self.loaded()
         n = Job.objects.count()
@@ -8078,6 +8093,15 @@ class JobOverviewTests(DashboardBase):
             self.assertIn(want, html)
         self.assertNotIn('name="_save"', html)
         self.assertIn("Job numbers", html)           # the sidebar is there (it comes from the admin context)
+
+    def test_shortcut_bar_links_to_the_form_tabs(self):
+        html = self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode()
+        for tab in ("schedule_entries", "estimates", "invoices", "material_orders", "time_entries", "sub_work_orders", "notes"):
+            self.assertIn(f"?edit=1#{tab}", html)
+        # the tab names are the form's own inline prefixes, so Unfold opens the right tab
+        form = self.client.get(self.change + "?edit=1")
+        prefixes = {fs.formset.prefix for fs in form.context["inline_admin_formsets"]}
+        self.assertTrue({"schedule_entries", "estimates", "invoices", "material_orders", "time_entries", "sub_work_orders", "notes"} <= prefixes)
 
     def test_edit_button_opens_the_form(self):
         r = self.client.get(self.change + "?edit=1")
