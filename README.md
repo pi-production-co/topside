@@ -349,3 +349,6 @@ Setup > Job numbers switches imported jobs from Topside's J00123 to their Housec
 automatically. A job keeps its J number when the Housecall Pro number is missing, over 20 characters, or already used (a repeated number).
 Jobs made in Topside still get J numbers, and an old J number still finds the job in search. Estimate and invoice numbers that include
 the job number change with it (235365-1 for estimate version 1).
+
+New jobs (r46): on Setup > Job numbers, type the number the next job should have (the page suggests the highest number in use plus one). New jobs
+made in Topside then count up from it, skipping any number already taken. Leave it unset and new jobs get J numbers.

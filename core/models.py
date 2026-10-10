@@ -211,7 +211,8 @@ class Job(Timestamped):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         if not self.job_number:
-            self.job_number = f"J{self.pk:05d}"
+            from . import job_numbers
+            self.job_number = job_numbers.claim() or f"J{self.pk:05d}"
             super().save(update_fields=["job_number"])
 
     def cost_summary(self):
@@ -1092,6 +1093,7 @@ class BrandSettings(models.Model):
     login_note = models.CharField("Sign-in note", max_length=300, blank=True, help_text="Small print under the sign-in form, such as 'Forgot your password? Call the office at 555-0100.'")
     app_name = models.CharField("App name on phones", max_length=30, blank=True, help_text="The name under the icon when someone adds this to their phone's home screen. Leave empty to use the company name. Keep it short.")
     auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
+    next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon", "login_image")

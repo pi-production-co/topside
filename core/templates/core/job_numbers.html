@@ -22,6 +22,12 @@
   <h1>Job numbers</h1>
   <p class="lead">Jobs brought over from Housecall Pro can show their Housecall Pro number (1800-1, 235365) instead of Topside's own number (J00123). Jobs made in Topside keep getting J numbers. A job keeps its J number if its Housecall Pro number is missing, longer than 20 characters, or already used by another job. The old J number still finds the job in search.</p>
   {% if messages %}<ul class="jn-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <h2 style="font-size:1.05rem;margin:18px 0 6px">Numbers for new jobs</h2>
+  <p class="lead">{% if next_number %}New jobs made in Topside are numbered from <b>{{ next_number }}</b>, counting up by one (a number that is already taken is skipped).{% else %}New jobs made in Topside get J numbers. Type the number you want the next job to have to carry on from Housecall Pro.{% endif %}
+    {% if top %}The highest number in use right now is <b>{{ top }}</b>.{% endif %}</p>
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px">{% csrf_token %}
+    <input name="next_number" value="{{ next_number|default:suggest }}" inputmode="numeric" placeholder="for example 29000123" aria-label="Next job number" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--text);min-width:200px">
+    <button class="jn-btn" type="submit">Save</button></form>
   {% if count %}
   <p class="lead"><b>{{ count }}</b> job{{ count|pluralize }} would change. A few examples:</p>
   <table><tr><th>Now</th><th>Would become</th><th>Customer</th></tr>

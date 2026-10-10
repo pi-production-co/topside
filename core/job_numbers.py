@@ -4,7 +4,9 @@ Topside still numbers every job J<id> when it is made; for jobs that came from H
 Housecall Pro one. A job keeps its J number when the Housecall Pro number is missing, too long, or already used by another job
 (job numbers have to be unique). New jobs made in Topside keep getting J numbers; old J numbers still find the job in search.
 """
-from .models import Job
+from django.db import transaction
+
+from .models import BrandSettings, Job
 
 MAX = 20
 
@@ -48,3 +50,33 @@ def apply():
         jobs.append(job)
     Job.objects.bulk_update(jobs, ["job_number"], batch_size=500)
     return len(jobs)
+
+
+def highest():
+    """The biggest all-digit job number in use (0 when there is none)."""
+    best = 0
+    for number in Job.objects.filter(job_number__regex=r"^[0-9]{1,15}$").values_list("job_number", flat=True):
+        best = max(best, int(number))
+    return best
+
+
+def claim():
+    """The next number from the Housecall Pro style counter, or '' when no counter is set (new jobs then get J numbers)."""
+    with transaction.atomic():
+        brand = BrandSettings.objects.select_for_update().filter(pk=1).first()
+        if brand is None or not brand.next_job_number:
+            return ""
+        n = brand.next_job_number
+        while Job.objects.filter(job_number=str(n)).exists():     # numbers already taken (for example by Housecall Pro) are skipped
+            n += 1
+        brand.next_job_number = n + 1
+        brand.save(update_fields=["next_job_number", "updated_at"])
+        return str(n)
+
+
+def set_next(value):
+    """Start (or restart) the counter at `value`; blank or 0 turns it off. Returns the saved value or None."""
+    brand, _ = BrandSettings.objects.get_or_create(pk=1)
+    brand.next_job_number = int(value) if value else None
+    brand.save(update_fields=["next_job_number", "updated_at"])
+    return brand.next_job_number

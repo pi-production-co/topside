@@ -7801,3 +7801,36 @@ class JobNumberTests(HcpBase):
             j.refresh_from_db()
         self.assertEqual((a.job_number, b.job_number[0], c.job_number[0]), ("500", "J", "J"))
         self.assertContains(self.client.get(reverse("job_numbers")), "already shows")
+
+
+class NextJobNumberTests(HcpBase):
+    def setUp(self):
+        super().setUp()
+        self.contact = Contact.objects.create(name="Pat Hayes")
+        self.site = Property.objects.create(contact=self.contact, address="12 Oak St", city="LR")
+        self.stage = StageDefinition.objects.first()
+
+    def make(self):
+        return Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage)
+
+    def test_without_a_counter_new_jobs_get_j_numbers(self):
+        self.assertTrue(self.make().job_number.startswith("J"))
+
+    def test_counter_counts_up_and_skips_taken_numbers(self):
+        from core import job_numbers as jn
+        Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, hcp_id="29000002", job_number="29000002")
+        jn.set_next(29000001)
+        self.assertEqual([self.make().job_number for _ in range(3)], ["29000001", "29000003", "29000004"])
+        self.assertEqual(BrandSettings.objects.get(pk=1).next_job_number, 29000005)
+        jn.set_next("")
+        self.assertTrue(self.make().job_number.startswith("J"))
+
+    def test_page_saves_the_counter_and_suggests_the_next_number(self):
+        Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000117")
+        r = self.client.get(reverse("job_numbers"))
+        self.assertContains(r, "29000118")
+        self.client.post(reverse("job_numbers"), {"next_number": "29,000,118"})
+        self.assertEqual(self.make().job_number, "29000118")
+        r = self.client.post(reverse("job_numbers"), {"next_number": "abc"}, follow=True)
+        self.assertContains(r, "digits only")
+        self.assertEqual(BrandSettings.objects.get(pk=1).next_job_number, 29000119)
