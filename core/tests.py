@@ -8077,6 +8077,7 @@ class JobOverviewTests(DashboardBase):
         for want in ("Pat Hayes", "Call before arriving", "$10,000.00", "$2,500.00", "$7,500.00", "Gate code is 1234", "tel:5015550100", "Edit", "Earlier days (1)"):
             self.assertIn(want, html)
         self.assertNotIn('name="_save"', html)
+        self.assertIn("Job numbers", html)           # the sidebar is there (it comes from the admin context)
 
     def test_edit_button_opens_the_form(self):
         r = self.client.get(self.change + "?edit=1")

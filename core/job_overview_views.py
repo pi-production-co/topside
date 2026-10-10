@@ -1,4 +1,5 @@
 """The read-only job overview page (see core/job_overview.py)."""
+from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -19,7 +20,7 @@ def job_overview_page(request, pk):
     c = job.primary_contact
     money = {k: f"${info['money'][k] / 100:,.2f}" for k in ("contract", "invoiced", "collected", "to_collect", "cost", "margin")}
     return render(request, "core/job_overview.html", {
-        "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
+        **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),
