@@ -404,3 +404,8 @@ editing stays in the form. Money is hidden from logins that cannot see invoices.
 The shortcut bar on a job's overview now opens the edit form on the matching tab (Days = visits, Estimates, Invoices, Materials, Time, Subs, Notes).
 On the demo copy, `demo_reset --load` also adds invoices and payments (`core/demo_seed.py`): finished jobs get a final invoice, paid in full
 (one in six half paid), and in-progress jobs with a price get a paid 30% deposit. Real data is never touched; the command refuses unless CRM_DEMO=1.
+
+## Customer page cards (r57)
+
+The five cards at the top of a customer's page are links. Jobs and Sold jump to the Jobs list on the page; Invoiced, Collected and Balance due jump to a new
+Invoices list for that customer (each invoice links to its printable page). Logins that cannot see invoices see plain cards and no Invoices list.

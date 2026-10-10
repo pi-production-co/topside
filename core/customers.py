@@ -61,7 +61,8 @@ def build_customer(contact):
     job_ids = [j.pk for j in jobs]
 
     # money (computed live from invoices and payments; nothing is stored)
-    invoices = list(Invoice.objects.filter(job__in=job_ids).exclude(status=Invoice.Status.VOID).prefetch_related("lines"))
+    invoices = list(Invoice.objects.filter(job__in=job_ids).exclude(status=Invoice.Status.VOID).select_related("job").prefetch_related("lines", "payments")
+                    .order_by("-created_at"))
     invoiced = sum(i.total_cents for i in invoices)
     collected = sum(p.amount_cents for p in Payment.objects.filter(invoice__job__in=job_ids))
     sold = sum(j.contract_total_cents for j in jobs if j.sold_at and j.stage.key != "lost")
@@ -98,7 +99,12 @@ def build_customer(contact):
         Communication.objects.filter(contact=contact).select_related("job")[:10]
     )
     open_jobs = [j for j in jobs if j.stage.key not in CLOSED_STAGE_KEYS]
+    invoice_rows = []
+    for i in invoices:
+        total, paid = i.total_cents, sum(p.amount_cents for p in i.payments.all())
+        invoice_rows.append({"inv": i, "job": i.job, "total": total, "paid": paid, "balance": total - paid})
     return {
+        "invoice_rows": invoice_rows,
         "contact": contact,
         "properties": properties,
         "jobs": jobs,

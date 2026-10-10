@@ -1113,6 +1113,26 @@ class CustomerPageTests(PipelineTestBase):
         self.assertContains(r, f"primary_contact={self.contact.pk}")
         self.assertContains(r, reverse("admin:core_job_change", args=[self.j.pk]))
 
+    def test_top_cards_are_links_to_the_jobs_and_invoices_lists(self):
+        self.invoice(self.j, 600000, paid=250000)
+        self.invoice(self.j, 999999, status="void")
+        html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
+        self.assertEqual(html.count('href="#jobs-card"'), 2)           # Jobs and Sold
+        self.assertEqual(html.count('href="#invoices-card"'), 3)       # Invoiced, Collected, Balance due
+        self.assertIn('id="jobs-card"', html)
+        self.assertIn('id="invoices-card"', html)
+        rows = cu.build_customer(self.contact)["invoice_rows"]
+        self.assertEqual([(r["total"], r["paid"], r["balance"]) for r in rows], [(600000, 250000, 350000)])   # void is left out
+
+    def test_money_cards_are_plain_without_invoice_permission(self):
+        u = get_user_model().objects.create_user("viewer", "v@example.com", "pw", is_staff=True)
+        u.user_permissions.set(Permission.objects.filter(content_type__app_label="core", codename__in=["view_contact", "view_job", "view_property", "view_scheduleentry", "view_note"]))
+        self.client.force_login(u)
+        html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
+        self.assertIn('href="#jobs-card"', html)
+        self.assertNotIn('href="#invoices-card"', html)
+        self.assertNotIn('id="invoices-card"', html)
+
     def test_comms_do_not_leak_into_the_admin_messages_banner(self):
         Communication.objects.create(job=self.j, contact=self.contact, channel="sms", direction="in", body="hi", sent_at=timezone.now())
         r = self.client.get(reverse("customer_page", args=[self.contact.pk]))

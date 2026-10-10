@@ -499,7 +499,11 @@ def customer_page(request, pk):
     data = cu.build_customer(contact)
     for row in data["jobs"]:
         row.money = cu.money(row.contract_total_cents)
+    for row in data["invoice_rows"]:
+        row["total_fmt"], row["paid_fmt"], row["balance_fmt"] = cu.money(row["total"]), cu.money(row["paid"]), cu.money(row["balance"])
+        row["print_url"] = reverse("invoice_print", args=[row["inv"].pk])
     context = {
+        "can_see_invoices": _may_invoices(request.user),
         **admin.site.each_context(request),
         "title": contact.name,
         **data,

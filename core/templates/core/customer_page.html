@@ -24,6 +24,9 @@
   .cp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
   .cp-tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--bg); }
+  a.cp-tile.link { display:block; color:inherit; text-decoration:none; cursor:pointer; }
+  a.cp-tile.link:hover { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 1px var(--accent, #7c3aed) inset; }
+  .cp-card { scroll-margin-top: 16px; }
   .cp-tile small { display: block; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
   .cp-tile b { font-size: 1.2rem; }
   .cp-tile.bad b { color: var(--danger); } .cp-tile.good b { color: var(--good); }
@@ -83,11 +86,14 @@
   {% if tiles.balance > 0 %}<div class="cp-warn"><b>${{ tiles_fmt.balance }}</b> is outstanding across this customer's invoices.</div>{% endif %}
 
   <div class="cp-tiles">
-    <div class="cp-tile"><small>Jobs</small><b>{{ tiles.jobs }}</b> <span class="cp-chip">{{ tiles.open }} open</span></div>
-    <div class="cp-tile"><small>Sold</small><b>${{ tiles_fmt.sold }}</b></div>
-    <div class="cp-tile"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></div>
+    <a class="cp-tile link" href="#jobs-card"><small>Jobs</small><b>{{ tiles.jobs }}</b> <span class="cp-chip">{{ tiles.open }} open</span></a>
+    <a class="cp-tile link" href="#jobs-card"><small>Sold</small><b>${{ tiles_fmt.sold }}</b></a>
+    {% if can_see_invoices %}<a class="cp-tile link" href="#invoices-card"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></a>
+    <a class="cp-tile good link" href="#invoices-card"><small>Collected</small><b>${{ tiles_fmt.collected }}</b></a>
+    <a class="cp-tile{% if tiles.balance > 0 %} bad{% endif %} link" href="#invoices-card"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></a>
+    {% else %}<div class="cp-tile"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></div>
     <div class="cp-tile good"><small>Collected</small><b>${{ tiles_fmt.collected }}</b></div>
-    <div class="cp-tile{% if tiles.balance > 0 %} bad{% endif %}"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></div>
+    <div class="cp-tile{% if tiles.balance > 0 %} bad{% endif %}"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></div>{% endif %}
   </div>
 
   <div class="cp-grid">
@@ -125,7 +131,7 @@
         {% empty %}<div class="body"><div class="cp-empty">No properties on file.{% if can_edit %} <a href="{{ edit_url }}">Add one on the contact.</a>{% endif %}</div></div>{% endfor %}
       </section>
 
-      <section class="cp-card">
+      <section class="cp-card" id="jobs-card">
         <h2>Jobs <span>{{ jobs|length }}</span></h2>
         <div class="body" style="padding:4px 8px">
           {% if jobs %}
@@ -144,6 +150,29 @@
           {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.</div>{% endif %}
         </div>
       </section>
+
+      {% if can_see_invoices %}
+      <section class="cp-card" id="invoices-card">
+        <h2>Invoices <span>{{ invoice_rows|length }}</span></h2>
+        <div class="body" style="padding:4px 8px">
+          {% if invoice_rows %}
+          <table>
+            <thead><tr><th>Job</th><th>Invoice</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+            <tbody>{% for r in invoice_rows %}
+              <tr>
+                <td><a href="{% url 'admin:core_job_change' r.job.pk %}"><b>{{ r.job.job_number }}</b></a></td>
+                <td><a href="{{ r.print_url }}">{{ r.inv.get_kind_display }}</a><br><span class="cp-note">{{ r.inv.get_status_display }}</span></td>
+                <td>{% if r.inv.due_date %}{{ r.inv.due_date|date:"M j, Y" }}{% endif %}</td>
+                <td class="num">${{ r.total_fmt }}</td>
+                <td class="num">${{ r.paid_fmt }}</td>
+                <td class="num">{% if r.balance > 0 %}<b style="color:var(--danger)">${{ r.balance_fmt }}</b>{% else %}${{ r.balance_fmt }}{% endif %}</td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+          {% else %}<div class="cp-empty" style="padding:10px 8px">No invoices yet.</div>{% endif %}
+        </div>
+      </section>
+      {% endif %}
     </div>
 
     <div>
