@@ -205,6 +205,11 @@ def may_hcp_import(user):
     return user.has_perm("core.add_job") and user.has_perm("core.delete_job") and user.has_perm("core.add_contact")
 
 
+def may_change_job_number(user):
+    """Changing a job's number can leave a customer holding a document that no longer matches: owner and admin logins only."""
+    return may_hcp_import(user)
+
+
 def sees_hcp_import(request):
     return may_hcp_import(request.user)
 

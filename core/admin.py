@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 
+from django import forms
 from django.contrib import admin, messages
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -10,7 +11,7 @@ from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
-from . import branding, geocoding, links
+from . import branding, geocoding, links, roles
 from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
@@ -169,8 +170,29 @@ class PropertyInline(TabularInline):
 # --------------------------------------------------------------------------
 # Main admins
 # --------------------------------------------------------------------------
+class JobAdminForm(forms.ModelForm):
+    new_job_number = forms.CharField(
+        label="Change job number", required=False, max_length=20,
+        help_text="Owner and admin logins only. Leave empty to keep the current number. A note on the job records the change. The Housecall Pro number stays searchable in the job's Housecall Pro ID. Estimates and invoices that show the job number change with it.",
+    )
+
+    def clean_new_job_number(self):
+        value = (self.cleaned_data.get("new_job_number") or "").strip()
+        if not value or value == self.instance.job_number:
+            return ""
+        other = m.Job.objects.filter(job_number__iexact=value).exclude(pk=self.instance.pk).first()
+        if other:
+            raise forms.ValidationError(f"{value} is already the number of another job (the one at {other.site}). Pick a different number.")
+        return value
+
+    class Meta:
+        model = m.Job
+        fields = "__all__"
+
+
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
+    form = JobAdminForm
     list_before_template = "core/_saved_filters.html"
     list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
@@ -237,9 +259,20 @@ class JobAdmin(ModelAdmin):
         info = job_days.build(obj) if obj and obj.pk else None
         return render_to_string("core/_job_days.html", {"info": info}) if info else "-"
 
+    def _may_renumber(self, request, obj):
+        return obj is not None and obj.pk is not None and roles.may_change_job_number(request.user)
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if not self._may_renumber(request, obj):
+            form = type(form.__name__, (form,), {"new_job_number": None})      # the field is only for owner and admin logins
+        return form
+
     def get_fieldsets(self, request, obj=None):
         from . import job_days
         sets = list(super().get_fieldsets(request, obj))
+        if self._may_renumber(request, obj):
+            sets = [(name, {**opts, "fields": tuple(opts["fields"]) + ("new_job_number",)} if name == "Details" else opts) for name, opts in sets]
         if obj is not None and obj.pk and job_days.build(obj):
             sets.insert(1, ("Days", {"description": "What happened on each day of this job: who worked it, the hours, photos and notes.", "fields": ("days_display",)}))
         return sets
@@ -282,7 +315,14 @@ class JobAdmin(ModelAdmin):
         old_stage = None
         if change and "stage" in form.changed_data:
             old_stage = m.Job.objects.get(pk=obj.pk).stage
+        new_number = form.cleaned_data.get("new_job_number") if change and self._may_renumber(request, obj) else ""
+        old_number = obj.job_number
+        if new_number:
+            obj.job_number = new_number
         super().save_model(request, obj, form, change)
+        if new_number:
+            m.Note.objects.create(job=obj, body=f"Job number changed from {old_number} to {new_number} by {request.user.get_username()}.")
+            messages.success(request, f"Job number changed from {old_number} to {new_number}.")
         if not change:
             m.JobStageHistory.objects.create(job=obj, to_stage=obj.stage, changed_by=request.user)
         elif old_stage is not None:

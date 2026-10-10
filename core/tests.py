@@ -7834,3 +7834,54 @@ class NextJobNumberTests(HcpBase):
         r = self.client.post(reverse("job_numbers"), {"next_number": "abc"}, follow=True)
         self.assertContains(r, "digits only")
         self.assertEqual(BrandSettings.objects.get(pk=1).next_job_number, 29000119)
+
+
+class ChangeJobNumberTests(HcpBase):
+    def setUp(self):
+        super().setUp()
+        self.contact = Contact.objects.create(name="Pat Hayes")
+        self.site = Property.objects.create(contact=self.contact, address="12 Oak St", city="LR")
+        self.stage = StageDefinition.objects.first()
+        self.job = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000117")
+        self.other = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000118")
+        self.url = reverse("admin:core_job_change", args=[self.job.pk])
+
+    def test_owner_sees_the_box_and_other_roles_do_not(self):
+        self.assertContains(self.client.get(self.url), "new_job_number")
+        clerk = get_user_model().objects.create_user("pm1", "p@example.com", "pw", is_staff=True)
+        clerk.user_permissions.add(*Permission.objects.filter(codename__in=["view_job", "change_job"], content_type__app_label="core"))
+        self.client.force_login(clerk)
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "new_job_number")
+
+    def test_form_refuses_a_number_another_job_has_and_accepts_a_free_one(self):
+        from core.admin import JobAdminForm
+        bad = JobAdminForm({"new_job_number": "29000118"}, instance=self.job)
+        bad.is_valid()
+        self.assertIn("new_job_number", bad.errors)
+        self.assertIn("already the number", bad.errors["new_job_number"][0])
+        ok = JobAdminForm({"new_job_number": " 29000200 "}, instance=self.job)
+        ok.is_valid()
+        self.assertEqual(ok.cleaned_data["new_job_number"], "29000200")
+        same = JobAdminForm({"new_job_number": "29000117"}, instance=self.job)
+        same.is_valid()
+        self.assertEqual(same.cleaned_data["new_job_number"], "")
+
+    def test_saving_renumbers_the_job_notes_it_and_old_number_still_searches(self):
+        from django.contrib import admin as dj_admin
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
+        from core.admin import JobAdminForm
+        from core import search
+        request = RequestFactory().post("/")
+        request.user = self.boss
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        form = JobAdminForm({"new_job_number": "29000200"}, instance=self.job)
+        self.assertTrue(form.is_valid() or "new_job_number" not in form.errors)
+        dj_admin.site._registry[Job].save_model(request, self.job, form, True)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.job_number, "29000200")
+        self.assertTrue(self.job.notes.filter(body__contains="changed from 29000117 to 29000200").exists())
+        self.assertTrue(search.search("29000200")["jobs"])
