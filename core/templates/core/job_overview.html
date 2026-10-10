@@ -6,8 +6,8 @@
   .jo { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1100px; }
   .dark .jo { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
   .jo * { box-sizing:border-box; }
-  .jo-top { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:10px; }
-  .jo-top h1 { margin:0; font-size:1.7rem; font-weight:750; }
+  .jo-top { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:12px; padding:12px 18px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+  .jo-top h1 { margin:0; font-size:1.7rem; font-weight:750; color:var(--text); }
   .jo-badge { display:inline-block; padding:2px 12px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-weight:700; font-size:.82rem; }
   .jo-badge.type { border-color:var(--line); color:var(--muted); }
   .jo-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
@@ -19,7 +19,8 @@
   .jo-card h2 { margin:0 0 8px; font-size:.78rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   .jo-card dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:.93rem; }
   .jo-card dt { color:var(--muted); }
-  .jo-card dd { margin:0; overflow-wrap:anywhere; }
+  .jo-card dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  .jo-card dd a { white-space:normal !important; }
   .jo a { color:var(--accent); }
   .jo a.jo-btn { color:var(--text); }
   .jo a.jo-btn.primary { color:#fff; }
