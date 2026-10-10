@@ -343,3 +343,9 @@ Housecall Pro sometimes puts the full price on the first two segments of one job
 amount is counted once. Later segments that match each other are real money (four $179 gutter cleanings) and are all counted.
 After a re-import, merged jobs whose total differs from what Housecall Pro's segments add up to are listed on the result page;
 tick the ones to set to the Housecall Pro figure. Jobs corrected by hand are listed too (leave them unticked).
+
+### Job numbers (r45)
+Setup > Job numbers switches imported jobs from Topside's J00123 to their Housecall Pro number (1800-1, 235365). New imports do this
+automatically. A job keeps its J number when the Housecall Pro number is missing, over 20 characters, or already used (a repeated number).
+Jobs made in Topside still get J numbers, and an old J number still finds the job in search. Estimate and invoice numbers that include
+the job number change with it (235365-1 for estimate version 1).

@@ -6713,7 +6713,7 @@ class HcpRunTests(HcpBase):
         job = Job.objects.get(hcp_id="7")
         self.assertEqual((job.contract_total_cents, job.stage.key, job.site, job.primary_contact), (198796, "paid", prop, contact))
         self.assertEqual((job.sold_at, job.completed_at, job.created_at.year), (date(2021, 3, 2), date(2021, 3, 3), 2021))
-        self.assertEqual(job.job_number, f"J{job.pk:05d}")
+        self.assertEqual(job.job_number, "7")                  # the Housecall Pro number
         note = job.notes.get()
         self.assertIn("job #7", note.body)
         self.assertIn("Balance due when imported: $250.00", note.body)
@@ -7766,3 +7766,38 @@ class JobDaysTests(PipelineTestBase):
     def test_new_note_with_no_visit_today_is_general(self):
         self.visit(5)
         self.assertIsNone(Note.objects.create(job=self.j, body="Later").visit_id)
+
+
+class JobNumberTests(HcpBase):
+    CUSTS = [cust("c1", "Pat", "Hayes")]
+
+    def test_new_import_uses_the_hcp_number_and_keeps_old_j_number_searchable(self):
+        self.run_import(self.CUSTS, [hjob("235365", "Pat Hayes")])
+        job = Job.objects.get()
+        self.assertEqual(job.job_number, "235365")
+        from core import search
+        self.assertTrue(search.search(f"J{job.pk:05d}")["jobs"])
+
+    def test_repeated_hcp_number_keeps_a_j_number_for_the_later_job(self):
+        from core import job_numbers as jn
+        taken = set()
+        self.assertEqual(jn.pick("1800-1", taken), "1800-1")
+        self.assertEqual(jn.pick("1800-1~2025-01-02", taken), "")
+        self.assertEqual(jn.pick("x" * 30, taken), "")
+        self.assertEqual(jn.pick("", taken), "")
+
+    def test_page_switches_existing_jobs_once(self):
+        contact = Contact.objects.create(name="Pat Hayes")
+        site = Property.objects.create(contact=contact, address="12 Oak St", city="LR")
+        stage = StageDefinition.objects.first()
+        a = Job.objects.create(site=site, primary_contact=contact, stage=stage, hcp_id="500")
+        b = Job.objects.create(site=site, primary_contact=contact, stage=stage, hcp_id="500~2025-02-03")
+        c = Job.objects.create(site=site, primary_contact=contact, stage=stage)
+        self.assertTrue(a.job_number.startswith("J"))
+        self.assertContains(self.client.get(reverse("job_numbers")), "1</b> job")
+        r = self.client.post(reverse("job_numbers"))
+        self.assertEqual(r.status_code, 302)
+        for j in (a, b, c):
+            j.refresh_from_db()
+        self.assertEqual((a.job_number, b.job_number[0], c.job_number[0]), ("500", "J", "J"))
+        self.assertContains(self.client.get(reverse("job_numbers")), "already shows")

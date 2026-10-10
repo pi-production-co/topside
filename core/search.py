@@ -57,7 +57,7 @@ def search(q, *, customers=True, jobs=True, limit=LIMIT):
             for p in props.get(cid, []):
                 parts += [p["address"], p["city"], p["zip_code"]]
             for j in cj:
-                parts += [j["job_number"] or "", j["hcp_id"]] + claims.get(j["id"], [])
+                parts += [j["job_number"] or "", f"j{j['id']:05d}", j["hcp_id"]] + claims.get(j["id"], [])
             if not _hit(toks, " ".join(parts).lower(), digits(c["phone"])):
                 continue
             rank = 0 if c["name"].lower().startswith(first) else 1 if first in c["name"].lower() else 2
@@ -74,7 +74,7 @@ def search(q, *, customers=True, jobs=True, limit=LIMIT):
             c = contacts.get(j["primary_contact_id"], {"name": "", "phone": "", "email": ""})
             number = j["job_number"] or ""
             addr = ", ".join(x for x in [j["site__address"], j["site__city"]] if x)
-            text = " ".join([number, j["hcp_id"], c["name"], c["phone"], c["email"], j["site__address"], j["site__city"], j["site__zip_code"]] + claims.get(j["id"], [])).lower()
+            text = " ".join([number, f"j{j['id']:05d}", j["hcp_id"], c["name"], c["phone"], c["email"], j["site__address"], j["site__city"], j["site__zip_code"]] + claims.get(j["id"], [])).lower()
             if not _hit(toks, text, digits(c["phone"])):
                 continue
             rank = 0 if number.lower() == q.lower() else 1 if number.lower().startswith(first) else 2

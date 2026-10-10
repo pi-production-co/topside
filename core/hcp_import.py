@@ -38,7 +38,7 @@ from django.core.validators import validate_email
 from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
-from . import insurance_scan, job_merge
+from . import job_numbers, insurance_scan, job_merge
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
@@ -646,9 +646,10 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
     Job.objects.bulk_create(objs)
     made = {job.hcp_id: job for job in Job.objects.filter(hcp_id__in=[j["h"] for _, j in todo])}
     notes, visits, skips, stamp = [], [], [], []
+    taken = set(Job.objects.exclude(job_number__startswith="J").exclude(job_number__isnull=True).filter(job_number__in=[job_numbers.wanted(j["h"]) for _, j in todo]).values_list("job_number", flat=True))
     for c, j in todo:
         job = made[j["h"]]
-        job.job_number = f"J{job.pk:05d}"
+        job.job_number = job_numbers.pick(j["h"], taken) or f"J{job.pk:05d}"
         job.created_at = datetime.fromisoformat(j["cr"])
         stamp.append(job)
         body = f"Imported from Housecall Pro job #{j['n'] or j['h']}" + (f": {j['ds']}" if j["ds"] else "") + (f". Balance due when imported: ${j['d'] / 100:,.2f}." if j["d"] > 0 else ".")

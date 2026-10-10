@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jn { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --accent:var(--color-primary-600,#7c3aed); --good:#047857; color:var(--text); max-width:760px; }
+  .dark .jn { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; }
+  .jn h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .jn .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .jn table { width:100%; border-collapse:collapse; margin-bottom:14px; font-size:.92rem; }
+  .jn td, .jn th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .jn th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .jn-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .jn-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .jn-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); }
+  .jn-msgs li.success { border-color:var(--good); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="jn">
+  <h1>Job numbers</h1>
+  <p class="lead">Jobs brought over from Housecall Pro can show their Housecall Pro number (1800-1, 235365) instead of Topside's own number (J00123). Jobs made in Topside keep getting J numbers. A job keeps its J number if its Housecall Pro number is missing, longer than 20 characters, or already used by another job. The old J number still finds the job in search.</p>
+  {% if messages %}<ul class="jn-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if count %}
+  <p class="lead"><b>{{ count }}</b> job{{ count|pluralize }} would change. A few examples:</p>
+  <table><tr><th>Now</th><th>Would become</th><th>Customer</th></tr>
+    {% for old, new, who in sample %}<tr><td>{{ old }}</td><td>{{ new }}</td><td>{{ who }}</td></tr>{% endfor %}</table>
+  <form method="post">{% csrf_token %}<button class="jn-btn" type="submit" onclick="return confirm('Change these job numbers? Estimate and invoice numbers that show the job number will change with them.');">Use Housecall Pro numbers</button></form>
+  {% else %}<p class="lead">Every imported job already shows its Housecall Pro number.</p>{% endif %}
+</div>
+{% endblock %}
