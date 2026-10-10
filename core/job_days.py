@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from .job_merge import number_of
 from .models import JobFile, Note, ScheduleEntry, TimeEntry
 
 THUMBS = 6
@@ -37,7 +38,7 @@ def build(job):
             who.insert(0, v.assigned_subcontractor.company)
         shots = photos.get(v.pk, [])
         days.append({
-            "n": i, "visit": v, "ref": v.hcp_ref, "date": timezone.localtime(v.starts_at).date(), "status": v.get_status_display(),
+            "n": i, "visit": v, "ref": v.hcp_ref, "splittable": bool(v.hcp_ref) and v.hcp_ref != number_of(job), "date": timezone.localtime(v.starts_at).date(), "status": v.get_status_display(),
             "kind": v.get_kind_display(), "who": ", ".join(who), "notes": notes.get(v.pk, []), "photo_count": len(shots),
             "thumbs": [f for f in shots if f.thumb][:THUMBS], "hours": round(hours.get(v.pk, Decimal(0)), 1),
         })

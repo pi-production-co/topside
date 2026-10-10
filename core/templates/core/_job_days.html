@@ -14,6 +14,12 @@
     <h4>Day {{ d.n }} &middot; {{ d.date|date:"D, M j, Y" }}{% if d.ref %} <span class="ref" title="The Housecall Pro job number this day came from">{{ d.ref }}</span>{% endif %}
       <small>{{ d.kind }} &middot; {{ d.status }}{% if d.who %} &middot; {{ d.who }}{% endif %}</small></h4>
     <div class="meta">{% if d.hours %}{{ d.hours }} hours logged{% else %}No hours logged{% endif %} &middot; {{ d.photo_count }} photo{{ d.photo_count|pluralize }} &middot; {{ d.notes|length }} note{{ d.notes|length|pluralize }}</div>
+    {% if info.can_split and d.splittable %}
+    <form method="post" action="{% url 'split_day' job_id %}" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center" onsubmit="return confirm('Split this day out into its own job? Its visit, notes, photos and hours move with it. Estimates, invoices and payments stay on this job.');">
+      {% csrf_token %}<input type="hidden" name="visit" value="{{ d.visit.pk }}">
+      <label class="meta">Its own price $ <input name="price" inputmode="decimal" placeholder="0" style="width:90px;border:1px solid rgba(128,128,128,.5);border-radius:6px;padding:3px 6px;background:transparent;color:inherit"></label>
+      <button type="submit" style="border:1px solid rgba(128,128,128,.6);border-radius:8px;padding:4px 12px;background:transparent;color:inherit;cursor:pointer">Split into its own job</button>
+    </form>{% endif %}
     {% if d.notes %}<ul>{% for n in d.notes %}<li>{{ n.body|truncatechars:400 }}{% if n.author %} <span class="meta">&mdash; {{ n.author }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% if d.thumbs %}<div class="thumbs">{% for f in d.thumbs %}<a href="{{ f.file.url }}" target="_blank" rel="noopener"><img src="{{ f.thumb.url }}" alt="{{ f.caption|default:'Photo' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
   </div>

@@ -360,3 +360,7 @@ Repeat services (r49): extra days of a Housecall Pro job are entered at $0, so a
 service such as gutter cleaning) stays its own job, both in new imports and on Merge job segments (the page lists them under the family).
 A later segment that repeats the main amount is still an extra day counted once. If the main segment is $0 nothing is split off.
 There is no time-gap rule, so long commercial jobs with segments months apart still merge. Segments already merged earlier are not split back out.
+
+Split a day out (r50): on a job's Days section, owner and admin logins see "Split into its own job" on each later day that came from a Housecall
+Pro segment. The day's visit, notes, photos and hours move to a new job (the Housecall Pro number becomes its job number when free); you may type its price.
+Estimates, invoices and payments stay where they are, so check both totals afterwards. A note on each job records the split. The job's own first day cannot be split.

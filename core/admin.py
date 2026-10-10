@@ -1,3 +1,4 @@
+import threading
 from datetime import date, datetime, time
 
 from django import forms
@@ -170,6 +171,9 @@ class PropertyInline(TabularInline):
 # --------------------------------------------------------------------------
 # Main admins
 # --------------------------------------------------------------------------
+_request_here = threading.local()
+
+
 class JobAdminForm(forms.ModelForm):
     new_job_number = forms.CharField(
         label="Change job number", required=False, max_length=20,
@@ -257,7 +261,20 @@ class JobAdmin(ModelAdmin):
         from django.template.loader import render_to_string
         from . import job_days
         info = job_days.build(obj) if obj and obj.pk else None
-        return render_to_string("core/_job_days.html", {"info": info}) if info else "-"
+        if info:
+            request = getattr(_request_here, "request", None)
+            info["can_split"] = bool(request and roles.may_hcp_import(request.user))
+        return render_to_string("core/_job_days.html", {"info": info, "job_id": obj.pk}) if info else "-"
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        _request_here.request = request            # the Days section needs to know who is looking (thread-local, so requests do not mix)
+        try:
+            response = super().changeform_view(request, object_id, form_url, extra_context)
+            if hasattr(response, "render") and not response.is_rendered:
+                response.render()                  # the page is built lazily, so build it while the request is still set
+            return response
+        finally:
+            _request_here.request = None
 
     def _may_renumber(self, request, obj):
         return obj is not None and obj.pk is not None and roles.may_change_job_number(request.user)

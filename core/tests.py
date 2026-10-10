@@ -7908,3 +7908,56 @@ class ChangeJobNumberTests(HcpBase):
         old = search.search("29000117")                                  # the number it used to have still finds it
         self.assertEqual([j["id"] for j in old["jobs"]], [self.job.pk])
         self.assertTrue(old["customers"])
+
+
+class SplitDayTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.boss)
+        self.contact = Contact.objects.create(name="Pat Hayes")
+        self.site = Property.objects.create(contact=self.contact, address="12 Oak St", city="LR")
+        self.emp = Employee.objects.create(name="Cody", role="laborer")
+        self.job = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.s["paid"], hcp_id="235365-1", contract_total_cents=480000)
+        t = timezone.now() - timedelta(days=40)
+        self.d1 = ScheduleEntry.objects.create(job=self.job, kind="install", starts_at=t, ends_at=t + timedelta(hours=8), status="done", hcp_ref="235365-1")
+        self.d2 = ScheduleEntry.objects.create(job=self.job, kind="install", starts_at=t + timedelta(days=30), ends_at=t + timedelta(days=30, hours=2), status="done", hcp_ref="235365-2")
+        self.note = Note.objects.create(job=self.job, body="Gutter cleaning", visit=self.d2)
+        self.file = JobFile.objects.create(job=self.job, file="job_files/x.jpg", kind="photo", visit=self.d2)
+        self.hours = TimeEntry.objects.create(employee=self.emp, job=self.job, schedule_entry=self.d2, clock_in=t, clock_out=t + timedelta(hours=2))
+
+    def test_split_moves_the_day_with_its_notes_photos_and_hours(self):
+        from core import job_split
+        new = job_split.split(self.job.pk, self.d2.pk, 17900, self.boss)
+        self.assertEqual((new.hcp_id, new.job_number, new.contract_total_cents), ("235365-2", "235365-2", 17900))
+        for obj in (self.d2, self.note, self.file, self.hours):
+            obj.refresh_from_db()
+            self.assertEqual(obj.job, new)
+        self.assertEqual(self.job.schedule_entries.count(), 1)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.contract_total_cents, 480000)                  # money on the original job is not touched
+        self.assertTrue(self.job.notes.filter(body__contains="split out into its own job").exists())
+        self.assertTrue(new.notes.filter(body__contains="Split out of job").exists())
+
+    def test_the_jobs_own_first_day_and_a_dayless_job_cannot_be_split(self):
+        from core import job_split
+        with self.assertRaises(job_split.CannotSplit):
+            job_split.split(self.job.pk, self.d1.pk)
+        other = ScheduleEntry.objects.create(job=self.job, kind="install", starts_at=self.d2.starts_at, ends_at=self.d2.ends_at)   # no Housecall Pro number
+        with self.assertRaises(job_split.CannotSplit):
+            job_split.split(self.job.pk, other.pk)
+
+    def test_button_and_view_are_for_owner_and_admin_only(self):
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job.pk]))
+        self.assertContains(r, "Split into its own job")
+        self.assertEqual(r.content.decode().count(">Split into its own job<"), 1)      # only the later day has the button
+        r = self.client.post(reverse("split_day", args=[self.job.pk]), {"visit": self.d2.pk, "price": "$179"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Job.objects.get(hcp_id="235365-2").contract_total_cents, 17900)
+        clerk = get_user_model().objects.create_user("pm2", "p2@example.com", "pw", is_staff=True)
+        self.client.force_login(clerk)
+        self.assertEqual(self.client.post(reverse("split_day", args=[self.job.pk]), {"visit": self.d2.pk}).status_code, 403)
+
+    def test_bad_price_is_refused_without_changing_anything(self):
+        r = self.client.post(reverse("split_day", args=[self.job.pk]), {"visit": self.d2.pk, "price": "abc"}, follow=True)
+        self.assertContains(r, "dollar amount")
+        self.assertEqual(Job.objects.count(), 1)

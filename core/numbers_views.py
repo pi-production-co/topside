@@ -32,3 +32,33 @@ def job_numbers_page(request):
                "next_number": branding.current().next_job_number or "",
                "sample": [(j.job_number, number, j.primary_contact.name) for j, number in changes[:SAMPLE]]}
     return render(request, "core/job_numbers.html", context)
+
+
+def split_day(request, pk):
+    """POST from a day on the job page: split that day out into its own job (owner and admin logins only)."""
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404
+
+    from . import job_split
+    from .models import Job, ScheduleEntry
+    if not may_hcp_import(request.user):
+        raise PermissionDenied
+    if request.method != "POST":
+        raise Http404
+    job = get_object_or_404(Job, pk=pk)
+    visit = get_object_or_404(ScheduleEntry, pk=request.POST.get("visit") or 0, job=job)
+    raw = (request.POST.get("price") or "0").strip().replace("$", "").replace(",", "")
+    try:
+        cents = int(round(float(raw or 0) * 100))
+        if cents < 0:
+            raise ValueError
+    except ValueError:
+        messages.error(request, "Type the new job's price as a dollar amount, for example 179 (or leave it empty for $0).")
+        return HttpResponseRedirect(reverse("admin:core_job_change", args=[job.pk]))
+    try:
+        new = job_split.split(job.pk, visit.pk, cents, request.user)
+    except job_split.CannotSplit as exc:
+        messages.error(request, str(exc))
+        return HttpResponseRedirect(reverse("admin:core_job_change", args=[job.pk]))
+    messages.success(request, f"Day split out as job {new.job_number}. Check the price on both jobs.")
+    return HttpResponseRedirect(reverse("admin:core_job_change", args=[new.pk]))
