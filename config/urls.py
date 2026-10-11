@@ -61,6 +61,7 @@ urlpatterns = [
     path("admin/reminders/", admin.site.admin_view(views.reminders_page), name="reminders"),
     path("admin/reminders/send/", admin.site.admin_view(views.reminder_send), name="reminder_send"),
     path("admin/time-corrections/decide/", admin.site.admin_view(views.time_correction_decide), name="time_correction_decide"),
+    path("admin/visit-item/", admin.site.admin_view(views.visit_item), name="visit_item"),
     path("admin/myday/visit/", admin.site.admin_view(views.my_day_visit), name="myday_visit"),
     path("admin/job/<int:pk>/photos/", admin.site.admin_view(photo_views.gallery), name="job_photos"),
     path("admin/job/<int:pk>/photos/report/", admin.site.admin_view(photo_views.report), name="photo_report"),

@@ -33,6 +33,15 @@
   .md-btn.sm { min-height: 40px; padding: 6px 14px; font-size: .88rem; }
   .md-btn.armed { background: var(--good); border-color: var(--good); color: #fff !important; }
   .md-btn[disabled] { opacity: .5; cursor: default; }
+  .md-work { margin-top: 10px; }
+  .md-work > b { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+  .md-work > b span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .md-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 6px; padding: 8px 12px; text-align: left; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .md-item .box { flex: 0 0 28px; height: 28px; border: 2px solid var(--line-strong); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+  .md-item.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--bg)); }
+  .md-item.done .box { background: var(--good); border-color: var(--good); }
+  .md-item.done .tx { text-decoration: line-through; color: var(--muted); }
+  .md-item[disabled] { opacity: .6; }
   .md-warn { color: var(--warn); font-weight: 650; font-size: .88rem; margin-top: 8px; }
   .md-brk { display: flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--muted); }
   .md-brk select { min-height: 46px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); }
@@ -91,7 +100,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="md" id="md-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-visit-url="{{ visit_url }}" data-correction-url="{{ correction_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
+<div class="md" id="md-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-visit-url="{{ visit_url }}" data-item-url="{{ item_url }}" data-correction-url="{{ correction_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
   <div class="md-top">
     <div><h1 class="md-hi">{% if emp %}{% if read_only %}{{ emp.name }}&rsquo;s day{% else %}My day{% endif %}{% else %}My day{% endif %}</h1>{% if emp %}<div class="md-date">{{ date_line }}</div>{% endif %}</div>
   </div>
@@ -148,7 +157,7 @@
       <div class="md-addr"><a href="{{ v.maps_url }}" target="_blank" rel="noopener">{{ v.address }} &rarr; Directions</a></div>
       {% if v.phone %}<div class="md-meta"><a href="tel:{{ v.tel }}">{{ v.phone }}</a></div>{% endif %}
       {% if v.team %}<div class="md-meta">With: {{ v.team|join:", " }}</div>{% endif %}
-      {% if v.items %}<div class="md-note"><b>Work for this visit</b>{% for it in v.items %}<div>{% if it.done %}&#10003;{% else %}&#9744;{% endif %} {{ it.text }}</div>{% endfor %}</div>{% endif %}
+      {% if v.items %}<div class="md-work"><b>Work for this visit{% if not read_only %} <span>(tap to tick off)</span>{% endif %}</b>{% for it in v.items %}<button type="button" class="md-item{% if it.done %} done{% endif %}" data-item="{{ it.id }}" data-done="{% if it.done %}1{% else %}0{% endif %}"><span class="box">{% if it.done %}&#10003;{% endif %}</span><span class="tx">{{ it.text }}</span></button>{% endfor %}</div>{% endif %}
       {% if v.visit_notes %}<div class="md-note"><b>Visit notes</b>{{ v.visit_notes }}</div>{% endif %}
       {% if v.site_notes %}<div class="md-note"><b>Property notes</b>{{ v.site_notes }}</div>{% endif %}
       {% if not read_only and v.live %}
@@ -269,6 +278,9 @@
     }
     if (b.dataset.clock === 'out') {
       return send(root.dataset.clockUrl, { action: 'out', break_minutes: +document.getElementById('md-break').value }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
+    }
+    if (b.dataset.item) {
+      return send(root.dataset.itemUrl, { item: +b.dataset.item, done: b.dataset.done !== '1' }, b).then(function (r) { if (r) swap(); });
     }
     if (b.dataset.status) {
       if (b.dataset.confirm === '1' && !b.classList.contains('armed')) {      // finishing a visit: ask once

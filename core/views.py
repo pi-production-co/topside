@@ -97,6 +97,7 @@ def schedule_board(request):
         "detail_url": reverse("schedule_entry_detail", args=[0]),
         "log_cfg": log_cfg_for(request.user),
         "status_url": reverse("schedule_status"),
+        "item_url": reverse("visit_item"),
         "can_rain": request.user.has_perm("core.change_scheduleentry") and request.user.has_perm("core.add_scheduleentry"),
         "today_iso": today.isoformat(),
         "days_choice": days,
@@ -336,6 +337,8 @@ def schedule_entry_detail(request, pk):
         "people": people,
         "notes": entry.notes,
         "rescheduled_from": entry.rescheduled_from_id,
+        "items": [{"id": i.pk, "text": i.text, "done": i.done} for i in entry.work_items.all()],
+        "can_tick": request.user.has_perm("core.change_visitline"),
         "edit_url": reverse("admin:core_scheduleentry_change", args=[entry.pk]) + (f"?{qs}" if qs else ""),
         "job_url": reverse("admin:core_job_change", args=[job.pk]),
         "customer_url": reverse("customer_page", args=[contact.pk]),
@@ -803,6 +806,7 @@ def my_day(request):
         context["weather_note"] = weather.today_note(context["day"].today) if not read_only else ""
         context["clock_url"] = reverse("myday_clock")
         context["visit_url"] = reverse("myday_visit")
+        context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
     return render(request, "core/my_day.html", context)
 
@@ -865,6 +869,30 @@ def my_day_clock(request):
         return _fail(str(exc))
     except moves.MoveError as exc:
         return _fail(str(exc))
+
+
+def visit_item(request):
+    """Tick or untick one work item on a visit: the office (change work items) or someone who is on that visit."""
+    from .models import VisitLine
+
+    if request.method != "POST":
+        return _fail("POST required.", 405)
+    try:
+        data = _json_body(request)
+    except moves.MoveError as exc:
+        return _fail(str(exc))
+    item_id, done = data.get("item"), data.get("done")
+    item = VisitLine.objects.select_related("visit__job", "visit__assigned_crew").filter(pk=item_id).first() if isinstance(item_id, int) and not isinstance(item_id, bool) else None
+    if not item or not isinstance(done, bool):
+        return _fail("That work item was not found. Refresh the page.")
+    emp = myday.employee_for(request.user)
+    if not (request.user.has_perm("core.change_visitline") or (emp and myday.is_mine(emp, item.visit))):
+        return _fail("That work isn't on your schedule.", 403)
+    if item.done != done:
+        item.done = done
+        item.save(update_fields=["done", "updated_at"])
+        admin.site._registry[ScheduleEntry].log_change(request, item.visit, f"Work item {'done' if done else 'not done'}: {item.text}.")
+    return JsonResponse({"ok": True, "done": item.done, "summary": f"{'Done' if done else 'Not done'}: {item.text}"})
 
 
 def my_day_visit(request):

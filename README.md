@@ -460,7 +460,12 @@ On a job's **Photos** page: **Record video** (in the app, up to 60 seconds, at a
 ## Work items per day (r66)
 Each visit (day) can carry a short list of work: description, optional quantity and unit, and a done tick (for example "Tear off north slope - 14 squares").
 - Add them on the visit's own page (Schedule list or board > open the visit > **Work items** at the bottom). Anyone who can change visits can edit them (Owner, Office, Dispatcher, Project manager; Sales can look).
-- They show in the job's **Days** section (ticks for done), under upcoming visits on the **job overview**, and as **Work for this visit** on the crew's **My day** (look only: crew cannot tick them yet).
+- They show in the job's **Days** section (ticks for done), under upcoming visits on the **job overview**, and as **Work for this visit** on the crew's **My day** (crew can tick them from r67).
 - If a visit is rained out and then rescheduled on the board, the work not yet ticked done comes along to the new day.
 - No money on items: totals stay on the job. The demo gets sample work items on its visits (`demo_reset --load`).
 - Migration 0021 adds the table and gives your existing Office, Dispatcher, PM and Sales groups the matching permissions (nothing else is changed).
+
+## Ticking work items (r67)
+- **My day:** each item under "Work for this visit" is a tap-to-tick button. Crew can only tick work on visits they are on; each tick is logged on the visit.
+- **Schedule board:** the visit side panel now has a **Work** row. People who can change visits (Owner, Office, Dispatcher, Project manager) can tick; others see it read-only. The visit-list popup shows the list read-only.
+- No migration.

@@ -127,6 +127,9 @@
   .sb-panel h2 small { display: block; font-size: .8rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
   .sb-panel .close { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
   .sb-panel .body { padding: 14px 18px; overflow-y: auto; flex: 1; font-size: .9rem; }
+  .sb-item { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; }
+  .sb-box { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 2px solid #94a3b8; border-radius: 4px; margin-right: 6px; vertical-align: middle; font-size: .8rem; pointer-events: none; }
+  .sb-box.on { background: #16a34a; border-color: #16a34a; color: #fff; }
   .sb-panel dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; }
   .sb-panel dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
   .sb-panel dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -162,7 +165,7 @@
 
 {% block content %}
 <div class="sb" id="sb-root" style="--days: {{ board.ndays }};"
-     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
+     data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-item-url="{{ item_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
      data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">
 
   {% include "core/_saved_filters.html" %}
@@ -578,6 +581,10 @@
       row('Assigned', who.length ? who.join('<br>') : '<span style="color:var(--warn);font-weight:600">Nobody yet</span>') +
       row('Job', '<a href="' + esc(v.job_url) + '">' + esc(v.job_number) + '</a> &middot; ' + esc(v.job_type) + ' &middot; ' + esc(v.stage)) +
       row('Sales rep', esc(v.rep)) +
+      row('Work', (v.items || []).map(function (i) {
+        var box = '<span class="sb-box' + (i.done ? ' on' : '') + '">' + (i.done ? '&#10003;' : '') + '</span> ' + esc(i.text);
+        return v.can_tick ? '<button type="button" class="sb-item" data-panel="item" data-item="' + i.id + '" data-done="' + (i.done ? 1 : 0) + '">' + box + '</button>' : '<div>' + box + '</div>';
+      }).join('')) +
       row('Visit notes', v.notes ? '<div class="notes">' + esc(v.notes) + '</div>' : '') +
       row('Activity', Kit.logItems(v.log || [])) +
       (v.rescheduled_from ? row('History', 'Rescheduled after a rain-out') : '') +
@@ -622,8 +629,19 @@
     openPanel(bar);
   });
   panelBg.addEventListener('click', function (e) {
+    var actEl = e.target.closest ? e.target.closest('[data-panel]') : e.target;
+    if (actEl && actEl !== e.target) e = {target: actEl, stopPropagation: function () {}, preventDefault: function () {}};
     var act = e.target.getAttribute('data-panel');
     if (e.target === panelBg || act === 'close') return closePanel();
+    if (act === 'item') {
+      var ib = e.target.closest('[data-item]');
+      ib.disabled = true;
+      post(root.dataset.itemUrl, { item: +ib.dataset.item, done: ib.dataset.done !== '1' }).then(function (res) {
+        if (!res.ok) { ib.disabled = false; showToast(res.error || 'Could not change that.', 'error'); return; }
+        reloadPanel();
+      }).catch(function () { ib.disabled = false; showToast('Could not reach the server. Nothing was changed.', 'error'); });
+      return;
+    }
     if (act === 'status') {
       var btn = e.target;
       if (btn.dataset.danger === '1' && !btn.classList.contains('armed')) {            // destructive: ask once, inline

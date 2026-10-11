@@ -8621,3 +8621,62 @@ class WorkItemTests(MyDayBase):
         n = demo_seed.add_work_items()
         self.assertGreater(n, 0)
         self.assertEqual(demo_seed.add_work_items(), 0)
+
+
+class WorkItemTickTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        from .models import VisitLine
+        self.boss = get_user_model().objects.create_superuser("wiboss2", password="pw")
+        self.v1 = self.visit(days=0, kind="tearoff")
+        VisitLine.objects.create(visit=self.v1, description="Haul debris", sort_order=1)
+
+    def _item(self, desc="Haul debris"):
+        from .models import VisitLine
+        return VisitLine.objects.get(description=desc)
+
+    def test_crew_member_on_the_visit_can_tick_and_untick(self):
+        item = self._item()
+        self.client.force_login(self.al_user)
+        r = self.post("visit_item", {"item": item.pk, "done": True})
+        self.assertEqual(r.status_code, 200)
+        item.refresh_from_db()
+        self.assertTrue(item.done)
+        r = self.post("visit_item", {"item": item.pk, "done": False})
+        item.refresh_from_db()
+        self.assertFalse(item.done)
+
+    def test_tick_is_logged_on_the_visit(self):
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.al_user)
+        self.post("visit_item", {"item": self._item().pk, "done": True})
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.v1.pk), change_message__contains="Haul debris").exists())
+
+    def test_crew_not_on_the_visit_is_refused(self):
+        User = get_user_model()
+        u = User.objects.create_user("cyu", password="pw", is_staff=True)
+        self.cy.user = u
+        self.cy.save()
+        self.client.force_login(u)
+        r = self.post("visit_item", {"item": self._item().pk, "done": True})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(self._item().done)
+
+    def test_manager_can_tick_and_bad_input_is_rejected(self):
+        self.client.force_login(self.boss)
+        self.assertEqual(self.post("visit_item", {"item": self._item().pk, "done": True}).status_code, 200)
+        self.assertEqual(self.post("visit_item", {"item": self._item().pk, "done": "yes"}).status_code, 400)
+        self.assertEqual(self.post("visit_item", {"item": 999999, "done": True}).status_code, 400)
+        self.assertEqual(self.client.get(reverse("visit_item")).status_code, 405)
+
+    def test_my_day_has_tick_buttons(self):
+        self.client.force_login(self.al_user)
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, 'data-item="%d"' % self._item().pk)
+        self.assertContains(r, "data-item-url")
+
+    def test_detail_json_lists_items_and_can_tick(self):
+        self.client.force_login(self.boss)
+        d = self.client.get(reverse("schedule_entry_detail", args=[self.v1.pk])).json()
+        self.assertEqual(d["items"][0]["text"], "Haul debris")
+        self.assertTrue(d["can_tick"])

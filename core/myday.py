@@ -178,7 +178,7 @@ def _card(emp, entry, named, today_open):
         "day": s.date(), "customer": job.primary_contact.name,
         "address": address, "maps_url": maps,
         "phone": phone, "tel": "".join(ch for ch in phone if ch.isdigit() or ch == "+"),
-        "items": [{"text": i.text, "done": i.done} for i in entry.work_items.all()],
+        "items": [{"id": i.pk, "text": i.text, "done": i.done} for i in entry.work_items.all()],
         "heads_up": job.heads_up, "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
         "live": entry.status in LIVE,
         "can_start": entry.status in ("planned", "confirmed"),
