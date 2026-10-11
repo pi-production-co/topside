@@ -2928,6 +2928,20 @@ class RoleTests(TestCase):
         self.assertFalse(u.has_perm("core.delete_job"))
         self.assertFalse(u.has_perm("core.change_invoice"))
 
+    def test_office_can_delete_work_records_but_not_money(self):
+        u, _ = self.login_as("office")
+        for p in ("core.delete_job", "core.delete_contact", "core.delete_estimate", "core.delete_scheduleentry", "core.delete_materialorder"):
+            self.assertTrue(u.has_perm(p), p)
+        for p in ("core.delete_invoice", "core.delete_payment", "core.delete_contract", "core.delete_brandsettings", "core.delete_employee", "auth.delete_user"):
+            self.assertFalse(u.has_perm(p), p)
+
+    def test_office_sees_profit_and_pm_cannot_delete(self):
+        from . import roles
+        u, _ = self.login_as("office")
+        self.assertTrue(roles.may_profit(u))
+        p, _ = self.login_as("pm")
+        self.assertFalse(p.has_perm("core.delete_job"))
+
     def test_owner_has_everything_including_users(self):
         u, _ = self.login_as("owner")
         for p in ("core.delete_job", "core.change_brandsettings", "auth.add_user", "auth.change_group", "core.view_employeepayrate"):
@@ -6958,7 +6972,7 @@ class HcpPageTests(HcpBase):
         self.assertIn(self.url, self.client.get(reverse("admin:index")).content.decode())
         from . import roles
         self.assertTrue(roles.may_hcp_import(self.boss))
-        for role in ("office", "sales", "pm", "dispatcher"):
+        for role in ("sales", "pm", "dispatcher"):
             self.assertNotIn(("core", "delete_job"), roles.codenames(role))
 
 

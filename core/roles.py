@@ -55,8 +55,9 @@ def _expand(spec):
 ROLE_TABLE = {
     "owner": {m: "vacd" for m in ALL_CORE},
     "office": {
-        "customers": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "money": "vac", "claims": "vac",
-        "scheduleentry": "vac", "timeentry": "vac", "employee": "v", "crew": "v", "materials": "vac", "subs": "vac", "paperwork": "vac",
+        # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
+        "customers": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
+        "scheduleentry": "vacd", "timeentry": "vacd", "employee": "v", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
         "stagedefinition": "v",
     },
     "dispatcher": {

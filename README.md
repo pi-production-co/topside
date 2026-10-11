@@ -426,3 +426,6 @@ Payment received on invoices). A card only links to a page the person may open.
 - No migration.
 
 - Field mode "View as" (r60): anyone who can change the schedule sees Field mode in the sidebar even without an employee record, and can pick a crew member to see their page (look only). Crew only ever see their own.
+
+## Office can delete (r61)
+The Office role can now delete customers, jobs, files and notes, estimates, claims, schedule visits, hours, materials, subs and permits/warranties. Invoices, payments and contracts still can only be deleted by the Owner; project managers, sales and dispatchers are unchanged. Migration 0019 adds these to your existing "Role - Office" group once (it does not reset anything else you changed by hand). Office could already see profit and costs.
