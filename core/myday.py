@@ -187,6 +187,24 @@ def _card(emp, entry, named, today_open):
     }
 
 
+def search_jobs(q, limit=8):
+    """Open jobs matching every word typed, in the job number, customer name or address. For finding a job to clock in on."""
+    words = [w for w in (q or "").split() if w][:5]
+    if not words or len("".join(words)) < 2:
+        return []
+    qs = Job.objects.exclude(stage__key__in=CLOSED_KEYS).select_related("primary_contact", "site")
+    for w in words:
+        qs = qs.filter(Q(job_number__icontains=w) | Q(primary_contact__name__icontains=w) | Q(site__address__icontains=w) | Q(site__city__icontains=w))
+    out = []
+    for job in qs.order_by("-created_at")[:limit]:
+        site = job.site
+        address = ", ".join(x for x in [site.address, site.city, site.state, site.zip_code] if x)
+        maps = (f"https://www.google.com/maps/search/?api=1&query={site.latitude},{site.longitude}" if site.latitude is not None and site.longitude is not None
+                else f"https://www.google.com/maps/search/?api=1&query={quote_plus(address)}")
+        out.append({"id": job.pk, "number": job.job_number or f"#{job.pk}", "customer": job.primary_contact.name, "address": address, "maps_url": maps})
+    return out
+
+
 # --------------------------------------------------------------------------
 # The time clock
 # --------------------------------------------------------------------------

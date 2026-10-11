@@ -7,7 +7,7 @@
   .fm * { box-sizing: border-box; }
   .fm h1 { margin: 0; font-size: 1.7rem; font-weight: 800; }
   .fm .date { color: var(--muted); margin-bottom: 16px; font-size: 1.05rem; }
-  .fm-big { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 96px; margin: 0 0 12px; padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: var(--bg); color: var(--text) !important; font-size: 1.5rem; font-weight: 800; text-decoration: none !important; }
+  .fm-big { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 96px; margin: 0 0 12px; padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: var(--bg); color: var(--text) !important; font-size: 1.5rem; font-weight: 800; text-decoration: none !important; }
   .fm-big.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
   .fm-big.go { border-color: var(--good); }
   .fm-big small { display: block; font-size: .95rem; font-weight: 600; opacity: .85; }
@@ -19,6 +19,17 @@
   .fm-visit .sub { color: var(--muted); margin-bottom: 10px; overflow-wrap: anywhere; }
   .fm-peek { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
   .fm-peek select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 1rem; }
+  .fm-search input[type=search] { width: 100%; min-height: 60px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--text); font-size: 1.2rem; }
+  .fm-hit { border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-top: 10px; }
+  .fm-hit b { font-size: 1.15rem; display: block; overflow-wrap: anywhere; }
+  .fm-hit span { color: var(--muted); display: block; overflow-wrap: anywhere; margin-bottom: 8px; }
+  .fm-hit .fm-big { min-height: 64px; font-size: 1.2rem; margin: 0; }
+  .fm-hit .fm-two { margin-top: 0; }
+  button.fm-big { cursor: pointer; font-family: inherit; }
+  button.fm-big.out { background: #b91c1c; border-color: #b91c1c; color: #fff !important; }
+  button.fm-big.armed { background: #7f1d1d; border-color: #7f1d1d; color: #fff !important; }
+  .fm-brk { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; font-size: 1.05rem; font-weight: 650; }
+  .fm-brk select { flex: 1; min-height: 52px; font-size: 1.1rem; padding: 6px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); }
   .fm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .fm-two .fm-big { font-size: 1.2rem; min-height: 84px; }
 </style>
@@ -27,7 +38,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="fm" id="fm-root">
+<div class="fm" id="fm-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-search-url="{{ search_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
   {% if can_peek %}
   <form method="get" class="fm-peek"><label for="fm-as">View as:</label>
     <select id="fm-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == emp.pk %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
@@ -43,15 +54,27 @@
 
   {% if not read_only %}{% include "core/_photo_queue_banner.html" %}{% endif %}
   {% if weather_note %}<div class="fm-status" style="border-color:#d97706">&#9729; {{ weather_note }}</div>{% endif %}
+  <div id="fm-live">
   <div class="fm-status{% if day.clock.open %} on{% endif %}" id="fm-status">
-    {% if day.clock.open %}Clocked in<span>since {{ day.clock.since }} on {{ day.clock.job }}</span>{% else %}Not clocked in<span>Clock in from a visit on My day.</span>{% endif %}
+    {% if day.clock.open %}Clocked in<span>since {{ day.clock.since }} on {{ day.clock.job }} &middot; <b data-since="{{ day.clock.since_iso }}">{{ day.clock.running }}</b></span>
+    {% if day.clock.from_before_today %}<span style="color:#b45309">Still clocked in from before today. Clock out, then fix the time on My day.</span>{% endif %}
+    {% else %}Not clocked in<span>Tap a visit below, or search for a job.</span>{% endif %}
   </div>
-  <a class="fm-big primary" href="{{ myday_url }}#md-clock">{% if day.clock.open %}Clock out / My day{% else %}Clock in / My day{% endif %}</a>
+  {% if read_only %}
+  <a class="fm-big primary" href="{{ myday_url }}#md-clock">Open My day</a>
+  {% elif day.clock.open %}
+  <label class="fm-brk">Unpaid break
+    <select id="fm-break" aria-label="Unpaid break minutes"><option value="0">none</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>
+  </label>
+  <button type="button" class="fm-big out" data-clock="out" data-label="Clock out">Clock out</button>
+  {% endif %}
 
   {% for v in day.today_visits %}
   <div class="fm-visit">
     <h2>{{ v.kind }} &middot; {{ v.when }}</h2>
     <div class="sub">{{ v.customer }}{% if v.address %} &middot; {{ v.address }}{% endif %}</div>
+    {% if not read_only and not day.clock.open and v.can_clock_in %}<button type="button" class="fm-big primary" data-clock="in" data-job="{{ v.job_id }}" data-visit="{{ v.id }}">Clock in here<small>{{ v.customer }}</small></button>{% endif %}
+    {% if day.clock.open and day.clock.job_id == v.job_id %}<div class="fm-status on">&#10003; Clocked in on this job</div>{% endif %}
     <a class="fm-big go" href="{{ v.photo_url }}">&#128247; Take photos<small>{{ v.customer }}</small></a>
     <div class="fm-two">
       {% if v.maps_url %}<a class="fm-big" href="{{ v.maps_url }}" target="_blank" rel="noopener">Directions</a>{% endif %}
@@ -61,10 +84,69 @@
   {% empty %}
   <div class="fm-status">Nothing scheduled for you today.<span>Check My day for what&rsquo;s coming up.</span></div>
   {% endfor %}
+  </div>
+
+  {% if not read_only %}
+  <div class="fm-visit fm-search">
+    <h2>Find a job</h2>
+    <div class="sub">{% if day.clock.open %}To clock in somewhere else, clock out first.{% else %}Not on today&rsquo;s list? Search by job number, name or street.{% endif %}</div>
+    <input type="search" id="fm-q" placeholder="Job number, name or street" autocomplete="off" aria-label="Search for a job">
+    <div id="fm-hits"></div>
+  </div>
+  {% endif %}
 
   <div class="fm-visit">
     {% if office_tel %}<a class="fm-big" href="tel:{{ office_tel }}">Call the office<small>{{ office_phone }}</small></a>{% endif %}
+    <a class="fm-big" href="{{ myday_url }}">My day<small>All visits, hours, fix a time, undo</small></a>
   </div>
   {% endif %}
 </div>
+{% include "core/_board_toast.html" %}
+<script>
+(function () {
+  var root = document.getElementById('fm-root'), Kit = window.BoardKit;
+  if (!root || !Kit || root.dataset.readOnly === '1') return;
+  Kit.setCsrf(root.dataset.csrf);
+  try { var m = sessionStorage.getItem('fm-msg'); if (m) { sessionStorage.removeItem('fm-msg'); Kit.show(m, 'ok'); } } catch (e) {}
+  function done(r) { try { sessionStorage.setItem('fm-msg', r.summary + ' Wrong one? Undo it on My day.'); } catch (e) {} location.reload(); }
+  function send(body, btn) {
+    if (btn) btn.disabled = true;
+    return Kit.post(root.dataset.clockUrl, body).then(function (res) {
+      if (!res.ok) { if (btn) btn.disabled = false; Kit.show(res.error || 'That did not work.', 'error'); return null; }
+      return res;
+    }).catch(function () { if (btn) btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); return null; });
+  }
+  function disarm() { root.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-clock]'); if (!b) return;
+    if (b.dataset.clock === 'in') {
+      var body = { action: 'in', job: +b.dataset.job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
+      return send(body, b).then(function (r) { if (r) done(r); });
+    }
+    if (!b.classList.contains('armed')) { disarm(); b.classList.add('armed'); b.textContent = 'Tap again to clock out'; setTimeout(disarm, 5000); return; }
+    send({ action: 'out', break_minutes: +document.getElementById('fm-break').value }, b).then(function (r) { if (r) done(r); });
+  });
+  var q = document.getElementById('fm-q'), hits = document.getElementById('fm-hits'), timer = null, seq = 0;
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  var clockedIn = !!root.querySelector('button[data-clock="out"]');
+  function show(list) {
+    hits.innerHTML = list.length ? list.map(function (j) {
+      return '<div class="fm-hit"><b>' + esc(j.number) + ' &middot; ' + esc(j.customer) + '</b><span>' + esc(j.address) + '</span>' +
+        '<div class="fm-two">' + (clockedIn ? '' : '<button type="button" class="fm-big primary" data-clock="in" data-job="' + j.id + '">Clock in</button>') +
+        '<a class="fm-big" href="' + esc(j.maps_url) + '" target="_blank" rel="noopener">Directions</a></div></div>';
+    }).join('') : '<div class="fm-status" style="margin-top:10px">No open job matches.</div>';
+  }
+  if (q) q.addEventListener('input', function () {
+    clearTimeout(timer);
+    var text = q.value.trim();
+    if (text.length < 2) { hits.innerHTML = ''; return; }
+    timer = setTimeout(function () {
+      var mine = ++seq;
+      fetch(root.dataset.searchUrl + '?q=' + encodeURIComponent(text), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (mine === seq && d.ok) show(d.jobs);
+      }).catch(function () {});
+    }, 250);
+  });
+})();
+</script>
 {% endblock %}

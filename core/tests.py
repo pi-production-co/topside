@@ -8951,3 +8951,59 @@ class EmployeeLoginScreenTests(PipelineTestBase):
         self.assertContains(r, "Most people should be added from")
         r = self.client.post(reverse("admin:auth_user_add"), {"username": "solo", "password1": "Strong-pass-8812", "password2": "Strong-pass-8812"}, follow=True)
         self.assertContains(r, "has a sign-in but no employee record")
+
+
+class FieldClockAndSearchTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.al_user)
+
+    def test_clock_in_button_for_each_of_todays_visits_then_clock_out_with_break(self):
+        v = self.visit()
+        r = self.client.get(reverse("field_mode"))
+        self.assertContains(r, f'data-job="{self.job1.pk}" data-visit="{v.pk}"')
+        self.assertNotContains(r, 'fm-big out"')
+        self.assertEqual(self.post("myday_clock", {"action": "in", "job": self.job1.pk, "visit": v.pk}).status_code, 200)
+        r = self.client.get(reverse("field_mode"))
+        self.assertContains(r, 'fm-big out"')
+        self.assertContains(r, "Clocked in on this job")
+        self.assertContains(r, 'id="fm-break"')
+        self.assertNotContains(r, f'data-job="{self.job1.pk}" data-visit="{v.pk}"')
+
+    def test_view_as_shows_no_clock_buttons(self):
+        self.visit()
+        boss = get_user_model().objects.create_superuser("boss73", password="pw")
+        self.client.force_login(boss)
+        r = self.client.get(reverse("field_mode"), {"as": self.al.pk})
+        self.assertNotContains(r, "Clock in here")
+        self.assertNotContains(r, 'id="fm-q"')
+
+    def test_search_finds_open_jobs_by_name_street_and_number_but_not_closed_ones(self):
+        self.job2.job_number = "7788"
+        self.job2.save()
+        closed = self.job("paid", name="Zed Closed", address="1 Done Rd")
+        url = reverse("field_job_search")
+        names = lambda q: [j["customer"] for j in self.client.get(url, {"q": q}).json()["jobs"]]
+        self.assertEqual(names("hayes"), ["Hayes"])
+        self.assertEqual(names("elm"), ["Lee"])
+        self.assertEqual(names("7788"), ["Lee"])
+        self.assertEqual(names("zed"), [])
+        self.assertEqual(names("h"), [])                      # too short
+        self.assertEqual(names("lee elm"), ["Lee"])            # every word must match
+        hit = self.client.get(url, {"q": "hayes"}).json()["jobs"][0]
+        self.assertIn("google.com/maps", hit["maps_url"])
+
+    def test_search_needs_a_linked_employee(self):
+        u = get_user_model().objects.create_user("nolink3", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("field_job_search"), {"q": "hayes"}).status_code, 403)
+
+    def test_clocking_in_on_a_searched_job_works_without_a_visit(self):
+        r = self.post("myday_clock", {"action": "in", "job": self.job2.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(self.client.get(reverse("field_mode")), 'fm-big out"')
+
+    def test_search_box_is_on_the_page(self):
+        r = self.client.get(reverse("field_mode"))
+        self.assertContains(r, 'id="fm-q"')
+        self.assertContains(r, reverse("field_job_search"))

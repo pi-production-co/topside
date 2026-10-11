@@ -831,8 +831,16 @@ def field_mode(request):
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
+            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"),
         )
     return render(request, "core/field_mode.html", context)
+
+
+def field_job_search(request):
+    """Type a few letters of a job number, name or street; get open jobs back to clock in on. Same jobs My day's picker already lists."""
+    if not myday.employee_for(request.user):
+        return _fail("Your login isn't linked to an employee yet. Ask the office.", 403)
+    return JsonResponse({"ok": True, "jobs": myday.search_jobs(request.GET.get("q", ""))})
 
 
 def _myday_post(request):

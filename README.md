@@ -493,3 +493,8 @@ Migration 0024 adds the small table that remembers this.
 - **Employees > Add** now starts with a **Sign-in** box and "This person signs in to the app" is ticked by default: fill in a name and role, leave username/password blank, save, and the employee, the sign-in and the role permissions are all made. Untick it for someone who never signs in. The "link an existing login" dropdown is hidden on the Add page (it is still on the edit page).
 - **Users list** has an Employee column (a link to the person, or "No employee" in orange), and the Add user page says most people should be added from Employees instead. Saving a user with no employee shows a reminder.
 No migration.
+
+## Field mode: clock buttons and job search (r73)
+- **Clock in here:** under each of today's visits, a giant button clocks the person in on that job and visit (the visit is marked started, as on My day). When clocked in, a big red **Clock out** with an unpaid-break picker; it asks for a second tap so a thumb can't do it by accident. A banner shows the running time.
+- **Find a job:** a search box (job number, customer name or street; every word must match) lists open jobs with **Clock in** and **Directions**, for work that isn't on today's list. Closed jobs aren't searched, and you must be clocked out to clock in somewhere else. It shows the same open jobs My day's job picker already offers.
+- Look-only "View as" shows no buttons. Undo, fixing a time and the full list stay on My day (linked from Field mode). No migration.
