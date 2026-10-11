@@ -4218,12 +4218,18 @@ class EstimateEmailTests(EstimateBase):
         self.est.refresh_from_db()
         self.assertEqual(self.est.status, "draft")
 
+    def test_a_refused_message_shows_the_servers_reason(self):
+        import smtplib
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=smtplib.SMTPDataError(450, b"The domain is not verified")):
+            r = self.send()
+        self.assertContains(r, "SMTPDataError: 450 The domain is not verified")
+
     def test_a_failed_send_changes_nothing(self):
         import smtplib
         with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=smtplib.SMTPAuthenticationError(535, b"bad password")):
             r = self.send()
         self.assertContains(r, "could not be sent")
-        self.assertNotContains(r, "bad password")
+        self.assertContains(r, "SMTPAuthenticationError: 535")           # the server's reply is shown so the cause can be found
         self.assertEqual(Communication.objects.count(), 0)
         self.est.refresh_from_db()
         self.assertEqual((self.est.status, self.est.sent_at), ("draft", None))
@@ -8354,6 +8360,15 @@ class DashboardRightNowLinkTests(DashboardScheduleTests):
         r = self.client.get(reverse("dashboard"))
         self.assertContains(r, f'href="{reverse("admin:core_job_change", args=[self.j.pk])}">')
         self.assertContains(r, "open time entries")
+
+
+class MailErrorDetailTests(TestCase):
+    def test_server_reply_is_shown(self):
+        import smtplib
+        from core.estimates import mail_error_detail
+        self.assertEqual(mail_error_detail(smtplib.SMTPDataError(450, b"The domain is not verified")), "SMTPDataError: 450 The domain is not verified")
+        self.assertIn("a@b.com: 550", mail_error_detail(smtplib.SMTPRecipientsRefused({"a@b.com": (550, b"No such user")})))
+        self.assertEqual(mail_error_detail(ValueError("secret")), "ValueError")                  # unknown errors never echo their text
 
 
 class OfflineShellTests(MyDayBase):

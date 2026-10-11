@@ -21,6 +21,24 @@ TIER_ORDER = {"single": 0, "good": 1, "better": 2, "best": 3}
 _NOT_REAL = ("console.EmailBackend", "dummy.EmailBackend")
 
 
+def mail_error_detail(exc):
+    """What the mail server said, for the error shown to the office (never includes the password or key)."""
+    import smtplib
+
+    def clean(raw):
+        text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        return " ".join(text.split())[:240]
+
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        bits = [f"{who}: {code} {clean(msg)}" for who, (code, msg) in exc.recipients.items()]
+        return f"{exc.__class__.__name__}: " + "; ".join(bits)
+    if isinstance(exc, smtplib.SMTPResponseException):
+        return f"{exc.__class__.__name__}: {exc.smtp_code} {clean(exc.smtp_error)}"
+    if isinstance(exc, smtplib.SMTPException) or isinstance(exc, OSError):
+        return f"{exc.__class__.__name__}: {clean(str(exc))}" if str(exc) else exc.__class__.__name__
+    return exc.__class__.__name__
+
+
 class EmailError(Exception):
     """Something the person can fix (no address, mail not set up) or a send that failed."""
 
@@ -162,7 +180,9 @@ def send_email(estimate, to, subject, message, user=None, request=None, only=Fal
     try:
         msg.send()
     except Exception as exc:                       # network, wrong password, refused address ...
-        raise EmailError(f"The email could not be sent ({exc.__class__.__name__}). Nothing was changed.") from exc
+        import logging
+        logging.getLogger(__name__).warning("Estimate email failed: %s", mail_error_detail(exc))
+        raise EmailError(f"The email could not be sent ({mail_error_detail(exc)}). Nothing was changed.") from exc
     now = timezone.now()
     ests = list(Estimate.objects.filter(pk__in=doc["ids"]).select_related("job__primary_contact"))
     job = ests[0].job

@@ -510,3 +510,6 @@ The Office role can now add and edit employees, and create their sign-in in the 
 
 ## Offline shell (r77)
 A small service worker (`/sw.js`, `core/templates/core/sw.js`) lets the crew pages open with no signal. It saves only My day, Field mode and the job photo pages, each time they are opened online (network first; if the network is silent for 4 seconds the saved copy is shown), plus the app's own `/static/` files. When Field mode or My day loads with signal, it also fetches that day's photo pages in the background. With no signal a red bar says the page is the last saved copy; photos still go into the phone's upload queue (r64) and send themselves later. Nothing else in the app is saved, so the office pages still need signal. Saved pages are wiped at sign-out and when a different person signs in on the same phone. Photo thumbnails that were not already loaded will not show offline. To change what is kept, edit `KEEP` in `sw.js`; bump `VERSION` there to force every phone to discard its saved copies.
+
+## Email errors show the server's reason (r78)
+When Email to customer (or a review request) fails, the message now includes what the mail server said, for example `SMTPDataError: 450 ...`, so a wrong From address or an unverified domain can be found at once. It also goes to the Render log as "Estimate email failed". Passwords and keys are never part of it.

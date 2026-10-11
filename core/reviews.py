@@ -208,7 +208,7 @@ def email(job_id, user, send=False, request=None):
         try:
             msg.send()
         except Exception as exc:                    # noqa: BLE001  network, wrong password, refused address
-            raise ReviewError(f"The email could not be sent ({exc.__class__.__name__}). Nothing was changed.") from exc
+            raise ReviewError(f"The email could not be sent ({estimates.mail_error_detail(exc)}). Nothing was changed.") from exc
     _mark(req, ReviewRequest.Channel.EMAIL, user)
     Communication.objects.create(job=job, contact=contact, channel="email", direction="out", body=f"Review request to {to}.\nSubject: {subject}\n\n{body}", sent_at=timezone.now())
     return req
