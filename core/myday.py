@@ -61,9 +61,27 @@ def can_see_field(request):
     return has_employee(request) or can_peek(request)
 
 
+def peek_scope(user):
+    """Whose day this login may look at (read-only): None = everyone (managers who can change the schedule), otherwise a set of
+    employee ids: the members of the crews this person leads. Empty set = nobody."""
+    if user.has_perm("core.change_scheduleentry"):
+        return None
+    from .models import Crew
+
+    emp = employee_for(user)
+    if not emp:
+        return set()
+    ids = set()
+    for crew in Crew.objects.filter(lead=emp, active=True).prefetch_related("members"):
+        ids |= {m.pk for m in crew.members.all()}
+    ids.discard(emp.pk)
+    return ids
+
+
 def can_peek(request):
-    """Sidebar rule: managers who can change the schedule may look at anyone's day."""
-    return request.user.has_perm("core.change_scheduleentry")
+    """Sidebar rule: managers may look at anyone's day, and a crew lead at the people in their own crew."""
+    scope = peek_scope(request.user)
+    return scope is None or bool(scope)
 
 
 def people_on(entry):
@@ -361,8 +379,8 @@ def build_my_day(emp, today=None, now=None):
     )
 
 
-def crew_overview(today=None, now=None):
-    """Everyone active, with today's visits and whether they are clocked in. Working people first."""
+def crew_overview(today=None, now=None, scope=None):
+    """Everyone active (or just the ids in scope), with today's visits and whether they are clocked in. Working people first."""
     from .models import Employee
 
     now = now or timezone.now()
@@ -380,7 +398,10 @@ def crew_overview(today=None, now=None):
             per_person.setdefault(pid, []).append(v)
     open_by_emp = {t.employee_id: t for t in TimeEntry.objects.filter(clock_out__isnull=True).select_related("job")}
     rows = []
-    for e in Employee.objects.filter(active=True).order_by("name"):
+    people = Employee.objects.filter(active=True).order_by("name")
+    if scope is not None:
+        people = people.filter(pk__in=scope)
+    for e in people:
         mine = per_person.get(e.pk, [])
         t = open_by_emp.get(e.pk)
         first = mine[0] if mine else None

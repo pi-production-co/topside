@@ -777,26 +777,36 @@ def _myday_target(request):
     from .models import Employee
 
     me = myday.employee_for(request.user)
-    can_peek = request.user.has_perm("core.change_scheduleentry")
+    scope = myday.peek_scope(request.user)
     asked = request.GET.get("as", "")
-    if can_peek and asked.isdigit():
+    if (scope is None or scope) and asked.isdigit():
         other = Employee.objects.filter(pk=int(asked), active=True).first()
+        if other and scope is not None and other.pk not in scope:
+            other = None
         if other and (not me or other.pk != me.pk):
             return other, True
     return me, False
 
 
+def _peek_people(scope):
+    from .models import Employee
+
+    people = Employee.objects.filter(active=True).order_by("name")
+    return people if scope is None else people.filter(pk__in=scope)
+
+
 def my_day(request):
     backup.auto_backup_if_due()
     emp, read_only = _myday_target(request)
-    can_peek = request.user.has_perm("core.change_scheduleentry")
+    scope = myday.peek_scope(request.user)
+    can_peek = scope is None or bool(scope)
     from .models import Employee
 
     context = {
         **admin.site.each_context(request),
         "title": "My day",
         "emp": emp, "read_only": read_only, "can_peek": can_peek,
-        "people": Employee.objects.filter(active=True).order_by("name") if can_peek else [],
+        "people": _peek_people(scope) if can_peek else [],
         "viewing": emp.pk if emp else "",
         "employees_url": reverse("admin:core_employee_changelist"),
     }
@@ -816,10 +826,11 @@ def field_mode(request):
     from .models import Employee
 
     emp, read_only = _myday_target(request)
-    can_peek = request.user.has_perm("core.change_scheduleentry")
+    scope = myday.peek_scope(request.user)
+    can_peek = scope is None or bool(scope)
     context = {
         **admin.site.each_context(request), "title": "Field mode", "emp": emp, "read_only": read_only, "can_peek": can_peek,
-        "people": Employee.objects.filter(active=True).order_by("name") if can_peek else [],
+        "people": _peek_people(scope) if can_peek else [],
     }
     if emp:
         day = myday.build_my_day(emp)
@@ -1130,12 +1141,13 @@ def crew_days(request):
 
     if not myday.can_peek(request):
         raise PermissionDenied
-    rows = myday.crew_overview()
+    scope = myday.peek_scope(request.user)
+    rows = myday.crew_overview(scope=scope)
     for r in rows:
         r["url"] = f"{reverse('myday')}?as={r['id']}"
     context = {
         **admin.site.each_context(request),
-        "title": "Crew days",
+        "title": "Crew days" if scope is None else "My crew",
         "rows": rows,
         "working": sum(1 for r in rows if r["visit_count"]),
         "clocked": sum(1 for r in rows if r["clocked_in"]),

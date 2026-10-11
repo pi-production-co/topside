@@ -9007,3 +9007,55 @@ class FieldClockAndSearchTests(MyDayBase):
         r = self.client.get(reverse("field_mode"))
         self.assertContains(r, 'id="fm-q"')
         self.assertContains(r, reverse("field_job_search"))
+
+
+class CrewLeadSeesTheirCrewTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        User = get_user_model()
+        self.lead_user = User.objects.create_user("lee", password="pw", is_staff=True)
+        self.lead.user = self.lead_user
+        self.lead.save()
+        self.visit(kind="tearoff")                                           # Crew A: Lee leads, Al and Bo are members
+        self.visit(job=self.job2, kind="install", crew=None, named=[self.cy])  # Cy is on Crew B, not Lee's crew
+        self.client.force_login(self.lead_user)
+
+    def test_scope_is_the_crew_the_person_leads_and_managers_see_all(self):
+        self.assertEqual(myday.peek_scope(self.lead_user), {self.al.pk, self.bo.pk})
+        self.assertIsNone(myday.peek_scope(self.boss))
+        self.assertEqual(myday.peek_scope(self.al_user), set())               # a plain crew member sees nobody else
+
+    def test_inactive_crew_does_not_count(self):
+        self.crew.active = False
+        self.crew.save()
+        self.assertEqual(myday.peek_scope(self.lead_user), set())
+
+    def test_crew_days_page_lists_only_their_crew_and_is_called_my_crew(self):
+        r = self.client.get(reverse("crew_days"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "My crew")
+        self.assertContains(r, "Al Laborer")
+        self.assertContains(r, "Bo Laborer")
+        self.assertNotContains(r, "Cy Other")
+        self.assertContains(self.client.get(reverse("myday")), reverse("crew_days"))   # sidebar entry
+
+    def test_lead_can_open_a_members_day_read_only_but_not_someone_elses(self):
+        r = self.client.get(reverse("myday"), {"as": self.al.pk})
+        self.assertContains(r, "Al Laborer&rsquo;s day")
+        self.assertContains(r, "read-only")
+        r = self.client.get(reverse("myday"), {"as": self.cy.pk})
+        self.assertNotContains(r, "Cy Other&rsquo;s day")
+        r = self.client.get(reverse("field_mode"), {"as": self.cy.pk})
+        self.assertNotContains(r, "Viewing Cy Other")
+        self.assertContains(self.client.get(reverse("field_mode"), {"as": self.bo.pk}), "Viewing Bo Laborer")
+
+    def test_the_dropdown_only_offers_their_crew(self):
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, "Al Laborer")
+        self.assertNotContains(r, "Cy Other")
+
+    def test_a_plain_crew_member_still_gets_403_and_no_link(self):
+        self.client.force_login(self.al_user)
+        self.assertEqual(self.client.get(reverse("crew_days")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("myday")), 'href="' + reverse("crew_days") + '"')
+        self.assertNotContains(self.client.get(reverse("myday"), {"as": self.bo.pk}), "Bo Laborer&rsquo;s day")
