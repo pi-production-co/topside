@@ -38,7 +38,8 @@ def qbo_import(request):
         made = qbo.apply(plan, include_customer_matches=bool(request.POST.get("customer_matches")),
                          record_payments=bool(request.POST.get("payments")))
         request.session.pop(SESSION_KEY, None)
-        bits = [f"{made.get('invoices', 0)} invoices with {made.get('lines', 0)} lines imported"]
+        bits = [f"{made.get('orders', 0)} purchase orders and bills with {made.get('lines', 0)} lines imported" if "orders" in made
+                else f"{made.get('invoices', 0)} invoices with {made.get('lines', 0)} lines imported"]
         if made.get("payments"):
             bits.append(f"{made['payments']} payments recorded")
         if made.get("skipped_customer"):
@@ -49,6 +50,7 @@ def qbo_import(request):
         return HttpResponseRedirect(reverse("qbo_import"))
     if request.method == "POST":
         upload = request.FILES.get("report")
+        mode = "purchases" if request.POST.get("mode") == "purchases" else "invoices"
         if not upload:
             messages.error(request, "Choose the QuickBooks report file first.")
         elif upload.size > MAX_UPLOAD:
@@ -56,8 +58,8 @@ def qbo_import(request):
         else:
             try:
                 upload.seek(0)
-                invoices, skipped = qbo.parse(io.TextIOWrapper(upload.file, encoding="utf-8-sig", newline=""))
-                plan = qbo.make_plan(invoices)
+                invoices, skipped = qbo.parse(io.TextIOWrapper(upload.file, encoding="utf-8-sig", newline=""), mode)
+                plan = qbo.make_plan(invoices, mode)
             except qbo.QboFileError as exc:
                 messages.error(request, str(exc))
             except UnicodeDecodeError:
@@ -65,7 +67,7 @@ def qbo_import(request):
             else:
                 request.session[SESSION_KEY] = hcp.pack(plan)
                 unmatched = [r for r in plan if r["status"] == "unmatched"][:40]
-                context = _context(request, plan=True, summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched,
+                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched,
                                    sample=[r for r in plan if r["status"] == "ready"][:15])
                 return render(request, "core/qbo_import.html", context)
         return HttpResponseRedirect(reverse("qbo_import"))

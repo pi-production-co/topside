@@ -549,6 +549,7 @@ class MaterialOrder(Timestamped):
     delivery_date = models.DateField(null=True, blank=True)
     delivery_window = models.CharField(max_length=50, blank=True, help_text="e.g. 7-10am")
     delivery_address_override = models.CharField(max_length=300, blank=True)
+    source_ref = models.CharField(max_length=40, blank=True, db_index=True, editable=False, help_text="PO or bill number in QuickBooks, when imported from there.")
 
     def __str__(self):
         return f"{self.supplier} order for {self.job}"

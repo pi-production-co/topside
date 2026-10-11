@@ -8773,3 +8773,40 @@ class QuickbooksImportTests(PipelineTestBase):
         u = get_user_model().objects.create_user("lim", password="pw", is_staff=True)
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("qbo_import")).status_code, 403)
+
+
+QBO_PO_SAMPLE = '''"Purchases by Vendor Detail"
+
+"Date","Transaction type","Num","Vendor","Customer","Memo/Description","Qty","Rate","Amount"
+"02/01/2026","Purchase Order","PO-77","ABC Supply","Pat Customer","Job 5001 shingles","24","$30.00","$720.00"
+"","","","","","Underlayment","4","$50.00","$200.00"
+"02/02/2026","Bill","B-9","ABC Supply","","Misc","1","$25.00","$25.00"
+"02/03/2026","Invoice","X-1","Someone","","not a purchase","1","$5.00","$5.00"
+'''
+
+
+class QuickbooksPurchaseImportTests(PipelineTestBase):
+    def test_purchase_orders_become_delivered_material_orders_on_the_matched_job(self):
+        import io
+        from . import qbo_import
+        from .models import MaterialOrder
+        j = self.job("scheduled", name="Pat Customer")
+        j.job_number = "5001"
+        j.save()
+        invoices, skipped = qbo_import.parse(io.StringIO(QBO_PO_SAMPLE), "purchases")
+        self.assertEqual([i["number"] for i in invoices], ["PO-77", "B-9"])
+        self.assertEqual(invoices[0]["vendor"], "ABC Supply")
+        plan = qbo_import.make_plan(invoices, "purchases")
+        self.assertEqual({r["number"]: r["status"] for r in plan}, {"PO-77": "ready", "B-9": "unmatched"})
+        made = qbo_import.apply(plan)
+        self.assertEqual((made["orders"], made["lines"]), (1, 2))
+        order = MaterialOrder.objects.get(job=j)
+        self.assertEqual(order.supplier.name, "ABC Supply")
+        self.assertEqual(order.status, "delivered")
+        self.assertEqual(sum(int(l.quantity * l.unit_cost_cents) for l in order.lines.all()), 92000)
+        again = qbo_import.make_plan(invoices, "purchases")
+        self.assertEqual({r["number"]: r["status"] for r in again}["PO-77"], "duplicate")
+
+    def test_page_offers_both_report_kinds(self):
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(reverse("qbo_import")), "Purchase orders and bills")

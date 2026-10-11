@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Contact, Invoice, InvoiceLine, Job, Payment
+from .models import Contact, Invoice, InvoiceLine, Job, MaterialOrder, MaterialOrderLine, Payment, Supplier
 
 MAX_ROWS = 200_000
 
@@ -40,7 +40,10 @@ ALIASES = {
     "amount": ["amount", "line amount", "total", "line total"],
     "open": ["open balance", "balance", "balance due"],
     "type": ["transaction type", "type"],
+    "vendor": ["vendor", "vendor name", "payee", "supplier"],
 }
+# In a purchase-order / bill report the "Name" column is the vendor, and the customer is the billable customer.
+PURCHASE_SWAPS = {"customer": ["customer", "customer name", "billable customer"], "vendor": ["vendor", "vendor name", "payee", "supplier", "name"]}
 NEEDED = ("number", "amount")
 
 
@@ -87,11 +90,12 @@ def _qty(value):
     return n if n.is_finite() and n != 0 else None
 
 
-def find_columns(header):
+def find_columns(header, mode="invoices"):
     """{field: index} for the columns we recognise; the first matching spelling wins, in the order of ALIASES."""
     names = [_norm(h) for h in header]
     found = {}
-    for field, spellings in ALIASES.items():
+    table = {**ALIASES, **PURCHASE_SWAPS} if mode == "purchases" else ALIASES
+    for field, spellings in table.items():
         for s in spellings:
             if s in names:
                 found[field] = names.index(s)
@@ -99,7 +103,7 @@ def find_columns(header):
     return found
 
 
-def read_rows(stream):
+def read_rows(stream, mode="invoices"):
     """Returns (columns, rows). Skips the report title lines above the header and anything after a blank gap."""
     reader = csv.reader(stream)
     header, cols, rows = None, {}, []
@@ -107,7 +111,7 @@ def read_rows(stream):
         if i > MAX_ROWS:
             raise QboFileError("That file has more than 200,000 lines. Export a shorter date range.")
         if header is None:
-            found = find_columns(row)
+            found = find_columns(row, mode)
             if all(f in found for f in NEEDED) and len(found) >= 3:
                 header, cols = row, found
             elif i > 40:
@@ -122,16 +126,17 @@ def read_rows(stream):
     return cols, rows
 
 
-def parse(stream):
+def parse(stream, mode="invoices"):
     """Turn the report into invoices: [{number, date, due, customer, job_text, open_cents, lines:[{text, qty, unit_cents, total_cents}]}]."""
-    cols, rows = read_rows(stream)
+    cols, rows = read_rows(stream, mode)
     get = lambda row, f: (row[cols[f]].strip() if f in cols and cols[f] < len(row) else "")
     invoices, order, last = {}, [], None
     skipped = Counter()
     for row in rows:
         kind = _norm(get(row, "type"))
-        if kind and "invoice" not in kind:
-            skipped["not an invoice"] += 1
+        wanted = ("purchase order", "bill", "expense") if mode == "purchases" else ("invoice",)
+        if kind and not any(w in kind for w in wanted):
+            skipped["not " + ("a purchase order or bill" if mode == "purchases" else "an invoice")] += 1
             continue
         first = get(row, "number")
         text = get(row, "description") or get(row, "item")
@@ -151,12 +156,12 @@ def parse(stream):
         last = number
         inv = invoices.get(number)
         if inv is None:
-            inv = invoices[number] = {"number": number[:40], "date": "", "due": "", "customer": "", "job_text": "", "open": None, "lines": []}
+            inv = invoices[number] = {"number": number[:40], "date": "", "due": "", "customer": "", "vendor": "", "job_text": "", "open": None, "lines": []}
             order.append(number)
-        for field, key in (("date", "date"), ("due", "due"), ("customer", "customer")):
+        for field, key in (("date", "date"), ("due", "due"), ("customer", "customer"), ("vendor", "vendor")):
             value = get(row, field)
             if value and not inv[key]:
-                inv[key] = value if field == "customer" else (_date(value).isoformat() if _date(value) else "")
+                inv[key] = value if field in ("customer", "vendor") else (_date(value).isoformat() if _date(value) else "")
         inv["job_text"] = (inv["job_text"] + " " + get(row, "job") + " " + text).strip()
         opened = _money(get(row, "open"))
         if opened is not None:
@@ -194,7 +199,7 @@ def _norm_name(value):
     return re.sub(r"[^a-z0-9]", "", (value or "").lower())
 
 
-def make_plan(invoices):
+def make_plan(invoices, mode="invoices"):
     """Decide, for each invoice, which job it belongs to and what would happen. Plain JSON-safe data."""
     index = _job_index()
     by_name = {}
@@ -203,10 +208,11 @@ def make_plan(invoices):
     jobs_by_contact = {}
     for j in Job.objects.only("id", "primary_contact_id", "contract_total_cents", "job_number"):
         jobs_by_contact.setdefault(j.primary_contact_id, []).append(j)
-    already = set(Invoice.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
+    model = MaterialOrder if mode == "purchases" else Invoice
+    already = set(model.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
     plan = []
     for inv in invoices:
-        row = {**inv, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
+        row = {**inv, "mode": mode, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
         hits = _match_number(inv, index)
         if len(hits) == 1:
             job = next(j for j in index.values() if j.pk == hits[0])
@@ -256,6 +262,8 @@ def _kind_for(inv):
 @transaction.atomic
 def apply(plan, include_customer_matches=False, record_payments=True):
     """Create the invoices. Safe to run twice: an invoice number already imported on that job is skipped."""
+    if plan and plan[0].get("mode") == "purchases":
+        return apply_purchases(plan, include_customer_matches)
     made = Counter()
     for r in plan:
         if r["status"] != "ready" or not r["job"]:
@@ -280,4 +288,28 @@ def apply(plan, include_customer_matches=False, record_payments=True):
                 Payment.objects.create(invoice=inv, method=Payment.Method.CHECK, amount_cents=paid, received_at=when or timezone.localdate(),
                                        reference="Imported from QuickBooks (method unknown)")
                 made["payments"] += 1
+    return dict(made)
+
+
+def apply_purchases(plan, include_customer_matches=False):
+    """Purchase orders and bills become material orders (marked Delivered, so their cost counts toward the job's profit)."""
+    made = Counter()
+    for r in plan:
+        if r["status"] != "ready" or not r["job"]:
+            continue
+        if r["how"] == "customer" and not include_customer_matches:
+            made["skipped_customer"] += 1
+            continue
+        if MaterialOrder.objects.filter(job_id=r["job"], source_ref=r["number"]).exists():
+            made["duplicates"] += 1
+            continue
+        name = (r.get("vendor") or "QuickBooks vendor")[:200]
+        supplier = Supplier.objects.filter(name__iexact=name).first() or Supplier.objects.create(name=name)
+        when = date.fromisoformat(r["date"]) if r["date"] else None
+        order = MaterialOrder.objects.create(job_id=r["job"], supplier=supplier, status=MaterialOrder.Status.DELIVERED, source_ref=r["number"],
+                                             placed_at=timezone.make_aware(datetime.combine(when, datetime.min.time())) if when else None,
+                                             delivery_date=when)
+        MaterialOrderLine.objects.bulk_create([MaterialOrderLine(order=order, description=ln["text"], quantity=Decimal(ln["qty"]), unit_cost_cents=ln["unit"]) for ln in r["lines"]])
+        made["orders"] += 1
+        made["lines"] += len(r["lines"])
     return dict(made)

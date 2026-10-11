@@ -42,7 +42,7 @@
   <div class="hi-card">
     <h2>What I found</h2>
     <div class="stats">
-      <div class="stat"><b>{{ summary.invoices }}</b>invoices in the file</div>
+      <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% else %}invoices{% endif %} in the file</div>
       <div class="stat"><b>{{ summary.ready_number|default:0 }}</b>matched by job number</div>
       <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name</div>
       <div class="stat"><b>{{ summary.unmatched|default:0 }}</b>not matched</div>
@@ -52,26 +52,29 @@
   </div>
 
   {% if sample %}<div class="hi-card"><h2>A few that would be imported</h2>
-    <table><tr><th>Invoice</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th></tr>
+    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th></tr>
     {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td></tr>{% endfor %}
     </table></div>{% endif %}
 
   {% if unmatched %}<div class="hi-card"><h2>Not matched (first {{ unmatched|length }})</h2>
-    <table><tr><th>Invoice</th><th>Customer</th><th>Why</th></tr>
+    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Why</th></tr>
     {% for r in unmatched %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.why }}</td></tr>{% endfor %}
     </table>
     <p class="lead" style="margin-top:8px">These are left alone. If many are unmatched, check that the report includes the Housecall Pro job number somewhere (invoice number, memo or a job/project column).</p></div>{% endif %}
 
   <form class="hi-card" method="post">{% csrf_token %}<input type="hidden" name="do" value="import">
     <h2>Import</h2>
-    <label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>
+    {% if not purchases %}<label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>{% endif %}
     <label class="tick"><input type="checkbox" name="customer_matches" value="1"> <span>Also import the ones matched only by customer name <small>Less certain than a job number. Leave unticked unless the sample looks right.</small></span></label>
-    <button class="hi-btn" type="submit">Import these invoices</button>
+    <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% else %}invoices{% endif %}</button>
   </form>
   {% endif %}
 
   <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}
     <h2>{% if plan %}Try a different file{% else %}Upload the report{% endif %}</h2>
+    <label>What kind of report is it?</label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="invoices" checked> <span>Invoices (money in)</span></label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="purchases"> <span>Purchase orders and bills (material costs) <small>Each becomes a material order marked Delivered, so its cost counts toward the job's profit.</small></span></label>
     <label>QuickBooks report (CSV) <small>An invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
     <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
     <button class="hi-btn" type="submit">Read the file and show me what would happen</button>
