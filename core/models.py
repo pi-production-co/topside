@@ -817,6 +817,7 @@ class Invoice(Timestamped):
     due_date = models.DateField(null=True, blank=True)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0)
     sent_at = models.DateTimeField(null=True, blank=True)
+    source_ref = models.CharField(max_length=40, blank=True, db_index=True, editable=False, help_text="Invoice number in QuickBooks, when imported from there.")
 
     def __str__(self):
         return f"{self.get_kind_display()} invoice for {self.job}"

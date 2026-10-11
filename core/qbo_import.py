@@ -1,0 +1,283 @@
+"""
+Bring invoices (with their line items) over from a QuickBooks Online / Intuit Enterprise Suite report saved as CSV.
+
+No connection to QuickBooks is needed: the owner exports a line-level invoice report (for example "Sales by Product/Service
+Detail" or an invoice list that includes the item lines), uploads it, looks at what would happen, then confirms. Because the
+exact columns depend on which report is used, columns are found by NAME (several spellings each), the title lines QuickBooks
+puts above the header are skipped, and totals rows are ignored. Pure data layer: parse() and make_plan() touch the database only
+to look jobs up; apply() writes.
+
+Matching a QuickBooks invoice to a Topside job, strongest first:
+  "number"   a Topside job number (the Housecall Pro number) appears in the invoice number, memo or a job column
+  "customer" the customer name matches exactly one customer and that customer has exactly one job, or one job whose
+             total equals the invoice total
+Matches by customer are only imported when the owner ticks the box; anything unmatched is listed, never guessed.
+"""
+import csv
+import io
+import re
+from collections import Counter, OrderedDict
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Contact, Invoice, InvoiceLine, Job, Payment
+
+MAX_ROWS = 200_000
+
+ALIASES = {
+    "number": ["num", "invoice #", "invoice no", "invoice no.", "invoice number", "doc number", "transaction #", "transaction number", "no.", "number", "ref no."],
+    "date": ["date", "invoice date", "transaction date", "txn date"],
+    "due": ["due date", "due"],
+    "customer": ["customer", "customer name", "name", "customer/vendor"],
+    "job": ["job #", "job number", "job", "project", "class", "location"],
+    "description": ["memo/description", "description", "memo", "product/service description", "line description", "item description"],
+    "item": ["product/service", "item", "product", "service", "sku"],
+    "qty": ["qty", "quantity"],
+    "rate": ["rate", "sales price", "unit price", "price", "sales price/rate"],
+    "amount": ["amount", "line amount", "total", "line total"],
+    "open": ["open balance", "balance", "balance due"],
+    "type": ["transaction type", "type"],
+}
+NEEDED = ("number", "amount")
+
+
+class QboFileError(Exception):
+    """A file that isn't the report we expected; the message is shown to the person."""
+
+
+def _norm(name):
+    return re.sub(r"\s+", " ", (name or "").strip().lower())
+
+
+def _money(value):
+    """'$1,234.50', '(12.00)', '-5' -> cents; '' -> None; junk -> None."""
+    text = (value or "").replace("$", "").replace(",", "").strip()
+    if not text:
+        return None
+    neg = text.startswith("(") and text.endswith(")")
+    text = text.strip("()")
+    try:
+        n = Decimal(text)
+    except InvalidOperation:
+        return None
+    if not n.is_finite():
+        return None
+    n = -n if neg else n
+    return int((n * 100).quantize(Decimal(1)))
+
+
+def _date(value):
+    text = (value or "").strip()
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%y", "%b %d, %Y", "%B %d, %Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _qty(value):
+    try:
+        n = Decimal((value or "").replace(",", "").strip())
+    except InvalidOperation:
+        return None
+    return n if n.is_finite() and n != 0 else None
+
+
+def find_columns(header):
+    """{field: index} for the columns we recognise; the first matching spelling wins, in the order of ALIASES."""
+    names = [_norm(h) for h in header]
+    found = {}
+    for field, spellings in ALIASES.items():
+        for s in spellings:
+            if s in names:
+                found[field] = names.index(s)
+                break
+    return found
+
+
+def read_rows(stream):
+    """Returns (columns, rows). Skips the report title lines above the header and anything after a blank gap."""
+    reader = csv.reader(stream)
+    header, cols, rows = None, {}, []
+    for i, row in enumerate(reader):
+        if i > MAX_ROWS:
+            raise QboFileError("That file has more than 200,000 lines. Export a shorter date range.")
+        if header is None:
+            found = find_columns(row)
+            if all(f in found for f in NEEDED) and len(found) >= 3:
+                header, cols = row, found
+            elif i > 40:
+                break
+            continue
+        if any(c.strip() for c in row):
+            rows.append(row)
+    if header is None:
+        raise QboFileError("I couldn't find the column headings. The report needs at least an invoice number and an amount for each line "
+                           "(and ideally the customer, date, description, quantity and rate). Try 'Sales by Product/Service Detail' or an "
+                           "invoice report that shows each line, saved as CSV.")
+    return cols, rows
+
+
+def parse(stream):
+    """Turn the report into invoices: [{number, date, due, customer, job_text, open_cents, lines:[{text, qty, unit_cents, total_cents}]}]."""
+    cols, rows = read_rows(stream)
+    get = lambda row, f: (row[cols[f]].strip() if f in cols and cols[f] < len(row) else "")
+    invoices, order, last = {}, [], None
+    skipped = Counter()
+    for row in rows:
+        kind = _norm(get(row, "type"))
+        if kind and "invoice" not in kind:
+            skipped["not an invoice"] += 1
+            continue
+        first = get(row, "number")
+        text = get(row, "description") or get(row, "item")
+        if first.lower().startswith("total") or text.lower().startswith("total"):
+            skipped["totals rows"] += 1
+            continue
+        number = first or last         # QuickBooks leaves repeated cells blank under the first line of an invoice
+        if not number:
+            skipped["no invoice number"] += 1
+            continue
+        amount, rate, qty = _money(get(row, "amount")), _money(get(row, "rate")), _qty(get(row, "qty"))
+        if amount is None and rate is not None:
+            amount = int((Decimal(rate) * (qty or 1)).quantize(Decimal(1)))
+        if amount is None:
+            skipped["lines without an amount"] += 1
+            continue
+        last = number
+        inv = invoices.get(number)
+        if inv is None:
+            inv = invoices[number] = {"number": number[:40], "date": "", "due": "", "customer": "", "job_text": "", "open": None, "lines": []}
+            order.append(number)
+        for field, key in (("date", "date"), ("due", "due"), ("customer", "customer")):
+            value = get(row, field)
+            if value and not inv[key]:
+                inv[key] = value if field == "customer" else (_date(value).isoformat() if _date(value) else "")
+        inv["job_text"] = (inv["job_text"] + " " + get(row, "job") + " " + text).strip()
+        opened = _money(get(row, "open"))
+        if opened is not None:
+            inv["open"] = opened
+        qty = qty or Decimal(1)
+        unit = int((Decimal(amount) / qty).quantize(Decimal(1)))
+        item = get(row, "item")
+        text_only = get(row, "description")
+        desc = f"{item} - {text_only}" if item and text_only and item != text_only else (item or text_only or "Imported line")
+        inv["lines"].append({"text": desc[:300], "qty": str(qty), "unit": unit, "total": amount})
+    result = [invoices[n] for n in order if invoices[n]["lines"]]
+    for inv in result:
+        inv["total"] = sum(ln["total"] for ln in inv["lines"])
+        inv["total_dollars"] = f"{inv['total'] / 100:,.2f}"
+    return result, dict(skipped)
+
+
+_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*")
+
+
+def _job_index():
+    return {j.job_number: j for j in Job.objects.exclude(job_number__isnull=True).exclude(job_number="").select_related("primary_contact")}
+
+
+def _match_number(inv, index):
+    seen = []
+    for tok in _TOKEN.findall(f"{inv['number']} {inv['job_text']}"):
+        for cand in (tok, tok.rsplit("-", 1)[0] if "-" in tok else None):
+            if cand and cand in index and index[cand].pk not in seen:
+                seen.append(index[cand].pk)
+    return seen
+
+
+def _norm_name(value):
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+
+
+def make_plan(invoices):
+    """Decide, for each invoice, which job it belongs to and what would happen. Plain JSON-safe data."""
+    index = _job_index()
+    by_name = {}
+    for c in Contact.objects.only("id", "name"):
+        by_name.setdefault(_norm_name(c.name), []).append(c.pk)
+    jobs_by_contact = {}
+    for j in Job.objects.only("id", "primary_contact_id", "contract_total_cents", "job_number"):
+        jobs_by_contact.setdefault(j.primary_contact_id, []).append(j)
+    already = set(Invoice.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
+    plan = []
+    for inv in invoices:
+        row = {**inv, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
+        hits = _match_number(inv, index)
+        if len(hits) == 1:
+            job = next(j for j in index.values() if j.pk == hits[0])
+            row.update(job=job.pk, job_number=job.job_number, how="number")
+        elif len(hits) > 1:
+            row["why"] = "More than one job number appears in it."
+        else:
+            contacts = by_name.get(_norm_name(inv["customer"]), [])
+            if len(contacts) == 1:
+                theirs = jobs_by_contact.get(contacts[0], [])
+                same = [j for j in theirs if j.contract_total_cents == inv["total"]]
+                pick = theirs[0] if len(theirs) == 1 else (same[0] if len(same) == 1 else None)
+                if pick:
+                    row.update(job=pick.pk, job_number=pick.job_number or f"#{pick.pk}", how="customer")
+                else:
+                    row["why"] = "The customer has several jobs and none has this invoice's total."
+            elif len(contacts) > 1:
+                row["why"] = "Several customers share that name."
+            else:
+                row["why"] = "No job number in it and no customer with that name."
+        if row["job"]:
+            row["status"] = "duplicate" if (row["job"], inv["number"]) in already else "ready"
+            if row["status"] == "duplicate":
+                row["why"] = "Already imported."
+        plan.append(row)
+    return plan
+
+
+def summarize(plan):
+    c = Counter()
+    for r in plan:
+        if r["status"] == "ready":
+            c[f"ready_{r['how']}"] += 1
+            c["lines"] += len(r["lines"])
+            c["cents"] += r["total"]
+        else:
+            c[r["status"]] += 1
+    c["invoices"] = len(plan)
+    return dict(c)
+
+
+def _kind_for(inv):
+    texts = " ".join(ln["text"].lower() for ln in inv["lines"])
+    return Invoice.Kind.DEPOSIT if "deposit" in texts and len(inv["lines"]) == 1 else Invoice.Kind.FINAL
+
+
+@transaction.atomic
+def apply(plan, include_customer_matches=False, record_payments=True):
+    """Create the invoices. Safe to run twice: an invoice number already imported on that job is skipped."""
+    made = Counter()
+    for r in plan:
+        if r["status"] != "ready" or not r["job"]:
+            continue
+        if r["how"] == "customer" and not include_customer_matches:
+            made["skipped_customer"] += 1
+            continue
+        if Invoice.objects.filter(job_id=r["job"], source_ref=r["number"]).exists():
+            made["duplicates"] += 1
+            continue
+        due = date.fromisoformat(r["due"]) if r["due"] else None
+        when = date.fromisoformat(r["date"]) if r["date"] else None
+        inv = Invoice.objects.create(job_id=r["job"], kind=_kind_for(r), status=Invoice.Status.SENT, due_date=due,
+                                     sent_at=timezone.make_aware(datetime.combine(when, datetime.min.time())) if when else None,
+                                     source_ref=r["number"])
+        InvoiceLine.objects.bulk_create([InvoiceLine(invoice=inv, description=ln["text"], quantity=Decimal(ln["qty"]), unit_price_cents=ln["unit"]) for ln in r["lines"]])
+        made["invoices"] += 1
+        made["lines"] += len(r["lines"])
+        if record_payments and r["open"] is not None:
+            paid = r["total"] - r["open"]
+            if paid > 0:
+                Payment.objects.create(invoice=inv, method=Payment.Method.CHECK, amount_cents=paid, received_at=when or timezone.localdate(),
+                                       reference="Imported from QuickBooks (method unknown)")
+                made["payments"] += 1
+    return dict(made)

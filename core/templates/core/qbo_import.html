@@ -1,0 +1,80 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:900px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .hi label { display:block; font-weight:650; font-size:.9rem; margin:10px 0 4px; }
+  .hi label small { display:block; font-weight:400; color:var(--muted); }
+  .hi input[type=file] { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  .hi .tick { display:flex; gap:8px; align-items:flex-start; font-weight:500; }
+  .hi-btn { margin-top:14px; min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .hi-msgs li.success { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .hi td, .hi th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .hi .num { text-align:right; }
+  .hi .stats { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px; }
+  .hi .stat { border:1px solid var(--line); border-radius:10px; padding:8px 14px; background:var(--bg-soft); min-width:120px; }
+  .hi .stat b { display:block; font-size:1.3rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi">
+  <h1>Import from QuickBooks</h1>
+  <p class="lead">Bring invoices and their line items over from QuickBooks Online (or Intuit Enterprise Suite). You upload a report saved as CSV, look at which job each invoice would go to, and only then confirm. Nothing changes until you press Import. Nothing is sent back to QuickBooks.</p>
+
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if backup_state != "ok" %}<div class="hi-note"><b>Make a backup first.</b> <a href="{{ backups_url }}">Open Backups</a>, press the backup button, then come back here.</div>{% endif %}
+
+  {% if plan %}
+  <div class="hi-card">
+    <h2>What I found</h2>
+    <div class="stats">
+      <div class="stat"><b>{{ summary.invoices }}</b>invoices in the file</div>
+      <div class="stat"><b>{{ summary.ready_number|default:0 }}</b>matched by job number</div>
+      <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name</div>
+      <div class="stat"><b>{{ summary.unmatched|default:0 }}</b>not matched</div>
+      <div class="stat"><b>{{ summary.duplicate|default:0 }}</b>already imported</div>
+    </div>
+    {% if skipped %}<p class="lead" style="margin:6px 0 0">Ignored: {% for k, v in skipped.items %}{{ v }} {{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  </div>
+
+  {% if sample %}<div class="hi-card"><h2>A few that would be imported</h2>
+    <table><tr><th>Invoice</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th></tr>
+    {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td></tr>{% endfor %}
+    </table></div>{% endif %}
+
+  {% if unmatched %}<div class="hi-card"><h2>Not matched (first {{ unmatched|length }})</h2>
+    <table><tr><th>Invoice</th><th>Customer</th><th>Why</th></tr>
+    {% for r in unmatched %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.why }}</td></tr>{% endfor %}
+    </table>
+    <p class="lead" style="margin-top:8px">These are left alone. If many are unmatched, check that the report includes the Housecall Pro job number somewhere (invoice number, memo or a job/project column).</p></div>{% endif %}
+
+  <form class="hi-card" method="post">{% csrf_token %}<input type="hidden" name="do" value="import">
+    <h2>Import</h2>
+    <label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>
+    <label class="tick"><input type="checkbox" name="customer_matches" value="1"> <span>Also import the ones matched only by customer name <small>Less certain than a job number. Leave unticked unless the sample looks right.</small></span></label>
+    <button class="hi-btn" type="submit">Import these invoices</button>
+  </form>
+  {% endif %}
+
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <h2>{% if plan %}Try a different file{% else %}Upload the report{% endif %}</h2>
+    <label>QuickBooks report (CSV) <small>An invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
+    <button class="hi-btn" type="submit">Read the file and show me what would happen</button>
+  </form>
+</div>
+{% endblock %}

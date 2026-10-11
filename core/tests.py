@@ -8441,7 +8441,8 @@ class WeatherTests(MyDayBase):
 
     def test_board_day_header_chip(self):
         self.client.force_login(self.boss)
-        r = self.client.get(reverse("schedule_board"), {"start": self.today.isoformat()})
+        # the rainy day is tomorrow; start the board there so a week that snaps to Monday never hides it (this failed on Sundays)
+        r = self.client.get(reverse("schedule_board"), {"start": (self.today + timedelta(days=1)).isoformat()})
         self.assertContains(r, 'class="sb-wx"')
         self.assertContains(r, "70% rain")
 
@@ -8680,3 +8681,95 @@ class WorkItemTickTests(MyDayBase):
         d = self.client.get(reverse("schedule_entry_detail", args=[self.v1.pk])).json()
         self.assertEqual(d["items"][0]["text"], "Haul debris")
         self.assertTrue(d["can_tick"])
+
+
+QBO_SAMPLE = '''"Sales by Product/Service Detail"
+"Acme Roofing"
+"January 1-October 11, 2026"
+
+"Date","Transaction type","Num","Customer","Memo/Description","Product/Service","Qty","Sales price","Amount","Open balance"
+"01/05/2026","Invoice","INV-1001","Pat Customer","Job 5001 tear off","Labor","10","$100.00","$1,000.00","$400.00"
+"","","","","Architectural shingles","Materials","24","$50.00","$1,200.00",""
+"01/09/2026","Invoice","INV-1002","Solo Person","Roof repair","Labor","1","$300.00","$300.00","$0.00"
+"01/10/2026","Payment","PMT-7","Pat Customer","Payment","","","","($600.00)",""
+"01/11/2026","Invoice","INV-1003","Nobody Known","Gutter","Labor","1","$80.00","$80.00","$80.00"
+"Total","","","","","","","","$2,580.00",""
+'''
+
+
+class QuickbooksImportTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.j1 = self.job("scheduled", name="Pat Customer")
+        self.j1.job_number = "5001"
+        self.j1.save()
+        self.j2 = self.job("scheduled", name="Solo Person", address="9 Elm Ct")
+
+    def parse(self, text=QBO_SAMPLE):
+        import io
+        from . import qbo_import
+        return qbo_import.parse(io.StringIO(text))
+
+    def test_title_lines_totals_and_payments_are_skipped_and_blank_cells_continue_the_invoice(self):
+        invoices, skipped = self.parse()
+        self.assertEqual([i["number"] for i in invoices], ["INV-1001", "INV-1002", "INV-1003"])
+        first = invoices[0]
+        self.assertEqual(len(first["lines"]), 2)
+        self.assertEqual(first["total"], 220000)
+        self.assertEqual(first["lines"][0]["unit"], 10000)
+        self.assertEqual(first["open"], 40000)
+        self.assertEqual(first["date"], "2026-01-05")
+        self.assertIn("not an invoice", skipped)
+
+    def test_a_file_without_the_needed_columns_is_refused_plainly(self):
+        from . import qbo_import
+        with self.assertRaises(qbo_import.QboFileError):
+            self.parse("Hello,World\n1,2\n")
+
+    def test_matching_by_job_number_then_by_customer(self):
+        from . import qbo_import
+        plan = qbo_import.make_plan(self.parse()[0])
+        by = {r["number"]: r for r in plan}
+        self.assertEqual((by["INV-1001"]["job"], by["INV-1001"]["how"]), (self.j1.pk, "number"))
+        self.assertEqual((by["INV-1002"]["job"], by["INV-1002"]["how"]), (self.j2.pk, "customer"))
+        self.assertEqual(by["INV-1003"]["status"], "unmatched")
+
+    def test_apply_creates_invoice_lines_and_payment_and_skips_customer_matches_unless_asked(self):
+        from . import qbo_import
+        from .models import Invoice
+        plan = qbo_import.make_plan(self.parse()[0])
+        made = qbo_import.apply(plan)
+        self.assertEqual(made["invoices"], 1)
+        inv = Invoice.objects.get(job=self.j1)
+        self.assertEqual(inv.total_cents, 220000)
+        self.assertEqual(inv.paid_cents, 180000)
+        self.assertEqual(inv.balance_cents, 40000)
+        self.assertEqual(inv.source_ref, "INV-1001")
+        self.assertFalse(Invoice.objects.filter(job=self.j2).exists())
+        made = qbo_import.apply(qbo_import.make_plan(self.parse()[0]), include_customer_matches=True)
+        self.assertEqual(Invoice.objects.filter(job=self.j2).count(), 1)
+
+    def test_running_it_twice_does_not_duplicate(self):
+        from . import qbo_import
+        from .models import Invoice
+        qbo_import.apply(qbo_import.make_plan(self.parse()[0]))
+        plan = qbo_import.make_plan(self.parse()[0])
+        self.assertEqual({r["number"]: r["status"] for r in plan}["INV-1001"], "duplicate")
+        qbo_import.apply(plan)
+        self.assertEqual(Invoice.objects.filter(job=self.j1).count(), 1)
+
+    def test_page_preview_then_import_through_the_browser_flow(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Invoice
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"report": SimpleUploadedFile("r.csv", QBO_SAMPLE.encode())})
+        self.assertContains(r, "matched by job number")
+        r = self.client.post(reverse("qbo_import"), {"do": "import", "payments": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Invoice.objects.filter(job=self.j1).count(), 1)
+        self.assertEqual(self.client.get(reverse("qbo_import")).status_code, 200)
+
+    def test_only_the_owner_may_open_the_page(self):
+        u = get_user_model().objects.create_user("lim", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("qbo_import")).status_code, 403)

@@ -320,6 +320,7 @@ UNFOLD = {
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
                     {"title": "Import from Housecall Pro", "icon": "upload_file", "link": reverse_lazy("hcp_import"), "permission": "core.roles.sees_hcp_import"},
+                    {"title": "Import from QuickBooks", "icon": "receipt_long", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Job numbers", "icon": "tag", "link": reverse_lazy("job_numbers"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Find insurance jobs", "icon": "policy", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},

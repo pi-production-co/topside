@@ -469,3 +469,9 @@ Each visit (day) can carry a short list of work: description, optional quantity 
 - **My day:** each item under "Work for this visit" is a tap-to-tick button. Crew can only tick work on visits they are on; each tick is logged on the visit.
 - **Schedule board:** the visit side panel now has a **Work** row. People who can change visits (Owner, Office, Dispatcher, Project manager) can tick; others see it read-only. The visit-list popup shows the list read-only.
 - No migration.
+
+## Import from QuickBooks (r68)
+Setup > **Import from QuickBooks** (Owner only). Upload a QuickBooks Online / Intuit Enterprise Suite invoice report saved as CSV. It reads the title lines, finds columns by name (invoice number, customer, date, description, product/service, quantity, rate, amount, open balance, job/project), groups lines into invoices, and shows what matched before anything is created. Nothing is sent to QuickBooks.
+- **Matching:** by Topside job number found in the invoice number, memo or a job/project column (best); otherwise by customer name when that customer has one job (or one job whose total equals the invoice). Customer-name matches are imported only if you tick the box. Unmatched invoices are listed with the reason and left alone.
+- **Creates:** an invoice (marked Sent) with its lines per matched job, remembering the QuickBooks number (`source_ref`), so running it again skips what is already there. If the report has an open balance, the paid part is recorded as one payment (method unknown, marked Check with a note).
+- Migration 0022 adds the `source_ref` field. Take a backup first. If your real report uses other column names, tell me the headings and I'll add them to the list in `core/qbo_import.py` (`ALIASES`).
