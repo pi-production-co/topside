@@ -8212,4 +8212,53 @@ class DashboardCardLinkTests(DashboardBase):
         self.limited_user("view_scheduleentry", "view_property")
         ctx = self.client.get(reverse("dashboard")).context
         self.assertTrue(all(not s.url for s in ctx["d"].stats))
+        self.assertTrue(all(not r["url"] for r in ctx["d"].stages))
         self.assertNotContains(self.client.get(reverse("dashboard")), 'class="db-stretch"')
+
+    def test_pipeline_stage_rows_open_the_jobs_list_for_that_stage(self):
+        rows = self.page["d"].stages
+        self.assertTrue(rows)
+        row = next(r for r in rows if r["count"])
+        self.assertIn(f"stage__id__exact={row['id']}", row["url"])
+        html = self.names_on(row["url"])
+        self.assertIn("Recent Buyer", html)
+        self.assertContains(self.client.get(reverse("dashboard")), f'href="{row["url"]}"'.replace("&", "&amp;"))
+
+
+class FieldModeTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.al_user)
+
+    def test_giant_buttons_for_todays_visit(self):
+        v = self.visit()
+        r = self.client.get(reverse("field_mode"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, f"{reverse('job_photos', args=[self.job1.pk])}?camera=1&amp;visit={v.pk}")
+        self.assertContains(r, "Directions")
+        self.assertContains(r, reverse("myday"))                      # sidebar and the clock button
+
+    def test_call_the_office_uses_the_branding_phone(self):
+        from core.models import BrandSettings
+        BrandSettings.objects.update_or_create(pk=1, defaults={"company_phone": "501-555-0199"})
+        self.assertContains(self.client.get(reverse("field_mode")), "tel:5015550199")
+
+    def test_no_office_button_without_a_phone(self):
+        self.assertNotContains(self.client.get(reverse("field_mode")), "Call the office")
+
+    def test_empty_day_message(self):
+        self.assertContains(self.client.get(reverse("field_mode")), "Nothing scheduled for you today")
+
+    def test_login_without_employee_gets_a_friendly_message(self):
+        u = get_user_model().objects.create_user("nolink2", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertContains(self.client.get(reverse("field_mode")), "isn&rsquo;t linked")
+
+    def test_sidebar_entry_for_crew(self):
+        self.assertContains(self.client.get(reverse("myday")), reverse("field_mode"))
+
+    def test_phone_styles_on_my_day_and_photos(self):
+        self.assertContains(self.client.get(reverse("myday")), "max-width: 700px")
+        self.client.force_login(get_user_model().objects.create_superuser("boss59", password="pw"))
+        self.assertContains(self.client.get(reverse("job_photos", args=[self.job1.pk])), "#ph-cam")
+

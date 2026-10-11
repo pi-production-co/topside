@@ -417,3 +417,10 @@ shown; Jobs completed and New jobs started filter the same way on their dates; N
 Collected opens invoices that received a payment in the period; Owed to you and Overdue open the Unpaid invoices page; Drafts not sent opens draft invoices.
 The Jobs, Customers and Invoices lists gained date filters in the side panel for this (Sold, Completed and Created date on jobs, Created on customers,
 Payment received on invoices). A card only links to a page the person may open.
+
+
+## Phone layout, Field mode and pipeline links (r59)
+- My day and the Photos page get much larger buttons, fields and text on phone-width screens (under 700px). Desktop is unchanged.
+- New **Field mode** page (sidebar: "Field mode", shown to anyone with an employee record, at `/admin/field/`): a few giant buttons. Clock in/out (opens My day at the clock), then for each of today's visits Take photos (opens the camera for that visit), Directions and Call customer, and Call the office (the phone number in Branding; hidden if none).
+- Dashboard pipeline stage rows now link to the Jobs list filtered to that stage (only for people who can open Jobs).
+- No migration.

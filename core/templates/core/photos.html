@@ -75,6 +75,11 @@
   .ph-two figcaption { font-weight: 700; margin-top: 4px; font-size: .9rem; }
   .ph-tinput { position: absolute; z-index: 5; background: rgba(0,0,0,.6); color: #fff; border: 1px solid #fff; border-radius: 6px; padding: 4px 8px; font-size: 1rem; min-width: 140px; }
   @media (max-width: 640px) { .ph-grid { grid-template-columns: repeat(2, 1fr); } .ph-two { grid-template-columns: 1fr; } .ph-two img { max-height: 30vh; } }
+  @media (max-width: 700px) {
+    .ph-btn { min-height: 58px; padding: 12px 18px; font-size: 1.1rem; border-radius: 14px; }
+    .ph-btn.sm { min-height: 50px; font-size: 1rem; }
+    #ph-cam { min-height: 72px; font-size: 1.3rem; flex: 1 1 100%; }
+  }
 </style>
 {% endblock %}
 

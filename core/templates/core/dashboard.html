@@ -188,7 +188,7 @@
         {% if d.estimates_waiting %}<span><b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer</span>{% endif %}
       </div>
       {% for s in d.stages %}
-      <div class="db-row"><span class="nm">{{ s.label }}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{{ s.count }}</span></div>
+      <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
       {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
     </div>
     {% endif %}
@@ -204,7 +204,7 @@
         {% if d.pipeline.stale_count %}<span class="warn">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</span>{% endif %}
       </div>
       {% for s in d.stages %}
-      <div class="db-row"><span class="nm">{{ s.label }}</span><span class="db-bar"><i style="width:{{ s.pct }}%"></i></span><span class="num">{{ s.count }}</span></div>
+      <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
       {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
     </div>
   </div>

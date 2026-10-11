@@ -688,6 +688,8 @@ def _card_links(d, u, show):
         urls["collected"] = invoices + on_date("payments__received_at")
     for s in d.stats:
         s.url = urls.get(s.key, "")
+    for row in d.stages:
+        row["url"] = f"{jobs}?stage__id__exact={row['id']}" if show["pipeline"] else ""
     d.owed_urls = {"owed": reverse("unpaid_invoices"), "overdue": reverse("unpaid_invoices") + "?show=overdue", "drafts": invoices + "?status__exact=draft"} if show["money"] else {}
 
 
@@ -798,6 +800,23 @@ def my_day(request):
         context["visit_url"] = reverse("myday_visit")
         context["correction_url"] = reverse("myday_correction")
     return render(request, "core/my_day.html", context)
+
+
+def field_mode(request):
+    """A few giant buttons for crew on a roof: today's photos, directions, calls. Own day only."""
+    emp = myday.employee_for(request.user)
+    context = {**admin.site.each_context(request), "title": "Field mode", "emp": emp}
+    if emp:
+        day = myday.build_my_day(emp)
+        phone = (branding.current(request).company_phone or "").strip()
+        for v in day.today_visits:
+            v["photo_url"] = f"{reverse('job_photos', args=[v['job_id']])}?camera=1&visit={v['id']}"
+        context.update(
+            day=day, myday_url=reverse("myday"),
+            office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
+            date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
+        )
+    return render(request, "core/field_mode.html", context)
 
 
 def _myday_post(request):

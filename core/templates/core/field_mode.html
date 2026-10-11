@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fm { --line: #e5e7eb; --muted: #6b7280; --text: #111827; --bg: #fff; --accent: var(--color-primary-600, #7c3aed); --good: #047857; color: var(--text); max-width: 560px; margin: 0 auto; }
+  .dark .fm { --line: #2a2f3a; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; }
+  .fm * { box-sizing: border-box; }
+  .fm h1 { margin: 0; font-size: 1.7rem; font-weight: 800; }
+  .fm .date { color: var(--muted); margin-bottom: 16px; font-size: 1.05rem; }
+  .fm-big { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 96px; margin: 0 0 12px; padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: var(--bg); color: var(--text) !important; font-size: 1.5rem; font-weight: 800; text-decoration: none !important; }
+  .fm-big.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .fm-big.go { border-color: var(--good); }
+  .fm-big small { display: block; font-size: .95rem; font-weight: 600; opacity: .85; }
+  .fm-status { border: 2px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; font-size: 1.15rem; font-weight: 700; }
+  .fm-status.on { border-color: var(--good); }
+  .fm-status span { display: block; color: var(--muted); font-size: .95rem; font-weight: 500; overflow-wrap: anywhere; }
+  .fm-visit { margin-top: 22px; }
+  .fm-visit h2 { margin: 0 0 2px; font-size: 1.25rem; font-weight: 800; }
+  .fm-visit .sub { color: var(--muted); margin-bottom: 10px; overflow-wrap: anywhere; }
+  .fm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fm-two .fm-big { font-size: 1.2rem; min-height: 84px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="fm" id="fm-root">
+  {% if not emp %}
+  <h1>Field mode</h1>
+  <p>Your login isn&rsquo;t linked to an employee yet. Ask the office to link it.</p>
+  {% else %}
+  <h1>Hi, {{ emp.name }}</h1>
+  <div class="date">{{ date_line }}</div>
+
+  <div class="fm-status{% if day.clock.open %} on{% endif %}" id="fm-status">
+    {% if day.clock.open %}Clocked in<span>since {{ day.clock.since }} on {{ day.clock.job }}</span>{% else %}Not clocked in<span>Clock in from a visit on My day.</span>{% endif %}
+  </div>
+  <a class="fm-big primary" href="{{ myday_url }}#md-clock">{% if day.clock.open %}Clock out / My day{% else %}Clock in / My day{% endif %}</a>
+
+  {% for v in day.today_visits %}
+  <div class="fm-visit">
+    <h2>{{ v.kind }} &middot; {{ v.when }}</h2>
+    <div class="sub">{{ v.customer }}{% if v.address %} &middot; {{ v.address }}{% endif %}</div>
+    <a class="fm-big go" href="{{ v.photo_url }}">&#128247; Take photos<small>{{ v.customer }}</small></a>
+    <div class="fm-two">
+      {% if v.maps_url %}<a class="fm-big" href="{{ v.maps_url }}" target="_blank" rel="noopener">Directions</a>{% endif %}
+      {% if v.tel %}<a class="fm-big" href="tel:{{ v.tel }}">Call customer</a>{% endif %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="fm-status">Nothing scheduled for you today.<span>Check My day for what&rsquo;s coming up.</span></div>
+  {% endfor %}
+
+  <div class="fm-visit">
+    {% if office_tel %}<a class="fm-big" href="tel:{{ office_tel }}">Call the office<small>{{ office_phone }}</small></a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

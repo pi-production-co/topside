@@ -270,7 +270,7 @@ def build_dashboard(range_key="month", *, schedule=True, pipeline=True, money=Tr
         board = pl.build_pipeline(today=today)
         open_cols = [c for c in board.columns if not c.closed]
         top = max([c.total_cents for c in open_cols] + [0])
-        d.stages = [{"label": c.stage.label, "count": len(c.cards), "value_cents": c.total_cents, "pct": _pct(c.total_cents, top), "stale": c.stale_count} for c in open_cols]
+        d.stages = [{"id": c.stage.pk, "label": c.stage.label, "count": len(c.cards), "value_cents": c.total_cents, "pct": _pct(c.total_cents, top), "stale": c.stale_count} for c in open_cols]
         d.pipeline = {"open_jobs": board.job_count, "open_value_cents": board.open_value_cents, "stale_count": board.stale_count, "stale_days": pl.STALE_DAYS}
         d.reps, d.types = _sold_breakdowns(start, end)
         d.estimates_waiting = Estimate.objects.filter(status=Estimate.Status.SENT).count()
