@@ -3,6 +3,7 @@ from datetime import date, datetime, time
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin import DateFieldListFilter
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
@@ -201,7 +202,7 @@ class JobAdmin(ModelAdmin):
     list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
-    list_filter = ("job_type", "stage", "sales_rep")
+    list_filter = ("job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
     readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
@@ -376,6 +377,7 @@ def _geocode_and_report(request, prop, changed_fields):
 class ContactAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
     list_display = ("name", "call_link", "email_link", "source", "page_link")
+    list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
 
@@ -578,7 +580,7 @@ class EstimateAdmin(ModelAdmin):
 class InvoiceAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
     list_display = ("job", "kind", "status", "due_date", "total", "balance", "print_col")
-    list_filter = ("kind", "status")
+    list_filter = ("kind", "status", ("payments__received_at", DateFieldListFilter))     # the dashboard's "Collected" card links here
     autocomplete_fields = ("job",)
     inlines = [InvoiceLineInline, PaymentInline]
     readonly_fields = ("print_link",)

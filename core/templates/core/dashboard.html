@@ -28,7 +28,10 @@
   .db-h small { font-weight: 500; text-transform: none; letter-spacing: 0; font-size: .82rem; }
 
   .db-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-  .db-tile { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; border-top: 3px solid var(--accent); }
+  .db-tile { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; border-top: 3px solid var(--accent); }
+  .db-tile .db-stretch { position: absolute; inset: 0; border-radius: 12px; z-index: 0; }
+  .db-tile.link:hover { box-shadow: 0 0 0 1px var(--accent) inset; }
+  .db-tile a:not(.db-stretch) { position: relative; z-index: 1; }
   .db-tile .lbl { font-size: .8rem; color: var(--muted); font-weight: 600; }
   .db-tile .val { font-size: 1.75rem; font-weight: 750; font-variant-numeric: tabular-nums; margin: 2px 0; }
   .db-tile .sub { font-size: .8rem; color: var(--muted); }
@@ -139,7 +142,8 @@
   <div class="db-h">Results <small>{{ d.label }}, compared with {{ d.prev_label }}</small></div>
   <div class="db-tiles" id="db-stats">
     {% for s in d.stats %}
-    <div class="db-tile" data-stat="{{ s.key }}">
+    <div class="db-tile{% if s.url %} link{% endif %}" data-stat="{{ s.key }}">
+      {% if s.url %}<a class="db-stretch" href="{{ s.url }}" aria-label="Open {{ s.label }}"></a>{% endif %}
       <div class="lbl">{{ s.label }}</div>
       <div class="val">{% if s.money %}{{ s.value|dollars }}{% else %}{{ s.value }}{% endif %}</div>
       {% if s.sub %}<div class="sub">{{ s.sub }}</div>{% endif %}
@@ -217,9 +221,9 @@
   {% if d.receivables %}
   <div class="db-h">Money</div>
   <div class="db-tiles" id="db-owed">
-    <div class="db-tile{% if d.receivables.owed_cents %} warn{% endif %}"><div class="lbl">Owed to you</div><div class="val">{{ d.receivables.owed_cents|dollars }}</div><div class="sub">{{ d.receivables.owed_count }} sent invoice{{ d.receivables.owed_count|pluralize }} unpaid</div></div>
-    <div class="db-tile{% if d.receivables.overdue_cents %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date{% if d.receivables.owed_count %} &middot; <a href="{{ links.unpaid }}">who owes you</a>{% endif %}</div></div>
-    <div class="db-tile"><div class="lbl">Drafts not sent</div><div class="val">{{ d.receivables.draft_count }}</div><div class="sub"><a href="{{ links.invoices }}">open invoices</a></div></div>
+    <div class="db-tile link{% if d.receivables.owed_cents %} warn{% endif %}"><a class="db-stretch" href="{{ d.owed_urls.owed }}" aria-label="Open who owes you"></a><div class="lbl">Owed to you</div><div class="val">{{ d.receivables.owed_cents|dollars }}</div><div class="sub">{{ d.receivables.owed_count }} sent invoice{{ d.receivables.owed_count|pluralize }} unpaid</div></div>
+    <div class="db-tile link{% if d.receivables.overdue_cents %} bad{% endif %}"><a class="db-stretch" href="{{ d.owed_urls.overdue }}" aria-label="Open overdue invoices"></a><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date{% if d.receivables.owed_count %} &middot; <a href="{{ links.unpaid }}">who owes you</a>{% endif %}</div></div>
+    <div class="db-tile link"><a class="db-stretch" href="{{ d.owed_urls.drafts }}" aria-label="Open draft invoices"></a><div class="lbl">Drafts not sent</div><div class="val">{{ d.receivables.draft_count }}</div><div class="sub"><a href="{{ links.invoices }}">open invoices</a></div></div>
   </div>
   {% endif %}
 

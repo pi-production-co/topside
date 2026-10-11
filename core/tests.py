@@ -8164,3 +8164,52 @@ class JobOverviewTests(DashboardBase):
         d = job_overview.build(self.j)
         self.assertEqual((d["money"]["contract"], d["money"]["collected"], d["money"]["to_collect"], d["money"]["invoiced"]), (1000000, 250000, 750000, 600000))
         self.assertEqual((len(d["upcoming"]), len(d["earlier"]), d["counts"]["visits"], d["counts"]["notes"]), (1, 1, 2, 1))
+
+
+class DashboardCardLinkTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        today = timezone.localdate()
+        self.recent = self.job("contracted", name="Recent Buyer", address="1 New St", contract_total_cents=500000, sold_at=today, completed_at=today)
+        self.old = self.job("paid", name="Old Buyer", address="2 Old St", contract_total_cents=300000, sold_at=today - timedelta(days=200), completed_at=today - timedelta(days=190))
+        Job.objects.filter(pk=self.old.pk).update(created_at=timezone.now() - timedelta(days=200))
+        Contact.objects.filter(pk=self.old.primary_contact_id).update(created_at=timezone.now() - timedelta(days=200))
+        self.inv = self.invoice(self.recent, 500000, paid=200000)
+        self.inv.payments.update(received_at=today)
+        self.page = self.client.get(reverse("dashboard")).context
+
+    def url_of(self, key):
+        return next(s.url for s in self.page["d"].stats if s.key == key)
+
+    def names_on(self, url):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200, url)
+        return r.content.decode()
+
+    def test_every_stat_card_has_a_link_that_opens_and_filters(self):
+        for key in ("sold", "jobs_sold", "completed", "new_jobs"):
+            html = self.names_on(self.url_of(key))
+            self.assertIn("1 New St", html, key)
+            self.assertNotIn("2 Old St", html, key)
+        html = self.names_on(self.url_of("new_customers"))
+        self.assertIn("Recent Buyer", html)
+        self.assertNotIn("Old Buyer", html)
+        old_inv = self.invoice(self.old, 300000, paid=300000)
+        old_inv.payments.update(received_at=timezone.localdate() - timedelta(days=150))
+        html = self.names_on(self.url_of("collected"))
+        self.assertIn(reverse("admin:core_invoice_change", args=[self.inv.pk]), html)
+        self.assertNotIn(reverse("admin:core_invoice_change", args=[old_inv.pk]), html)
+
+    def test_money_cards_link_to_the_unpaid_and_draft_pages(self):
+        urls = self.page["d"].owed_urls
+        self.assertEqual(self.client.get(urls["owed"]).status_code, 200)
+        self.assertEqual(self.client.get(urls["overdue"]).status_code, 200)
+        self.assertEqual(self.client.get(urls["drafts"]).status_code, 200)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertEqual(html.count('class="db-stretch"'), 9)         # six results cards and three money cards
+
+    def test_no_links_to_pages_the_viewer_cannot_open(self):
+        self.limited_user("view_scheduleentry", "view_property")
+        ctx = self.client.get(reverse("dashboard")).context
+        self.assertTrue(all(not s.url for s in ctx["d"].stats))
+        self.assertNotContains(self.client.get(reverse("dashboard")), 'class="db-stretch"')

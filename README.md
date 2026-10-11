@@ -409,3 +409,11 @@ On the demo copy, `demo_reset --load` also adds invoices and payments (`core/dem
 
 The five cards at the top of a customer's page are links. Jobs and Sold jump to the Jobs list on the page; Invoiced, Collected and Balance due jump to a new
 Invoices list for that customer (each invoice links to its printable page). Logins that cannot see invoices see plain cards and no Invoices list.
+
+## Dashboard cards (r58)
+
+The Results cards and the three Money cards on the main dashboard are links. Sold and Jobs sold open the Jobs list filtered to jobs sold in the period
+shown; Jobs completed and New jobs started filter the same way on their dates; New customers opens the customer list filtered on the date added;
+Collected opens invoices that received a payment in the period; Owed to you and Overdue open the Unpaid invoices page; Drafts not sent opens draft invoices.
+The Jobs, Customers and Invoices lists gained date filters in the side panel for this (Sold, Completed and Created date on jobs, Created on customers,
+Payment received on invoices). A card only links to a page the person may open.

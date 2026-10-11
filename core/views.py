@@ -673,6 +673,24 @@ def _backup_warning(request):
     return ""
 
 
+def _card_links(d, u, show):
+    """Where each dashboard card goes when clicked (stats get .url; the money cards go in d.owed_urls). Only to pages the viewer may open."""
+    jobs, invoices = reverse("admin:core_job_changelist"), reverse("admin:core_invoice_changelist")
+    on_date = lambda field: f"?{urlencode({field + '__gte': d.start.isoformat(), field + '__lt': (d.end + timedelta(days=1)).isoformat()})}"
+    lo, hi = dash._dt_range(d.start, d.end)
+    on_time = lambda field: f"?{urlencode({field + '__gte': str(lo), field + '__lt': str(hi)})}"
+    urls = {}
+    if show["pipeline"]:
+        urls.update(sold=jobs + on_date("sold_at"), jobs_sold=jobs + on_date("sold_at"), completed=jobs + on_date("completed_at"), new_jobs=jobs + on_time("created_at"))
+    if _may(u, "contact"):
+        urls["new_customers"] = reverse("admin:core_contact_changelist") + on_time("created_at")
+    if show["money"]:
+        urls["collected"] = invoices + on_date("payments__received_at")
+    for s in d.stats:
+        s.url = urls.get(s.key, "")
+    d.owed_urls = {"owed": reverse("unpaid_invoices"), "overdue": reverse("unpaid_invoices") + "?show=overdue", "drafts": invoices + "?status__exact=draft"} if show["money"] else {}
+
+
 def dashboard(request):
     backup.auto_backup_if_due()
     u = request.user
@@ -693,6 +711,7 @@ def dashboard(request):
         row["url"] = reverse("admin:core_scheduleentry_change", args=[row["id"]])
     for a in d.activity:
         a["url"] = reverse("admin:core_job_change", args=[a["job_id"]]) if a["job_id"] else ""
+    _card_links(d, u, show)
     name = (u.first_name or u.get_username()).strip()
     today = d.today
     may_time = _may(u, "timeentry")
