@@ -8451,3 +8451,26 @@ class WeatherTests(MyDayBase):
         self.rain = {}
         self.weather._cache.clear()
         self.assertNotContains(self.client.get(reverse("myday")), "Weather today")
+
+
+class OfflinePhotoQueueTests(MyDayBase):
+    """The queue itself runs in the phone's browser (checked by hand in a real browser); these check it is wired into the right pages."""
+    def test_photo_page_has_the_persistent_queue(self):
+        self.client.force_login(get_user_model().objects.create_superuser("q1", password="pw"))
+        r = self.client.get(reverse("job_photos", args=[self.job1.pk]))
+        self.assertContains(r, "topside-photo-queue")
+        self.assertContains(r, "PQ.add(")
+
+    def test_my_day_and_field_mode_upload_waiting_photos(self):
+        self.client.force_login(self.al_user)
+        for name in ("myday", "field_mode"):
+            r = self.client.get(reverse(name))
+            self.assertContains(r, 'id="pq-banner"', msg_prefix=name)
+            self.assertContains(r, reverse("photo_upload"), msg_prefix=name)
+            self.assertContains(r, f"uid: '{self.al_user.pk}'", msg_prefix=name)
+
+    def test_looking_at_someone_elses_day_never_uploads_for_them(self):
+        boss = get_user_model().objects.create_superuser("q2", password="pw")
+        self.client.force_login(boss)
+        self.assertNotContains(self.client.get(reverse("myday"), {"as": self.al.pk}), "pq-banner")
+        self.assertNotContains(self.client.get(reverse("field_mode"), {"as": self.al.pk}), "pq-banner")

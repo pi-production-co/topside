@@ -1,0 +1,14 @@
+{# Waiting-photos banner for pages that are not the photo page: uploads them in the background. Needs csrf in `csrf_token`. #}
+{% include "core/_photo_queue.html" %}
+<div id="pq-banner" hidden style="margin:0 0 14px;padding:10px 14px;border:2px solid #d97706;border-radius:12px;font-weight:650"></div>
+<script>
+(function () {
+  var PQ = window.PhotoQueue, box = document.getElementById('pq-banner'), url = '{% url "photo_upload" %}', csrf = '{{ csrf_token }}';
+  function show(n) {
+    box.hidden = !n;
+    box.textContent = n ? '☁ ' + n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload. They send as soon as you have signal.' : '';
+  }
+  function run() { PQ.flush(url, csrf, show); }
+  run(); window.addEventListener('online', run); setInterval(run, 30000);
+})();
+</script>

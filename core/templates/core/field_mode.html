@@ -41,6 +41,7 @@
   <h1>Hi, {{ emp.name }}</h1>
   <div class="date">{{ date_line }}</div>
 
+  {% if not read_only %}{% include "core/_photo_queue_banner.html" %}{% endif %}
   {% if weather_note %}<div class="fm-status" style="border-color:#d97706">&#9729; {{ weather_note }}</div>{% endif %}
   <div class="fm-status{% if day.clock.open %} on{% endif %}" id="fm-status">
     {% if day.clock.open %}Clocked in<span>since {{ day.clock.since }} on {{ day.clock.job }}</span>{% else %}Not clocked in<span>Clock in from a visit on My day.</span>{% endif %}

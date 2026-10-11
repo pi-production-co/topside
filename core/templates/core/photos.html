@@ -152,6 +152,7 @@
 
 {{ config|json_script:"ph-config" }}
 {% include "core/_board_toast.html" %}
+{% include "core/_photo_queue.html" %}
 <script>
 (function () {
   var root = document.getElementById('ph-root'), Kit = window.BoardKit, cfg = JSON.parse(document.getElementById('ph-config').textContent);
@@ -276,27 +277,33 @@
   $('ph-cp').addEventListener('click', function (e) { if (e.target.closest('[data-x=cpclose]')) $('ph-cp').classList.remove('open'); });
 
   /* ---------- upload queue ---------- */
-  var queue = [], working = false, myLoc = null;
-  function pendingText() { var n = queue.length; $('ph-pending').textContent = n ? n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload…' : ''; }
-  function enqueue(blob, meta, stripEl) { queue.push({ blob: blob, meta: meta, el: stripEl, tries: 0 }); pendingText(); pump(); }
+  var queue = [], working = false, myLoc = null, PQ = window.PhotoQueue, stored = true;
+  PQ.persist();
+  function pendingText() { var n = queue.length; $('ph-pending').textContent = n ? n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload\u2026' + (navigator.onLine === false ? ' (no signal; they are saved on this phone)' : '') : ''; }
+  function enqueue(blob, meta, stripEl) {
+    var item = { blob: blob, meta: meta, el: stripEl, tries: 0, job: cfg.job, visit: cfg.visit };
+    queue.push(item); pendingText();
+    PQ.add({ job: item.job, visit: item.visit, blob: blob, meta: meta }).then(function (id) { item.dbid = id; }, function () { stored = false; }).then(pump);
+  }
+  function done(item) { queue.shift(); if (item.dbid != null) PQ.remove(item.dbid); }
   function pump() {
     if (working || !queue.length) return; working = true;
-    var item = queue[0], fd = new FormData();
-    fd.append('photo', item.blob, 'photo.jpg'); fd.append('job', cfg.job); if (cfg.visit) fd.append('visit', cfg.visit);
-    fd.append('tags', item.meta.tags.join(',')); fd.append('taken_at', item.meta.taken_at);
-    if (item.meta.lat != null) { fd.append('lat', item.meta.lat); fd.append('lng', item.meta.lng); }
-    post(cfg.urls.upload, fd).then(function (r) {
+    var item = queue[0];
+    post(cfg.urls.upload, PQ.form(item)).then(function (r) {
       if (r.ok) {
-        queue.shift(); r.photos.forEach(function (p) { photos.push(p); }); sortPhotos(); setStrip(item.el, 'ok', '✓'); render();
+        done(item); if (item.job === cfg.job) { r.photos.forEach(function (p) { photos.push(p); }); sortPhotos(); render(); } setStrip(item.el, 'ok', '\u2713');
       } else if (r.error && !/reach|server|Unexpected/i.test(r.error)) {          // a real rejection: do not retry forever
-        queue.shift(); setStrip(item.el, 'fail', 'Failed'); Kit.show(r.error, 'error');
+        done(item); setStrip(item.el, 'fail', 'Failed'); Kit.show(r.error, 'error');
       } else { throw new Error('retry'); }
     }).catch(function () {
-      item.tries++; setStrip(item.el, 'fail', 'Retrying'); working = false; setTimeout(pump, Math.min(30000, 3000 * item.tries)); pendingText(); return 'retry';
+      item.tries++; setStrip(item.el, 'fail', 'Saved, waiting'); working = false; setTimeout(pump, Math.min(30000, 3000 * item.tries)); pendingText(); return 'retry';
     }).then(function (v) { if (v === 'retry') return; working = false; pendingText(); pump(); });
   }
+  window.addEventListener('online', function () { working = false; pump(); });
+  // Photos left from an earlier visit to this page (or another job) that never uploaded: send them now.
+  PQ.mine().then(function (rows) { rows.forEach(function (r) { queue.push({ blob: r.blob, meta: r.meta, el: null, tries: 0, job: r.job, visit: r.visit, dbid: r.id }); }); pendingText(); pump(); }, function () { stored = false; });
   function setStrip(el, cls, txt) { if (!el) return; el.className = 's ' + cls; el.querySelector('i').textContent = txt; }
-  window.addEventListener('beforeunload', function (e) { if (queue.length) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (queue.length && !stored) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- gallery picker ---------- */
   if (cfg.canAdd) { $('ph-cam').hidden = false; $('ph-add').hidden = false; }

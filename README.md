@@ -442,3 +442,10 @@ A 7-day forecast (Open-Meteo, free, no key) flags risky days: 40% chance of rain
 - a badge on visits in the **Visit list**;
 - a heads-up banner on **My day** and **Field mode** when today is risky.
 It only warns; rain-outs are still done with the umbrella button on the schedule. The forecast place is the middle of your customers' geocoded properties (run `python manage.py geocode_properties` if few have map locations), or set `WEATHER_LAT` and `WEATHER_LON` environment variables on Render. Results are kept 3 hours; if the service is down nothing is shown and nothing breaks. Switch off with `WEATHER_ENABLED=False` in settings. No migration.
+
+## Offline photo queue (r64)
+Photos taken with no signal are saved on the phone (browser storage) and upload by themselves when signal returns, even if the page was closed or the phone restarted. They are kept per login, so a shared phone never sends one person's photos as another.
+- On the photo page, a photo shows "Saved, waiting" until it uploads; the top line says how many are waiting.
+- My day and Field mode show a "photos waiting to upload" bar and send them in the background when signal returns.
+- Limits: the photo page must already be open when signal drops (a page can't be opened fresh with no signal); and the browser may clear stored photos if the phone is nearly out of storage. Take the first photo while you still have a bar of signal, then carry on.
+No migration.

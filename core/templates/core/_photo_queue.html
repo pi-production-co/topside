@@ -1,0 +1,60 @@
+{# Photos taken with no signal are kept on the phone (IndexedDB) until they upload. Included on the photo page, My day and Field mode. #}
+<script>
+(function () {
+  var DB = 'topside-photo-queue', ST = 'q', dbp = null;
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error('noidb'));
+      var r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore(ST, { keyPath: 'id', autoIncrement: true }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return open().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction(ST, mode), req = fn(t.objectStore(ST));
+        t.oncomplete = function () { res(req && req.result); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  var PQ = window.PhotoQueue = {
+    uid: '{{ request.user.pk }}',
+    add: function (rec) { rec.uid = PQ.uid; rec.created = Date.now(); return tx('readwrite', function (s) { return s.add(rec); }); },
+    mine: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (all) { return (all || []).filter(function (r) { return r.uid === PQ.uid; }); }); },
+    remove: function (id) { return tx('readwrite', function (s) { return s.delete(id); }).catch(function () {}); },
+    persist: function () { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} },
+    form: function (r) {
+      var fd = new FormData();
+      fd.append('photo', r.blob, 'photo.jpg'); fd.append('job', r.job); if (r.visit) fd.append('visit', r.visit);
+      fd.append('tags', (r.meta.tags || []).join(',')); fd.append('taken_at', r.meta.taken_at);
+      if (r.meta.lat != null) { fd.append('lat', r.meta.lat); fd.append('lng', r.meta.lng); }
+      return fd;
+    },
+    /* Upload everything waiting, one at a time. Stops at the first network failure; drops one the server refuses. */
+    flush: function (url, csrf, onCount) {
+      if (PQ.busy) return Promise.resolve();
+      PQ.busy = true;
+      return PQ.mine().then(function (items) {
+        onCount(items.length);
+        var left = items.length;
+        return items.reduce(function (p, r) {
+          return p.then(function (ok) {
+            if (!ok) return false;
+            return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, body: PQ.form(r) })
+              .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; }); })
+              .then(function (j) {
+                if (j.ok || (j.error && !/reach|server|Unexpected/i.test(j.error))) { left--; onCount(left); return PQ.remove(r.id).then(function () { return true; }); }
+                return false;
+              }, function () { return false; });
+          });
+        }, Promise.resolve(true));
+      }).catch(function () {}).then(function () { PQ.busy = false; });
+    }
+  };
+})();
+</script>

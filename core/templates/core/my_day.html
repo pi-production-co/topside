@@ -107,6 +107,7 @@
   {% else %}
   {% if read_only %}<div class="md-banner">You are looking at {{ emp.name }}&rsquo;s day. This view is read-only.</div>{% endif %}
 
+  {% if not read_only %}{% include "core/_photo_queue_banner.html" %}{% endif %}
   {% if weather_note %}<div class="md-banner">&#9729; {{ weather_note }}</div>{% endif %}
   <div id="md-live">
     <div class="md-card md-clock{% if day.clock.open %} on{% endif %}" id="md-clock">
