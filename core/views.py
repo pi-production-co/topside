@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list
+from . import profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
 from . import schedule as sched
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -60,8 +60,10 @@ def schedule_board(request):
     board_qs = urlencode([("from_board", 1), ("board_start", start.isoformat()), ("board_days", days), ("board_mode", mode)] + [("board_lane", k) for k in board.shown])
     for lane in board.lanes:
         lane.add_qs = urlencode(lane.add_params)
+    wx = weather.risky_days()
     for day in board.days:
         day["iso"] = day["date"].isoformat()
+        day["weather"] = wx.get(day["date"], {}).get("text", "")
 
     needs_assignment = sum(len(lane.bars) for lane in board.lanes if lane.kind == "attention")
     last_day = board.end
@@ -714,6 +716,8 @@ def dashboard(request):
     for a in d.activity:
         a["url"] = reverse("admin:core_job_change", args=[a["job_id"]]) if a["job_id"] else ""
     _card_links(d, u, show)
+    if show["schedule"]:
+        d.weather = weather.watch(d.today)
     name = (u.first_name or u.get_username()).strip()
     today = d.today
     may_time = _may(u, "timeentry")
@@ -796,6 +800,7 @@ def my_day(request):
     if emp:
         context["day"] = myday.build_my_day(emp)
         context["date_line"] = f"{context['day'].today:%A}, {context['day'].today:%B} {context['day'].today.day}"
+        context["weather_note"] = weather.today_note(context["day"].today) if not read_only else ""
         context["clock_url"] = reverse("myday_clock")
         context["visit_url"] = reverse("myday_visit")
         context["correction_url"] = reverse("myday_correction")
@@ -818,6 +823,7 @@ def field_mode(request):
         for v in day.today_visits:
             v["photo_url"] = f"{reverse('job_photos', args=[v['job_id']])}?camera=1&visit={v['id']}"
         context.update(
+            weather_note=weather.today_note(day.today) if not read_only else "",
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",

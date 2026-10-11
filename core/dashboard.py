@@ -112,6 +112,7 @@ class Dashboard:
     types: list = field(default_factory=list)           # [{key, label, count, value_cents, pct}]
     schedule: dict = None                               # {today: [...], today_count, week_count, unassigned_count}
     activity: list = field(default_factory=list)
+    weather: list = field(default_factory=list)         # risky days with weather-sensitive visits (core/weather.py)
     estimates_waiting: int = None
 
 

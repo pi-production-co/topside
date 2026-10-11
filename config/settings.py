@@ -225,6 +225,11 @@ from django.urls import reverse_lazy  # noqa: E402
 
 # The search box asks for fresh results every time (a customer added a minute ago must be findable),
 # and nothing else in the app uses a cache, so there is nothing to store.
+# Weather helper (core/weather.py): optional fixed location, and switched off while testing.
+WEATHER_LAT = os.environ.get("WEATHER_LAT")
+WEATHER_LON = os.environ.get("WEATHER_LON")
+WEATHER_ENABLED = "test" not in sys.argv[1:2]
+
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
 
 UNFOLD = {

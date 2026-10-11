@@ -46,6 +46,7 @@
   .sb-dayh { padding: 8px 6px; text-align: center; border-left: 1px solid var(--line); font-size: .8rem; line-height: 1.25; }
   .sb-dayh b { display: block; font-size: .95rem; }
   .sb-dayh span { color: var(--muted); }
+  .sb-dayh .sb-wx { display: block; color: #b45309; font-weight: 700; font-size: .72rem; }
   .sb-dayh.weekend { background: var(--weekend); }
   .sb-dayh.today { background: var(--today); box-shadow: inset 0 -3px 0 var(--today-line); }
   .sb-dayh.today b { color: var(--today-line); }
@@ -226,6 +227,7 @@
         {% for day in board.days %}
           <div class="sb-dayh{% if day.is_weekend %} weekend{% endif %}{% if day.is_today %} today{% endif %}" data-date="{{ day.iso }}">
             <b>{{ day.date|date:"D" }}</b><span>{{ day.date|date:"n/j" }}</span>
+            {% if day.weather %}<span class="sb-wx" title="Forecast: {{ day.weather }}">&#9729; {{ day.weather }}</span>{% endif %}
             {% if can_rain %}<button type="button" class="sb-rain sb-rain-day" data-rain-day="{{ day.iso }}" title="Rain out everything weather-sensitive on {{ day.date|date:'D n/j' }}" aria-label="Rain out {{ day.date|date:'D n/j' }}">&#9730;</button>{% endif %}
           </div>
         {% endfor %}

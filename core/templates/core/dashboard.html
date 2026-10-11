@@ -178,6 +178,20 @@
       </div>
     </div>
 
+    {% if d.weather %}
+    <div class="db-card" id="db-weather">
+      <h3>Weather watch</h3>
+      {% for w in d.weather %}
+      <div class="db-visit" style="grid-template-columns: 74px 1fr">
+        <span class="t">{{ w.label }}</span>
+        <span><b style="color:#b45309">&#9729; {{ w.text }}</b> &middot; {{ w.count }} roof visit{{ w.count|pluralize }}
+          <div class="s">{% for v in w.visits %}<a href="{{ v.url }}">{{ v.kind }} &middot; {{ v.customer }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.more %} +{{ w.more }} more{% endif %}</div></span>
+      </div>
+      {% endfor %}
+      <div class="db-facts"><span>Forecast only. Rain-outs are done on the <a href="{{ links.schedule }}">schedule</a> (the &#9730; button).</span></div>
+    </div>
+    {% endif %}
+
     {% if d.pipeline %}
     <div class="db-card" id="db-pipeline">
       <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>

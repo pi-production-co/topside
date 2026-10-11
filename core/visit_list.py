@@ -17,6 +17,7 @@ from django.utils import timezone
 from .directory import digits, tokens_of
 from .moves import _entry_days, actions_for_status
 from .models import Job, ScheduleEntry
+from . import weather
 from .schedule import RAINABLE_STATUSES, UNASSIGNED_OK_KINDS, WEATHER_KINDS
 
 PER_PAGE = 40
@@ -42,6 +43,7 @@ class VisitItem:
     actions: list = field(default_factory=list)
     rain_day: str = ""       # ISO date a Rain out click applies to; empty when the visit can't be rained out
     rain_label: str = ""
+    weather: str = ""        # forecast warning for that day (e.g. "60% rain"), empty when fine or unknown
 
 
 @dataclass
@@ -135,6 +137,7 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
 
     customers = {}
     unassigned_total = visit_total = 0
+    risky = weather.risky_days()
     for r in rows:
         crew, sub, names = r["assigned_crew__name"] or "", r["assigned_subcontractor__company"] or "", sorted(people.get(r["id"], []))
         who_parts = [p for p in [crew, f"{sub} (sub)" if sub else "", ", ".join(names)] if p]
@@ -170,16 +173,17 @@ def build_visit_list(q="", sort="soonest", when="upcoming", status="active", kin
             job = JobGroup(id=r["job_id"], number=r["job__job_number"] or f"#{r['job_id']}", type_key=r["job__job_type"],
                            type_label=type_labels.get(r["job__job_type"], r["job__job_type"]), stage=r["job__stage__label"], address=address, heads_up=r["job__heads_up"])
             cust.jobs.append(job)
-        rain_day = rain_label = ""
+        rain_day = rain_label = wx = ""
         if r["kind"] in WEATHER_KINDS and r["status"] in RAINABLE_STATUSES:
             first, last = _entry_days(SimpleNamespace(starts_at=r["starts_at"], ends_at=r["ends_at"]))
             d = min(max(timezone.localdate(), first), last)      # a visit under way rains out today; a future one on its first day
             rain_day, rain_label = d.isoformat(), f"{d:%a} {d.month}/{d.day}"
+            wx = risky.get(d, {}).get("text", "")
         job.visits.append(VisitItem(
             id=r["id"], kind=kind_labels.get(r["kind"], r["kind"]), kind_key=r["kind"], status=status_labels.get(r["status"], r["status"]),
             status_key=r["status"], when=_span(r["starts_at"], r["ends_at"]), day=timezone.localtime(r["starts_at"]).date().isoformat(),
             who=" + ".join(who_parts), unassigned=unassigned, notes=r["notes"],
-            actions=actions_for_status(r["status"]), rain_day=rain_day, rain_label=rain_label,
+            actions=actions_for_status(r["status"]), rain_day=rain_day, rain_label=rain_label, weather=wx,
         ))
         cust.visit_count += 1
         cust.unassigned_count += unassigned

@@ -21,6 +21,7 @@
   .vl-visit .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .vl-act { padding: 2px 10px; font-size: .76rem; font-weight: 600; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--text); cursor: pointer; }
   .vl-act:hover { background: var(--bg-soft); border-color: var(--accent); }
+  .vl-wx { font-size: .74rem; font-weight: 700; color: #b45309; white-space: nowrap; }
   .vl-act.rain { color: var(--accent); }
   .vl-act.rain.armed { background: var(--accent); border-color: var(--accent); color: #fff; }
   .vl-act.danger { color: var(--danger, #dc2626); }
@@ -99,7 +100,7 @@
           {% for i in j.visits %}
           <div class="vl-visit{% if i.status_key == 'cancelled' or i.status_key == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ i.kind_key }})">
             <span class="when"><a href="#" class="vl-open" data-id="{{ i.id }}" title="Show details">{{ i.when }}</a></span>
-            <span class="kind"><b>{{ i.kind }}</b> <span class="st {{ i.status_key }}">{{ i.status }}</span></span>
+            <span class="kind"><b>{{ i.kind }}</b> <span class="st {{ i.status_key }}">{{ i.status }}</span>{% if i.weather %} <span class="vl-wx" title="Forecast for {{ i.rain_label }}">&#9729; {{ i.weather }}</span>{% endif %}</span>
             <span class="who{% if i.unassigned %} none{% endif %}">{% if i.who %}{{ i.who }}{% elif i.unassigned %}Nobody assigned{% else %}<span class="cd-sub">Supplier delivery</span>{% endif %}</span>
             <span class="go"><a href="{{ i.board_url }}" title="Show that week on the schedule board">Schedule</a>{% if can_edit %}<a href="{{ i.edit_url }}">Edit</a>{% endif %}</span>
             {% if i.notes %}<span class="note">{{ i.notes }}</span>{% endif %}

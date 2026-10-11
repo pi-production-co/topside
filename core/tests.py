@@ -8342,3 +8342,112 @@ class FieldModeTests(MyDayBase):
         self.client.force_login(get_user_model().objects.create_superuser("boss59", password="pw"))
         self.assertContains(self.client.get(reverse("job_photos", args=[self.job1.pk])), "#ph-cam")
 
+
+
+class WeatherTests(MyDayBase):
+    """Forecast flags: Open-Meteo is replaced by a fake; WEATHER_ENABLED is off in the test runner so nothing else touches the network."""
+    def setUp(self):
+        super().setUp()
+        from . import weather
+        weather._cache.clear()
+        self.weather = weather
+        self.today = timezone.localdate()
+        site = self.job1.site
+        site.latitude, site.longitude = 35.1, -92.4
+        site.save()
+        self.rain = {1: 70}          # day offset -> chance of rain
+        self.wind = {}
+        self.fail = False
+        self.on = override_settings(WEATHER_ENABLED=True)
+        self.on.enable()
+        self.addCleanup(self.on.disable)
+        self.addCleanup(weather._cache.clear)
+
+        def fake(url):
+            if self.fail:
+                from urllib.error import URLError
+                raise URLError("down")
+            days = [self.today + timedelta(days=i) for i in range(8)]
+            return {"daily": {
+                "time": [d.isoformat() for d in days],
+                "precipitation_probability_max": [self.rain.get(i, 10) for i in range(8)],
+                "precipitation_sum": [0.4 if self.rain.get(i, 10) >= 40 else 0 for i in range(8)],
+                "wind_speed_10m_max": [self.wind.get(i, 8) for i in range(8)],
+            }}
+        self.patch = mock.patch.object(weather, "_fetch_json", fake)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.boss = get_user_model().objects.create_superuser("wxboss", password="pw")
+
+    def test_flags_rain_and_wind_days_only(self):
+        self.wind = {2: 30}
+        f = self.weather.forecast()
+        self.assertEqual(f[self.today + timedelta(days=1)]["text"], "70% rain")
+        self.assertEqual(f[self.today + timedelta(days=2)]["text"], "wind 30 mph")
+        self.assertFalse(f[self.today]["risky"])
+
+    def test_unreachable_service_means_no_forecast_and_no_error(self):
+        self.fail = True
+        self.assertEqual(self.weather.forecast(), {})
+        self.fail = False                                      # service back, but a failure is remembered for a few minutes
+        self.assertEqual(self.weather.forecast(), {})
+        self.weather._cache.clear()
+        self.assertTrue(self.weather.forecast())
+        self.weather._cache.clear()
+        self.fail = True
+        self.weather.forecast()
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_setting_can_switch_it_off(self):
+        with override_settings(WEATHER_ENABLED=False):
+            self.assertEqual(self.weather.forecast(), {})
+
+    def test_location_is_the_middle_of_geocoded_properties_or_the_setting(self):
+        self.assertEqual(self.weather.location(), (35.1, -92.4))
+        with override_settings(WEATHER_LAT="30.5", WEATHER_LON="-90.1"):
+            self.assertEqual(self.weather.location(), (30.5, -90.1))
+        Property.objects.update(latitude=None, longitude=None)
+        self.assertIsNone(self.weather.location())
+        self.assertEqual(self.weather.forecast(), {})
+
+    def test_watch_lists_roof_visits_on_risky_days_only(self):
+        roof = self.visit(days=1, kind="install")
+        self.visit(days=1, kind="delivery")                    # not weather-sensitive
+        self.visit(days=3, kind="install")                     # fine day
+        rows = self.weather.watch(self.today)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["count"], 1)
+        self.assertEqual(rows[0]["visits"][0]["id"], roof.pk)
+        self.assertEqual(rows[0]["text"], "70% rain")
+
+    def test_dashboard_card(self):
+        self.visit(days=1, kind="install")
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, 'id="db-weather"')
+        self.assertContains(r, "70% rain")
+        self.rain = {}
+        self.weather._cache.clear()
+        self.assertNotContains(self.client.get(reverse("dashboard")), 'id="db-weather"')
+
+    def test_visit_list_badge(self):
+        self.visit(days=1, kind="tearoff")
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(reverse("visit_list")), "70% rain")
+
+    def test_board_day_header_chip(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("schedule_board"), {"start": self.today.isoformat()})
+        self.assertContains(r, 'class="sb-wx"')
+        self.assertContains(r, "70% rain")
+
+    def test_crew_get_a_note_when_today_is_risky(self):
+        self.visit(days=0, kind="install")
+        self.rain = {0: 80}
+        self.client.force_login(self.al_user)
+        self.assertContains(self.client.get(reverse("myday")), "Weather today: 80% rain")
+        self.assertContains(self.client.get(reverse("field_mode")), "Weather today: 80% rain")
+        self.rain = {}
+        self.weather._cache.clear()
+        self.assertNotContains(self.client.get(reverse("myday")), "Weather today")

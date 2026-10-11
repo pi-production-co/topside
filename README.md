@@ -434,3 +434,11 @@ The Office role can now delete customers, jobs, files and notes, estimates, clai
 On **Employees > Add**, the Owner sees a "New login" box: tick *Create a login for this person*, optionally type a username (default: the start of their email, or first.last from their name) and a temporary password (blank = a strong one is generated and shown once after saving). The login is created, linked, marked staff and put in the role's group in the same save. Existing employees without a login get the same box on their page. Only people who can add users (the Owner) see it; the old "User" choice is still there for linking an existing login. No migration.
 
 r62 fix: the new-login fields were showing twice on the employee form; they now show once, in the New login box.
+
+## Weather watch (r63)
+A 7-day forecast (Open-Meteo, free, no key) flags risky days: 40% chance of rain or more, or wind of 25 mph or more. It shows as:
+- a **Weather watch** card on the dashboard (Right now) listing roof visits on those days, each linking to the visit;
+- a cloud note on the day headers of the **Schedule** board;
+- a badge on visits in the **Visit list**;
+- a heads-up banner on **My day** and **Field mode** when today is risky.
+It only warns; rain-outs are still done with the umbrella button on the schedule. The forecast place is the middle of your customers' geocoded properties (run `python manage.py geocode_properties` if few have map locations), or set `WEATHER_LAT` and `WEATHER_LON` environment variables on Render. Results are kept 3 hours; if the service is down nothing is shown and nothing breaks. Switch off with `WEATHER_ENABLED=False` in settings. No migration.
