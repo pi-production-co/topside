@@ -37,7 +37,7 @@ FAMILIES = {
 ALL_CORE = [
     "stagedefinition", "contact", "property", "employee", "employeepayrate", "crew", "subcontractor", "job", "jobstagehistory",
     "inspection", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
-    "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "timeentry", "subworkorder", "subpayment",
+    "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
 ]
 
@@ -57,20 +57,20 @@ ROLE_TABLE = {
     "office": {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
-        "scheduleentry": "vacd", "timeentry": "vacd", "employee": "v", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
+        "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "v", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
         "stagedefinition": "v",
     },
     "dispatcher": {
-        "scheduleentry": "vacd", "contact": "vac", "property": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
+        "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
         "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
         "materialorder": "v", "materialorderline": "v", "stagedefinition": "v",
     },
     "sales": {
         "customers": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "claims": "vac",
-        "scheduleentry": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
+        "scheduleentry": "v", "visitline": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
     },
     "pm": {
-        "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "contact": "v", "property": "v", "estimate": "v",
+        "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "visitline": "vac", "contact": "v", "property": "v", "estimate": "v",
         "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
         "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
     },

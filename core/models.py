@@ -904,6 +904,31 @@ class JobFile(Timestamped):
         return self.caption or self.file.name
 
 
+class VisitLine(Timestamped):
+    """One piece of work planned for (or done on) a visit, like "Tear off north slope, 14 squares". No money: totals stay on the job."""
+    visit = models.ForeignKey(ScheduleEntry, on_delete=models.CASCADE, related_name="work_items")
+    description = models.CharField(max_length=300)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    unit = models.CharField(max_length=30, blank=True, help_text="squares, feet, sheets...")
+    done = models.BooleanField(default=False)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        verbose_name = "work item"
+        verbose_name_plural = "work items"
+
+    def __str__(self):
+        return self.text
+
+    @property
+    def text(self):
+        qty = ""
+        if self.quantity is not None:
+            qty = f" ({self.quantity.normalize():f}{' ' + self.unit if self.unit else ''})"
+        return f"{self.description}{qty}"
+
+
 class Permit(Timestamped):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="permits")
     jurisdiction = models.CharField(max_length=200)

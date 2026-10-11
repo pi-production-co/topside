@@ -317,7 +317,7 @@ Housecall Pro can only start a time clock on a job, so every extra day of work b
 * **Setup &rarr; Merge job segments** (owner only) finds families of imported jobs with the same number base, customer and address, and shows them side by side. Tick the ones to merge: the lowest number stays as the job and takes the whole total (amounts are added), every segment becomes a day labelled with its Housecall Pro number, its notes, photos, hours, invoices and anything else move across filed under that day, and the emptied segment job is removed. Anything that can't move (for example two estimates with the same version) is left where it is and reported. If an extra segment was still open, a finished job is reopened at that stage.
 * **Re-importing** the same Housecall Pro files now attaches segments to their job as days instead of making separate jobs, including the $0 "clock-in" days that were left out before. Segments that are still their own jobs wait until you have merged them (the result says how many).
 * The **job page** gets a **Days** section (for jobs with two or more visits): Day 1, Day 2 ... each with who worked it, hours, photos and notes. A note added while the job has exactly one visit today goes on that visit; otherwise it is a general note.
-* Not built yet: line items per day. For now the total sits on the job.
+* **Work items per day** (r66): see "Work items" below. Money is still one total on the job.
 
 ## Demo copy (r51)
 
@@ -456,3 +456,11 @@ On a job's **Photos** page: **Record video** (in the app, up to 60 seconds, at a
 - The thumbnail is a frame grabbed on the phone; if that fails a plain play tile shows.
 - Videos are stored as sent (no conversion). iPhones send MP4/MOV, Android usually MP4 or WEBM; all play on a phone and in current browsers. If a phone records at very high quality, the 100 MB limit stops it: use the in-app recorder or a shorter clip.
 - Migration 0020 (choice list only; no data changes).
+
+## Work items per day (r66)
+Each visit (day) can carry a short list of work: description, optional quantity and unit, and a done tick (for example "Tear off north slope - 14 squares").
+- Add them on the visit's own page (Schedule list or board > open the visit > **Work items** at the bottom). Anyone who can change visits can edit them (Owner, Office, Dispatcher, Project manager; Sales can look).
+- They show in the job's **Days** section (ticks for done), under upcoming visits on the **job overview**, and as **Work for this visit** on the crew's **My day** (look only: crew cannot tick them yet).
+- If a visit is rained out and then rescheduled on the board, the work not yet ticked done comes along to the new day.
+- No money on items: totals stay on the job. The demo gets sample work items on its visits (`demo_reset --load`).
+- Migration 0021 adds the table and gives your existing Office, Dispatcher, PM and Sales groups the matching permissions (nothing else is changed).

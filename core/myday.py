@@ -134,7 +134,7 @@ def visits_for(emp, lo, hi):
         ScheduleEntry.objects.filter(starts_at__lt=hi, ends_at__gte=lo)
         .filter(Q(employees=emp) | Q(assigned_crew__members=emp) | Q(assigned_crew__lead=emp))
         .select_related("job__primary_contact", "job__site", "assigned_crew__lead")
-        .prefetch_related("employees", "assigned_crew__members")
+        .prefetch_related("employees", "assigned_crew__members", "work_items")
         .distinct()
         .order_by("starts_at")
     )
@@ -178,6 +178,7 @@ def _card(emp, entry, named, today_open):
         "day": s.date(), "customer": job.primary_contact.name,
         "address": address, "maps_url": maps,
         "phone": phone, "tel": "".join(ch for ch in phone if ch.isdigit() or ch == "+"),
+        "items": [{"text": i.text, "done": i.done} for i in entry.work_items.all()],
         "heads_up": job.heads_up, "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
         "live": entry.status in LIVE,
         "can_start": entry.status in ("planned", "confirmed"),
@@ -352,7 +353,7 @@ def crew_overview(today=None, now=None):
     visits = (
         ScheduleEntry.objects.filter(starts_at__lt=hi, ends_at__gte=lo, status__in=LIVE)
         .select_related("job__primary_contact", "assigned_crew")
-        .prefetch_related("employees", "assigned_crew__members")
+        .prefetch_related("employees", "assigned_crew__members", "work_items")
         .order_by("starts_at")
     )
     per_person = {}

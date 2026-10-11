@@ -35,3 +35,23 @@ def add_invoices(today=None):
             continue
         made += 1
     return made
+
+
+WORK_BY_KIND = {
+    "inspection": [("Roof walk and photos", None, ""), ("Check flashing and vents", None, "")],
+    "tearoff": [("Tear off shingles", 24, "squares"), ("Replace damaged decking", 6, "sheets"), ("Dumpster swap", None, "")],
+    "install": [("Underlayment and ice shield", 24, "squares"), ("Install shingles", 24, "squares"), ("Ridge cap and vents", 60, "feet")],
+    "cleanup": [("Magnet sweep", None, ""), ("Haul away debris", None, "")],
+}
+
+
+def add_work_items():
+    """Give the demo's tear-off, install, inspection and cleanup visits a short list of work (done on finished visits). Once only."""
+    from .models import ScheduleEntry, VisitLine
+
+    made = 0
+    for visit in ScheduleEntry.objects.filter(kind__in=WORK_BY_KIND, work_items__isnull=True).order_by("pk"):
+        for i, (text, qty, unit) in enumerate(WORK_BY_KIND[visit.kind]):
+            VisitLine.objects.create(visit=visit, description=text, quantity=qty, unit=unit, done=visit.status == "done", sort_order=i)
+            made += 1
+    return made

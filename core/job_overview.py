@@ -35,10 +35,11 @@ def build(job, now=None):
                          "paid_dollars": f"{paid / 100:,.2f}", "balance_dollars": f"{(total - paid) / 100:,.2f}"})
     invoiced = sum(i["total"] for i in invoices)
 
-    visits = list(ScheduleEntry.objects.filter(job=job).select_related("assigned_crew", "assigned_subcontractor").prefetch_related("employees").order_by("starts_at", "pk"))
+    visits = list(ScheduleEntry.objects.filter(job=job).select_related("assigned_crew", "assigned_subcontractor").prefetch_related("employees", "work_items").order_by("starts_at", "pk"))
     rows = []
     for n, v in enumerate(visits, 1):
-        rows.append({"n": n, "visit": v, "who": _who(v), "ref": v.hcp_ref, "upcoming": v.status not in DONE_STATUSES and v.ends_at >= now})
+        rows.append({"n": n, "visit": v, "who": _who(v), "ref": v.hcp_ref, "upcoming": v.status not in DONE_STATUSES and v.ends_at >= now,
+                     "items": [{"text": i.text, "done": i.done} for i in v.work_items.all()]})
     upcoming = [r for r in rows if r["upcoming"]]
     earlier = [r for r in rows if not r["upcoming"]]
 

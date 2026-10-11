@@ -208,6 +208,11 @@ def apply_move(entry, *, delta_days=0, lane_key=None, from_lane_key=None, mode=P
         target.clean()
         target.save()
         target.employees.set(emp_ids)
+        if created:                                    # the work still to do comes along to the new day
+            for item in entry.work_items.filter(done=False):
+                item.pk = None
+                item.visit = target
+                item.save()
 
     # Cautions (the move already happened, like the rest of the admin: warn, don't block).
     warnings = []

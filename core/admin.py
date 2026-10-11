@@ -57,6 +57,12 @@ class ScheduleEntryInline(TabularInline):
     fk_name = "job"
 
 
+class VisitLineInline(TabularInline):
+    model = m.VisitLine
+    extra = 1
+    fields = ("description", "quantity", "unit", "done", "sort_order")
+
+
 class SubWorkOrderInline(TabularInline):
     tab = True
     model = m.SubWorkOrder
@@ -537,6 +543,7 @@ class ScheduleEntryAdmin(ModelAdmin):
     date_hierarchy = "starts_at"
     filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
+    inlines = [VisitLineInline]
 
     DEFAULT_START = time(7, 0)
     DEFAULT_END = time(15, 0)

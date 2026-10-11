@@ -238,6 +238,7 @@ class ViewTests(BoardTestBase):
             "assigned_crew": self.crew.pk,
             "status": "confirmed",
             "notes": "",
+            "work_items-TOTAL_FORMS": "0", "work_items-INITIAL_FORMS": "0", "work_items-MIN_NUM_FORMS": "0", "work_items-MAX_NUM_FORMS": "1000",
         }
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context["adminform"].form.errors)
@@ -7477,6 +7478,7 @@ class LaneFilterTests(BoardTestBase):
         r = self.client.post(url, {
             "job": self.job.pk, "kind": "install", "status": "planned", "assigned_crew": self.crew.pk,
             "starts_at_0": "2026-10-05", "starts_at_1": "07:00:00", "ends_at_0": "2026-10-05", "ends_at_1": "15:00:00", "notes": "",
+            "work_items-TOTAL_FORMS": "0", "work_items-INITIAL_FORMS": "0", "work_items-MIN_NUM_FORMS": "0", "work_items-MAX_NUM_FORMS": "1000",
         })
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context.get("errors"))
         self.assertIn(f"lane=emp%3A{self.a.pk}", r["Location"])
@@ -7561,6 +7563,7 @@ class AutoCrewMatchTests(PipelineTestBase):
         r = self.client.post(reverse("admin:core_scheduleentry_add"), {
             "job": self.j.pk, "kind": "install", "status": "planned", "employees": [self.a.pk, self.b.pk, self.c.pk],
             "starts_at_0": self.t.strftime("%Y-%m-%d"), "starts_at_1": "07:00:00", "ends_at_0": self.t.strftime("%Y-%m-%d"), "ends_at_1": "15:00:00", "notes": "",
+            "work_items-TOTAL_FORMS": "0", "work_items-INITIAL_FORMS": "0", "work_items-MIN_NUM_FORMS": "0", "work_items-MAX_NUM_FORMS": "1000",
         })
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
         v = ScheduleEntry.objects.get()
@@ -8551,3 +8554,70 @@ class VideoClipTests(MyDayBase):
         html = self.client.get(reverse("myday")).content.decode()
         self.assertIn(reverse("video_upload"), html)                          # waiting videos upload from My day too
         self.assertIn("r.type === 'video'", html)
+
+
+class WorkItemTests(MyDayBase):
+    def setUp(self):
+        super().setUp()
+        self.boss = get_user_model().objects.create_superuser("wiboss", password="pw")
+        self.v1 = self.visit(days=0, kind="tearoff")
+        self.v2 = self.visit(days=1, kind="install")
+        from .models import VisitLine
+        VisitLine.objects.create(visit=self.v1, description="Tear off north slope", quantity=Decimal("14.00"), unit="squares", done=True)
+        VisitLine.objects.create(visit=self.v1, description="Haul debris", sort_order=1)
+        VisitLine.objects.create(visit=self.v2, description="Install shingles", quantity=Decimal("24"), unit="squares")
+
+    def test_text_shows_quantity_and_unit_only_when_given(self):
+        from .models import VisitLine
+        self.assertEqual(VisitLine.objects.get(description="Tear off north slope").text, "Tear off north slope (14 squares)")
+        self.assertEqual(VisitLine.objects.get(description="Haul debris").text, "Haul debris")
+
+    def test_visit_page_has_the_work_item_rows(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:core_scheduleentry_change", args=[self.v1.pk]))
+        self.assertContains(r, "Work items")
+        self.assertContains(r, "Tear off north slope")
+
+    def test_days_section_lists_each_days_work_with_ticks(self):
+        from . import job_days
+        info = job_days.build(self.job1)
+        self.assertEqual([i["text"] for i in info["days"][0]["items"]], ["Tear off north slope (14 squares)", "Haul debris"])
+        self.assertTrue(info["days"][0]["items"][0]["done"])
+        self.assertEqual([i["text"] for i in info["days"][1]["items"]], ["Install shingles (24 squares)"])
+
+    def test_my_day_shows_work_for_the_visit(self):
+        self.client.force_login(self.al_user)
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, "Work for this visit")
+        self.assertContains(r, "Tear off north slope (14 squares)")
+
+    def test_job_overview_lists_work_under_upcoming_visits(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
+        self.assertContains(r, "Install shingles (24 squares)")
+
+    def test_rain_out_reschedule_carries_only_unfinished_work(self):
+        from . import moves
+        from .models import VisitLine
+        self.v1.status = "rained_out"
+        self.v1.save()
+        self.client.force_login(self.boss)
+        moves.apply_move(self.v1, delta_days=3)               # the same move the schedule board makes
+        new = moves.ScheduleEntry.objects.get(rescheduled_from=self.v1)
+        self.assertEqual(list(VisitLine.objects.filter(visit=new).values_list("description", flat=True)), ["Haul debris"])
+
+    def test_roles_follow_the_schedule(self):
+        from . import roles
+        for role in ("owner", "office", "dispatcher", "pm"):
+            self.assertIn(("core", "change_visitline"), roles.codenames(role), role)
+        self.assertIn(("core", "view_visitline"), roles.codenames("sales"))
+        self.assertNotIn(("core", "change_visitline"), roles.codenames("sales"))
+        self.assertFalse(any(c.endswith("visitline") for _, c in roles.codenames("laborer")))
+
+    def test_demo_seed_adds_work_once(self):
+        from . import demo_seed
+        from .models import VisitLine
+        VisitLine.objects.all().delete()
+        n = demo_seed.add_work_items()
+        self.assertGreater(n, 0)
+        self.assertEqual(demo_seed.add_work_items(), 0)

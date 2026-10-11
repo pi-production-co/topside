@@ -118,7 +118,8 @@
       {% if info.upcoming %}
       <ul class="plain">{% for r in info.upcoming %}
         <li><a href="{% url 'admin:core_scheduleentry_change' r.visit.pk %}"><b>{{ r.visit.starts_at|localtime|date:"D M j" }}</b></a> &middot; {{ r.visit.get_kind_display }}<span class="st {{ r.visit.status }}">{{ r.visit.get_status_display }}</span>
-          <div class="sm">{{ r.visit.starts_at|localtime|time:"g:i A" }} to {{ r.visit.ends_at|localtime|time:"g:i A" }}{% if r.who %} &middot; {{ r.who }}{% endif %}</div></li>{% endfor %}
+          <div class="sm">{{ r.visit.starts_at|localtime|time:"g:i A" }} to {{ r.visit.ends_at|localtime|time:"g:i A" }}{% if r.who %} &middot; {{ r.who }}{% endif %}</div>
+          {% if r.items %}<div class="sm">{% for it in r.items %}{% if it.done %}&#10003;{% else %}&#9744;{% endif %} {{ it.text }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}</li>{% endfor %}
       </ul>
       {% if info.more_upcoming %}<p class="sm" style="margin:6px 0 0">and {{ info.more_upcoming }} more</p>{% endif %}
       {% else %}<p class="sm" style="margin:0">Nothing coming up.</p>{% endif %}

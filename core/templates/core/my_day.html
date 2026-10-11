@@ -148,6 +148,7 @@
       <div class="md-addr"><a href="{{ v.maps_url }}" target="_blank" rel="noopener">{{ v.address }} &rarr; Directions</a></div>
       {% if v.phone %}<div class="md-meta"><a href="tel:{{ v.tel }}">{{ v.phone }}</a></div>{% endif %}
       {% if v.team %}<div class="md-meta">With: {{ v.team|join:", " }}</div>{% endif %}
+      {% if v.items %}<div class="md-note"><b>Work for this visit</b>{% for it in v.items %}<div>{% if it.done %}&#10003;{% else %}&#9744;{% endif %} {{ it.text }}</div>{% endfor %}</div>{% endif %}
       {% if v.visit_notes %}<div class="md-note"><b>Visit notes</b>{{ v.visit_notes }}</div>{% endif %}
       {% if v.site_notes %}<div class="md-note"><b>Property notes</b>{{ v.site_notes }}</div>{% endif %}
       {% if not read_only and v.live %}
