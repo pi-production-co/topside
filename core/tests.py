@@ -8294,6 +8294,38 @@ class DashboardCardLinkTests(DashboardBase):
         self.assertContains(self.client.get(reverse("dashboard")), f'href="{row["url"]}"'.replace("&", "&amp;"))
 
 
+class DashboardRightNowLinkTests(DashboardScheduleTests):
+    def test_right_now_facts_and_names_link_through(self):
+        v = self.visit(0, assigned_crew=self.crew)
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, 'id="db-today-count"')
+        self.assertContains(r, 'id="db-week-count"')
+        self.assertContains(r, f'href="{reverse("admin:core_job_change", args=[self.j.pk])}">Hayes</a>')
+        self.assertEqual(self.client.get(r.context["links"]["week"]).status_code, 200)
+
+    def test_estimates_waiting_links_to_the_sent_list(self):
+        from core.models import Estimate
+        self.visit(0, assigned_crew=self.crew)
+        Estimate.objects.create(job=self.j, status="sent")
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, 'id="db-estimates-waiting"')
+        self.assertEqual(self.client.get(r.context["links"]["estimates"]).status_code, 200)
+
+    def test_limited_login_gets_no_job_or_estimate_links(self):
+        self.visit(0, assigned_crew=self.crew)
+        self.limited_user("view_scheduleentry", "view_property")
+        r = self.client.get(reverse("dashboard"))
+        self.assertNotContains(r, f'href="{reverse("admin:core_job_change", args=[self.j.pk])}">Hayes</a>')
+        self.assertEqual(r.context["links"]["estimates"], "")
+
+    def test_clocked_in_rows_link_to_the_job(self):
+        emp = Employee.objects.create(name="Al Crew")
+        TimeEntry.objects.create(employee=emp, job=self.j, clock_in=timezone.now())
+        r = self.client.get(reverse("dashboard"))
+        self.assertContains(r, f'href="{reverse("admin:core_job_change", args=[self.j.pk])}">')
+        self.assertContains(r, "open time entries")
+
+
 class FieldModeTests(MyDayBase):
     def setUp(self):
         super().setUp()

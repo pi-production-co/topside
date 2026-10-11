@@ -200,7 +200,7 @@ def _schedule(today):
     rows = list(
         live.filter(starts_at__lt=day_hi, ends_at__gte=day_lo).order_by("starts_at").values(
             "id", "kind", "status", "starts_at", "assigned_crew__name", "assigned_subcontractor__company",
-            "job__job_number", "job__primary_contact__name", "job__site__address",
+            "job_id", "job__job_number", "job__primary_contact__name", "job__site__address",
         )
     )
     total_today = len(rows)
@@ -208,7 +208,7 @@ def _schedule(today):
     for r in rows[:TODAY_LIMIT]:
         who = r["assigned_crew__name"] or (f"{r['assigned_subcontractor__company']} (sub)" if r["assigned_subcontractor__company"] else "")
         today_rows.append({
-            "id": r["id"], "time": _clock(timezone.localtime(r["starts_at"])), "kind": kinds.get(r["kind"], r["kind"]), "kind_key": r["kind"],
+            "id": r["id"], "job_id": r["job_id"], "time": _clock(timezone.localtime(r["starts_at"])), "kind": kinds.get(r["kind"], r["kind"]), "kind_key": r["kind"],
             "customer": r["job__primary_contact__name"], "address": r["job__site__address"], "who": who,
             "status": r["status"],
         })

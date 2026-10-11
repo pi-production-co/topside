@@ -501,3 +501,6 @@ No migration.
 
 ## Crew leads see their crew (r74)
 A crew lead (the person set as **Lead** on an active crew under Crews) now has **Crew days** in the sidebar, titled **My crew**: the crew's members, who has visits today and who is clocked in, and each person opens as their My day (and Field mode) page, look only. Leads see only the members of crews they lead; a plain crew member still sees only their own day. Managers who can change the schedule still see everyone. The lead sees the members' hours but never their pay. If a lead leads several crews, all members show. No migration, no new permissions.
+
+## Dashboard "Right now" links through (r75)
+On the dashboard, "N today" opens the schedule, "N in the next 7 days" opens the upcoming visit list, the customer in each of today's visits opens the job, "estimates waiting" opens the sent estimates, and the "On the clock" rows open the job (with an "open time entries" link). Links only appear for pages the signed-in person may open.

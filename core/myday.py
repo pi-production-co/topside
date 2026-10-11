@@ -314,7 +314,7 @@ def clocked_in_now():
     """Everyone clocked in right now, for the dashboard."""
     now = timezone.now()
     rows = TimeEntry.objects.filter(clock_out__isnull=True).select_related("employee", "job__primary_contact").order_by("clock_in")
-    return [{"name": r.employee.name, "job": r.job.job_number, "customer": r.job.primary_contact.name,
+    return [{"name": r.employee.name, "job_id": r.job_id, "job": r.job.job_number, "customer": r.job.primary_contact.name,
              "since": _clock_label(r.clock_in), "running": fmt_hours(_elapsed(r, now) / 3600)} for r in rows]
 
 

@@ -166,14 +166,14 @@
       {% for v in d.schedule.today %}
       <div class="db-visit">
         <span class="t">{{ v.time }}</span>
-        <span><a href="{{ v.url }}"><b>{{ v.kind }}</b></a> &middot; {{ v.customer }}<div class="s">{{ v.address }}</div></span>
+        <span><a href="{{ v.url }}"><b>{{ v.kind }}</b></a> &middot; {% if v.job_url %}<a href="{{ v.job_url }}">{{ v.customer }}</a>{% else %}{{ v.customer }}{% endif %}<div class="s">{{ v.address }}</div></span>
         <span class="who{% if not v.who and v.kind_key != "delivery" %} none{% endif %}">{% if v.who %}{{ v.who }}{% elif v.kind_key != "delivery" %}Needs a crew{% endif %}</span>
       </div>
       {% empty %}<div class="db-empty">Nothing scheduled today.</div>{% endfor %}
       {% if d.schedule.more_today %}<div class="db-empty"><a href="{{ links.schedule }}">+ {{ d.schedule.more_today }} more on the schedule</a></div>{% endif %}
       <div class="db-facts">
-        <span><b>{{ d.schedule.today_count }}</b> today</span>
-        <span><b>{{ d.schedule.week_count }}</b> in the next 7 days</span>
+        <a href="{{ links.schedule }}" id="db-today-count"><b>{{ d.schedule.today_count }}</b> today</a>
+        <a href="{{ links.week }}" id="db-week-count"><b>{{ d.schedule.week_count }}</b> in the next 7 days</a>
         {% if d.schedule.unassigned_count %}<a class="warn" href="{{ links.unassigned }}" id="db-unassigned">{{ d.schedule.unassigned_count }} visit{{ d.schedule.unassigned_count|pluralize }} in the next 2 weeks with nobody assigned &rarr;</a>{% else %}<span>Every upcoming visit has someone assigned.</span>{% endif %}
       </div>
     </div>
@@ -199,7 +199,7 @@
         <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
         <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
         {% if d.pipeline.stale_count %}<a class="warn" href="{{ links.pipeline }}">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</a>{% endif %}
-        {% if d.estimates_waiting %}<span><b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer</span>{% endif %}
+        {% if d.estimates_waiting %}{% if links.estimates %}<a href="{{ links.estimates }}" id="db-estimates-waiting">{% else %}<span>{% endif %}<b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer{% if links.estimates %}</a>{% else %}</span>{% endif %}{% endif %}
       </div>
       {% for s in d.stages %}
       <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
@@ -225,9 +225,9 @@
   {% endif %}
 
   {% if clocked_in is not None %}
-  <div class="db-h">On the clock</div>
+  <div class="db-h">On the clock{% if clocked_in and links.open_clock %} <small style="font-weight:500"><a href="{{ links.open_clock }}">open time entries &rarr;</a></small>{% endif %}</div>
   <div class="db-card" id="db-clocked">
-    {% for c in clocked_in %}<div class="db-visit" style="grid-template-columns:minmax(0,1fr) auto"><span><b>{{ c.name }}</b> &middot; {{ c.job }} {{ c.customer }}<div class="s">since {{ c.since }}</div></span><span class="who">{{ c.running }}</span></div>
+    {% for c in clocked_in %}<div class="db-visit" style="grid-template-columns:minmax(0,1fr) auto"><span><b>{{ c.name }}</b> &middot; {% if c.job_url %}<a href="{{ c.job_url }}">{{ c.job }} {{ c.customer }}</a>{% else %}{{ c.job }} {{ c.customer }}{% endif %}<div class="s">since {{ c.since }}</div></span><span class="who">{{ c.running }}</span></div>
     {% empty %}<div class="db-empty">Nobody is clocked in right now.</div>{% endfor %}
   </div>
   {% endif %}

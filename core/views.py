@@ -698,6 +698,15 @@ def _card_links(d, u, show):
     d.owed_urls = {"owed": reverse("unpaid_invoices"), "overdue": reverse("unpaid_invoices") + "?show=overdue", "drafts": invoices + "?status__exact=draft"} if show["money"] else {}
 
 
+def _clocked_with_links(u):
+    if not _may(u, "timeentry"):
+        return None
+    rows = myday.clocked_in_now()
+    for c in rows:
+        c["job_url"] = reverse("admin:core_job_change", args=[c["job_id"]]) if _may(u, "job") else ""
+    return rows
+
+
 def dashboard(request):
     backup.auto_backup_if_due()
     u = request.user
@@ -716,6 +725,7 @@ def dashboard(request):
     )
     for row in (d.schedule or {}).get("today", []):
         row["url"] = reverse("admin:core_scheduleentry_change", args=[row["id"]])
+        row["job_url"] = reverse("admin:core_job_change", args=[row["job_id"]]) if show["pipeline"] else ""
     for a in d.activity:
         a["url"] = reverse("admin:core_job_change", args=[a["job_id"]]) if a["job_id"] else ""
     _card_links(d, u, show)
@@ -752,6 +762,9 @@ def dashboard(request):
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "customers": reverse("customer_directory"),
             "jobs": reverse("admin:core_job_changelist"), "invoices": reverse("admin:core_invoice_changelist"), "unpaid": reverse("unpaid_invoices"),
             "apps": reverse("apps_index"),
+            "week": f"{reverse('visit_list')}?{urlencode({'when': 'upcoming', 'status': 'active'})}",
+            "estimates": admin_url("estimate") + "?status__exact=sent" if _may(u, "estimate") else "",
+            "open_clock": admin_url("timeentry") + "?clock_out__isempty=1",
         },
         "backup_warning": _backup_warning(request),
         "backups_url": reverse("backups"),
@@ -762,7 +775,7 @@ def dashboard(request):
         "can_pipeline": show["pipeline"],
         "can_schedule": show["schedule"],
         "can_customers": _may(u, "contact"),
-        "clocked_in": myday.clocked_in_now() if _may(u, "timeentry") else None,
+        "clocked_in": _clocked_with_links(u),
         "needs": needs, "needs_checked": checked,
         "myday_url": reverse("myday") if myday.employee_for(u) else "",
     }
