@@ -17,6 +17,8 @@
   .fm-visit { margin-top: 22px; }
   .fm-visit h2 { margin: 0 0 2px; font-size: 1.25rem; font-weight: 800; }
   .fm-visit .sub { color: var(--muted); margin-bottom: 10px; overflow-wrap: anywhere; }
+  .fm-peek { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .fm-peek select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 1rem; }
   .fm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .fm-two .fm-big { font-size: 1.2rem; min-height: 84px; }
 </style>
@@ -26,9 +28,15 @@
 
 {% block content %}
 <div class="fm" id="fm-root">
+  {% if can_peek %}
+  <form method="get" class="fm-peek"><label for="fm-as">View as:</label>
+    <select id="fm-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == emp.pk %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  </form>
+  {% endif %}
+  {% if read_only %}<div class="fm-status">Viewing {{ emp.name }}&rsquo;s page. Look only: nothing here changes their day.</div>{% endif %}
   {% if not emp %}
   <h1>Field mode</h1>
-  <p>Your login isn&rsquo;t linked to an employee yet. Ask the office to link it.</p>
+  <p>{% if can_peek %}Pick a person above to see their Field mode page.{% else %}Your login isn&rsquo;t linked to an employee yet. Ask the office to link it.{% endif %}</p>
   {% else %}
   <h1>Hi, {{ emp.name }}</h1>
   <div class="date">{{ date_line }}</div>

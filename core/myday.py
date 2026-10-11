@@ -56,6 +56,11 @@ def has_employee(request):
     return employee_for(request.user) is not None
 
 
+def can_see_field(request):
+    """Sidebar rule for Field mode: crew with an employee record, or managers who may look at a crew member's page."""
+    return has_employee(request) or can_peek(request)
+
+
 def can_peek(request):
     """Sidebar rule: managers who can change the schedule may look at anyone's day."""
     return request.user.has_perm("core.change_scheduleentry")

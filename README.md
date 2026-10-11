@@ -424,3 +424,5 @@ Payment received on invoices). A card only links to a page the person may open.
 - New **Field mode** page (sidebar: "Field mode", shown to anyone with an employee record, at `/admin/field/`): a few giant buttons. Clock in/out (opens My day at the clock), then for each of today's visits Take photos (opens the camera for that visit), Directions and Call customer, and Call the office (the phone number in Branding; hidden if none).
 - Dashboard pipeline stage rows now link to the Jobs list filtered to that stage (only for people who can open Jobs).
 - No migration.
+
+- Field mode "View as" (r60): anyone who can change the schedule sees Field mode in the sidebar even without an employee record, and can pick a crew member to see their page (look only). Crew only ever see their own.

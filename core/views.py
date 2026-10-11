@@ -804,15 +804,21 @@ def my_day(request):
 
 def field_mode(request):
     """A few giant buttons for crew on a roof: today's photos, directions, calls. Own day only."""
-    emp = myday.employee_for(request.user)
-    context = {**admin.site.each_context(request), "title": "Field mode", "emp": emp}
+    from .models import Employee
+
+    emp, read_only = _myday_target(request)
+    can_peek = request.user.has_perm("core.change_scheduleentry")
+    context = {
+        **admin.site.each_context(request), "title": "Field mode", "emp": emp, "read_only": read_only, "can_peek": can_peek,
+        "people": Employee.objects.filter(active=True).order_by("name") if can_peek else [],
+    }
     if emp:
         day = myday.build_my_day(emp)
         phone = (branding.current(request).company_phone or "").strip()
         for v in day.today_visits:
             v["photo_url"] = f"{reverse('job_photos', args=[v['job_id']])}?camera=1&visit={v['id']}"
         context.update(
-            day=day, myday_url=reverse("myday"),
+            day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
         )

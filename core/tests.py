@@ -8254,6 +8254,24 @@ class FieldModeTests(MyDayBase):
         self.client.force_login(u)
         self.assertContains(self.client.get(reverse("field_mode")), "isn&rsquo;t linked")
 
+    def test_manager_without_employee_can_view_as_a_crew_member(self):
+        self.visit()
+        boss = get_user_model().objects.create_superuser("boss60", password="pw")
+        self.client.force_login(boss)
+        r = self.client.get(reverse("field_mode"))
+        self.assertContains(r, "Pick a person above")
+        self.assertContains(r, reverse("field_mode"))                  # sidebar entry
+        r = self.client.get(reverse("field_mode"), {"as": self.al.pk})
+        self.assertContains(r, "Viewing Al Laborer")
+        self.assertContains(r, "Take photos")
+        self.assertContains(r, f"{reverse('myday')}?as={self.al.pk}")
+
+    def test_crew_cannot_view_as_someone_else(self):
+        self.visit()
+        r = self.client.get(reverse("field_mode"), {"as": self.lead.pk})
+        self.assertNotContains(r, "Viewing")
+        self.assertNotContains(r, "View as:")
+
     def test_sidebar_entry_for_crew(self):
         self.assertContains(self.client.get(reverse("myday")), reverse("field_mode"))
 
