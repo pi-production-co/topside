@@ -1195,3 +1195,12 @@ class HcpImport(Timestamped):
 
     def __str__(self):
         return f"Housecall Pro import {self.created_at:%b %d} ({self.get_status_display()})"
+
+
+class LoginFlag(models.Model):
+    """Per-login settings kept off the user table. For now: the login must pick a new password at its next visit."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="login_flag")
+    must_change_password = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.user} ({'must change password' if self.must_change_password else 'ok'})"

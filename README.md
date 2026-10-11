@@ -481,3 +481,10 @@ The same page now takes a **Purchase orders and bills** report (pick the kind be
 
 ## Map locations (r70)
 Setup > **Map locations** (Owner) finds the map position of customer addresses without using a command line: press the button and it works through every property still missing one in the background (free US Census lookup, a short pause between lookups; keep or leave the page, a bar shows progress). Addresses it can't find are listed afterwards. It only fills in missing ones and never overwrites a position set by hand. The weather watch's forecast location is the middle of these positions. The old command `python manage.py geocode_properties` still works. No migration.
+
+## First-sign-in password change (r71)
+A login created with Employees > Add > New login (temporary or typed password) is asked to choose its own password the first time it opens the app: every page sends it to the password page until it finishes (sign out always works). Also:
+- Users list: tick users and use the action **Ask for a new password at next sign-in**.
+- When an owner sets someone else's password on the user's page, that person is asked to change it too.
+- Logins that already existed are not affected. Your own account is not asked unless you use the action on it.
+Migration 0024 adds the small table that remembers this.

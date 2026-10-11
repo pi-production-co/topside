@@ -2959,6 +2959,8 @@ class RoleTests(TestCase):
         self.assertTrue(emp.user.is_staff)
         self.assertEqual([g.name for g in emp.user.groups.all()], ["Role - Laborer"])
         self.assertFalse(emp.user.has_usable_password() is False)
+        from .middleware import must_change
+        self.assertTrue(must_change(emp.user))          # a new login is asked to choose its own password
 
     def test_typed_password_is_used_and_not_echoed(self):
         self.login_as("owner")
@@ -2967,6 +2969,8 @@ class RoleTests(TestCase):
         user = Employee.objects.get(name="Sam Lee").user
         self.assertEqual(user.username, "sammy")
         self.assertTrue(user.check_password("Roof-Top-4471!"))
+        from .middleware import must_change
+        self.assertTrue(must_change(user))
 
     def test_taken_username_is_refused_and_nothing_is_created(self):
         self.login_as("owner")
@@ -8855,3 +8859,61 @@ class MapLocationsTests(PipelineTestBase):
         self.a.latitude = self.a.longitude = self.b.latitude = self.b.longitude = 35
         self.a.save(); self.b.save()
         self.assertIn("already has", self.ml.start())
+
+
+class ForcedPasswordChangeTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        from . import middleware
+        self.mw = middleware
+        self.u = get_user_model().objects.create_user("newbie", password="Temp-pass-123", is_staff=True)
+        self.u.groups.add(*self.boss.groups.all())
+        self.mw.require(self.u)
+        self.client.force_login(self.u)
+
+    def test_everything_redirects_to_the_password_page_until_it_is_changed(self):
+        change = reverse("admin:password_change")
+        for name in ("admin:index", "dashboard"):
+            r = self.client.get(reverse(name))
+            self.assertRedirects(r, change, fetch_redirect_response=False)
+        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertEqual(self.client.post(reverse("visit_item"), "{}", content_type="application/json").status_code, 302)
+
+    def test_changing_the_password_lifts_it(self):
+        r = self.client.post(reverse("admin:password_change"), {"old_password": "Temp-pass-123", "new_password1": "Brand-new-pw-9876", "new_password2": "Brand-new-pw-9876"})
+        self.assertRedirects(r, reverse("admin:password_change_done"), fetch_redirect_response=False)
+        self.assertTrue(self.mw.must_change(self.u))             # not lifted until the confirmation page is reached
+        self.assertEqual(self.client.get(reverse("admin:password_change_done")).status_code, 200)
+        self.assertFalse(self.mw.must_change(self.u))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.u.refresh_from_db()
+        self.assertTrue(self.u.check_password("Brand-new-pw-9876"))
+
+    def test_people_without_the_flag_are_untouched_and_logout_always_works(self):
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.client.force_login(self.u)
+        self.assertEqual(self.client.post(reverse("admin:logout")).status_code, 200)
+
+    def test_adding_an_employee_with_a_login_sets_it(self):
+        from .models import Employee
+        emp = Employee.objects.create(name="Fresh Hire", role="laborer")
+        user = get_user_model().objects.create_user("fresh", password="x", is_staff=True)
+        self.assertFalse(self.mw.must_change(user))
+        self.mw.require(user)
+        self.assertTrue(self.mw.must_change(user))
+        self.mw.require(user, False)
+        self.assertFalse(self.mw.must_change(user))
+
+    def test_user_list_action_sets_it(self):
+        self.client.force_login(self.boss)
+        target = get_user_model().objects.create_user("other", password="x", is_staff=True)
+        self.client.post(reverse("admin:auth_user_changelist"), {"action": "require_new_password", "_selected_action": [target.pk]})
+        self.assertTrue(self.mw.must_change(target))
+
+    def test_an_owner_resetting_someone_elses_password_sets_it(self):
+        self.client.force_login(self.boss)
+        target = get_user_model().objects.create_user("other2", password="x", is_staff=True)
+        r = self.client.post(reverse("admin:auth_user_password_change", args=[target.pk]), {"password1": "Reset-by-owner-5555", "password2": "Reset-by-owner-5555"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(self.mw.must_change(target))

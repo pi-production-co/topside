@@ -500,9 +500,11 @@ class EmployeeAdmin(ModelAdmin):
             first, _, last = obj.name.partition(" ")
             user = get_user_model().objects.create_user(form.cleaned_data["_username"], email=obj.email, password=password, first_name=first, last_name=last, is_staff=True)
             obj.user = user
+            from .middleware import require
+            require(user)                                          # they pick their own password the first time they sign in
         super().save_model(request, obj, form, change)            # linking the login also puts it in the role's group
         if make:
-            tail = f" Temporary password: {password}  (shown once; they should change it after signing in)." if generated else " They sign in with the password you typed."
+            tail = f" Temporary password: {password}  (shown once; they will be asked to choose their own when they first sign in)." if generated else " They sign in with the password you typed and will be asked to choose their own."
             messages.success(request, f"Login created for {obj.name}. Username: {user.username}.{tail}")
 
     @admin.display(description="Current $/hr")
@@ -754,6 +756,23 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
+    actions = ["require_new_password"]
+
+    def user_change_password(self, request, id, form_url=""):
+        response = super().user_change_password(request, id, form_url)
+        if request.method == "POST" and response.status_code == 302 and str(request.user.pk) != str(id):
+            from .middleware import require
+            user = self.get_object(request, id)
+            if user:
+                require(user)                                      # a password someone else set is a temporary one
+        return response
+
+    @admin.action(description="Ask for a new password at next sign-in")
+    def require_new_password(self, request, queryset):
+        from .middleware import require
+        for user in queryset:
+            require(user)
+        self.message_user(request, f"{queryset.count()} login(s) will be asked to choose a new password the next time they open the app.")
 
 
 @admin.register(Group)
