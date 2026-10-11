@@ -113,6 +113,20 @@
     </section>
     {% endif %}
 
+    {% if can_see_money and may_open_estimates or can_see_money and new_estimate_url %}
+    <section class="jo-card">
+      <h2>Estimates</h2>
+      {% if info.estimates %}
+      <ul class="plain">{% for e in info.estimates %}
+        <li>{% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' e.est.pk %}"><b>Version {{ e.est.version }}{% if e.est.tier != "single" %} &middot; {{ e.est.get_tier_display }}{% endif %}</b></a>{% else %}<b>Version {{ e.est.version }}</b>{% endif %}
+          &middot; {{ e.est.get_status_display }} &middot; ${{ e.total_dollars }}
+          <div class="sm">{% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' e.est.pk %}">Open and edit lines</a>{% endif %}{% if may_print_estimates %} &middot; <a href="{% url 'estimate_print' e.est.pk %}">Print / email</a>{% endif %}</div></li>{% endfor %}
+      </ul>
+      {% else %}<p class="sm" style="margin:0">No estimates yet.</p>{% endif %}
+      {% if new_estimate_url %}<p style="margin:10px 0 0"><a href="{{ new_estimate_url }}">+ New estimate</a></p>{% endif %}
+    </section>
+    {% endif %}
+
     <section class="jo-card">
       <h2>Schedule</h2>
       {% if info.upcoming %}

@@ -84,13 +84,29 @@ class InsuranceClaimInline(StackedInline):
 
 
 class JobEstimateInline(TabularInline):
-    """Estimates on the job page: open one to edit its lines."""
+    """Estimates on the job page: a read-only list. Open one to edit its lines; start a new one from the job overview."""
     model = m.Estimate
     tab = True
     extra = 0
-    fields = ("version", "tier", "status", "tax_rate", "print_link")
-    readonly_fields = ("print_link",)
-    show_change_link = True
+    fields = ("open_link", "tier", "status", "total", "print_link")
+    readonly_fields = ("open_link", "total", "print_link")
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Estimate")
+    def open_link(self, obj):
+        if not obj.pk:
+            return "-"
+        return format_html('<a href="{}"><b>Open estimate v{}</b></a>', reverse("admin:core_estimate_change", args=[obj.pk]), obj.version)
+
+    @admin.display(description="Total")
+    def total(self, obj):
+        return dollars(obj.total_cents) if obj.pk else "-"
 
     @admin.display(description="Customer copy")
     def print_link(self, obj):
@@ -669,12 +685,58 @@ class SubWorkOrderAdmin(ModelAdmin):
 @admin.register(m.Estimate)
 class EstimateAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
-    list_display = ("job", "version", "tier", "status", "total")
+    list_display = ("open_col", "customer", "address", "tier", "status", "total", "print_col")
+    list_display_links = ("open_col",)
     list_filter = ("status", "tier")
+    search_fields = ("job__job_number", "job__primary_contact__name", "job__site__address", "job__site__city")
+    list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
     readonly_fields = ("print_link", "online_status")
     fields = ("print_link", "online_status", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
+
+    @admin.display(description="Estimate", ordering="job__job_number")
+    def open_col(self, obj):
+        return f"{obj.job.job_number or 'Job'} v{obj.version} - open"
+
+    @admin.display(description="Customer", ordering="job__primary_contact__name")
+    def customer(self, obj):
+        return obj.job.primary_contact.name
+
+    @admin.display(description="Address")
+    def address(self, obj):
+        return obj.job.site.address
+
+    @admin.display(description="Customer copy")
+    def print_col(self, obj):
+        return format_html('<a href="{}">Print / email</a>', reverse("estimate_print", args=[obj.pk]))
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        _request_here.request = request
+        try:
+            response = super().changeform_view(request, object_id, form_url, extra_context)
+            if hasattr(response, "render") and not getattr(response, "is_rendered", True):
+                response.render()               # the page is drawn here, while this request is still known
+            return response
+        finally:
+            _request_here.request = None
+
+    def response_add(self, request, obj, post_url_continue=None):
+        """After a new estimate is saved, stay on it so the lines can be added and the customer copy printed."""
+        if "_save" in request.POST and "_popup" not in request.POST and self.has_change_permission(request, obj):
+            self.message_user(request, "Estimate saved. Add or change its lines below, then print or email it.", messages.SUCCESS)
+            return HttpResponseRedirect(reverse("admin:core_estimate_change", args=[obj.pk]))
+        return super().response_add(request, obj, post_url_continue)
+
+    def response_change(self, request, obj):
+        """Save goes back to the job's overview; 'Save and continue editing' stays here."""
+        response = super().response_change(request, obj)
+        if "_popup" in request.POST or "_save" not in request.POST or not isinstance(response, HttpResponseRedirect):
+            return response
+        u = request.user
+        if u.has_perm("core.view_job") or u.has_perm("core.change_job"):
+            return HttpResponseRedirect(reverse("job_overview", args=[obj.job_id]))
+        return response
 
     @admin.display(description="Total")
     def total(self, obj):
@@ -691,7 +753,12 @@ class EstimateAdmin(ModelAdmin):
     def print_link(self, obj):
         if not obj or not obj.pk:
             return "Save the estimate first, then you can print or email it."
-        return format_html('<a href="{}">Print or email this estimate</a>', reverse("estimate_print", args=[obj.pk]))
+        links_ = [format_html('<a href="{}">Print or email this estimate</a>', reverse("estimate_print", args=[obj.pk]))]
+        request = getattr(_request_here, "request", None)
+        u = getattr(request, "user", None)
+        if u is not None and (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
+            links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
+        return format_html_join(" &middot; ", "{}", ((x,) for x in links_))
 
 
 @admin.register(m.Invoice)

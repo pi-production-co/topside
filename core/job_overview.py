@@ -35,6 +35,9 @@ def build(job, now=None):
                          "paid_dollars": f"{paid / 100:,.2f}", "balance_dollars": f"{(total - paid) / 100:,.2f}"})
     invoiced = sum(i["total"] for i in invoices)
 
+    estimates = [{"est": e, "total_dollars": f"{e.total_cents / 100:,.2f}"} for e in job.estimates.prefetch_related("lines").order_by("version", "tier")]
+    next_version = max([e["est"].version for e in estimates], default=0) + 1
+
     visits = list(ScheduleEntry.objects.filter(job=job).select_related("assigned_crew", "assigned_subcontractor").prefetch_related("employees", "work_items").order_by("starts_at", "pk"))
     rows = []
     for n, v in enumerate(visits, 1):
@@ -53,6 +56,6 @@ def build(job, now=None):
     return {
         "money": {"contract": job.contract_total_cents, "invoiced": invoiced, "collected": summary["collected_cents"], "to_collect": job.contract_total_cents - summary["collected_cents"],
                   "cost": summary["total_cost_cents"], "margin": summary["margin_cents"], "margin_pct": summary["margin_pct"], "unapproved": summary["unapproved_time_entries"]},
-        "invoices": invoices, "upcoming": upcoming[:UPCOMING_SHOWN], "more_upcoming": max(0, len(upcoming) - UPCOMING_SHOWN), "earlier": earlier,
+        "estimates": estimates, "next_estimate_version": next_version, "invoices": invoices, "upcoming": upcoming[:UPCOMING_SHOWN], "more_upcoming": max(0, len(upcoming) - UPCOMING_SHOWN), "earlier": earlier,
         "notes_recent": notes_all[:RECENT_NOTES], "notes_all": notes_all, "photo_count": photos.count(), "thumbs": thumbs, "hours": round(hours, 1), "counts": counts,
     }

@@ -9166,3 +9166,62 @@ class CrewLeadSeesTheirCrewTests(MyDayBase):
         self.assertEqual(self.client.get(reverse("crew_days")).status_code, 403)
         self.assertNotContains(self.client.get(reverse("myday")), 'href="' + reverse("crew_days") + '"')
         self.assertNotContains(self.client.get(reverse("myday"), {"as": self.bo.pk}), "Bo Laborer&rsquo;s day")
+
+
+class EstimateFlowTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        from .models import Estimate, EstimateLine
+        self.j = self.job("scheduled", name="Pat Hayes")
+        self.e = Estimate.objects.create(job=self.j, version=1)
+        EstimateLine.objects.create(estimate=self.e, description="Shingles", quantity=1, unit_price_cents=500000)
+        self.overview = reverse("job_overview", args=[self.j.pk])
+        self.edit = reverse("admin:core_estimate_change", args=[self.e.pk])
+
+    def test_overview_lists_estimates_with_open_print_and_new(self):
+        html = self.client.get(self.overview).content.decode()
+        self.assertIn(self.edit, html)
+        self.assertIn(reverse("estimate_print", args=[self.e.pk]), html)
+        self.assertIn("Open and edit lines", html)
+        self.assertIn("$5,000.00", html)
+        self.assertIn(reverse("admin:core_estimate_add") + f"?job={self.j.pk}&amp;version=2", html.replace("&version", "&amp;version"))
+
+    def test_limited_login_gets_no_estimate_links(self):
+        self.limited_user("view_job")
+        html = self.client.get(self.overview).content.decode()
+        self.assertNotIn(self.edit, html)
+        self.assertNotIn("+ New estimate", html)
+
+    def test_new_estimate_form_is_prefilled_and_save_stays_on_it(self):
+        r = self.client.get(reverse("admin:core_estimate_add") + f"?job={self.j.pk}&version=2")
+        self.assertEqual(r.context["adminform"].form.initial.get("version"), "2")
+        post = {"job": self.j.pk, "version": 2, "tier": "single", "status": "draft", "tax_rate": "0", "notes": "", "_save": "1",
+                "lines-TOTAL_FORMS": 0, "lines-INITIAL_FORMS": 0, "lines-MIN_NUM_FORMS": 0, "lines-MAX_NUM_FORMS": 1000}
+        from .models import Estimate
+        prefix = [fs.formset.prefix for fs in r.context["inline_admin_formsets"]][0]
+        post = {k.replace("lines-", prefix + "-"): v for k, v in post.items()}
+        r = self.client.post(reverse("admin:core_estimate_add"), post)
+        new = Estimate.objects.get(job=self.j, version=2)
+        self.assertRedirects(r, reverse("admin:core_estimate_change", args=[new.pk]), fetch_redirect_response=False)
+
+    def test_change_page_has_back_to_job_and_save_returns_to_job(self):
+        html = self.client.get(self.edit).content.decode()
+        self.assertIn(self.overview, html)
+        r = self.client.get(self.edit)
+        prefix = [fs.formset.prefix for fs in r.context["inline_admin_formsets"]][0]
+        post = {"job": self.j.pk, "version": 1, "tier": "single", "status": "sent", "tax_rate": "0", "notes": "", "_save": "1",
+                f"{prefix}-TOTAL_FORMS": 0, f"{prefix}-INITIAL_FORMS": 0, f"{prefix}-MIN_NUM_FORMS": 0, f"{prefix}-MAX_NUM_FORMS": 1000}
+        r = self.client.post(self.edit, post)
+        self.assertRedirects(r, self.overview, fetch_redirect_response=False)
+
+    def test_list_shows_customer_address_and_open_and_print(self):
+        html = self.client.get(reverse("admin:core_estimate_changelist")).content.decode()
+        for want in ("Pat Hayes", self.j.site.address, self.edit, reverse("estimate_print", args=[self.e.pk])):
+            self.assertIn(want, html)
+        r = self.client.get(reverse("admin:core_estimate_changelist") + "?q=Hayes")
+        self.assertContains(r, self.edit)
+
+    def test_job_tab_is_a_read_only_list_with_open_link(self):
+        r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]) + "?edit=1")
+        self.assertContains(r, self.edit)
+        self.assertContains(r, "Open estimate v1")

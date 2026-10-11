@@ -513,3 +513,12 @@ A small service worker (`/sw.js`, `core/templates/core/sw.js`) lets the crew pag
 
 ## Email errors show the server's reason (r78)
 When Email to customer (or a review request) fails, the message now includes what the mail server said, for example `SMTPDataError: 450 ...`, so a wrong From address or an unverified domain can be found at once. It also goes to the Render log as "Estimate email failed". Passwords and keys are never part of it.
+
+## r79 - Estimates made straightforward
+
+- **Job page now has an Estimates card** (between Money and Schedule): every estimate with version, status and total, an **Open and edit lines** link, **Print / email**, and **+ New estimate** (pre-filled with the job and the next version number).
+- **Estimates list** shows the job number, customer, address, tier, status and total, with an obvious "open" link and a Print / email link on each row. You can search by job number, customer or address.
+- **Saving**: a brand new estimate stays open after Save so lines can be added right away. Saving an existing estimate goes back to the job. "Save and continue editing" stays put.
+- The estimate page has a **Back to the job** link beside Print or email.
+- The job form's Estimates tab is now a read-only list with an "Open estimate" link on each row (it no longer creates empty estimates). New estimates start from the job page or the Estimates list.
+- Links only appear for pages the login is allowed to open. No migration.
