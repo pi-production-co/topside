@@ -474,7 +474,8 @@ class EmployeeAdmin(ModelAdmin):
     inlines = [PayRateInline]
 
     def get_fieldsets(self, request, obj=None):
-        sets = list(super().get_fieldsets(request, obj))
+        extras = ("create_login", "login_username", "login_password")
+        sets = [(title, {**opts, "fields": [f for f in opts["fields"] if f not in extras]}) for title, opts in super().get_fieldsets(request, obj)]
         if request.user.has_perm("auth.add_user") and not (obj and obj.user_id):
             sets.append(("New login", {"fields": ("create_login", "login_username", "login_password")}))
         return sets

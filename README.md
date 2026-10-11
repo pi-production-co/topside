@@ -432,3 +432,5 @@ The Office role can now delete customers, jobs, files and notes, estimates, clai
 
 ## Employee and login in one step (r62)
 On **Employees > Add**, the Owner sees a "New login" box: tick *Create a login for this person*, optionally type a username (default: the start of their email, or first.last from their name) and a temporary password (blank = a strong one is generated and shown once after saving). The login is created, linked, marked staff and put in the role's group in the same save. Existing employees without a login get the same box on their page. Only people who can add users (the Owner) see it; the old "User" choice is still there for linking an existing login. No migration.
+
+r62 fix: the new-login fields were showing twice on the employee form; they now show once, in the New login box.

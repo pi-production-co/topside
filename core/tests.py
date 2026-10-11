@@ -2973,6 +2973,12 @@ class RoleTests(TestCase):
         self.assertContains(r, "already taken")
         self.assertFalse(Employee.objects.filter(name="Sam Lee").exists())
 
+    def test_login_box_appears_once(self):
+        self.login_as("owner")
+        r = self.client.get(reverse("admin:core_employee_add"))
+        self.assertContains(r, "Create a login for this person", count=1)
+        self.assertContains(r, "Temporary password", count=1)
+
     def test_unticked_creates_no_login(self):
         self.login_as("owner")
         self.add_employee()
