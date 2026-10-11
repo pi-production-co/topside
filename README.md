@@ -429,3 +429,6 @@ Payment received on invoices). A card only links to a page the person may open.
 
 ## Office can delete (r61)
 The Office role can now delete customers, jobs, files and notes, estimates, claims, schedule visits, hours, materials, subs and permits/warranties. Invoices, payments and contracts still can only be deleted by the Owner; project managers, sales and dispatchers are unchanged. Migration 0019 adds these to your existing "Role - Office" group once (it does not reset anything else you changed by hand). Office could already see profit and costs.
+
+## Employee and login in one step (r62)
+On **Employees > Add**, the Owner sees a "New login" box: tick *Create a login for this person*, optionally type a username (default: the start of their email, or first.last from their name) and a temporary password (blank = a strong one is generated and shown once after saving). The login is created, linked, marked staff and put in the role's group in the same save. Existing employees without a login get the same box on their page. Only people who can add users (the Owner) see it; the old "User" choice is still there for linking an existing login. No migration.

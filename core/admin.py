@@ -419,16 +419,89 @@ class PropertyAdmin(ModelAdmin):
         _geocode_and_report(request, obj, form.changed_data)
 
 
+class EmployeeForm(forms.ModelForm):
+    """Adds 'create a login for this person' so an employee and their sign-in are one step."""
+    create_login = forms.BooleanField(required=False, label="Create a login for this person",
+                                      help_text="Gives them a sign-in. Their role above decides what they can see. Leave unticked for someone who never signs in.")
+    login_username = forms.CharField(required=False, max_length=150, label="Username",
+                                     help_text="Leave blank to use the first part of their email, or their name (for example sam.lee).")
+    login_password = forms.CharField(required=False, label="Temporary password",
+                                     help_text="Leave blank and a strong one is made and shown once after you save. Ask them to change it after signing in.")
+
+    class Meta:
+        model = m.Employee
+        fields = "__all__"
+
+    def _username(self):
+        from django.utils.text import slugify
+
+        name = (self.cleaned_data.get("login_username") or "").strip()
+        if name:
+            return name
+        email = (self.cleaned_data.get("email") or "").split("@")[0]
+        return email or slugify(self.cleaned_data.get("name") or "", allow_unicode=False).replace("-", ".")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("create_login"):
+            return data
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.password_validation import validate_password
+
+        if data.get("user"):
+            self.add_error("create_login", "This person already has a login chosen. Clear it first, or untick this.")
+            return data
+        username = self._username()
+        if not username:
+            self.add_error("login_username", "Type a username (there is no email or name to make one from).")
+        elif get_user_model().objects.filter(username__iexact=username).exists():
+            self.add_error("login_username", f"The username \"{username}\" is already taken. Pick another, or choose that login in the Login box instead.")
+        if data.get("login_password"):
+            try:
+                validate_password(data["login_password"])
+            except forms.ValidationError as exc:
+                self.add_error("login_password", exc)
+        data["_username"] = username
+        return data
+
+
 @admin.register(m.Employee)
 class EmployeeAdmin(ModelAdmin):
+    form = EmployeeForm
     list_display = ("name", "role", "phone", "current_rate", "active")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
     inlines = [PayRateInline]
 
+    def get_fieldsets(self, request, obj=None):
+        sets = list(super().get_fieldsets(request, obj))
+        if request.user.has_perm("auth.add_user") and not (obj and obj.user_id):
+            sets.append(("New login", {"fields": ("create_login", "login_username", "login_password")}))
+        return sets
+
+    def save_model(self, request, obj, form, change):
+        make = form.cleaned_data.get("create_login") and request.user.has_perm("auth.add_user") and not obj.user_id
+        if make:
+            import secrets
+
+            from django.contrib.auth import get_user_model
+
+            password = form.cleaned_data.get("login_password") or ""
+            generated = not password
+            if generated:
+                password = secrets.token_urlsafe(9)
+            first, _, last = obj.name.partition(" ")
+            user = get_user_model().objects.create_user(form.cleaned_data["_username"], email=obj.email, password=password, first_name=first, last_name=last, is_staff=True)
+            obj.user = user
+        super().save_model(request, obj, form, change)            # linking the login also puts it in the role's group
+        if make:
+            tail = f" Temporary password: {password}  (shown once; they should change it after signing in)." if generated else " They sign in with the password you typed."
+            messages.success(request, f"Login created for {obj.name}. Username: {user.username}.{tail}")
+
     @admin.display(description="Current $/hr")
     def current_rate(self, obj):
         return dollars(obj.rate_on(timezone.localdate()))
+
 
 
 @admin.register(m.Crew)

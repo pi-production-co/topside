@@ -2942,6 +2942,48 @@ class RoleTests(TestCase):
         p, _ = self.login_as("pm")
         self.assertFalse(p.has_perm("core.delete_job"))
 
+    def add_employee(self, **extra):
+        data = {"name": "Sam Lee", "role": "laborer", "phone": "", "email": "sam@example.com", "active": "on", "hcp_id": "",
+                "pay_rates-TOTAL_FORMS": "0", "pay_rates-INITIAL_FORMS": "0", "pay_rates-MIN_NUM_FORMS": "0", "pay_rates-MAX_NUM_FORMS": "1000"}
+        data.update(extra)
+        return self.client.post(reverse("admin:core_employee_add"), data, follow=True)
+
+    def test_creating_an_employee_can_create_the_login_in_one_step(self):
+        self.login_as("owner")
+        r = self.add_employee(create_login="on")
+        self.assertContains(r, "Login created for Sam Lee")
+        self.assertContains(r, "Username: sam.")
+        emp = Employee.objects.get(name="Sam Lee")
+        self.assertEqual(emp.user.username, "sam")
+        self.assertTrue(emp.user.is_staff)
+        self.assertEqual([g.name for g in emp.user.groups.all()], ["Role - Laborer"])
+        self.assertFalse(emp.user.has_usable_password() is False)
+
+    def test_typed_password_is_used_and_not_echoed(self):
+        self.login_as("owner")
+        r = self.add_employee(create_login="on", login_username="sammy", login_password="Roof-Top-4471!")
+        self.assertNotContains(r, "Roof-Top-4471")
+        user = Employee.objects.get(name="Sam Lee").user
+        self.assertEqual(user.username, "sammy")
+        self.assertTrue(user.check_password("Roof-Top-4471!"))
+
+    def test_taken_username_is_refused_and_nothing_is_created(self):
+        self.login_as("owner")
+        r = self.add_employee(create_login="on", login_username="u_owner")
+        self.assertContains(r, "already taken")
+        self.assertFalse(Employee.objects.filter(name="Sam Lee").exists())
+
+    def test_unticked_creates_no_login(self):
+        self.login_as("owner")
+        self.add_employee()
+        self.assertIsNone(Employee.objects.get(name="Sam Lee").user)
+
+    def test_office_cannot_create_logins(self):
+        self.login_as("office")
+        self.assertEqual(self.client.get(reverse("admin:core_employee_add")).status_code, 403)     # Office cannot add employees
+        self.add_employee(create_login="on")
+        self.assertFalse(get_user_model().objects.filter(username="sam").exists())
+
     def test_owner_has_everything_including_users(self):
         u, _ = self.login_as("owner")
         for p in ("core.delete_job", "core.change_brandsettings", "auth.add_user", "auth.change_group", "core.view_employeepayrate"):
