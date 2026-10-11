@@ -1,0 +1,21 @@
+{# Registers the offline shell (sw.js) and keeps this page's links ready. Include on the crew pages. #}
+<div id="offline-bar" hidden style="position:fixed;top:0;left:0;right:0;z-index:9999;background:#92400e;color:#fff;padding:10px 14px;font-size:.95rem;text-align:center">No signal. This is the last saved copy of the page. Photos you take are kept on the phone and upload by themselves when you are back online.</div>
+<script>
+(function () {
+  var bar = document.getElementById('offline-bar');
+  function show() { if (bar) bar.hidden = navigator.onLine; }
+  window.addEventListener('online', show); window.addEventListener('offline', show); show();
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+    var sw = reg.active; if (!sw) return;
+    sw.postMessage({ type: 'hello', uid: '{{ request.user.pk }}' });
+    if (!navigator.onLine) return;
+    var urls = [];
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      try { var u = new URL(a.href, location.href); if (u.origin === location.origin && /^\/admin\/job\/\d+\/photos\/$/.test(u.pathname)) urls.push(u.pathname + u.search); } catch (e) {}
+    });
+    urls.push('/admin/field/', '/admin/myday/');
+    sw.postMessage({ type: 'warm', urls: urls.filter(function (x, i) { return urls.indexOf(x) === i; }).slice(0, 25) });
+  }).catch(function () {});
+})();
+</script>

@@ -185,6 +185,7 @@
 {{ config|json_script:"ph-config" }}
 {% include "core/_board_toast.html" %}
 {% include "core/_photo_queue.html" %}
+{% include "core/_offline_shell.html" %}
 <script>
 (function () {
   var root = document.getElementById('ph-root'), Kit = window.BoardKit, cfg = JSON.parse(document.getElementById('ph-config').textContent);

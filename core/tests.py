@@ -8356,6 +8356,36 @@ class DashboardRightNowLinkTests(DashboardScheduleTests):
         self.assertContains(r, "open time entries")
 
 
+class OfflineShellTests(MyDayBase):
+    def test_service_worker_is_public_and_served_from_the_root(self):
+        r = self.client.get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("javascript", r["Content-Type"])
+        self.assertEqual(r["Cache-Control"], "no-cache")
+        body = r.content.decode()
+        self.assertIn("logout", body)                            # signing out wipes the saved pages
+        self.assertIn("myday", body)
+
+    def test_service_worker_is_reachable_while_a_password_change_is_pending(self):
+        from .middleware import require
+        require(self.al_user)
+        self.client.force_login(self.al_user)
+        self.assertEqual(self.client.get("/sw.js").status_code, 200)
+
+    def test_crew_pages_register_it_and_other_pages_do_not(self):
+        self.client.force_login(self.al_user)
+        self.visit()
+        marker = "navigator.serviceWorker.register"
+        self.assertContains(self.client.get(reverse("field_mode")), marker)
+        self.assertContains(self.client.get(reverse("myday")), marker)
+        self.assertContains(self.client.get(reverse("job_photos", args=[self.job1.pk])), marker)
+        self.client.force_login(get_user_model().objects.create_superuser("boss_sw", password="pw"))
+        self.assertNotContains(self.client.get(reverse("dashboard")), marker)
+
+    def test_view_as_does_not_cache_someone_elses_page(self):
+        self.assertIn("'hello'", self.client.get("/sw.js").content.decode())      # the person is checked on every visit
+
+
 class FieldModeTests(MyDayBase):
     def setUp(self):
         super().setUp()

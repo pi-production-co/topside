@@ -643,6 +643,17 @@ def app_manifest(request):
     return response
 
 
+def service_worker(request):
+    """The offline shell (public like the manifest; it only saves the crew pages the person opens themselves)."""
+    from django.http import HttpResponse
+    from django.template.loader import render_to_string
+
+    response = HttpResponse(render_to_string("core/sw.js"), content_type="application/javascript")
+    response["Cache-Control"] = "no-cache"
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+
 def app_icon_png(request, size):
     from django.http import Http404, HttpResponse
 
