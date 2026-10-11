@@ -8474,3 +8474,80 @@ class OfflinePhotoQueueTests(MyDayBase):
         self.client.force_login(boss)
         self.assertNotContains(self.client.get(reverse("myday"), {"as": self.al.pk}), "pq-banner")
         self.assertNotContains(self.client.get(reverse("field_mode"), {"as": self.al.pk}), "pq-banner")
+
+
+class VideoClipTests(MyDayBase):
+    MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 200
+
+    def setUp(self):
+        super().setUp()
+        self.boss = get_user_model().objects.create_superuser("vidboss", password="pw")
+
+    def upload(self, data=None, name="clip.mp4", user=None, **extra):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(user or self.boss)
+        body = {"job": self.job1.pk, "video": SimpleUploadedFile(name, self.MP4 if data is None else data, content_type="video/mp4")}
+        body.update(extra)
+        return self.client.post(reverse("video_upload"), body)
+
+    def test_upload_saves_a_video_that_is_not_a_photo(self):
+        r = self.upload(caption="Ridge before")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+        v = JobFile.objects.get(job=self.job1)
+        self.assertEqual(v.kind, "video")
+        self.assertTrue(v.file.name.endswith(".mp4"))
+        self.assertEqual(v.caption, "Ridge before")
+        from . import photos
+        self.assertEqual(photos.job_photos(self.job1).count(), 0)             # never in the photo gallery or reports
+        self.assertEqual(photos.job_videos(self.job1).count(), 1)
+
+    def test_poster_becomes_the_thumbnail_and_bad_poster_is_ignored(self):
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        buf = io.BytesIO(); Image.new("RGB", (64, 48), (10, 20, 30)).save(buf, "JPEG")
+        self.upload(poster=SimpleUploadedFile("p.jpg", buf.getvalue(), content_type="image/jpeg"))
+        self.assertTrue(JobFile.objects.get(kind="video").thumb)
+        JobFile.objects.all().delete()
+        self.upload(poster=SimpleUploadedFile("p.jpg", b"not an image", content_type="image/jpeg"))
+        self.assertFalse(JobFile.objects.get(kind="video").thumb)
+
+    def test_refuses_things_that_are_not_videos_and_oversize_clips(self):
+        self.assertIn("not a video", self.upload(data=b"MZ" + b"\x00" * 100, name="run.mp4").json()["error"])
+        from . import photos
+        with mock.patch.object(photos, "MAX_VIDEO_BYTES", 50):
+            self.assertIn("too large", self.upload().json()["error"])
+        self.assertEqual(JobFile.objects.count(), 0)
+
+    def test_webm_and_quicktime_are_recognised(self):
+        from . import photos
+        self.assertEqual(photos.video_kind(b"\x1a\x45\xdf\xa3" + b"\x00" * 12), ".webm")
+        self.assertEqual(photos.video_kind(b"\x00\x00\x00\x14ftypqt  " + b"\x00" * 8), ".mov")
+
+    def test_crew_with_a_visit_can_add_and_delete_their_own_within_the_window(self):
+        self.visit()
+        r = self.upload(user=self.al_user)
+        self.assertTrue(r.json()["ok"])
+        vid = r.json()["video"]["id"]
+        self.assertTrue(r.json()["video"]["can_delete"])
+        self.assertTrue(self.client.post(reverse("video_delete", args=[vid])).json()["ok"])
+        self.assertEqual(JobFile.objects.count(), 0)
+
+    def test_crew_without_a_visit_cannot_add(self):
+        r = self.upload(user=self.al_user)
+        self.assertEqual(r.status_code, 403)
+
+    def test_gallery_lists_videos_and_wires_the_recorder(self):
+        self.upload()
+        r = self.client.get(reverse("job_photos", args=[self.job1.pk]))
+        self.assertContains(r, 'id="ph-vid"')
+        self.assertContains(r, reverse("video_upload"))
+        self.assertEqual(len(r.context["config"]["videos"]), 1)
+        self.assertEqual(r.context["config"]["maxVideoSeconds"], 60)
+
+    def test_offline_queue_handles_videos(self):
+        self.client.force_login(self.al_user)
+        html = self.client.get(reverse("myday")).content.decode()
+        self.assertIn(reverse("video_upload"), html)                          # waiting videos upload from My day too
+        self.assertIn("r.type === 'video'", html)

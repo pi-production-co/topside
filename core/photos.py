@@ -33,6 +33,8 @@ DELETE_WINDOW = timedelta(minutes=15)
 CLOCK_SKEW_PAST = timedelta(days=7)
 CLOCK_SKEW_FUTURE = timedelta(minutes=10)
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "MPO", "GIF"}
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_VIDEO_SECONDS = 60                 # the in-app recorder stops here; it records at a modest quality so a minute is about 20 MB
 
 
 class PhotoError(Exception):
@@ -236,3 +238,63 @@ def photo_dict(photo, user, now=None):
 
 def job_photos(job):
     return JobFile.objects.filter(job=job, kind=JobFile.Kind.PHOTO).select_related("uploaded_by").order_by("-taken_at", "-pk")
+
+
+# ---- video clips ----------------------------------------------------------------
+def video_kind(head):
+    """The file extension for a recognisable video container (judged from the first bytes, not the name), else ''."""
+    if len(head) >= 12 and head[4:8] == b"ftyp":
+        brand = head[8:12]
+        return ".mov" if brand == b"qt  " else ".mp4"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    return ""
+
+
+def save_video(job, user, upload, poster=None, caption="", taken_at=None, lat=None, lng=None, visit_id=None, now=None):
+    now = now or timezone.now()
+    size = getattr(upload, "size", None)
+    if size is not None and size > MAX_VIDEO_BYTES:
+        raise PhotoError(f"That video is too large (over {MAX_VIDEO_BYTES // (1024 * 1024)} MB). Record a shorter clip.")
+    if not size:
+        raise PhotoError("That video came through empty.")
+    head = upload.read(16)
+    upload.seek(0)
+    ext = video_kind(head)
+    if not ext:
+        raise PhotoError("That file is not a video this system can use (use MP4, MOV or WEBM).")
+    thumb = None
+    if poster is not None:
+        try:
+            _, thumb = process_image(poster)
+        except PhotoError:
+            thumb = None                              # a bad poster never blocks the video
+    visit = ScheduleEntry.objects.filter(pk=visit_id, job=job).first() if visit_id else None
+    name = uuid.uuid4().hex
+    video = JobFile(
+        job=job, uploaded_by=user if getattr(user, "pk", None) else None, kind=JobFile.Kind.VIDEO,
+        caption=(caption or "").strip()[:300], taken_at=_clean_time(taken_at, now),
+        latitude=_clean_coord(lat, 90), longitude=_clean_coord(lng, 180), visit=visit,
+    )
+    video.longitude = video.longitude if video.latitude is not None else None
+    video.latitude = video.latitude if video.longitude is not None else None
+    video.file.save(name + ext, upload, save=False)
+    if thumb:
+        video.thumb.save(name + ".jpg", ContentFile(thumb), save=False)
+    video.save()
+    return video
+
+
+def job_videos(job):
+    return JobFile.objects.filter(job=job, kind=JobFile.Kind.VIDEO).select_related("uploaded_by").order_by("-taken_at", "-pk")
+
+
+def video_dict(video, user, now=None):
+    when = timezone.localtime(video.taken_at or video.created_at)
+    hour = when.hour % 12 or 12
+    return {
+        "id": video.pk, "url": video.file.url, "poster": video.thumb.url if video.thumb else "",
+        "caption": video.caption, "who": uploader_name(video),
+        "when": f"{when:%b} {when.day}, {when.year} {hour}:{when:%M} {'AM' if when.hour < 12 else 'PM'}",
+        "can_delete": can_delete(user, video, now),
+    }

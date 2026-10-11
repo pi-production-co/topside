@@ -879,6 +879,7 @@ class Payment(Timestamped):
 class JobFile(Timestamped):
     class Kind(models.TextChoices):
         PHOTO = "photo", "Photo"
+        VIDEO = "video", "Video"
         REPORT = "report", "Report"
         CONTRACT = "contract", "Contract"
         PERMIT = "permit", "Permit"

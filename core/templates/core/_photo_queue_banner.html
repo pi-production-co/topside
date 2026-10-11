@@ -3,12 +3,12 @@
 <div id="pq-banner" hidden style="margin:0 0 14px;padding:10px 14px;border:2px solid #d97706;border-radius:12px;font-weight:650"></div>
 <script>
 (function () {
-  var PQ = window.PhotoQueue, box = document.getElementById('pq-banner'), url = '{% url "photo_upload" %}', csrf = '{{ csrf_token }}';
+  var PQ = window.PhotoQueue, box = document.getElementById('pq-banner'), csrf = '{{ csrf_token }}';
   function show(n) {
     box.hidden = !n;
-    box.textContent = n ? '☁ ' + n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload. They send as soon as you have signal.' : '';
+    box.textContent = n ? '☁ ' + n + (n > 1 ? ' items' : ' item') + ' (photos or videos) waiting to upload. They send as soon as you have signal.' : '';
   }
-  function run() { PQ.flush(url, csrf, show); }
+  function run() { PQ.flush(csrf, show); }
   run(); window.addEventListener('online', run); setInterval(run, 30000);
 })();
 </script>

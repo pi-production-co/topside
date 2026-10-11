@@ -66,6 +66,17 @@
   .ph-strip .s.ok i { background: rgba(4,120,87,.9); } .ph-strip .s.fail i { background: rgba(185,28,28,.9); }
   .ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
   .ph-flash.go { opacity: .7; transition: none; }
+  .ph-vh { margin: 22px 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ph-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .ph-vt { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); }
+  .ph-vplay { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 10; border: 0; background: #1f2937 center / cover no-repeat; color: #fff; font-size: 2.2rem; cursor: pointer; }
+  .ph-vplay span { background: rgba(0,0,0,.55); border-radius: 50%; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+  .ph-vm { padding: 8px 10px; font-size: .84rem; color: var(--muted); overflow-wrap: anywhere; }
+  .ph-vm b { display: block; color: var(--text); font-size: .9rem; }
+  .ph-vm .ph-btn { margin-top: 6px; }
+  .ph-rec { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: #dc2626; cursor: pointer; padding: 0; }
+  .ph-rec.on { border-radius: 14px; width: 62px; height: 62px; }
+  .ph-timer { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; }
   .ph-msg { padding: 24px; text-align: center; max-width: 520px; }
   .ph-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .ph-sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); cursor: pointer; padding: 0; }
@@ -74,7 +85,7 @@
   .ph-two figure { margin: 0; text-align: center; min-height: 0; } .ph-two img { max-height: 62vh; width: 100%; object-fit: contain; }
   .ph-two figcaption { font-weight: 700; margin-top: 4px; font-size: .9rem; }
   .ph-tinput { position: absolute; z-index: 5; background: rgba(0,0,0,.6); color: #fff; border: 1px solid #fff; border-radius: 6px; padding: 4px 8px; font-size: 1rem; min-width: 140px; }
-  @media (max-width: 640px) { .ph-grid { grid-template-columns: repeat(2, 1fr); } .ph-two { grid-template-columns: 1fr; } .ph-two img { max-height: 30vh; } }
+  @media (max-width: 640px) { .ph-vgrid { grid-template-columns: repeat(2, 1fr); } .ph-grid { grid-template-columns: repeat(2, 1fr); } .ph-two { grid-template-columns: 1fr; } .ph-two img { max-height: 30vh; } }
   @media (max-width: 700px) {
     .ph-btn { min-height: 58px; padding: 12px 18px; font-size: 1.1rem; border-radius: 14px; }
     .ph-btn.sm { min-height: 50px; font-size: 1rem; }
@@ -92,6 +103,8 @@
   <div class="ph-bar" id="ph-bar">
     <button type="button" class="ph-btn primary" id="ph-cam" hidden>&#128247; Take photos</button>
     <button type="button" class="ph-btn" id="ph-add" hidden>Add from gallery</button>
+    <button type="button" class="ph-btn" id="ph-vid" hidden>&#127909; Record video</button>
+    <button type="button" class="ph-btn" id="ph-addvid" hidden>Add video</button>
     <button type="button" class="ph-btn" id="ph-select">Select</button>
     <span id="ph-selbar" hidden style="display:none;gap:8px;flex-wrap:wrap;align-items:center">
       <button type="button" class="ph-btn" id="ph-selall">Select all shown</button>
@@ -104,12 +117,15 @@
     <div class="ph-fw" hidden><div><div>
       <input type="file" id="ph-file" accept="image/*" multiple>
       <input type="file" id="ph-file-cam" accept="image/*" capture="environment">
+      <input type="file" id="ph-file-vid" accept="video/*" multiple>
     </div></div><input type="text" tabindex="-1" aria-hidden="true"></div>
   </div>
 
   <div class="ph-chips" id="ph-filter" aria-label="Filter by tag"></div>
   <div class="ph-grid" id="ph-grid"></div>
   <div class="ph-empty" id="ph-none" hidden>No photos yet.</div>
+  <div class="ph-vh" id="ph-vh" hidden>Videos</div>
+  <div class="ph-vgrid" id="ph-vids"></div>
 </div>
 
 <!-- viewer -->
@@ -134,6 +150,22 @@
     <div class="ph-strip" id="cm-strip"></div>
     <div class="ph-cam-row"><button type="button" class="ph-btn" data-x="flip" id="cm-flip">Flip</button><button type="button" class="ph-shutter" id="cm-shot" aria-label="Take photo"></button><span style="width:62px"></span></div>
   </div>
+</div>
+
+<!-- video recorder -->
+<div class="ph-ov" id="ph-vr" role="dialog" aria-modal="true" aria-label="Record video" style="background:#0b0b0f">
+  <div class="top"><button type="button" class="ph-btn" data-x="vrclose">Close</button><span class="sp"></span><span class="ph-meta" id="vr-note"></span></div>
+  <div class="stage"><video id="vr-video" playsinline muted autoplay></video></div>
+  <div class="foot">
+    <div class="ph-timer" id="vr-timer">0:00</div>
+    <div class="ph-cam-row"><button type="button" class="ph-btn" data-x="vrflip" id="vr-flip">Flip</button><button type="button" class="ph-rec" id="vr-rec" aria-label="Start recording"></button><span style="width:62px"></span></div>
+  </div>
+</div>
+
+<!-- video player -->
+<div class="ph-ov" id="ph-vp" role="dialog" aria-modal="true" aria-label="Video">
+  <div class="top"><button type="button" class="ph-btn" data-x="vpclose">Close</button></div>
+  <div class="stage"><video id="vp-video" controls playsinline></video></div>
 </div>
 
 <!-- drawing -->
@@ -279,19 +311,22 @@
   /* ---------- upload queue ---------- */
   var queue = [], working = false, myLoc = null, PQ = window.PhotoQueue, stored = true;
   PQ.persist();
-  function pendingText() { var n = queue.length; $('ph-pending').textContent = n ? n + ' photo' + (n > 1 ? 's' : '') + ' waiting to upload\u2026' + (navigator.onLine === false ? ' (no signal; they are saved on this phone)' : '') : ''; }
-  function enqueue(blob, meta, stripEl) {
-    var item = { blob: blob, meta: meta, el: stripEl, tries: 0, job: cfg.job, visit: cfg.visit };
+  function pendingText() { var n = queue.length; $('ph-pending').textContent = n ? n + (n > 1 ? ' items' : ' item') + ' waiting to upload\u2026' + (navigator.onLine === false ? ' (no signal; they are saved on this phone)' : '') : ''; }
+  function enqueue(blob, meta, stripEl, extra) {
+    var item = { type: 'photo', blob: blob, meta: meta, el: stripEl, tries: 0, job: cfg.job, visit: cfg.visit };
+    if (extra) { item.type = extra.type; item.poster = extra.poster; }
     queue.push(item); pendingText();
-    PQ.add({ job: item.job, visit: item.visit, blob: blob, meta: meta }).then(function (id) { item.dbid = id; }, function () { stored = false; }).then(pump);
+    PQ.add({ type: item.type, job: item.job, visit: item.visit, blob: blob, poster: item.poster || null, meta: meta }).then(function (id) { item.dbid = id; }, function () { stored = false; }).then(pump);
   }
   function done(item) { queue.shift(); if (item.dbid != null) PQ.remove(item.dbid); }
   function pump() {
     if (working || !queue.length) return; working = true;
     var item = queue[0];
-    post(cfg.urls.upload, PQ.form(item)).then(function (r) {
+    post(PQ.urlFor(item), PQ.form(item)).then(function (r) {
       if (r.ok) {
-        done(item); if (item.job === cfg.job) { r.photos.forEach(function (p) { photos.push(p); }); sortPhotos(); render(); } setStrip(item.el, 'ok', '\u2713');
+        done(item);
+        if (item.job === cfg.job) { if (r.video) { videos.unshift(r.video); renderVideos(); } else { r.photos.forEach(function (p) { photos.push(p); }); sortPhotos(); render(); } }
+        setStrip(item.el, 'ok', '\u2713');
       } else if (r.error && !/reach|server|Unexpected/i.test(r.error)) {          // a real rejection: do not retry forever
         done(item); setStrip(item.el, 'fail', 'Failed'); Kit.show(r.error, 'error');
       } else { throw new Error('retry'); }
@@ -301,12 +336,12 @@
   }
   window.addEventListener('online', function () { working = false; pump(); });
   // Photos left from an earlier visit to this page (or another job) that never uploaded: send them now.
-  PQ.mine().then(function (rows) { rows.forEach(function (r) { queue.push({ blob: r.blob, meta: r.meta, el: null, tries: 0, job: r.job, visit: r.visit, dbid: r.id }); }); pendingText(); pump(); }, function () { stored = false; });
+  PQ.mine().then(function (rows) { rows.forEach(function (r) { queue.push({ type: r.type || 'photo', poster: r.poster, blob: r.blob, meta: r.meta, el: null, tries: 0, job: r.job, visit: r.visit, dbid: r.id }); }); pendingText(); pump(); }, function () { stored = false; });
   function setStrip(el, cls, txt) { if (!el) return; el.className = 's ' + cls; el.querySelector('i').textContent = txt; }
   window.addEventListener('beforeunload', function (e) { if (queue.length && !stored) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- gallery picker ---------- */
-  if (cfg.canAdd) { $('ph-cam').hidden = false; $('ph-add').hidden = false; }
+  if (cfg.canAdd) { $('ph-cam').hidden = false; $('ph-add').hidden = false; $('ph-addvid').hidden = false; if (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) $('ph-vid').hidden = false; }
   $('ph-add').addEventListener('click', function () { $('ph-file').click(); });
   $('ph-file').addEventListener('change', function () {
     Array.prototype.forEach.call(this.files, function (f) { enqueue(f, { tags: [], taken_at: new Date(f.lastModified || Date.now()).toISOString() }, null); });
@@ -436,6 +471,112 @@
       }, 'image/jpeg', 0.9);
     }
   });
+
+  /* ---------- video clips ---------- */
+  var videos = (cfg.videos || []).slice(), vArm = null;
+  function renderVideos() {
+    $('ph-vh').hidden = !videos.length;
+    $('ph-vids').innerHTML = videos.map(function (v) {
+      return '<div class="ph-vt" data-id="' + v.id + '"><button type="button" class="ph-vplay" data-vplay="' + v.id + '"' + (v.poster ? ' style="background-image:url(' + esc(v.poster) + ')"' : '') + ' aria-label="Play video"><span>&#9654;</span></button>' +
+        '<div class="ph-vm"><b>' + esc(v.caption || 'Video') + '</b>' + esc(v.who) + (v.who ? ' &middot; ' : '') + esc(v.when) + (v.can_delete ? '<br><button type="button" class="ph-btn sm danger" data-vdel="' + v.id + '">Delete</button>' : '') + '</div></div>';
+    }).join('');
+  }
+  function videoById(id) { for (var i = 0; i < videos.length; i++) if (String(videos[i].id) === String(id)) return videos[i]; return null; }
+  $('ph-vids').addEventListener('click', function (e) {
+    var pl = e.target.closest('[data-vplay]'), del = e.target.closest('[data-vdel]');
+    if (pl) { var v = videoById(pl.dataset.vplay); if (!v) return; $('vp-video').src = v.url; $('ph-vp').classList.add('open'); $('vp-video').play().catch(function () {}); }
+    if (del) {
+      var b = del, id = b.dataset.vdel;
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; clearTimeout(vArm); vArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
+      post(cfg.urls.deleteVideo.replace('/0/', '/' + id + '/'), new FormData()).then(function (r) {
+        if (!r.ok) return Kit.show(r.error || 'Could not delete.', 'error');
+        videos = videos.filter(function (x) { return String(x.id) !== String(id); }); renderVideos(); Kit.show('Video deleted.', 'ok');
+      });
+    }
+  });
+  $('ph-vp').addEventListener('click', function (e) { if (e.target.closest('[data-x=vpclose]')) { var v = $('vp-video'); v.pause(); v.removeAttribute('src'); v.load(); $('ph-vp').classList.remove('open'); } });
+
+  function frameOf(video) {
+    return new Promise(function (res) {
+      try {
+        var w = video.videoWidth, h = video.videoHeight; if (!w) return res(null);
+        var k = Math.min(1, 480 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); c.toBlob(function (b) { res(b); }, 'image/jpeg', 0.8);
+      } catch (err) { res(null); }
+    });
+  }
+  function posterOf(file) {
+    return new Promise(function (res) {
+      var v = document.createElement('video'), u = URL.createObjectURL(file), fin = false;
+      function done(b) { if (fin) return; fin = true; URL.revokeObjectURL(u); res(b || null); }
+      v.muted = true; v.playsInline = true; v.preload = 'metadata';
+      v.onloadeddata = function () { try { v.currentTime = Math.min(0.1, (v.duration || 1) / 2); } catch (err) { done(null); } };
+      v.onseeked = function () { frameOf(v).then(done); };
+      v.onerror = function () { done(null); };
+      setTimeout(function () { done(null); }, 6000);
+      v.src = u;
+    });
+  }
+  function addVideo(blob, poster, takenAt) {
+    if (blob.size > cfg.maxVideoBytes) return Kit.show('That video is over ' + Math.round(cfg.maxVideoBytes / 1048576) + ' MB. Record a shorter clip.', 'error');
+    if (!blob.size) return Kit.show('That video came through empty.', 'error');
+    enqueue(blob, { taken_at: takenAt || new Date().toISOString(), lat: myLoc && myLoc.lat, lng: myLoc && myLoc.lng }, null, { type: 'video', poster: poster });
+    Kit.show('Video saved. Uploading\u2026', 'ok');
+  }
+  $('ph-addvid').addEventListener('click', function () { $('ph-file-vid').click(); });
+  $('ph-file-vid').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files); this.value = '';
+    files.forEach(function (f) { posterOf(f).then(function (poster) { addVideo(f, poster, new Date(f.lastModified || Date.now()).toISOString()); }); });
+  });
+
+  var vr = { stream: null, rec: null, chunks: [], timer: null, t0: 0, facing: 'environment', poster: null };
+  function vrStop(save) {
+    clearInterval(vr.timer); vr.timer = null;
+    var rec = vr.rec; vr.rec = null;
+    if (rec && rec.state !== 'inactive') { rec.onstop = function () { vrFinish(save, rec); }; rec.stop(); } else { vrFinish(false, rec); }
+    $('vr-rec').classList.remove('on'); $('vr-flip').disabled = false;
+  }
+  function vrFinish(save, rec) {
+    var chunks = vr.chunks; vr.chunks = [];
+    if (save && chunks.length) { var blob = new Blob(chunks, { type: (rec && rec.mimeType) || chunks[0].type || 'video/mp4' }); addVideo(blob, vr.poster, new Date(vr.t0).toISOString()); }
+    vr.poster = null; vrCloseStream(); $('ph-vr').classList.remove('open');
+  }
+  function vrCloseStream() { if (vr.stream) { vr.stream.getTracks().forEach(function (t) { t.stop(); }); vr.stream = null; } }
+  function vrStart() {
+    vrCloseStream();
+    var want = { video: { facingMode: { ideal: vr.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true };
+    return navigator.mediaDevices.getUserMedia(want).catch(function () { want.audio = false; return navigator.mediaDevices.getUserMedia(want); }).then(function (s) {
+      vr.stream = s; var v = $('vr-video'); v.srcObject = s; $('vr-note').textContent = s.getAudioTracks().length ? '' : 'No sound (microphone not allowed)'; return v.play().catch(function () {});
+    });
+  }
+  function pickMime() {
+    var c = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
+    return '';
+  }
+  $('ph-vid').addEventListener('click', function () {
+    locate(); $('ph-vr').classList.add('open'); $('vr-timer').textContent = '0:00';
+    vrStart().catch(function () { $('ph-vr').classList.remove('open'); Kit.show('The camera could not open (it may need your permission). Use \u201cAdd video\u201d to pick one from your phone.', 'warn'); });
+  });
+  $('vr-rec').addEventListener('click', function () {
+    if (vr.rec) return vrStop(true);
+    if (!vr.stream) return;
+    var mime = pickMime(), opts = { videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 }; if (mime) opts.mimeType = mime;
+    try { vr.rec = new MediaRecorder(vr.stream, opts); } catch (err) { return Kit.show('This phone cannot record in the app. Use \u201cAdd video\u201d instead.', 'error'); }
+    vr.chunks = []; vr.rec.ondataavailable = function (e) { if (e.data && e.data.size) vr.chunks.push(e.data); };
+    frameOf($('vr-video')).then(function (b) { vr.poster = b; });
+    vr.t0 = Date.now(); vr.rec.start(1000); $('vr-rec').classList.add('on'); $('vr-flip').disabled = true;
+    vr.timer = setInterval(function () {
+      var s = Math.floor((Date.now() - vr.t0) / 1000); $('vr-timer').textContent = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + ' / ' + Math.floor(cfg.maxVideoSeconds / 60) + ':' + ('0' + (cfg.maxVideoSeconds % 60)).slice(-2);
+      if (s >= cfg.maxVideoSeconds) vrStop(true);
+    }, 250);
+  });
+  $('ph-vr').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'vrclose') { if (vr.rec) { vrStop(true); } else { vrFinish(false, null); } }
+    if (b.dataset.x === 'vrflip') { vr.facing = vr.facing === 'environment' ? 'user' : 'environment'; vrStart().catch(function () { Kit.show('Could not switch cameras.', 'error'); }); }
+  });
+  renderVideos();
 
   render();
   if (cfg.openCamera && cfg.canAdd) openCam();

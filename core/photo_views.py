@@ -48,10 +48,11 @@ def gallery(request, pk):
         "job_url": reverse("admin:core_job_change", args=[job.pk]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
         "back_url": reverse("myday") if myday.employee_for(request.user) and not request.user.has_perm("core.view_job") else "",
         "config": {
-            "photos": rows, "tags": photos.TAGS, "canAdd": photos.can_add(request.user, job), "job": job.pk,
+            "photos": rows, "videos": [photos.video_dict(v, request.user, now) for v in photos.job_videos(job)],
+            "maxVideoBytes": photos.MAX_VIDEO_BYTES, "maxVideoSeconds": photos.MAX_VIDEO_SECONDS, "tags": photos.TAGS, "canAdd": photos.can_add(request.user, job), "job": job.pk,
             "visit": int(visit) if visit.isdigit() else None, "openCamera": request.GET.get("camera") == "1",
             "urls": {
-                "upload": reverse("photo_upload"), "report": reverse("photo_report", args=[job.pk]),
+                "upload": reverse("photo_upload"), "uploadVideo": reverse("video_upload"), "deleteVideo": reverse("video_delete", args=[0]), "report": reverse("photo_report", args=[job.pk]),
                 "update": reverse("photo_update", args=[0]), "annotate": reverse("photo_annotate", args=[0]),
                 "delete": reverse("photo_delete", args=[0]),
             },
@@ -86,6 +87,38 @@ def upload(request):
     if not saved:
         return _fail(errors[0] if errors else "Could not save that picture.")
     return JsonResponse({"ok": True, "photos": saved, "errors": errors})
+
+
+@require_POST
+def upload_video(request):
+    try:
+        job = Job.objects.get(pk=int(request.POST.get("job", "")))
+    except (ValueError, Job.DoesNotExist):
+        return _fail("Pick a job first.")
+    if not photos.can_add(request.user, job):
+        return _fail("You can't add videos to this job.", 403)
+    f = request.FILES.get("video")
+    if not f:
+        return _fail("No video came through.")
+    visit = request.POST.get("visit", "")
+    try:
+        v = photos.save_video(
+            job, request.user, f, poster=request.FILES.get("poster"), caption=request.POST.get("caption", ""),
+            taken_at=request.POST.get("taken_at"), lat=request.POST.get("lat"), lng=request.POST.get("lng"),
+            visit_id=int(visit) if visit.isdigit() else None,
+        )
+    except photos.PhotoError as e:
+        return _fail(str(e))
+    return JsonResponse({"ok": True, "video": photos.video_dict(v, request.user)})
+
+
+@require_POST
+def delete_video(request, pk):
+    v = get_object_or_404(JobFile.objects.select_related("job", "uploaded_by"), pk=pk, kind=JobFile.Kind.VIDEO)
+    if not photos.can_delete(request.user, v):
+        return _fail("You can't delete this video.", 403)
+    photos.delete_photo(v)
+    return JsonResponse({"ok": True})
 
 
 @require_POST

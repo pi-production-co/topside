@@ -449,3 +449,10 @@ Photos taken with no signal are saved on the phone (browser storage) and upload 
 - My day and Field mode show a "photos waiting to upload" bar and send them in the background when signal returns.
 - Limits: the photo page must already be open when signal drops (a page can't be opened fresh with no signal); and the browser may clear stored photos if the phone is nearly out of storage. Take the first photo while you still have a bar of signal, then carry on.
 No migration.
+
+## Video clips (r65)
+On a job's **Photos** page: **Record video** (in the app, up to 60 seconds, at a modest quality so a minute is about 20 MB) and **Add video** (pick one already on the phone, up to 100 MB; MP4, MOV or WEBM). Clips show in a **Videos** section under the photos; tap to play, and Delete works like photos (people with delete permission, or the person who took it within 15 minutes). Videos are kept apart from photos, so they never appear in photo reports, compare or counts.
+- Same offline queue as photos: a clip taken with no signal is saved on the phone and uploads by itself later, including from My day and Field mode.
+- The thumbnail is a frame grabbed on the phone; if that fails a plain play tile shows.
+- Videos are stored as sent (no conversion). iPhones send MP4/MOV, Android usually MP4 or WEBM; all play on a phone and in current browsers. If a phone records at very high quality, the 100 MB limit stops it: use the in-app recorder or a shorter clip.
+- Migration 0020 (choice list only; no data changes).

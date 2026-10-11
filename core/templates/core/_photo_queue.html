@@ -1,4 +1,4 @@
-{# Photos taken with no signal are kept on the phone (IndexedDB) until they upload. Included on the photo page, My day and Field mode. #}
+{# Photos and videos taken with no signal are kept on the phone (IndexedDB) until they upload. Included on the photo page, My day and Field mode. #}
 <script>
 (function () {
   var DB = 'topside-photo-queue', ST = 'q', dbp = null;
@@ -24,19 +24,23 @@
   }
   var PQ = window.PhotoQueue = {
     uid: '{{ request.user.pk }}',
+    urls: { photo: '{% url "photo_upload" %}', video: '{% url "video_upload" %}' },
     add: function (rec) { rec.uid = PQ.uid; rec.created = Date.now(); return tx('readwrite', function (s) { return s.add(rec); }); },
     mine: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (all) { return (all || []).filter(function (r) { return r.uid === PQ.uid; }); }); },
     remove: function (id) { return tx('readwrite', function (s) { return s.delete(id); }).catch(function () {}); },
     persist: function () { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} },
+    urlFor: function (r) { return r.type === 'video' ? PQ.urls.video : PQ.urls.photo; },
     form: function (r) {
-      var fd = new FormData();
-      fd.append('photo', r.blob, 'photo.jpg'); fd.append('job', r.job); if (r.visit) fd.append('visit', r.visit);
-      fd.append('tags', (r.meta.tags || []).join(',')); fd.append('taken_at', r.meta.taken_at);
-      if (r.meta.lat != null) { fd.append('lat', r.meta.lat); fd.append('lng', r.meta.lng); }
+      var fd = new FormData(), m = r.meta || {};
+      if (r.type === 'video') { fd.append('video', r.blob, 'clip.' + (/webm/.test(r.blob.type) ? 'webm' : /quicktime/.test(r.blob.type) ? 'mov' : 'mp4')); if (r.poster) fd.append('poster', r.poster, 'poster.jpg'); }
+      else { fd.append('photo', r.blob, 'photo.jpg'); fd.append('tags', (m.tags || []).join(',')); }
+      fd.append('job', r.job); if (r.visit) fd.append('visit', r.visit);
+      fd.append('taken_at', m.taken_at);
+      if (m.lat != null) { fd.append('lat', m.lat); fd.append('lng', m.lng); }
       return fd;
     },
     /* Upload everything waiting, one at a time. Stops at the first network failure; drops one the server refuses. */
-    flush: function (url, csrf, onCount) {
+    flush: function (csrf, onCount) {
       if (PQ.busy) return Promise.resolve();
       PQ.busy = true;
       return PQ.mine().then(function (items) {
@@ -45,7 +49,7 @@
         return items.reduce(function (p, r) {
           return p.then(function (ok) {
             if (!ok) return false;
-            return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, body: PQ.form(r) })
+            return fetch(PQ.urlFor(r), { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, body: PQ.form(r) })
               .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'Unexpected response from the server.' }; }); })
               .then(function (j) {
                 if (j.ok || (j.error && !/reach|server|Unexpected/i.test(j.error))) { left--; onCount(left); return PQ.remove(r.id).then(function () { return true; }); }
