@@ -12,6 +12,7 @@ from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 
 from . import branding, geocoding, links, roles
 from .places import PropertyForm
@@ -427,8 +428,8 @@ class PropertyAdmin(ModelAdmin):
 
 class EmployeeForm(forms.ModelForm):
     """Adds 'create a login for this person' so an employee and their sign-in are one step."""
-    create_login = forms.BooleanField(required=False, label="Create a login for this person",
-                                      help_text="Gives them a sign-in. Their role above decides what they can see. Leave unticked for someone who never signs in.")
+    create_login = forms.BooleanField(required=False, initial=True, label="This person signs in to the app",
+                                      help_text="Ticked: a sign-in is made for them when you save, and their role decides what they can see. Untick for someone who never signs in (for example a sub's helper).")
     login_username = forms.CharField(required=False, max_length=150, label="Username",
                                      help_text="Leave blank to use the first part of their email, or their name (for example sam.lee).")
     login_password = forms.CharField(required=False, label="Temporary password",
@@ -482,8 +483,16 @@ class EmployeeAdmin(ModelAdmin):
     def get_fieldsets(self, request, obj=None):
         extras = ("create_login", "login_username", "login_password")
         sets = [(title, {**opts, "fields": [f for f in opts["fields"] if f not in extras]}) for title, opts in super().get_fieldsets(request, obj)]
+        if obj is None:
+            # Adding: the sign-in is made right here, so the "link an existing login" choice would only confuse (it stays on the edit page).
+            sets = [(title, {**opts, "fields": [f for f in opts["fields"] if f != "user"]}) for title, opts in sets]
         if request.user.has_perm("auth.add_user") and not (obj and obj.user_id):
-            sets.append(("New login", {"fields": ("create_login", "login_username", "login_password")}))
+            box = ("Sign-in", {"description": "Most people only need a name, a role and this box. Leave the username and password blank and Topside makes them; you are shown a temporary password once, and they choose their own the first time they sign in.",
+                               "fields": ("create_login", "login_username", "login_password")})
+            if obj is None:
+                sets.insert(0, box)
+            else:
+                sets.append(box)
         return sets
 
     def save_model(self, request, obj, form, change):
@@ -757,6 +766,29 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
     actions = ["require_new_password"]
+    list_display = ("username", "employee_link", "email", "is_staff", "is_active")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("employee")
+
+    @admin.display(description="Employee")
+    def employee_link(self, obj):
+        emp = getattr(obj, "employee", None)
+        if emp is None:
+            return mark_safe('<span style="color:#b45309">No employee</span>')
+        return format_html('<a href="{}">{}</a>', reverse("admin:core_employee_change", args=[emp.pk]), emp.name)
+
+    @property
+    def add_fieldsets(self):
+        note = format_html('Most people should be added from <a href="{}">Employees &rarr; Add</a> instead: it makes the sign-in for you and sets their permissions. '
+                           'Use this page only for someone who is not on the crew or office list.', reverse("admin:core_employee_add"))
+        return ((None, {"classes": ("wide",), "description": note, "fields": ("username", "password1", "password2")}),)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change and not hasattr(obj, "employee"):
+            messages.warning(request, format_html('{} has a sign-in but no employee record, so no role and no permissions yet. Open <a href="{}">Employees</a>, pick the person, and choose this login on their page (or add them as a new employee).',
+                                                  obj.username, reverse("admin:core_employee_changelist")))
 
     def user_change_password(self, request, id, form_url=""):
         response = super().user_change_password(request, id, form_url)

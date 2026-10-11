@@ -2981,7 +2981,7 @@ class RoleTests(TestCase):
     def test_login_box_appears_once(self):
         self.login_as("owner")
         r = self.client.get(reverse("admin:core_employee_add"))
-        self.assertContains(r, "Create a login for this person", count=1)
+        self.assertContains(r, "This person signs in to the app", count=1)
         self.assertContains(r, "Temporary password", count=1)
 
     def test_unticked_creates_no_login(self):
@@ -8917,3 +8917,37 @@ class ForcedPasswordChangeTests(PipelineTestBase):
         r = self.client.post(reverse("admin:auth_user_password_change", args=[target.pk]), {"password1": "Reset-by-owner-5555", "password2": "Reset-by-owner-5555"})
         self.assertEqual(r.status_code, 302)
         self.assertTrue(self.mw.must_change(target))
+
+
+class EmployeeLoginScreenTests(PipelineTestBase):
+    def test_add_form_leads_with_the_sign_in_box_ticked_and_hides_the_user_dropdown(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:core_employee_add"))
+        self.assertContains(r, "This person signs in to the app")
+        self.assertContains(r, 'name="create_login"')
+        self.assertContains(r, "checked")
+        self.assertNotContains(r, 'name="user"')
+        html = r.content.decode()
+        self.assertLess(html.index("create_login"), html.index('name="name"'))
+
+    def test_edit_form_still_offers_the_existing_login_choice(self):
+        emp = Employee.objects.create(name="Old Hand", role="laborer")
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(reverse("admin:core_employee_change", args=[emp.pk])), 'name="user"')
+
+    def test_users_list_shows_the_employee_or_a_warning(self):
+        User = get_user_model()
+        linked = User.objects.create_user("linked", password="x", is_staff=True)
+        User.objects.create_user("lonely", password="x", is_staff=True)
+        Employee.objects.create(name="Lin Ked", role="laborer", user=linked)
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:auth_user_changelist"))
+        self.assertContains(r, "Lin Ked")
+        self.assertContains(r, "No employee")
+
+    def test_user_add_page_points_to_employees_and_saving_warns_when_unlinked(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:auth_user_add"))
+        self.assertContains(r, "Most people should be added from")
+        r = self.client.post(reverse("admin:auth_user_add"), {"username": "solo", "password1": "Strong-pass-8812", "password2": "Strong-pass-8812"}, follow=True)
+        self.assertContains(r, "has a sign-in but no employee record")

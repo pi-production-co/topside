@@ -488,3 +488,8 @@ A login created with Employees > Add > New login (temporary or typed password) i
 - When an owner sets someone else's password on the user's page, that person is asked to change it too.
 - Logins that already existed are not affected. Your own account is not asked unless you use the action on it.
 Migration 0024 adds the small table that remembers this.
+
+## Simpler adding of people (r72)
+- **Employees > Add** now starts with a **Sign-in** box and "This person signs in to the app" is ticked by default: fill in a name and role, leave username/password blank, save, and the employee, the sign-in and the role permissions are all made. Untick it for someone who never signs in. The "link an existing login" dropdown is hidden on the Add page (it is still on the edit page).
+- **Users list** has an Employee column (a link to the person, or "No employee" in orange), and the Add user page says most people should be added from Employees instead. Saving a user with no employee shows a reminder.
+No migration.
