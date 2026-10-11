@@ -2989,11 +2989,41 @@ class RoleTests(TestCase):
         self.add_employee()
         self.assertIsNone(Employee.objects.get(name="Sam Lee").user)
 
-    def test_office_cannot_create_logins(self):
+    def test_office_can_add_a_person_with_a_login(self):
         self.login_as("office")
-        self.assertEqual(self.client.get(reverse("admin:core_employee_add")).status_code, 403)     # Office cannot add employees
-        self.add_employee(create_login="on")
-        self.assertFalse(get_user_model().objects.filter(username="sam").exists())
+        self.assertEqual(self.client.get(reverse("admin:core_employee_add")).status_code, 200)
+        r = self.add_employee(create_login="on")
+        self.assertContains(r, "Login created for Sam Lee")
+        emp = Employee.objects.get(name="Sam Lee")
+        self.assertEqual([g.name for g in emp.user.groups.all()], ["Role - Laborer"])
+        from .middleware import must_change
+        self.assertTrue(must_change(emp.user))
+
+    def test_office_cannot_hand_out_the_owner_role(self):
+        self.login_as("office")
+        r = self.add_employee(create_login="on", role="owner")
+        self.assertFalse(Employee.objects.filter(name="Sam Lee").exists())
+        self.assertNotContains(self.client.get(reverse("admin:core_employee_add")), '<option value="owner">')
+
+    def test_office_cannot_edit_an_owner_or_link_existing_logins(self):
+        boss = Employee.objects.create(name="Big Boss", role="owner")
+        self.login_as("office")
+        r = self.client.post(reverse("admin:core_employee_change", args=[boss.pk]), {"name": "Hacked", "role": "laborer"})
+        boss.refresh_from_db()
+        self.assertEqual((boss.name, boss.role), ("Big Boss", "owner"))
+        other = Employee.objects.create(name="Other", role="laborer")
+        page = self.client.get(reverse("admin:core_employee_change", args=[other.pk]))
+        self.assertNotContains(page, 'name="user"')
+
+    def test_office_cannot_see_pay_or_delete_people(self):
+        u, _ = self.login_as("office")
+        self.assertFalse(u.has_perm("core.delete_employee"))
+        Employee.objects.create(name="Paid Person", role="laborer")
+        self.assertNotContains(self.client.get(reverse("admin:core_employee_changelist")), "Current $/hr")
+
+    def test_dispatcher_cannot_add_people(self):
+        self.login_as("dispatcher")
+        self.assertEqual(self.client.get(reverse("admin:core_employee_add")).status_code, 403)
 
     def test_owner_has_everything_including_users(self):
         u, _ = self.login_as("owner")

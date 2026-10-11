@@ -57,7 +57,7 @@ ROLE_TABLE = {
     "office": {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
-        "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "v", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
+        "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
         "stagedefinition": "v",
     },
     "dispatcher": {

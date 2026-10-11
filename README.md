@@ -504,3 +504,6 @@ A crew lead (the person set as **Lead** on an active crew under Crews) now has *
 
 ## Dashboard "Right now" links through (r75)
 On the dashboard, "N today" opens the schedule, "N in the next 7 days" opens the upcoming visit list, the customer in each of today's visits opens the job, "estimates waiting" opens the sent estimates, and the "On the clock" rows open the job (with an "open time entries" link). Links only appear for pages the signed-in person may open.
+
+## Office can add people (r76)
+The Office role can now add and edit employees, and create their sign-in in the same step (same Sign-in box and first-sign-in password change as the owner). Guard rails: Office cannot give anyone the Owner role, cannot open or edit an Owner's record, cannot link an existing login to a person, cannot delete people, and does not see pay rates (the "Current $/hr" column is hidden from anyone without pay-rate access). Migration 0025 adds the add/change permissions once to an existing "Role - Office" group.

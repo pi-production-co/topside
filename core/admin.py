@@ -480,13 +480,39 @@ class EmployeeAdmin(ModelAdmin):
     search_fields = ("name", "hcp_id")
     inlines = [PayRateInline]
 
+    def get_list_display(self, request):
+        cols = super().get_list_display(request)
+        if not request.user.has_perm("core.view_employeepayrate"):
+            cols = tuple(c for c in cols if c != "current_rate")           # pay is for owners only
+        return cols
+
+    @staticmethod
+    def _boss(request):
+        """Owner-level: may link existing logins and hand out the Owner role. Office can add and edit people, but cannot make anyone an owner."""
+        return request.user.is_superuser or request.user.has_perm("auth.add_user")
+
+    @staticmethod
+    def _may_make_login(request):
+        return EmployeeAdmin._boss(request) or request.user.has_perm("core.add_employee")
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "role" and not self._boss(request):
+            kwargs["choices"] = [c for c in m.Employee.Role.choices if c[0] != "owner"]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.role == "owner" and not self._boss(request):
+            return False                                           # only an owner edits an owner
+        return super().has_change_permission(request, obj)
+
     def get_fieldsets(self, request, obj=None):
         extras = ("create_login", "login_username", "login_password")
         sets = [(title, {**opts, "fields": [f for f in opts["fields"] if f not in extras]}) for title, opts in super().get_fieldsets(request, obj)]
-        if obj is None:
-            # Adding: the sign-in is made right here, so the "link an existing login" choice would only confuse (it stays on the edit page).
+        if obj is None or not self._boss(request):
+            # Adding: the sign-in is made right here, so the "link an existing login" choice would only confuse (it stays on the owner's edit page).
+            # Office never links existing logins (that could attach an owner's login to a lesser role record).
             sets = [(title, {**opts, "fields": [f for f in opts["fields"] if f != "user"]}) for title, opts in sets]
-        if request.user.has_perm("auth.add_user") and not (obj and obj.user_id):
+        if self._may_make_login(request) and not (obj and obj.user_id):
             box = ("Sign-in", {"description": "Most people only need a name, a role and this box. Leave the username and password blank and Topside makes them; you are shown a temporary password once, and they choose their own the first time they sign in.",
                                "fields": ("create_login", "login_username", "login_password")})
             if obj is None:
@@ -496,7 +522,7 @@ class EmployeeAdmin(ModelAdmin):
         return sets
 
     def save_model(self, request, obj, form, change):
-        make = form.cleaned_data.get("create_login") and request.user.has_perm("auth.add_user") and not obj.user_id
+        make = form.cleaned_data.get("create_login") and self._may_make_login(request) and not obj.user_id
         if make:
             import secrets
 
