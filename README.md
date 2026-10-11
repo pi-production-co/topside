@@ -478,3 +478,6 @@ Setup > **Import from QuickBooks** (Owner only). Upload a QuickBooks Online / In
 
 ### Purchase orders and bills (r69)
 The same page now takes a **Purchase orders and bills** report (pick the kind before uploading). Each PO or bill becomes a material order on the matched job (supplier created by name if new, status Delivered, so its cost counts toward profit and margin), with its lines. Matching works as for invoices: Topside job number in the number, memo or customer/project column, else the billable customer. The QuickBooks number is remembered, so a second upload skips what's already in. Migration 0023 adds that field.
+
+## Map locations (r70)
+Setup > **Map locations** (Owner) finds the map position of customer addresses without using a command line: press the button and it works through every property still missing one in the background (free US Census lookup, a short pause between lookups; keep or leave the page, a bar shows progress). Addresses it can't find are listed afterwards. It only fills in missing ones and never overwrites a position set by hand. The weather watch's forecast location is the middle of these positions. The old command `python manage.py geocode_properties` still works. No migration.

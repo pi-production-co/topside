@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); color:var(--text); max-width:760px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-bar { height:14px; border-radius:7px; background:var(--bg-soft); border:1px solid var(--line); overflow:hidden; margin:8px 0; }
+  .hi-bar i { display:block; height:100%; background:var(--accent); }
+  .hi-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .hi-btn[disabled] { opacity:.5; cursor:default; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .hi td { padding:6px 8px; border-top:1px solid var(--line); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi">
+  <h1>Map locations</h1>
+  <p class="lead">Finds the map position of each customer address. The weather watch uses these to know where you work, and aerial views need them. It uses the free US Census address lookup, takes a few minutes per thousand addresses, and keeps going if you leave this page.</p>
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <div class="hi-card">
+    <h2><span id="ml-located">{{ s.located }}</span> of <span id="ml-total">{{ s.total }}</span> addresses have a map location</h2>
+    <div class="hi-bar"><i id="ml-bar" style="width:{% if s.total %}{% widthratio s.located s.total 100 %}{% else %}0{% endif %}%"></i></div>
+    <p class="lead" style="margin:0 0 10px" id="ml-line">{% if s.running %}Working&hellip;{% elif s.missing %}{{ s.missing }} still need one.{% else %}All done.{% endif %}</p>
+    <form method="post">{% csrf_token %}<button class="hi-btn" id="ml-go" type="submit" {% if s.running or not s.missing %}disabled{% endif %}>Find the missing locations</button></form>
+  </div>
+
+  {% if missed %}<div class="hi-card"><h2>Could not find (this run)</h2>
+    <table>{% for p in missed %}<tr><td>{{ p.address }}, {{ p.city }} {{ p.state }}</td><td>{{ p.contact.name }}</td></tr>{% endfor %}</table>
+    <p class="lead" style="margin:8px 0 0">Usually a typo, a PO box or a very new street. Fix the address on the customer and it is looked up again on save.</p></div>{% endif %}
+</div>
+<script>
+(function () {
+  var running = {{ s.running|yesno:"true,false" }};
+  if (!running) return;
+  var url = "{{ status_url }}";
+  function tick() {
+    fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById('ml-located').textContent = d.located;
+      document.getElementById('ml-total').textContent = d.total;
+      document.getElementById('ml-bar').style.width = (d.total ? Math.round(d.located / d.total * 100) : 0) + '%';
+      if (d.running) { setTimeout(tick, 3000); } else { location.reload(); }
+    }).catch(function () { setTimeout(tick, 6000); });
+  }
+  setTimeout(tick, 2000);
+})();
+</script>
+{% endblock %}

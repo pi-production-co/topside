@@ -8810,3 +8810,48 @@ class QuickbooksPurchaseImportTests(PipelineTestBase):
     def test_page_offers_both_report_kinds(self):
         self.client.force_login(self.boss)
         self.assertContains(self.client.get(reverse("qbo_import")), "Purchase orders and bills")
+
+
+class MapLocationsTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        from . import map_locations
+        self.ml = map_locations
+        self.a = self.job("scheduled", name="A Person", address="1 Oak St").site
+        self.b = self.job("scheduled", name="B Person", address="2 Oak St").site
+        self.c = self.job("scheduled", name="C Person", address="3 Oak St").site
+        self.c.latitude, self.c.longitude = 35.0, -92.0
+        self.c.save()
+
+    def test_counts_and_run_locates_only_the_missing_and_lists_misses(self):
+        from decimal import Decimal
+        self.assertEqual((self.ml.counts()["missing"], self.ml.counts()["located"]), (2, 1))
+
+        def fake(address):
+            return (Decimal("35.1"), Decimal("-92.4")) if "1 Oak" in address else None
+        with mock.patch("core.geocoding.geocode_address", fake):
+            found, missed = self.ml.run(pause=0)
+        self.assertEqual((found, missed), (1, [self.b.pk]))
+        self.a.refresh_from_db()
+        self.assertEqual(float(self.a.latitude), 35.1)
+        self.assertEqual(self.ml.counts()["missing"], 1)
+        self.assertFalse(self.ml.is_running())
+        self.assertEqual([p.pk for p in self.ml.missed_properties()], [self.b.pk])
+
+    def test_page_start_and_status_are_owner_only(self):
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(reverse("map_locations")), 'id="ml-located">1<')
+        with mock.patch("core.map_locations.threading.Thread") as t:
+            self.client.post(reverse("map_locations"))
+        t.return_value.start.assert_called_once()
+        self.ml._state["running"] = False
+        data = self.client.get(reverse("map_locations_status")).json()
+        self.assertEqual((data["total"], data["missing"]), (3, 2))
+        u = get_user_model().objects.create_user("lim2", password="pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("map_locations")).status_code, 403)
+
+    def test_nothing_to_do_says_so(self):
+        self.a.latitude = self.a.longitude = self.b.latitude = self.b.longitude = 35
+        self.a.save(); self.b.save()
+        self.assertIn("already has", self.ml.start())
