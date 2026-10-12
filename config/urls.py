@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -81,6 +81,9 @@ urlpatterns = [
     path("admin/photos/<int:pk>/delete/", admin.site.admin_view(photo_views.delete), name="photo_delete"),
     path("admin/estimate/<int:pk>/print/", admin.site.admin_view(estimate_views.estimate_print), name="estimate_print"),
     path("admin/estimate/<int:pk>/share/", admin.site.admin_view(estimate_views.estimate_share), name="estimate_share"),
+    path("admin/estimate/<int:pk>/copy/", admin.site.admin_view(estimate_workflow_views.estimate_copy), name="estimate_copy"),
+    path("admin/estimate/<int:pk>/accept/", admin.site.admin_view(estimate_workflow_views.estimate_accept), name="estimate_accept"),
+    path("admin/pricebook/<int:pk>/", admin.site.admin_view(estimate_workflow_views.pricebook_item), name="pricebook_item"),
     path("admin/estimate/<int:pk>/email/", admin.site.admin_view(estimate_views.estimate_email), name="estimate_email"),
     path("admin/backups/", admin.site.admin_view(views.backups_page), name="backups"),
     path("admin/backups/download/<str:name>/", admin.site.admin_view(views.backup_download), name="backup_download"),

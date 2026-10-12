@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ea { max-width: 620px; --ea-line: #e5e7eb; --ea-muted: #6b7280; --ea-bg: #fff; --ea-text: #111827; --ea-accent: var(--color-primary-600, #7c3aed); color: var(--ea-text); }
+  .dark .ea { --ea-line: #2a2f3a; --ea-muted: #9ca3af; --ea-bg: #111827; --ea-text: #f3f4f6; --ea-accent: var(--color-primary-400, #a78bfa); }
+  .ea h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 6px; }
+  .ea p { margin: 6px 0; line-height: 1.5; }
+  .ea .muted { color: var(--ea-muted); font-size: .9rem; }
+  .ea-card { border: 1px solid var(--ea-line); border-radius: 12px; background: var(--ea-bg); padding: 16px 18px; margin: 14px 0; }
+  .ea label { display: block; font-weight: 650; margin: 12px 0 4px; }
+  .ea select, .ea input[type=text], .ea input[type=number] { width: 100%; border: 1px solid var(--ea-line); border-radius: 9px; background: var(--ea-bg); color: var(--ea-text); font: inherit; padding: 9px 12px; min-height: 42px; }
+  .ea button, .ea .ea-back { display: inline-block; border: 1px solid var(--ea-accent); border-radius: 9px; background: var(--ea-accent); color: #fff; font: inherit; font-weight: 650; padding: 9px 16px; min-height: 42px; cursor: pointer; text-decoration: none; margin-top: 14px; }
+  .ea .ea-back { background: transparent; color: var(--ea-accent); margin-left: 8px; }
+  .ea .err { color: #b91c1c; font-weight: 650; }
+  .ea ul { margin: 8px 0 0 18px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ea">
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ number }} · {{ est.job.primary_contact.name }} · {{ est.job.site.address }} · {{ total }}</p>
+  {% if mode == "copy" %}
+    <div class="ea-card" id="ea-copy">
+      <p>This makes a new <b>draft, version {{ next_version }}</b>{% if options > 1 %} with all {{ options }} options (Good/Better/Best){% endif %}, with the same lines, prices and notes. Nothing is sent to the customer, and the old version stays as it is.</p>
+      <form method="post">{% csrf_token %}<button type="submit">Make version {{ next_version }}</button><a class="ea-back" href="{{ back }}">Cancel</a></form>
+    </div>
+  {% else %}
+    <div class="ea-card" id="ea-accept">
+      <p>Use this when the customer said yes on paper, by phone, by email or in person. It will:</p>
+      <ul>
+        <li>mark this estimate accepted{% if est.tier != "single" %} and the other options of this version declined{% endif %},</li>
+        <li>set the job's price to {{ total }} and its sold date,</li>
+        <li>record a contract and a note on the job,</li>
+        <li>move the job to Contracted if it is earlier in the pipeline.</li>
+      </ul>
+      {% if error %}<p class="err" id="ea-error">{{ error }}</p>{% endif %}
+      <form method="post">{% csrf_token %}
+        <label for="how">How did they accept?</label>
+        <select name="how" id="how">{% for k, v in hows %}<option value="{{ k }}" {% if post.how == k %}selected{% endif %}>{{ v|capfirst }}</option>{% endfor %}</select>
+        <label for="signer">Name of the person who accepted (optional)</label>
+        <input type="text" name="signer" id="signer" maxlength="120" value="{{ post.signer|default:est.job.primary_contact.name }}">
+        {% if can_deposit %}
+        <label for="deposit">Draft a deposit invoice for this percent of the total (0 for none)</label>
+        <input type="number" name="deposit" id="deposit" min="0" max="100" step="1" value="{{ post.deposit|default:'0' }}">
+        {% endif %}
+        <button type="submit">Mark as accepted</button><a class="ea-back" href="{{ back }}">Cancel</a>
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -9288,6 +9288,105 @@ class EstimateFlowTests(DashboardBase):
         self.assertContains(r, "Open estimate v1")
 
 
+class EstimateWorkflowTests(DashboardBase):
+    """r90: copy as a new version, mark accepted by staff, margin, price-book fill."""
+    def setUp(self):
+        super().setUp()
+        from .models import Estimate, EstimateLine, PriceBookItem
+        self.j = self.job("estimate", name="Pat Hayes")
+        self.item = PriceBookItem.objects.create(name="Architectural shingles", unit="sq", cost_cents=9000, price_cents=15000)
+        self.good = Estimate.objects.create(job=self.j, version=1, tier="good", tax_rate="0.0800", notes="Good notes")
+        self.best = Estimate.objects.create(job=self.j, version=1, tier="best")
+        EstimateLine.objects.create(estimate=self.good, price_book_item=self.item, description="Shingles", quantity=10, unit_price_cents=15000, unit_cost_cents=9000)
+        EstimateLine.objects.create(estimate=self.best, description="Premium", quantity=1, unit_price_cents=900000, unit_cost_cents=500000)
+        self.Estimate = Estimate
+
+    def accept(self, est, **post):
+        data = {"how": "paper", "signer": "Pat Hayes", "deposit": "0", **post}
+        return self.client.post(reverse("estimate_accept", args=[est.pk]), data)
+
+    def test_copy_makes_next_version_drafts_of_every_option(self):
+        self.good.status = "sent"
+        self.good.save()
+        self.client.post(reverse("estimate_copy", args=[self.good.pk]))
+        new = self.Estimate.objects.filter(job=self.j, version=2)
+        self.assertEqual(sorted(e.tier for e in new), ["best", "good"])
+        g = new.get(tier="good")
+        self.assertEqual((g.status, g.notes, str(g.tax_rate), g.share_token), ("draft", "Good notes", "0.0800", None))
+        line = g.lines.get()
+        self.assertEqual((line.quantity, line.unit_price_cents, line.unit_cost_cents, line.price_book_item_id), (10, 15000, 9000, self.item.pk))
+        self.assertEqual(self.good.lines.count(), 1)            # the old one is untouched
+
+    def test_copy_page_asks_first_and_get_changes_nothing(self):
+        r = self.client.get(reverse("estimate_copy", args=[self.good.pk]))
+        self.assertContains(r, "version 2")
+        self.assertFalse(self.Estimate.objects.filter(version=2).exists())
+
+    def test_staff_accept_sets_job_contract_note_and_declines_others(self):
+        r = self.accept(self.good)
+        self.assertEqual(r.status_code, 302)
+        self.j.refresh_from_db()
+        self.good.refresh_from_db()
+        self.best.refresh_from_db()
+        self.assertEqual(self.j.contract_total_cents, 162000)   # 150,000 + 8% tax -> $1,620.00
+        self.assertIsNotNone(self.j.sold_at)
+        self.assertEqual(self.j.stage.key, "contracted")
+        self.assertEqual((self.good.status, self.best.status), ("accepted", "declined"))
+        self.assertEqual(self.good.accepted_total_cents, 162000)
+        self.assertEqual(self.j.contracts.count(), 1)
+        self.assertTrue(self.j.notes.filter(body__contains="marked the Good option accepted").exists())
+
+    def test_deposit_invoice_is_a_draft_for_the_percent(self):
+        self.accept(self.good, deposit="30")
+        inv = self.j.invoices.get()
+        self.assertEqual((inv.kind, inv.status), ("deposit", "draft"))
+        self.assertEqual(inv.total_cents, 48600)
+
+    def test_cannot_accept_twice_or_an_empty_or_zero_estimate(self):
+        self.accept(self.good)
+        self.assertContains(self.accept(self.best), "already accepted")
+        empty = self.Estimate.objects.create(job=self.j, version=3)
+        self.assertContains(self.accept(empty), "no line items")
+
+    def test_bad_input_is_refused_and_nothing_changes(self):
+        self.assertContains(self.accept(self.good, how="nope"), "Choose how")
+        self.assertContains(self.accept(self.good, deposit="150"), "0 to 100")
+        self.assertContains(self.accept(self.good, deposit="abc"), "0 to 100")
+        self.good.refresh_from_db()
+        self.assertEqual(self.good.status, "draft")
+
+    def test_login_without_change_permission_is_refused(self):
+        self.limited_user("view_estimate")
+        self.assertEqual(self.accept(self.good).status_code, 403)
+        self.assertEqual(self.client.post(reverse("estimate_copy", args=[self.good.pk])).status_code, 403)
+        self.good.refresh_from_db()
+        self.assertEqual(self.good.status, "draft")
+
+    def test_deposit_ignored_without_permission_to_add_invoices(self):
+        self.limited_user("view_estimate", "change_estimate", "view_job", "change_job")
+        self.accept(self.good, deposit="50")
+        self.assertEqual(self.j.invoices.count(), 0)
+
+    def test_margin_shown_to_cost_viewers_only(self):
+        url = reverse("admin:core_estimate_change", args=[self.good.pk])
+        self.assertContains(self.client.get(url), "Margin $600.00 (40%")
+        self.limited_user("view_estimate", "change_estimate")
+        self.assertNotContains(self.client.get(url), "Margin $")
+        self.assertNotContains(self.client.get(reverse("admin:core_estimate_changelist")), "<th class=\"column-margin_col")
+
+    def test_estimate_page_links_to_the_workflow(self):
+        html = self.client.get(reverse("admin:core_estimate_change", args=[self.good.pk])).content.decode()
+        self.assertIn(reverse("estimate_accept", args=[self.good.pk]), html)
+        self.assertIn(reverse("estimate_copy", args=[self.good.pk]), html)
+        self.assertIn("core/estimate_lines.js", html)
+
+    def test_pricebook_lookup(self):
+        d = self.client.get(reverse("pricebook_item", args=[self.item.pk])).json()
+        self.assertEqual(d, {"description": "Architectural shingles", "price_cents": 15000, "cost_cents": 9000})
+        self.limited_user("view_job")
+        self.assertEqual(self.client.get(reverse("pricebook_item", args=[self.item.pk])).status_code, 403)
+
+
 class EstimateDashboardTests(DashboardBase):
     def setUp(self):
         super().setUp()

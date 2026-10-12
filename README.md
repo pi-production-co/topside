@@ -583,3 +583,13 @@ The search box (Ctrl+K from any page, or the search field in the sidebar) alread
 - **Notes** by what they say (a gate code, "dog in back yard"), shown as a short piece of the note with a link to the job
 
 Each group appears only for people whose login can see it, so a crew login never sees invoices. The last item in the list, "See all results", opens a full results page (up to 25 per group) at `/admin/find/?q=...`. No database change.
+
+## r90: estimates workflow
+
+On any estimate page, three new things:
+
+- **Copy as new version**: makes the next version (all Good/Better/Best options if there are several) as drafts with the same lines, prices, costs, notes and tax. Nothing is sent, and the old version stays as it was. Use it when a customer wants changes.
+- **Mark as accepted**: for customers who said yes on paper, by phone, by email or in person (online acceptance already did all of this by itself). It marks the estimate accepted (other options of that version are declined), sets the job's price and sold date, records a contract and a note naming who did it, and moves the job to Contracted if it is earlier in the pipeline. You can also have it draft a deposit invoice for a percent of the total (only for logins that may create invoices). It will not accept an estimate with no lines, a $0 total, or one already accepted.
+- **Cost and margin**: people who can see job costs (the same people who see Profit) see cost and margin on the estimate page and a Margin column in the estimates list. Everyone else sees neither.
+
+Also: choosing a price-book item on an estimate line now fills in the description, price and cost right away, instead of only after saving. You can still change them. No database change.

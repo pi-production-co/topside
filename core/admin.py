@@ -711,8 +711,30 @@ class EstimateAdmin(ModelAdmin):
     list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
-    readonly_fields = ("print_link", "online_status", "history_link")
-    fields = ("print_link", "online_status", "history_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
+    readonly_fields = ("print_link", "online_status", "margin_line", "history_link")
+    fields = ("print_link", "online_status", "margin_line", "history_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
+
+    class Media:
+        js = ("core/estimate_lines.js",)
+
+    @admin.display(description="Cost and margin")
+    def margin_line(self, obj):
+        """Only for people who may see job costs (the same people who see the Profit page)."""
+        request = getattr(_request_here, "request", None)
+        u = getattr(request, "user", None)
+        if not obj or not obj.pk or u is None or not roles.may_profit(u):
+            return "-"
+        return estimates_margin_text(obj)
+
+    def get_list_display(self, request):
+        cols = list(super().get_list_display(request))
+        if roles.may_profit(request.user):
+            cols.insert(cols.index("print_col"), "margin_col")
+        return cols
+
+    @admin.display(description="Margin")
+    def margin_col(self, obj):
+        return estimates_margin_text(obj, short=True)
 
     @admin.display(description="Estimate", ordering="job__job_number")
     def open_col(self, obj):
@@ -798,9 +820,23 @@ class EstimateAdmin(ModelAdmin):
         links_ = [format_html('<a href="{}">Print or email this estimate</a>', reverse("estimate_print", args=[obj.pk]))]
         request = getattr(_request_here, "request", None)
         u = getattr(request, "user", None)
+        if u is not None and u.has_perm("core.change_estimate"):
+            if obj.status != m.Estimate.Status.ACCEPTED:
+                links_.append(format_html('<a href="{}">Mark as accepted</a>', reverse("estimate_accept", args=[obj.pk])))
+            if u.has_perm("core.add_estimate"):
+                links_.append(format_html('<a href="{}">Copy as new version</a>', reverse("estimate_copy", args=[obj.pk])))
         if u is not None and (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
             links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
         return format_html_join(" &middot; ", "{}", ((x,) for x in links_))
+
+
+def estimates_margin_text(est, short=False):
+    price, cost = est.subtotal_cents, est.cost_cents
+    if not price:
+        return "-"
+    margin = price - cost
+    pct = f"{margin * 100 / price:.0f}%"
+    return pct if short else f"Cost {dollars(cost)} · Margin {dollars(margin)} ({pct} of the price before tax)"
 
 
 @admin.register(m.Invoice)
