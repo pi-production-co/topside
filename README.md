@@ -545,3 +545,11 @@ Each bar (and month in "See the numbers", and the "Won this month" card) opens t
 - Thirty wrong attempts from one address in 15 minutes pauses that address.
 - **Setup > Failed sign-ins** (owners and admins only) lists the attempts. Deleting a row gives the person an attempt back, which unlocks them early. Records older than 30 days are tidied away automatically.
 - Counts are kept in the database (migration 0026), so they hold across restarts and all web workers. Code: `core/lockout.py`, `core/signin.py`.
+
+## r85 - Optional two-step sign-in (step 2 of the hardening plan)
+
+- **Two-step sign-in** in the sidebar (Setup group; every login can open it): scan a picture with an authenticator app (Microsoft Authenticator, Google Authenticator, 1Password...), type the 6-digit code to switch it on, and save the 8 one-time recovery codes (shown once). Optional for everyone; nobody is forced.
+- Once on, the sign-in page's **Two-step code** box must hold the app's current code (or a recovery code). The box is on every sign-in page; people without two-step leave it empty. Each code works once. A wrong or missing code counts toward the r84 lockout like a wrong password.
+- Turning it off, or making new recovery codes, asks for the person's password.
+- **Lost phone:** an owner opens Users, ticks the person and picks "Switch off two-step sign-in (lost phone)". The Users list has a Two-step column.
+- Standard time-based codes (RFC 6238, tested against the standard's test values). New package `qrcode` (in requirements.txt) draws the picture. Migration 0027. The sign-in page is a copy of Unfold's with the code box added (`core/templates/core/login.html`); compare it with Unfold's `admin/login.html` after upgrading Unfold.

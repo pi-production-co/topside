@@ -1,0 +1,72 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ts { max-width: 640px; --ts-line: #e5e7eb; --ts-muted: #6b7280; --ts-bg: #fff; --ts-text: #111827; --ts-accent: var(--color-primary-600, #7c3aed); color: var(--ts-text); }
+  .dark .ts { --ts-line: #2a2f3a; --ts-muted: #9ca3af; --ts-bg: #111827; --ts-text: #f3f4f6; --ts-accent: var(--color-primary-400, #a78bfa); }
+  .ts h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 6px; }
+  .ts p { margin: 6px 0; line-height: 1.5; }
+  .ts .muted { color: var(--ts-muted); font-size: .9rem; }
+  .ts-card { border: 1px solid var(--ts-line); border-radius: 12px; background: var(--ts-bg); padding: 16px 18px; margin: 14px 0; }
+  .ts-card h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; }
+  .ts input[type=text], .ts input[type=password] { border: 1px solid var(--ts-line); border-radius: 8px; padding: 9px 12px; min-height: 42px; background: var(--ts-bg); color: var(--ts-text); font: inherit; width: 100%; max-width: 280px; }
+  .ts button { border: 1px solid var(--ts-line); border-radius: 9px; background: var(--ts-bg); color: var(--ts-text); font: inherit; font-weight: 650; padding: 9px 16px; min-height: 42px; cursor: pointer; }
+  .ts button.primary { background: var(--ts-accent); border-color: var(--ts-accent); color: #fff; }
+  .ts .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .ts .err { color: #b91c1c; font-weight: 650; }
+  .ts .ok { color: #047857; font-weight: 650; }
+  .ts .qr { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; border: 1px solid var(--ts-line); }
+  .ts .qr svg { width: 200px; height: 200px; display: block; }
+  .ts code.key { font-size: 1rem; letter-spacing: .08em; word-break: break-all; }
+  .ts .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-family: ui-monospace, monospace; font-size: 1.05rem; margin: 10px 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ts">
+  <h1>Two-step sign-in</h1>
+  <p class="muted">An extra safety step: after your password, the app asks for a 6-digit code from an authenticator app on your phone. It is optional. Even if someone learns your password, they cannot sign in without your phone.</p>
+
+  {% if message %}<p class="ok" id="ts-message">{{ message }}</p>{% endif %}
+  {% if error %}<p class="err" id="ts-error">{{ error }}</p>{% endif %}
+
+  {% if codes %}
+  <div class="ts-card" id="ts-codes">
+    <h2>Save your recovery codes</h2>
+    <p>If you lose your phone, each of these works once in the Two-step code box instead of an app code. They are shown only now. Write them down or save them somewhere safe.</p>
+    <div class="codes">{% for c in codes %}<span>{{ c }}</span>{% endfor %}</div>
+  </div>
+  {% endif %}
+
+  {% if on %}
+  <div class="ts-card">
+    <h2>It is on</h2>
+    <p>You will be asked for a code each time you sign in. You have {{ left }} recovery code{{ left|pluralize }} left.</p>
+    <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="new_codes">
+      <input type="password" name="password" placeholder="Your password" autocomplete="current-password" aria-label="Your password">
+      <button type="submit">Make new recovery codes</button></form>
+    <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="off">
+      <input type="password" name="password" placeholder="Your password" autocomplete="current-password" aria-label="Your password">
+      <button type="submit">Turn it off</button></form>
+  </div>
+  {% elif secret %}
+  <div class="ts-card" id="ts-setup">
+    <h2>Set it up</h2>
+    <p><b>1.</b> Open an authenticator app (Microsoft Authenticator, Google Authenticator, 1Password and similar) and add an account by scanning this picture.</p>
+    <div class="qr">{{ svg }}</div>
+    <p class="muted">Cannot scan? Type this key into the app instead:<br><code class="key">{{ secret }}</code></p>
+    <p><b>2.</b> Type the 6-digit code the app shows to finish.</p>
+    <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="confirm">
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="6-digit code">
+      <button type="submit" class="primary">Turn on</button></form>
+    <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button type="submit">Cancel</button></form>
+  </div>
+  {% else %}
+  <div class="ts-card">
+    <h2>It is off</h2>
+    <p>Turn it on to protect your login. You will need your phone each time you sign in.</p>
+    <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="start"><button type="submit" class="primary">Set up two-step sign-in</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

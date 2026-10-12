@@ -9390,3 +9390,102 @@ class SignInProtectionTests(TestCase):
         self.client.force_login(boss)
         self.bad(n=2)                                    # (a successful sign-in clears that name's count, so record these last)
         self.assertContains(self.client.get(url), "sam")
+
+
+class TwoStepTests(TestCase):
+    def setUp(self):
+        from . import two_step
+        self.ts = two_step
+        self.u = get_user_model().objects.create_user("sam", password="right-pass-123", is_staff=True)
+        self.login = reverse("admin:login")
+        self.page = reverse("two_step")
+
+    def enable(self):
+        self.client.force_login(self.u)
+        self.client.post(self.page, {"action": "start"})
+        secret = self.u.two_step.secret
+        r = self.client.post(self.page, {"action": "confirm", "code": self.ts.code_at(secret)})
+        self.client.logout()
+        return secret, r
+
+    def sign_in(self, code="", password="right-pass-123", ip="1.1.1.1"):
+        return self.client.post(self.login, {"username": "sam", "password": password, "code": code, "next": "/admin/"}, REMOTE_ADDR=ip)
+
+    def test_rfc_6238_test_vector(self):
+        import base64
+        secret = base64.b32encode(b"12345678901234567890").decode()
+        self.assertEqual(self.ts.code_at(secret, 59), "287082")              # RFC 6238 appendix B (the 6 digits of 94287082)
+        self.assertEqual(self.ts.code_at(secret, 1111111109), "081804")
+
+    def test_off_by_default_and_password_only_still_works(self):
+        self.assertEqual(self.sign_in().status_code, 302)
+
+    def test_setup_shows_qr_then_confirm_turns_on_and_shows_recovery_codes(self):
+        self.client.force_login(self.u)
+        r = self.client.post(self.page, {"action": "start"})
+        self.assertContains(r, "<svg")
+        self.assertContains(r, self.u.two_step.secret)
+        self.assertFalse(self.u.two_step.enabled)
+        r = self.client.post(self.page, {"action": "confirm", "code": "000000"})
+        self.assertContains(r, "not right")
+        self.assertFalse(self.ts.is_on(self.u))
+        r = self.client.post(self.page, {"action": "confirm", "code": self.ts.code_at(self.u.two_step.secret)})
+        self.assertContains(r, 'id="ts-codes"')
+        self.assertTrue(self.ts.is_on(self.u))
+
+    def test_sign_in_needs_the_code_once_on(self):
+        secret, _ = self.enable()
+        r = self.sign_in()
+        self.assertContains(r, "6-digit code")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        from .models import TwoStep
+        TwoStep.objects.filter(user=self.u).update(last_step=0)
+        self.assertEqual(self.sign_in(code=self.ts.code_at(secret)).status_code, 302)
+
+    def test_wrong_code_refused_and_counts_toward_the_lock(self):
+        self.enable()
+        for _ in range(5):
+            self.sign_in(code="111111")
+        self.assertContains(self.sign_in(code="111111"), "Sign-in is paused")
+
+    def test_a_code_works_only_once(self):
+        secret, _ = self.enable()
+        from .models import TwoStep
+        TwoStep.objects.filter(user=self.u).update(last_step=0)
+        code = self.ts.code_at(secret)
+        self.assertEqual(self.sign_in(code=code).status_code, 302)
+        self.client.logout()
+        self.assertEqual(self.sign_in(code=code).status_code, 200)
+
+    def test_wrong_password_still_refused_with_a_good_code(self):
+        secret, _ = self.enable()
+        from .models import TwoStep
+        TwoStep.objects.filter(user=self.u).update(last_step=0)
+        self.assertEqual(self.sign_in(code=self.ts.code_at(secret), password="bad").status_code, 200)
+
+    def test_recovery_code_works_once(self):
+        _, r = self.enable()
+        import re
+        codes = re.findall(r"\b[0-9a-f]{4}-[0-9a-f]{4}\b", r.content.decode())
+        self.assertEqual(len(set(codes)), 8)
+        self.assertEqual(self.sign_in(code=codes[0]).status_code, 302)
+        self.client.logout()
+        self.assertEqual(self.sign_in(code=codes[0]).status_code, 200)
+        self.assertEqual(self.sign_in(code=codes[1]).status_code, 302)
+
+    def test_turning_off_needs_the_password(self):
+        self.enable()
+        self.client.force_login(self.u)
+        r = self.client.post(self.page, {"action": "off", "password": "wrong"})
+        self.assertContains(r, "password is not right")
+        self.assertTrue(self.ts.is_on(self.u))
+        self.client.post(self.page, {"action": "off", "password": "right-pass-123"})
+        self.assertFalse(self.ts.is_on(self.u))
+
+    def test_owner_can_switch_someone_off(self):
+        self.enable()
+        boss = get_user_model().objects.create_superuser("boss", password="x-pass-12345")
+        self.client.force_login(boss)
+        r = self.client.post(reverse("admin:auth_user_changelist"), {"action": "reset_two_step", "_selected_action": [self.u.pk]}, follow=True)
+        self.assertContains(r, "switched off")
+        self.assertFalse(self.ts.is_on(self.u))

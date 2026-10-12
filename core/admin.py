@@ -892,11 +892,11 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
-    actions = ["require_new_password"]
-    list_display = ("username", "employee_link", "email", "is_staff", "is_active")
+    actions = ["require_new_password", "reset_two_step"]
+    list_display = ("username", "employee_link", "email", "is_staff", "is_active", "two_step_on")
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("employee")
+        return super().get_queryset(request).select_related("employee", "two_step")
 
     @admin.display(description="Employee")
     def employee_link(self, obj):
@@ -925,6 +925,16 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
             if user:
                 require(user)                                      # a password someone else set is a temporary one
         return response
+
+    @admin.display(description="Two-step", boolean=True)
+    def two_step_on(self, obj):
+        ts = getattr(obj, "two_step", None)
+        return bool(ts and ts.enabled)
+
+    @admin.action(description="Switch off two-step sign-in (lost phone)")
+    def reset_two_step(self, request, queryset):
+        n = m.TwoStep.objects.filter(user__in=queryset).delete()[0]
+        self.message_user(request, f"Two-step sign-in switched off for {n} login(s). They can turn it on again from Two-step sign-in in the sidebar.")
 
     @admin.action(description="Ask for a new password at next sign-in")
     def require_new_password(self, request, queryset):

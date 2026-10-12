@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from django.contrib import admin
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils.safestring import mark_safe
 from django.urls import reverse
 from django.utils import timezone
 
@@ -1354,3 +1355,53 @@ def landing(request):
     b = branding.current(request)
     return render(request, "core/landing.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR,
                                                  "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})
+
+
+def two_step_page(request):
+    """Turn the optional second sign-in step on or off for the person who is signed in."""
+    from . import branding, two_step
+    from .models import TwoStep
+
+    u = request.user
+    ts = TwoStep.objects.filter(user=u).first()
+    ctx = {**admin.site.each_context(request), "title": "Two-step sign-in", "message": "", "error": "", "codes": None, "svg": "", "secret": ""}
+    action = request.POST.get("action") if request.method == "POST" else ""
+
+    def need_password():
+        if not u.check_password(request.POST.get("password", "")):
+            ctx["error"] = "That password is not right."
+            return False
+        return True
+
+    if action == "start":
+        if ts is None or not ts.enabled:
+            ts = TwoStep.objects.update_or_create(user=u, defaults={"secret": two_step.new_secret(), "enabled": False, "last_step": 0, "recovery": ""})[0]
+    elif action == "confirm" and ts is not None and not ts.enabled:
+        step = two_step.matching_step(ts.secret, request.POST.get("code", ""), 0)
+        if step:
+            codes, stored = two_step.make_recovery()
+            ts.enabled, ts.last_step, ts.recovery = True, step, stored
+            ts.save()
+            ctx["codes"], ctx["message"] = codes, "Two-step sign-in is on."
+        else:
+            ctx["error"] = "That code was not right. Check the code in your app and try again (it changes every 30 seconds)."
+    elif action == "off" and ts is not None and need_password():
+        ts.delete()
+        ts = None
+        ctx["message"] = "Two-step sign-in is off."
+    elif action == "new_codes" and ts is not None and ts.enabled and need_password():
+        codes, stored = two_step.make_recovery()
+        ts.recovery = stored
+        ts.save(update_fields=["recovery"])
+        ctx["codes"], ctx["message"] = codes, "New recovery codes made. The old ones no longer work."
+    elif action == "cancel" and ts is not None and not ts.enabled:
+        ts.delete()
+        ts = None
+
+    ctx["on"] = bool(ts and ts.enabled)
+    if ts is not None and not ts.enabled:
+        issuer = branding.site_title(request)
+        ctx["secret"] = ts.secret
+        ctx["svg"] = mark_safe(two_step.qr_svg(two_step.uri(u.get_username(), ts.secret, issuer or "Topside")))
+    ctx["left"] = two_step.recovery_left(u) if ctx["on"] else 0
+    return render(request, "core/two_step.html", ctx)

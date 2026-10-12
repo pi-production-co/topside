@@ -1218,3 +1218,16 @@ class FailedSignIn(models.Model):
 
     def __str__(self):
         return f"{self.username} at {self.at:%Y-%m-%d %H:%M}"
+
+
+class TwoStep(models.Model):
+    """Optional second step at sign-in: a 6-digit code from an authenticator app (core/two_step.py). Off until the person confirms a code."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="two_step")
+    secret = models.CharField(max_length=64)
+    enabled = models.BooleanField(default=False)
+    last_step = models.BigIntegerField(default=0, help_text="Newest 30-second step already used, so a code works only once.")
+    recovery = models.TextField(blank=True, help_text="Hashes of the unused one-time recovery codes, one per line.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user} ({'on' if self.enabled else 'not finished'})"
