@@ -150,6 +150,65 @@ def _load_json(path):
         call_command("loaddata", str(path), verbosity=0)
 
 
+class _RollBack(Exception):
+    pass
+
+
+def test_restore(path):
+    """
+    Prove a backup can be loaded without keeping anything: the real load runs inside a transaction that is always undone.
+    Returns {"records": n, "models": k, "kind": "portable"|"file"}. Raises BackupError if it would not load or the counts differ.
+    Needs a quiet moment on a busy site: other users wait a few seconds while the test runs.
+    """
+    from django.apps import apps
+    path = Path(path)
+    if not path.is_file():
+        raise BackupError(f"No such file: {path}")
+    verify_zip(path)
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+    with tempfile.TemporaryDirectory() as tmp:
+        if "data.json" not in names:
+            if not is_sqlite():
+                raise BackupError("That backup is an SQLite file copy, which cannot be loaded into this database.")
+            with zipfile.ZipFile(path) as z:
+                z.extract("db.sqlite3", tmp)
+            tables, rows = check_db_file(Path(tmp) / "db.sqlite3")
+            if tables == 0:
+                raise BackupError("That backup has no tables in it.")
+            return {"records": rows, "models": tables, "kind": "file"}
+        with zipfile.ZipFile(path) as z:
+            z.extract("data.json", tmp)
+        snap = Path(tmp) / "data.json"
+        try:
+            data = json.loads(snap.read_text(encoding="utf-8"))
+            assert isinstance(data, list) and data and all("model" in d for d in data)
+        except (ValueError, AssertionError):
+            raise BackupError("The data inside that backup is not readable.")
+        expected = {}
+        for d in data:
+            expected[d["model"]] = expected.get(d["model"], 0) + 1
+        problem = ""
+        try:
+            with transaction.atomic():
+                _load_json(snap)
+                for label, n in expected.items():
+                    if not (label.startswith("core.") or label in ("auth.user", "auth.group")):
+                        continue
+                    have = apps.get_model(label).objects.count()
+                    if have != n:
+                        problem = f"{label}: the backup has {n}, the test load made {have}."
+                        break
+                raise _RollBack()                       # always undo
+        except _RollBack:
+            pass
+        except Exception as e:
+            raise BackupError(f"The backup could not be loaded (nothing was changed): {e}")
+        if problem:
+            raise BackupError("The backup loaded but the numbers did not match (nothing was changed). " + problem)
+        return {"records": len(data), "models": len(expected), "kind": "portable"}
+
+
 # ---- making a backup --------------------------------------------------------
 def make_backup(include_media=False, prefix=AUTO, now=None, prune=True, portable=None):
     """

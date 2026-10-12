@@ -83,6 +83,7 @@ urlpatterns = [
     path("admin/estimate/<int:pk>/email/", admin.site.admin_view(estimate_views.estimate_email), name="estimate_email"),
     path("admin/backups/", admin.site.admin_view(views.backups_page), name="backups"),
     path("admin/backups/download/<str:name>/", admin.site.admin_view(views.backup_download), name="backup_download"),
+    path("admin/backups/test/<str:name>/", admin.site.admin_view(views.backup_test), name="backup_test"),
     path("admin/backups/cloud/<str:action>/", admin.site.admin_view(views.cloud_action), name="cloud_action"),
     path("admin/", admin.site.admin_view(views.dashboard), name="dashboard"),
     path("admin/apps/", admin.site.admin_view(admin.site.index), name="apps_index"),

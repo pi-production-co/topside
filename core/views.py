@@ -1425,3 +1425,25 @@ def error_alerts(request):
         except Exception as exc:
             ctx["ok"], ctx["result"] = False, "The test alert could not be sent. " + estimates.mail_error_detail(exc)
     return render(request, "core/error_alerts.html", ctx)
+
+
+def backup_test(request, name):
+    """Owner-only: load a backup inside a transaction that is undone, to prove it can be restored. Changes nothing."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.http import HttpResponseRedirect
+
+    if not backup.can_manage(request):
+        raise PermissionDenied
+    if request.method != "POST" or not backup.valid_name(name):
+        return HttpResponseRedirect(reverse("backups"))
+    path = backup.backup_dir() / name
+    try:
+        r = backup.test_restore(path)
+        if r["kind"] == "file":
+            messages.success(request, f"Test passed for {name}: the file is readable ({r['records']:,} records in {r['models']} tables). Nothing was changed.")
+        else:
+            messages.success(request, f"Test passed for {name}: all {r['records']:,} records in {r['models']} kinds loaded and the counts matched. Nothing was changed.")
+    except backup.BackupError as e:
+        messages.error(request, f"Test FAILED for {name}: {e}")
+    return HttpResponseRedirect(reverse("backups"))

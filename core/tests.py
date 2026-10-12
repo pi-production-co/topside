@@ -9669,3 +9669,53 @@ class ErrorAlertTests(TestCase):
         reg = get_user_model().objects.create_user("reg", password="x-pass-12345", is_staff=True)
         self.client.force_login(reg)
         self.assertEqual(self.client.get(reverse("error_alerts")).status_code, 403)
+
+
+class TestRestoreTests(TransactionTestCase):
+    def setUp(self):
+        self.base = _Path(_tempfile.mkdtemp())
+        self.ov = override_settings(BACKUP_DIR=self.base / "b", BACKUP_EXTRA_DIR="", MEDIA_ROOT=self.base / "m")
+        self.ov.enable()
+
+    def tearDown(self):
+        self.ov.disable()
+        _shutil.rmtree(self.base, ignore_errors=True)
+
+    def test_portable_backup_passes_and_nothing_changes(self):
+        u = get_user_model().objects.create_user("lee", password="pw")
+        Employee.objects.create(name="Lee", role="dispatcher", user=u)
+        Contact.objects.create(name="Pat Customer")
+        r = bk.make_backup(portable=True)
+        Contact.objects.create(name="Added after the backup")
+        res = bk.test_restore(r.path)
+        self.assertEqual(res["kind"], "portable")
+        self.assertGreater(res["records"], 2)
+        self.assertEqual(sorted(Contact.objects.values_list("name", flat=True)), ["Added after the backup", "Pat Customer"])    # untouched
+        self.assertTrue(get_user_model().objects.filter(username="lee").exists())
+
+    def test_file_backup_is_checked_for_readability(self):
+        Contact.objects.create(name="Pat")
+        r = bk.make_backup()
+        if bk.is_sqlite():
+            self.assertEqual(bk.test_restore(r.path)["kind"], "file")
+
+    def test_damaged_backup_fails_cleanly(self):
+        Contact.objects.create(name="Keep")
+        r = bk.make_backup(portable=True)
+        bad = r.path.with_name("crm-backup-20200101-000000.zip")
+        with _zipfile.ZipFile(bad, "w") as z:
+            z.writestr("data.json", "not json at all")
+        with self.assertRaises(bk.BackupError):
+            bk.test_restore(bad)
+        self.assertEqual(Contact.objects.count(), 1)
+
+    def test_button_is_owner_only_and_reports(self):
+        r = bk.make_backup(portable=True)
+        owner = get_user_model().objects.create_superuser("own", password="pw-12345-x")
+        self.client.force_login(owner)
+        resp = self.client.post(reverse("backup_test", args=[r.path.name]), follow=True)
+        self.assertContains(resp, "Test passed")
+        self.assertContains(self.client.get(reverse("backups")), "Test restore")
+        lim = get_user_model().objects.create_user("lim", password="pw", is_staff=True)
+        self.client.force_login(lim)
+        self.assertEqual(self.client.post(reverse("backup_test", args=[r.path.name])).status_code, 403)

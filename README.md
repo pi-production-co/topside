@@ -568,3 +568,8 @@ Each bar (and month in "See the numbers", and the "Won this month" card) opens t
 - **Setup > Error alerts** (owners and admins) shows where alerts go and has a "Send a test alert" button.
 - To turn on: on Render, open the live service's Environment tab, add `CRM_ALERT_EMAIL` (for example `office@topsidecrm.com`), save, then use the test button. No migration, no new package. Code: `core/alerts.py`, `LOGGING` in settings.
 - Crashes in background work (imports, backups) are not mailed yet; they still appear in Render's logs.
+
+## r88 - Test restore and pinned packages (step 5 of the hardening plan)
+
+- **Setup > Backups > Test restore** (next to each backup, owners only): loads that backup inside a database transaction that is always undone, then checks the record counts match. It changes nothing. A SQLite file backup is checked for readability. Run it monthly, at a quiet time (other users wait a few seconds while it runs). No migration.
+- **requirements.txt** now pins exact versions (the ones the tests ran on), and `UPGRADING.md` describes how to upgrade one package at a time, including re-checking the copied sign-in page after an Unfold upgrade.

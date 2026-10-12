@@ -23,6 +23,7 @@
   .bk-card .bk-btn.alt { background:transparent; color:var(--text); border:1px solid var(--line); }
   .bk-card p { margin:4px 0 8px; }
   .bk pre { background:var(--bg-soft); padding:10px; border-radius:8px; overflow-x:auto; }
+  .bk-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent, #7c3aed); cursor: pointer; text-decoration: underline; }
 </style>
 {% endblock %}
 
@@ -64,11 +65,14 @@
     {% for b in rows %}
       <tr><td>{{ b.when|date:"D M j, Y g:i A" }}</td><td>{{ b.size_text }}</td>
         <td>{% if b.kind == "safety" %}<span class="bk-chip">Before a restore</span>{% else %}<span class="bk-chip">Backup</span>{% endif %}</td>
-        <td><a href="{{ b.url }}">Download</a></td></tr>
+        <td><a href="{{ b.url }}">Download</a> &middot;
+          <form method="post" action="{% url 'backup_test' b.name %}" style="display:inline">{% csrf_token %}<button type="submit" class="bk-link" title="Loads this backup into a scratch copy to prove it can be restored. Nothing is changed.">Test restore</button></form></td></tr>
     {% empty %}<tr><td colspan="4" style="color:var(--muted)">Nothing here yet.</td></tr>{% endfor %}
     </tbody>
   </table>
   <p class="bk-sub" style="margin-top:10px">Saved in <code>{{ folder }}</code>{% if extra %}, with a second copy in <code>{{ extra }}</code>{% endif %}. Every backup is kept for 2 weeks, then one a week for 2 months, then one a month for a year.</p>
+
+  <p class="bk-sub">A backup you have never tested is only a hope. <b>Test restore</b> loads a backup inside a transaction that is always undone, checks that the numbers match, and changes nothing. Run it once a month, at a quiet time (other people wait a few seconds while it runs).</p>
 
   <details>
     <summary><b>Restoring a backup</b></summary>
