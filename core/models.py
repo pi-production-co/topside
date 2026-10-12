@@ -83,6 +83,7 @@ class Contact(Timestamped):
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
+    qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This customer's id in QuickBooks, once Topside has found or made them there.")
 
     def __str__(self):
         return self.name
@@ -195,6 +196,7 @@ class Job(Timestamped):
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
+    qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This job's sub-customer id in QuickBooks (invoices are filed under it).")
 
     class Meta:
         ordering = ["-created_at"]
@@ -849,6 +851,11 @@ class Invoice(Timestamped):
     last_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
     view_count = models.PositiveIntegerField(default=0, editable=False)
     qbo_id = models.CharField(max_length=30, blank=True, db_index=True, editable=False, help_text="QuickBooks' internal id for this invoice (set when payments are pulled, and when Topside creates the invoice there).")
+    qbo_sync_token = models.CharField(max_length=20, blank=True, editable=False)
+    qbo_hash = models.CharField(max_length=64, blank=True, editable=False, help_text="Fingerprint of what was last sent to QuickBooks, to tell whether it changed since.")
+    qbo_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
+    qbo_error = models.CharField(max_length=300, blank=True, editable=False)
+    qbo_pay_url = models.CharField(max_length=600, blank=True, editable=False, help_text="QuickBooks' online payment page for this invoice.")
 
     def __str__(self):
         return f"{self.get_kind_display()} invoice for {self.job}"
@@ -1318,6 +1325,12 @@ class QboConnection(models.Model):
     connected_at = models.DateTimeField(null=True, blank=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     last_error = models.CharField(max_length=300, blank=True)
+    # Sending invoices to QuickBooks (core/qbo_invoices.py). Off until an owner turns it on.
+    push_invoices = models.BooleanField("Send invoices to QuickBooks", default=False)
+    item_name = models.CharField("QuickBooks item for invoice lines", max_length=100, default="Services")
+    tax_item_name = models.CharField("QuickBooks item for sales tax", max_length=100, default="Sales tax")
+    job_label = models.CharField("Job name in QuickBooks", max_length=60, default="Roofing", help_text="Each job becomes a sub-customer named like \"Roofing 2026.07.16\".")
+    online_pay = models.BooleanField("Let customers pay online", default=True)
 
     def __str__(self):
         return f"QuickBooks ({self.get_status_display()})"

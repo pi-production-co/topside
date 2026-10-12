@@ -283,21 +283,39 @@ def _fault_text(body):
 
 def get(request_path, params=None):
     """GET one Accounting API address for the connected company and return the parsed JSON."""
+    return _call("GET", request_path, params)
+
+
+def post(request_path, payload, params=None, request_id=""):
+    """
+    POST JSON to the Accounting API (create or update a record) and return the parsed reply. `request_id` makes a repeated
+    send of the same thing safe: QuickBooks answers a repeat with the first result instead of making a second record.
+    """
+    extra = dict(params or {})
+    if request_id:
+        extra["requestid"] = request_id[:50]
+    return _call("POST", request_path, extra, payload)
+
+
+def _call(method, request_path, params=None, payload=None):
     conn = QboConnection.current()
     if conn.status != QboConnection.Status.CONNECTED or not conn.realm_id:
         raise QboError("QuickBooks is not connected." if conn.status == QboConnection.Status.DISCONNECTED else "QuickBooks needs to be reconnected.",
                        reconnect=conn.status == QboConnection.Status.RECONNECT)
     query = {"minorversion": MINOR_VERSION, **(params or {})}
     url = f"{API_BASE[conn.environment if conn.environment in API_BASE else 'sandbox']}/v3/company/{conn.realm_id}/{request_path}?{urllib.parse.urlencode(query)}"
-    shown = request_path + ("?" + urllib.parse.urlencode(params)[:120] if params else "")
+    shown = (method + " " if method != "GET" else "") + request_path + ("?" + urllib.parse.urlencode(params)[:120] if params else "")
+    body_bytes = json.dumps(payload).encode() if payload is not None else None
     refreshed, last = False, None
     for attempt in range(RETRIES + 1):
         if not conn.access_expires_at or conn.access_expires_at - timezone.now() < REFRESH_EARLY or not conn.access_token:
             refresh(conn)
             refreshed = True
         headers = {"Accept": "application/json", "Authorization": "Bearer " + decrypt(conn.access_token)}
+        if body_bytes is not None:
+            headers["Content-Type"] = "application/json"
         try:
-            status, hdr, body = _http("GET", url, headers)
+            status, hdr, body = _http(method, url, headers, body_bytes)
         except OSError as exc:
             last = QboError("Could not reach QuickBooks. Try again in a minute.")
             log("network", shown, None, "", f"Network trouble: {str(exc)[:200]}")

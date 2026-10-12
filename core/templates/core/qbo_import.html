@@ -89,7 +89,7 @@
 
   {% if qbo_ready and not plan %}<form class="hi-card" id="qbo-pull" method="post">{% csrf_token %}<input type="hidden" name="do" value="pull">
     <h2>Pull straight from QuickBooks</h2>
-    <p class="lead" style="margin:0 0 6px">Reads from the connected QuickBooks (read only) and shows the same preview as a file would. Nothing is saved until you confirm.</p>
+    <p class="lead" style="margin:0 0 6px">Reads from the connected QuickBooks (this page only reads) and shows the same preview as a file would. Nothing is saved until you confirm.</p>
     <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="estimates" checked> <span>Estimates <small>With their lines and QuickBooks' own accepted / rejected status.</small></span></label>
     <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="invoices"> <span>Invoices <small>With lines and what is still owed (no Open Invoices file needed).</small></span></label>
     <label>From this date on <small>Estimates or invoices dated on or after it.</small></label>

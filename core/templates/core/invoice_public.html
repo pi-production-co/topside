@@ -102,6 +102,12 @@
 
   {% if doc.state == "paid" %}
   <div class="banner ok noprint" style="margin-top:14px" id="inv-paid">&#10003; Paid in full. Thank you!</div>
+  {% elif pay_url and doc.state == "due" or pay_url and doc.state == "overdue" %}
+  <div class="card noprint" id="inv-pay-qbo">
+    <h2 class="act">Pay this invoice</h2>
+    <a class="btn block" href="{{ pay_url }}" rel="noopener" style="text-align:center;text-decoration:none">Pay {{ doc.balance }} online</a>
+    <p class="small" style="margin:8px 0 0">You will go to a secure payment page. {% if phone %}Prefer to pay another way? Call <a href="tel:{{ phone }}">{{ phone }}</a>.{% endif %}</p>
+  </div>
   {% elif can_pay %}
   <div class="card noprint" id="inv-pay">
     <h2 class="act">Pay this invoice</h2>

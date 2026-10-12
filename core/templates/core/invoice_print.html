@@ -113,6 +113,17 @@
   {% endif %}
 </div></div>
 {% endif %}
+{% if qbo.show and can_qbo %}
+<div class="xx" id="invoice-qbo"><div class="share-box">
+  <p class="note"><b>QuickBooks:</b> <span id="qbo-status" class="qbo-{{ qbo.state }}">{{ qbo.text }}</span></p>
+  {% if qbo.can_send or qbo.can_void %}
+  <form method="post" action="{% url 'invoice_qbo' doc.invoice_id %}" style="display:flex;gap:8px;flex-wrap:wrap">{% csrf_token %}
+    {% if qbo.can_send %}<button type="submit" name="action" value="send" class="primary">{% if qbo.state == "ok" %}Check again{% elif qbo.state == "stale" %}Update in QuickBooks{% else %}Send to QuickBooks{% endif %}</button>{% endif %}
+    {% if qbo.can_void %}<button type="submit" name="action" value="void" onclick="return confirm('Void this invoice in QuickBooks too?')">Void in QuickBooks</button>{% endif %}
+  </form>
+  {% endif %}
+</div></div>
+{% endif %}
 
 <div class="sheet">
   {% if doc.stamp %}<div class="stamp {{ doc.stamp }}">{{ doc.stamp }}</div>{% endif %}

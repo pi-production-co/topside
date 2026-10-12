@@ -2,7 +2,7 @@
 {% block content %}
 <div class="hi">
   <h1>QuickBooks connection</h1>
-  <p class="lead">Connect Topside to the company's QuickBooks so estimates and invoices can be pulled in with one button instead of exporting reports. Topside only reads. It never changes anything in QuickBooks, and it asks QuickBooks for data only when an owner presses an import button.</p>
+  <p class="lead">Connect Topside to the company's QuickBooks so estimates and invoices can be pulled in with one button instead of exporting reports. Topside reads estimates, invoices and payments when an owner presses a button, and, once an owner turns it on below, creates the company's invoices in QuickBooks when they are sent to customers. It changes nothing else.</p>
 
   {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
 
@@ -30,12 +30,27 @@
   <div class="hi-card"><h2>What this does and does not do</h2>
     <ul class="hi-samples">
       <li>Reads estimates (with their lines), invoices, what is still owed and the payments applied to invoices, when an owner asks.</li>
-      <li>Never writes to QuickBooks and never runs by itself in the background.</li>
+      <li>Writes only what is listed here: customers and their jobs (as sub-customers) that an invoice needs, and the invoices themselves, and only when invoice sending is turned on below and an invoice is sent or its QuickBooks button is pressed. It never deletes anything and never records payments in QuickBooks.</li>
+      <li>Does not run by itself in the background.</li>
       <li>Keeps the login encrypted on the server; it is never shown on any page.</li>
       <li>Disconnect any time here, or remove the app in QuickBooks. Either one stops it at once.</li>
     </ul>
     <p class="lead" style="margin:10px 0 0"><a href="{{ log_url }}">QuickBooks log</a> (failed calls and connect history, for troubleshooting).</p>
   </div>
+
+  {% if connected and not demo %}
+  <div class="hi-card" id="qbo-invoice-settings"><h2>Invoices to QuickBooks</h2>
+    <form method="post" action="{% url 'qbo_invoice_settings' %}" style="display:grid;gap:10px;max-width:520px">{% csrf_token %}
+      <label><input type="checkbox" name="push_invoices" value="1"{% if conn.push_invoices %} checked{% endif %}> Send invoices to QuickBooks when they are sent to the customer</label>
+      <label><input type="checkbox" name="online_pay" value="1"{% if conn.online_pay %} checked{% endif %}> Let customers pay online (QuickBooks Payments) from their invoice page</label>
+      <label>QuickBooks item used on every invoice line<br><input type="text" name="item_name" value="{{ conn.item_name }}" maxlength="100"></label>
+      <label>QuickBooks item used for the sales tax line<br><input type="text" name="tax_item_name" value="{{ conn.tax_item_name }}" maxlength="100"></label>
+      <label>Job name in QuickBooks (a date is added, like "{{ conn.job_label }} 2026.07.16")<br><input type="text" name="job_label" value="{{ conn.job_label }}" maxlength="60"></label>
+      <p class="lead" style="margin:0">Both items must already exist in QuickBooks with exactly these names. Customers are filed like <b>Hayes, Pat and Sam</b>, with each job under them. Topside looks for an existing customer first and only makes one when none matches.</p>
+      <div><button class="hi-btn" type="submit">Save</button></div>
+    </form>
+  </div>
+  {% endif %}
 
   <div class="hi-card" id="qbo-support"><h2>Questions or trouble with this connection?</h2>
     <p class="lead" style="margin:0">Contact {{ contact_name }}{% if contact_email %}: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}{% if contact_phone %}, {{ contact_phone }}{% endif %}{% if not contact_email and not contact_phone %} (add an email or phone in Branding so it shows here){% endif %}. When you write, include the time and, from the QuickBooks log, the <i>intuit_tid</i> code of the failed line.</p>

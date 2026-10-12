@@ -68,6 +68,22 @@ def qbo_disconnect(request):
     return HttpResponseRedirect(reverse("qbo_connection"))
 
 
+@require_POST
+def qbo_invoice_settings(request):
+    """Owner settings for sending invoices to QuickBooks: on/off, item names, job naming, online paying."""
+    _check(request)
+    conn = QboConnection.current()
+    clean = lambda key, default: " ".join(request.POST.get(key, "").split())[:100] or default
+    conn.push_invoices = request.POST.get("push_invoices") == "1"
+    conn.online_pay = request.POST.get("online_pay") == "1"
+    conn.item_name = clean("item_name", "Services")
+    conn.tax_item_name = clean("tax_item_name", "Sales tax")
+    conn.job_label = clean("job_label", "Roofing")[:60]
+    conn.save(update_fields=["push_invoices", "online_pay", "item_name", "tax_item_name", "job_label"])
+    messages.success(request, "Saved. Invoices " + ("will now be sent to QuickBooks when they go to the customer." if conn.push_invoices else "are not being sent to QuickBooks."))
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
 @never_cache
 def qbo_log(request):
     _check(request)
