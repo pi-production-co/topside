@@ -604,3 +604,14 @@ A new **Estimate follow-ups** page (sidebar, under Estimates) lists estimates th
 - No email on file means no button; the row shows the phone number instead.
 - The Estimates list has a "Need a follow-up" card linking here when anything is waiting.
 - People who can only view estimates see the list but not the button. No database change.
+
+## r92: My work
+
+A new **My work** page (sidebar, top) for salespeople and project managers. It shows only the jobs where the signed-in person is the **sales rep** or the **project manager** (set on the job), so nobody has to filter the big lists:
+
+- **Open jobs**, with stage chips, role (Sales / PM), price and the next scheduled visit
+- **Visits in the next 7 days** on their jobs
+- **Estimates waiting on an answer** (jobs where they are the sales rep; late ones are red) with a link to Estimate follow-ups, and **Sold this month**
+- **Invoices still owed** on their jobs
+
+Each part shows only if that login may see that kind of record, so a PM never sees money they should not. The page needs the login to be linked to an employee (Setup > Users); otherwise it says so. Crew leads and laborers, who have no job access, are sent to My day. No database change.

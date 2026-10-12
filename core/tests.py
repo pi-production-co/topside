@@ -4656,6 +4656,8 @@ from unittest import mock  # noqa: E402
 
 from . import corrections as corr  # noqa: E402
 from . import followups as fu  # noqa: E402
+from . import my_work as mw  # noqa: E402
+from . import roles  # noqa: E402
 from . import reminders as rem  # noqa: E402
 from . import sms as smsmod  # noqa: E402
 from .models import ReminderSent, TimeCorrection  # noqa: E402
@@ -9486,6 +9488,95 @@ class FollowUpTests(DashboardBase):
         html = self.client.get(reverse("admin:core_estimate_changelist")).content.decode()
         self.assertIn('id="es-follow"', html)
         self.assertIn(self.url, html)
+
+
+class MyWorkTests(DashboardBase):
+    """r92: the My work page shows a sales rep or project manager only their own jobs."""
+    def setUp(self):
+        super().setUp()
+        from .models import Employee, Estimate, EstimateLine
+        self.Employee, self.Estimate, self.EstimateLine = Employee, Estimate, EstimateLine
+        self.rep = self.person("rep", "Riley Rep", "sales")
+        self.pm = self.person("pm", "Pat Manager", "pm")
+        self.mine_sales = self.job("estimate", name="Sam Sold", address="1 Rep St", sales_rep=self.rep)
+        self.mine_pm = self.job("scheduled", name="Pam Managed", address="2 PM St", project_manager=self.pm, contract_total_cents=800000)
+        self.other = self.job("estimate", name="Olly Other", address="3 Other St")
+        self.url = reverse("my_work")
+
+    def person(self, username, name, role):
+        u = get_user_model().objects.create_user(username, password="pw", is_staff=True)
+        emp = self.Employee.objects.create(name=name, role=role, user=u)
+        roles.sync_user(u, role)
+        return emp
+
+    def as_(self, username):
+        self.client.force_login(get_user_model().objects.get(username=username))
+        return self.client.get(self.url)
+
+    def test_rep_sees_only_their_own_jobs(self):
+        html = self.as_("rep").content.decode()
+        self.assertIn("Sam Sold", html)
+        self.assertNotIn("Pam Managed", html)
+        self.assertNotIn("Olly Other", html)
+
+    def test_pm_sees_their_jobs_and_next_visit_and_visits_this_week(self):
+        ScheduleEntry.objects.create(job=self.mine_pm, kind="install", starts_at=timezone.now() + timedelta(days=2), ends_at=timezone.now() + timedelta(days=2, hours=8))
+        ScheduleEntry.objects.create(job=self.other, kind="install", starts_at=timezone.now() + timedelta(days=2), ends_at=timezone.now() + timedelta(days=2, hours=8))
+        html = self.as_("pm").content.decode()
+        self.assertIn("Pam Managed", html)
+        self.assertIn("Next visit", html)
+        self.assertIn("Visits in the next 7 days", html)
+        self.assertEqual(html.count("Install"), 1)       # only their own visit
+
+    def test_finished_and_lost_jobs_are_not_listed_as_open(self):
+        self.job("lost", name="Lost Lou", address="4 L St", sales_rep=self.rep)
+        self.job("paid", name="Paid Pia", address="5 P St", sales_rep=self.rep)
+        html = self.as_("rep").content.decode()
+        self.assertNotIn("Lost Lou", html)
+        self.assertNotIn("Paid Pia", html)
+
+    def test_waiting_estimates_and_sold_this_month(self):
+        e = self.Estimate.objects.create(job=self.mine_sales, version=1, status="sent", sent_at=timezone.now() - timedelta(days=6))
+        self.EstimateLine.objects.create(estimate=e, description="Roof", quantity=1, unit_price_cents=700000)
+        won_job = self.job("contracted", name="Wendy Won", address="6 W St", sales_rep=self.rep)
+        w = self.Estimate.objects.create(job=won_job, version=1, status="accepted", accepted_at=timezone.now(), accepted_total_cents=1200000)
+        self.EstimateLine.objects.create(estimate=w, description="Roof", quantity=1, unit_price_cents=1200000)
+        d = mw.build(self.rep, estimates_on=True)
+        self.assertEqual([r["customer"] for r in d["waiting"]], ["Sam Sold"])
+        self.assertEqual((d["won"]["n"], d["won"]["value"]), (1, "$12,000.00"))
+        self.assertIn("Estimates waiting on an answer", self.as_("rep").content.decode())
+
+    def test_unpaid_invoices_on_my_jobs_only(self):
+        mine = Invoice.objects.create(job=self.mine_pm, kind="final", status="sent")
+        InvoiceLine.objects.create(invoice=mine, description="Roof", quantity=1, unit_price_cents=500000)
+        theirs = Invoice.objects.create(job=self.other, kind="final", status="sent")
+        InvoiceLine.objects.create(invoice=theirs, description="Roof", quantity=1, unit_price_cents=900000)
+        d = mw.build(self.pm, money=True)
+        self.assertEqual([r["customer"] for r in d["unpaid"]["rows"]], ["Pam Managed"])
+        self.assertEqual(d["unpaid"]["total"], "$5,000.00")
+
+    def test_sections_the_login_may_not_see_are_left_out(self):
+        u = get_user_model().objects.create_user("narrow", password="pw", is_staff=True)
+        self.Employee.objects.create(name="Narrow", role="pm", user=u)
+        u.groups.clear()                 # linking an employee gives the role's group; take it away to test a narrow login
+        u.user_permissions.set(Permission.objects.filter(content_type__app_label="core", codename__in=["view_job"]))
+        self.client.force_login(u)
+        html = self.client.get(self.url).content.decode()
+        for gone in ("mw-visits", "mw-waiting", "mw-unpaid"):
+            self.assertNotIn(f'id="{gone}"', html)
+        self.assertIn('id="mw-jobs"', html)
+
+    def test_crew_lead_goes_to_my_day_and_unlinked_login_sees_a_note(self):
+        lead = self.person("lead", "Lee Lead", "crew_lead")
+        self.client.force_login(lead.user)
+        self.assertRedirects(self.client.get(self.url), reverse("myday"), fetch_redirect_response=False)
+        self.client.force_login(self.boss)
+        self.assertContains(self.client.get(self.url), "not linked to an employee")
+
+    def test_sidebar_link_only_for_linked_people_who_see_jobs(self):
+        self.assertIn(self.url, self.as_("rep").content.decode())
+        self.client.force_login(self.boss)
+        self.assertNotIn(f'href="{self.url}"', self.client.get(reverse("dashboard")).content.decode())
 
 
 class EstimateDashboardTests(DashboardBase):

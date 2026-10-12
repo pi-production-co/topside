@@ -1467,3 +1467,22 @@ def search_page(request):
     ctx = {**admin.site.each_context(request), "title": "Search", "q": q, "groups": groups,
            "short": 0 < len(q) < gsearch.MIN_CHARS, "total": sum(len(g["rows"]) for g in groups)}
     return render(request, "core/search.html", ctx)
+
+
+def my_work(request):
+    """Your own jobs: where you are the sales rep or the project manager."""
+    from django.core.exceptions import PermissionDenied
+    from django.shortcuts import redirect
+    from . import my_work as mw, myday
+
+    u = request.user
+    emp = myday.employee_for(u)
+    may = lambda m: u.has_perm(f"core.view_{m}") or u.has_perm(f"core.change_{m}")  # noqa: E731
+    if not may("job"):
+        if emp:
+            return redirect("myday")
+        raise PermissionDenied
+    data = mw.build(emp, schedule=may("scheduleentry"), estimates_on=may("estimate"), money=may("invoice")) if emp else None
+    ctx = {**admin.site.each_context(request), "title": "My work", "emp": emp, "d": data, "may_estimates": may("estimate"),
+           "may_estimate_change": u.has_perm("core.change_estimate"), "may_job": True}
+    return render(request, "core/my_work.html", ctx)

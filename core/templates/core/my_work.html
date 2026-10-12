@@ -1,0 +1,92 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mw { max-width: 1000px; --mw-line: #e5e7eb; --mw-muted: #6b7280; --mw-bg: #fff; --mw-text: #111827; --mw-accent: var(--color-primary-600, #7c3aed); color: var(--mw-text); }
+  .dark .mw { --mw-line: #2a2f3a; --mw-muted: #9ca3af; --mw-bg: #111827; --mw-text: #f3f4f6; --mw-accent: var(--color-primary-400, #a78bfa); }
+  .mw h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 4px; }
+  .mw .muted { color: var(--mw-muted); font-size: .9rem; }
+  .mw-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 14px 0; }
+  .mw-tile { border: 1px solid var(--mw-line); border-radius: 12px; background: var(--mw-bg); padding: 12px 14px; }
+  .mw-tile .lbl { color: var(--mw-muted); font-size: .8rem; font-weight: 600; }
+  .mw-tile .val { font-size: 1.6rem; font-weight: 750; }
+  .mw-card { border: 1px solid var(--mw-line); border-radius: 12px; background: var(--mw-bg); margin: 14px 0; overflow: hidden; }
+  .mw-card h2 { margin: 0; padding: 10px 16px; font-size: 1rem; font-weight: 700; border-bottom: 1px solid var(--mw-line); display: flex; justify-content: space-between; gap: 8px; }
+  .mw-card h2 a { font-size: .85rem; font-weight: 600; color: var(--mw-accent); text-decoration: none; }
+  .mw-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--mw-line); }
+  .mw-row:first-of-type { border-top: 0; }
+  .mw-row a { color: inherit; text-decoration: none; font-weight: 650; }
+  .mw-row a:hover { text-decoration: underline; }
+  .mw-row .meta { color: var(--mw-muted); font-size: .86rem; }
+  .mw-row .r { text-align: right; }
+  .mw-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 16px 0; }
+  .mw-chip { border: 1px solid var(--mw-line); border-radius: 999px; padding: 2px 10px; font-size: .82rem; }
+  .mw-tag { border-radius: 6px; padding: 1px 8px; font-size: .75rem; font-weight: 650; background: rgba(127,127,127,.15); margin-left: 6px; }
+  .mw-late { color: #b91c1c; font-weight: 650; }
+  .mw-empty { padding: 14px 16px; color: var(--mw-muted); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mw">
+  <h1>My work</h1>
+  {% if not emp %}
+    <p class="muted" id="mw-nolink">This login is not linked to an employee, so there is nothing to show here. Link it under Setup &gt; Users (or ask the owner), and the jobs where you are the sales rep or project manager will appear.</p>
+  {% else %}
+    <p class="muted">{{ emp.name }} · the jobs where you are the sales rep or the project manager.</p>
+
+    <div class="mw-tiles">
+      {% if d.jobs %}<div class="mw-tile" id="mw-t-jobs"><div class="lbl">Open jobs</div><div class="val">{{ d.jobs.n }}</div></div>{% endif %}
+      {% if d.visits is not None %}<div class="mw-tile" id="mw-t-visits"><div class="lbl">Visits this week</div><div class="val">{{ d.visits|length }}</div></div>{% endif %}
+      {% if d.waiting is not None %}<div class="mw-tile" id="mw-t-waiting"><div class="lbl">Estimates waiting</div><div class="val">{{ d.waiting|length }}</div></div>
+        <div class="mw-tile" id="mw-t-won"><div class="lbl">Sold this month</div><div class="val">{{ d.won.value }}</div></div>{% endif %}
+      {% if d.unpaid is not None %}<div class="mw-tile" id="mw-t-unpaid"><div class="lbl">Owed on my jobs</div><div class="val">{{ d.unpaid.total }}</div></div>{% endif %}
+    </div>
+
+    {% if d.jobs is not None %}
+    <div class="mw-card" id="mw-jobs">
+      <h2>My open jobs <a href="{% url 'pipeline_board' %}">Pipeline board</a></h2>
+      {% if d.jobs.rows %}
+        <div class="mw-chips">{% for label, n in d.jobs.stages %}<span class="mw-chip">{{ label }} {{ n }}</span>{% endfor %}</div>
+        {% for j in d.jobs.rows %}
+          <div class="mw-row"><div><a href="{% url 'job_overview' j.id %}">{{ j.customer }}</a><span class="mw-tag">{{ j.stage }}</span><span class="mw-tag">{{ j.role }}</span>
+            <div class="meta">{{ j.address }}{% if j.number %} · {{ j.number }}{% endif %}</div></div>
+            <div class="r">{% if j.total %}{{ j.total }}{% endif %}<div class="meta">{% if j.next_visit %}Next visit {{ j.next_visit|date:"D M j" }}{% else %}No visit scheduled{% endif %}</div></div></div>
+        {% endfor %}
+        {% if d.jobs.n > d.jobs.shown %}<div class="mw-empty">Showing {{ d.jobs.shown }} of {{ d.jobs.n }}. <a href="{% url 'admin:core_job_changelist' %}">See all jobs</a>.</div>{% endif %}
+      {% else %}<div class="mw-empty">No open jobs are assigned to you.</div>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if d.visits is not None %}
+    <div class="mw-card" id="mw-visits">
+      <h2>Visits in the next 7 days</h2>
+      {% for v in d.visits %}
+        <div class="mw-row"><div><a href="{% url 'job_overview' v.job_id %}">{{ v.customer }}</a><span class="mw-tag">{{ v.kind }}</span><div class="meta">{{ v.address }}</div></div>
+          <div class="r">{{ v.when|date:"D M j, g:i A" }}<div class="meta">{{ v.who }}</div></div></div>
+      {% empty %}<div class="mw-empty">No visits scheduled on your jobs this week.</div>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if d.waiting is not None %}
+    <div class="mw-card" id="mw-waiting">
+      <h2>Estimates waiting on an answer {% if may_estimate_change %}<a href="{% url 'follow_ups' %}">Follow-ups</a>{% endif %}</h2>
+      {% for e in d.waiting %}
+        <div class="mw-row"><div><a href="{% url 'admin:core_estimate_change' e.estimate_id %}">{{ e.customer }}</a><span class="mw-tag">{{ e.number }}</span><div class="meta">{{ e.address }}</div></div>
+          <div class="r">{{ e.total }}<div class="meta {% if e.due %}mw-late{% endif %}">Sent {{ e.sent_days }} day{{ e.sent_days|pluralize }} ago · {% if e.opened %}opened{% else %}not opened{% endif %}</div></div></div>
+      {% empty %}<div class="mw-empty">None of your estimates are waiting.</div>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if d.unpaid is not None %}
+    <div class="mw-card" id="mw-unpaid">
+      <h2>Invoices still owed on my jobs</h2>
+      {% for i in d.unpaid.rows %}
+        <div class="mw-row"><div><a href="{% url 'admin:core_invoice_change' i.id %}">{{ i.customer }}</a><span class="mw-tag">{{ i.number }}</span><div class="meta">{{ i.address }}</div></div>
+          <div class="r">{{ i.balance }}<div class="meta {% if i.days_late %}mw-late{% endif %}">{% if i.days_late %}{{ i.days_late }} day{{ i.days_late|pluralize }} late{% else %}Not due yet{% endif %}</div></div></div>
+      {% empty %}<div class="mw-empty">Nothing is owed on your jobs.</div>{% endfor %}
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
