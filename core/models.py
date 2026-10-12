@@ -1204,3 +1204,17 @@ class LoginFlag(models.Model):
 
     def __str__(self):
         return f"{self.user} ({'must change password' if self.must_change_password else 'ok'})"
+
+
+class FailedSignIn(models.Model):
+    """One wrong-password attempt. Five in 15 minutes for the same username locks that username for 15 minutes (core/lockout.py)."""
+    username = models.CharField(max_length=150, db_index=True)
+    ip = models.CharField(max_length=45, blank=True)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-at"]
+        verbose_name = "failed sign-in"
+
+    def __str__(self):
+        return f"{self.username} at {self.at:%Y-%m-%d %H:%M}"

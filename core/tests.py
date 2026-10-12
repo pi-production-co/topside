@@ -9328,3 +9328,65 @@ class EstimateMonthClickTests(EstimateDashboardTests):
         self.est(self.job("scheduled", name="Mia Thistle"), status="accepted", accepted_at=timezone.now())
         r = self.client.get(self.url + "?won_month=nonsense")
         self.assertEqual(r.status_code, 200)
+
+
+class SignInProtectionTests(TestCase):
+    def setUp(self):
+        self.u = get_user_model().objects.create_user("sam", password="right-pass-123", is_staff=True)
+        self.login = reverse("admin:login")
+
+    def bad(self, name="sam", n=1, ip="1.2.3.4"):
+        for _ in range(n):
+            r = self.client.post(self.login, {"username": name, "password": "nope", "next": "/admin/"}, REMOTE_ADDR=ip)
+        return r
+
+    def good(self, name="sam", ip="1.2.3.4"):
+        return self.client.post(self.login, {"username": name, "password": "right-pass-123", "next": "/admin/"}, REMOTE_ADDR=ip)
+
+    def test_four_wrong_then_right_works_and_clears_the_count(self):
+        from .models import FailedSignIn
+        self.bad(n=4)
+        self.assertEqual(FailedSignIn.objects.filter(username="sam").count(), 4)
+        self.assertEqual(self.good().status_code, 302)
+        self.assertEqual(FailedSignIn.objects.filter(username="sam").count(), 0)
+
+    def test_five_wrong_locks_even_the_right_password(self):
+        self.bad(n=5)
+        r = self.good()
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Sign-in is paused")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_lock_ends_after_the_window(self):
+        from datetime import timedelta
+        from .models import FailedSignIn
+        self.bad(n=5)
+        FailedSignIn.objects.update(at=timezone.now() - timedelta(minutes=16))
+        self.assertEqual(self.good().status_code, 302)
+
+    def test_username_case_and_wrong_usernames_count(self):
+        self.bad(name="SAM", n=3)
+        self.bad(name="sam", n=2)
+        self.assertContains(self.good(), "Sign-in is paused")
+        r = self.bad(name="nobody", n=5)
+        self.assertContains(self.good(name="nobody"), "Sign-in is paused")    # same message whether or not the user exists
+
+    def test_one_address_hammering_many_usernames_is_paused(self):
+        for i in range(30):
+            self.bad(name=f"guess{i}", ip="9.9.9.9")
+        self.assertContains(self.good(ip="9.9.9.9"), "Sign-in is paused")
+        self.assertEqual(self.good(ip="5.5.5.5").status_code, 302)           # other places are unaffected
+
+    def test_other_users_are_not_locked(self):
+        get_user_model().objects.create_user("kim", password="right-pass-123", is_staff=True)
+        self.bad(n=5)
+        self.assertEqual(self.good(name="kim", ip="7.7.7.7").status_code, 302)
+
+    def test_failed_signins_page_is_for_owners_only(self):
+        url = reverse("admin:core_failedsignin_changelist")
+        self.client.force_login(self.u)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        boss = get_user_model().objects.create_superuser("boss", password="x-pass-12345")
+        self.client.force_login(boss)
+        self.bad(n=2)                                    # (a successful sign-in clears that name's count, so record these last)
+        self.assertContains(self.client.get(url), "sam")

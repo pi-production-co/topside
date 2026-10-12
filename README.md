@@ -538,3 +538,10 @@ For the demo copy only: `python manage.py demo_add_estimates` (also run by `demo
 ## r83 - Click a month in Sales by month
 
 Each bar (and month in "See the numbers", and the "Won this month" card) opens the Estimates list filtered to the estimates accepted in that month. It is a normal list filter ("Won in" in the side panel), so it can be combined with other filters and saved as a view. No migration.
+
+## r84 - Sign-in protection (step 1 of the hardening plan)
+
+- Five wrong passwords for the same username within 15 minutes pauses that sign-in for about 15 minutes, even for the right password. A successful sign-in clears the count. The message is the same whether or not the username exists.
+- Thirty wrong attempts from one address in 15 minutes pauses that address.
+- **Setup > Failed sign-ins** (owners and admins only) lists the attempts. Deleting a row gives the person an attempt back, which unlocks them early. Records older than 30 days are tidied away automatically.
+- Counts are kept in the database (migration 0026), so they hold across restarts and all web workers. Code: `core/lockout.py`, `core/signin.py`.

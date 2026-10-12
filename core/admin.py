@@ -1006,3 +1006,29 @@ class BrandSettingsAdmin(ModelAdmin):
             '<p style="margin:8px 0 0;font-size:.85rem;opacity:.75">Buttons and links use the middle-dark shade (the color you picked). These update when you press Save.</p>',
             swatches,
         )
+
+
+@admin.register(m.FailedSignIn)
+class FailedSignInAdmin(ModelAdmin):
+    """Owners and admins can see wrong-password attempts. Deleting a row gives that person back an attempt (it unlocks them early)."""
+    list_display = ("username", "ip", "at")
+    search_fields = ("username", "ip")
+    date_hierarchy = "at"
+
+    def _boss(self, request):
+        return request.user.is_superuser or request.user.has_perm("auth.add_user")
+
+    def has_module_permission(self, request):
+        return self._boss(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._boss(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._boss(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

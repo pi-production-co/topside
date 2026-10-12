@@ -7,6 +7,11 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         from django.contrib import admin
+        from .signin import LockoutLoginForm
+        admin.site.login_form = LockoutLoginForm                  # refuses a locked sign-in (core/lockout.py)
+        from django.contrib.auth.signals import user_logged_in, user_login_failed
+        user_login_failed.connect(_sign_in_failed, dispatch_uid="core_sign_in_failed")
+        user_logged_in.connect(_sign_in_ok, dispatch_uid="core_sign_in_ok")
         admin.site.login_template = "core/login.html"           # adds the sign-in note (core/templates/core/login.html)
         post_migrate.connect(_make_role_groups, sender=self, dispatch_uid="core_make_role_groups")
         from .models import Employee
@@ -67,3 +72,13 @@ def _match_new_visit(sender, instance, action, reverse, **kwargs):
     from . import crew_match
     if crew_match.auto_match(instance.pk):
         instance.refresh_from_db(fields=["assigned_crew"])      # keep the object in step with what was saved
+
+
+def _sign_in_failed(sender, credentials, request=None, **kwargs):
+    from . import lockout
+    lockout.record_failure(credentials.get("username"), lockout.client_ip(request))
+
+
+def _sign_in_ok(sender, request, user, **kwargs):
+    from . import lockout
+    lockout.clear(user.get_username())
