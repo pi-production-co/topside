@@ -29,7 +29,7 @@ def _value(group, status=None):
 
 
 def _when(e):
-    return e.accepted_at or e.updated_at
+    return e.accepted_at or e.declined_at or e.updated_at
 
 
 def _fmt(c):

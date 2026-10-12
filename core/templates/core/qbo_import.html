@@ -45,7 +45,7 @@
   <div class="hi-card">
     <h2>What I found</h2>
     <div class="stats">
-      <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% elif jobcost %}jobs with a cost{% else %}invoices{% endif %} in the file</div>
+      <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% elif jobcost %}jobs with a cost{% elif estimates_mode %}estimates{% else %}invoices{% endif %} in the file</div>
       <div class="stat"><b>{{ summary.ready_number|default:0 }}</b>matched by job number</div>
       <div class="stat"><b>{{ summary.ready_date|default:0 }}</b>matched by customer and job date</div>
       <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name only</div>
@@ -59,25 +59,31 @@
     <p class="lead" style="margin:6px 0 0">From the open invoices report: an invoice that is not on its list is treated as paid in full. {{ open_info.invoices_n }} invoices still owe money there.{% if open_info.unapplied_n %} <b>{{ open_info.unapplied_n }} payments or credits in that report are not applied to any invoice</b> (they are not imported; worth asking the accountant to apply them).{% endif %}</p>
     {% if open_missing %}<p class="lead" style="margin:6px 0 0" id="qbo-open-missing">Owed in QuickBooks but not in the sales file or not matched to a job, so they will not appear: {{ open_missing|join:", " }}.</p>{% endif %}{% endif %}
     {% if no_balance %}<p class="lead" id="qbo-no-balance" style="margin:6px 0 0"><b>This report has no open balance column</b>, so it cannot say which invoices are already paid. If you import it, every invoice will show as unpaid. Upload the Open Invoices report together with it (the second file box below) to record the payments, or leave the payments box unticked and add them yourself.</p>{% endif %}
+    {% if outcomes %}<div class="stats" id="qbo-estimate-outcomes" style="margin-top:8px">
+      <div class="stat"><b>{{ outcomes.accepted|default:0 }}</b>accepted (total equals the job's price)</div>
+      <div class="stat"><b>{{ outcomes.declined|default:0 }}</b>declined (another estimate on a sold job won)</div>
+      <div class="stat"><b>{{ outcomes.sent|default:0 }}</b>recent, still waiting</div>
+      <div class="stat"><b>{{ outcomes.no_answer|default:0 }}</b>old, no answer</div></div>
+    <p class="lead" style="margin:6px 0 0">The report has only a total per estimate, no line items and no accepted or declined, so those outcomes are worked out from the job. Each estimate comes in with one line for its total. A job's price, sold date and stage are not changed. Estimates over 60 days old on unsold jobs are marked No answer so they do not fill the follow-up list.</p>{% endif %}
     {% if skipped %}<p class="lead" style="margin:6px 0 0">Ignored: {% for k, v in skipped.items %}{{ v }} {{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   </div>
 
   {% if sample %}<div class="hi-card"><h2>A few that would be imported</h2>
-    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">{% if jobcost %}Cost{% else %}Total{% endif %}</th>{% if open_info %}<th class="num">Still owed</th>{% endif %}</tr>
-    {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td>{% if open_info %}<td class="num">${{ r.open_dollars }}</td>{% endif %}</tr>{% endfor %}
+    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% elif estimates_mode %}Estimate{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th>{% if estimates_mode %}<th>Outcome</th>{% else %}<th class="num">Lines</th>{% endif %}<th class="num">{% if jobcost %}Cost{% else %}Total{% endif %}</th>{% if open_info %}<th class="num">Still owed</th>{% endif %}</tr>
+    {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td>{% if estimates_mode %}<td>{{ r.outcome }}</td>{% else %}<td class="num">{{ r.lines|length }}</td>{% endif %}<td class="num">${{ r.total_dollars }}</td>{% if open_info %}<td class="num">${{ r.open_dollars }}</td>{% endif %}</tr>{% endfor %}
     </table></div>{% endif %}
 
   {% if unmatched %}<div class="hi-card"><h2>Not matched (first {{ unmatched|length }})</h2>
-    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% else %}Invoice{% endif %}</th><th>Customer</th><th>Why</th></tr>
+    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% elif estimates_mode %}Estimate{% else %}Invoice{% endif %}</th><th>Customer</th><th>Why</th></tr>
     {% for r in unmatched %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.why }}</td></tr>{% endfor %}
     </table>
     <p class="lead" style="margin-top:8px">These are left alone. If many are unmatched, check that the report includes the Housecall Pro job number somewhere (invoice number, memo or a job/project column).</p></div>{% endif %}
 
   <form class="hi-card" method="post">{% csrf_token %}<input type="hidden" name="do" value="import">
     <h2>Import</h2>
-    {% if not purchases and not jobcost %}<label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>{% endif %}
+    {% if not purchases and not jobcost and not estimates_mode %}<label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>{% endif %}
     <label class="tick"><input type="checkbox" name="customer_matches" value="1"> <span>Also import the ones matched only by customer name <small>Less certain than a job number. Leave unticked unless the sample looks right.</small></span></label>
-    <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% elif jobcost %}job costs{% else %}invoices{% endif %}</button>
+    <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% elif jobcost %}job costs{% elif estimates_mode %}estimates{% else %}invoices{% endif %}</button>
   </form>
   {% endif %}
 
@@ -91,6 +97,7 @@
     <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="invoices" checked> <span>Invoices (money in)</span></label>
     <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="purchases"> <span>Purchase orders and bills (material costs) <small>Each becomes a material order marked Placed: planned materials, not delivered or billed yet. Priced lines count toward the job's cost until a QuickBooks cost replaces them.</small></span></label>
     <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="jobcost"> <span>Job costs (Job Profitability Summary) <small>Sets each job's actual cost from QuickBooks. That one figure replaces what Topside adds up for the job, and imported jobs then show up in the Job profit report. Importing again replaces the figures.</small></span></label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="estimates"> <span>Estimates (Estimates by Job) <small>One estimate per row with its number, date and total (no line items, which the report does not have). The one equal to a sold job's price comes in Accepted; the others on that job Declined; old unsold ones No answer.</small></span></label>
     <label>QuickBooks report (CSV) <small>For invoices: an invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
     <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
     <label>Open Invoices report (CSV, optional) <small>For invoices only. QuickBooks: Reports > Open Invoices, export to CSV. It says what is still owed, so everything not on it is recorded as paid, and partly paid ones get a payment for the difference.</small></label>

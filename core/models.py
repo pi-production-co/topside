@@ -397,6 +397,7 @@ class Estimate(Timestamped):
         SENT = "sent", "Sent"
         ACCEPTED = "accepted", "Accepted"
         DECLINED = "declined", "Declined"
+        NO_ANSWER = "no_answer", "No answer"      # an old estimate nobody ever answered (brought in from QuickBooks); not counted as waiting
 
     class Tier(models.TextChoices):
         SINGLE = "single", "Single option"
@@ -422,6 +423,7 @@ class Estimate(Timestamped):
     decided_ip = models.GenericIPAddressField(null=True, blank=True, editable=False)
     accepted_total_cents = models.PositiveIntegerField(null=True, blank=True, editable=False, help_text="The total the customer saw when they accepted.")
     declined_at = models.DateTimeField(null=True, blank=True, editable=False)
+    source_ref = models.CharField(max_length=60, blank=True, editable=False, help_text="QuickBooks estimate number, when brought in from QuickBooks")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "version", "tier"], name="uniq_estimate_version_tier")]

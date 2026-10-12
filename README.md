@@ -684,3 +684,14 @@ Run everything with `python manage.py test --parallel 4`, or one area with, for 
 - On the demo only, **Setup > Import from QuickBooks** shows a "Demo: sample QuickBooks files" box with five downloads in QuickBooks' own layouts, built from the demo's jobs: Sales by Product/Service Detail, Open Invoices, Job Profitability Summary, Job Profitability Detail (one job) and Purchase Order Detail. Upload one live to show the preview, then import. They do not exist on the real site (404).
 - Suggested demo path: Job profit report (costs and margins, the job that lost money) > open a job (Costs, with the split) > Import from QuickBooks > upload the invoices file plus the Open Invoices file (paid / partly paid / unpaid in the preview) > import > the job's Money card.
 - On an existing demo copy run `python manage.py demo_add_quickbooks` in the Render Shell after deploying; no reset is needed.
+
+## r99 - QuickBooks: Estimates by Job
+
+Setup > Import from QuickBooks has a fourth report kind, *Estimates (Estimates by Job)*. The report gives one total per estimate (number, date, total) under a customer and job heading; it has no line items and no accepted or declined status, so Topside works those out:
+
+- Estimates are matched to jobs like invoices (customer plus the date in the job name; customer name alone only if you tick the box).
+- On a **sold** job (it has a price or a sold date), the estimate whose total equals the job's price is **Accepted** (the latest, if two match) and the job's other estimates are **Declined**, dated the day the winner was written.
+- On an **unsold** job, an estimate up to 60 days old is **Sent** (it shows in Estimate follow-ups and "Out for an answer"); an older one is the new status **No answer**, which is not counted as waiting, won or lost. A sold job where no estimate equals the price also gets No answer.
+- Each estimate comes in as its own version with one line for its total ("QuickBooks estimate 44002 (total only)") and a note saying only the total came across. The job's price, sold date and stage are not changed. Running the import again skips estimates already brought in.
+- The win rate now dates a declined estimate by the day it was declined (before, by its last edit), so a big import does not look like a burst of recent losses.
+- Migration 0031 (`Estimate.source_ref`, the No answer status).

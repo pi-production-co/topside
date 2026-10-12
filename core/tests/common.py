@@ -852,6 +852,21 @@ QBO_JOBCOST = (
     '"TOTAL",10700.50,16400.00,5699.50\r\n'
 )
 
+QBO_ESTIMATES = (
+    ',"Type","Date","Num","Memo","Estimate Active","Amount"\r\n'
+    '"Hayes, Pat and Sam",,,,,,\r\n'
+    '"Gutter 2026.07.16",,,,,,\r\n'
+    ',"Estimate","07/16/2026","44001",,"X",1400.00\r\n'
+    ',"Estimate","07/20/2026","44002",,"X",1500.00\r\n'
+    '"Total Gutter 2026.07.16",,,,,,2900.00\r\n'
+    '"Re-roof 2026.02.10",,,,,,\r\n'
+    ',"Estimate","02/12/2026","43001",,"X",14000.00\r\n'
+    '"Total Re-roof 2026.02.10",,,,,,14000.00\r\n'
+    '"Total Hayes, Pat and Sam",,,,,,16900.00\r\n'
+    '"Zed Co",,,,,,\r\n,"Estimate","03/01/2026","43500",,"X",0.00\r\n"Total Zed Co",,,,,,0.00\r\n'
+    '"TOTAL",,,,,,16900.00\r\n'
+)
+
 QBO_DETAIL_REROOF = (
     ',"Act. Cost","Act. Revenue","($) Diff."\r\n"Parts","","",\r\n"Labor","","",\r\n'
     '"Roofing Subcontractor (Tear off and replace)",18225.00,0.00,-18225.00\r\n"Total Labor",18225.00,0.00,-18225.00\r\n'

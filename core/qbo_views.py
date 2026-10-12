@@ -65,7 +65,10 @@ def qbo_import(request):
         made = qbo.apply(plan, include_customer_matches=bool(request.POST.get("customer_matches")),
                          record_payments=bool(request.POST.get("payments")))
         request.session.pop(SESSION_KEY, None)
-        if "jobs" in made:
+        if "estimates" in made or (made and plan and plan[0].get("mode") == "estimates"):
+            bits = [f"{made.get('estimates', 0)} estimates imported ({made.get('accepted', 0)} accepted, {made.get('declined', 0)} declined, "
+                    f"{made.get('sent', 0)} still waiting, {made.get('no_answer', 0)} with no answer)"]
+        elif "jobs" in made:
             bits = [f"QuickBooks cost set on {made['jobs']} jobs (${made['cents'] / 100:,.2f} in all)"]
         else:
             bits = [f"{made.get('orders', 0)} purchase orders and bills with {made.get('lines', 0)} lines imported" if "orders" in made
@@ -80,15 +83,18 @@ def qbo_import(request):
         return HttpResponseRedirect(reverse("qbo_import"))
     if request.method == "POST":
         upload = request.FILES.get("report")
-        mode = request.POST.get("mode") if request.POST.get("mode") in ("purchases", "jobcost") else "invoices"
+        mode = request.POST.get("mode") if request.POST.get("mode") in ("purchases", "jobcost", "estimates") else "invoices"
         if not upload:
             messages.error(request, "Choose the QuickBooks report file first.")
         elif upload.size > MAX_UPLOAD:
             messages.error(request, "That file is over 40 MB. Export a shorter date range.")
         else:
             try:
-                invoices, skipped = qbo.parse_jobcost(_read_text(upload)) if mode == "jobcost" else qbo.parse(_read_text(upload), mode)
+                invoices, skipped = (qbo.parse_jobcost(_read_text(upload)) if mode == "jobcost" else qbo.parse_estimates(_read_text(upload)) if mode == "estimates"
+                                     else qbo.parse(_read_text(upload), mode))
                 plan = qbo.make_plan(invoices, mode)
+                if mode == "estimates":
+                    qbo.decide_estimates([r for r in plan if r["status"] == "ready"])
                 open_upload = request.FILES.get("open_report") if mode == "invoices" else None
                 open_info = None
                 if open_upload:
@@ -106,7 +112,7 @@ def qbo_import(request):
                 no_balance = mode == "invoices" and bool(plan) and all(r["open"] is None for r in plan)
                 for r in plan:
                     r["open_dollars"] = f"{r['open'] / 100:,.2f}" if r.get("open") is not None else ""
-                context = _context(request, plan=True, purchases=mode == "purchases", jobcost=mode == "jobcost", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance, open_info=open_info,
+                context = _context(request, plan=True, purchases=mode == "purchases", jobcost=mode == "jobcost", estimates_mode=mode == "estimates", outcomes=qbo.count_outcomes(plan) if mode == "estimates" else None, summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance, open_info=open_info,
                                    open_missing=[n for n in (owed if open_info else {}) if n not in {r["number"] for r in plan if r["status"] == "ready"}][:30] if open_info else [],
                                    sample=[r for r in plan if r["status"] == "ready"][:15])
                 return render(request, "core/qbo_import.html", context)

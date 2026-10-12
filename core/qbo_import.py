@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Contact, Invoice, InvoiceLine, Job, MaterialOrder, MaterialOrderLine, Payment, Supplier
+from .models import Contact, Estimate, EstimateLine, Invoice, InvoiceLine, Job, MaterialOrder, MaterialOrderLine, Payment, Supplier
 
 MAX_ROWS = 200_000
 
@@ -315,6 +315,85 @@ def parse_jobcost(stream):
     return rows, dict(skipped)
 
 
+NO_ANSWER_DAYS = 60            # an unsold estimate older than this is "No answer", not still waiting
+
+
+def parse_estimates(stream):
+    """
+    The QuickBooks "Estimates by Job" report: one total per estimate, grouped under a customer and a job heading
+    (a heading row has no numbers; "Total ..." closes it). Returns (rows shaped like parsed invoices, skipped counts).
+    The report has no line items and no accepted / declined status, so only number, date and total come across.
+    """
+    header, cols = None, {}
+    stack, rows, skipped = [], [], Counter()
+    for i, row in enumerate(csv.reader(stream)):
+        if i > MAX_ROWS:
+            raise QboFileError("That file has more than 200,000 lines.")
+        if header is None:
+            names = [_norm(c) for c in row]
+            if "num" in names and "amount" in names and "type" in names:
+                header, cols = row, {n: names.index(n) for n in ("type", "date", "num", "amount")}
+            elif i > 40:
+                break
+            continue
+        label = row[0].strip() if row else ""
+        if label.lower().startswith("total"):
+            name = label[5:].strip()
+            while stack and stack.pop() != name:
+                pass
+            continue
+        if label:                                          # a customer or job heading
+            stack.append(label)
+            continue
+        get = lambda k: row[cols[k]].strip() if cols[k] < len(row) else ""
+        if _norm(get("type")) != "estimate":
+            continue
+        total, number = _money(get("amount")), get("num")
+        if not total or total <= 0 or not number:
+            skipped["estimates with no amount"] += 1
+            continue
+        when = _date(get("date"))
+        rows.append({"number": number[:60], "date": when.isoformat() if when else "", "due": "", "customer": ":".join(stack), "vendor": "", "job_text": "",
+                     "open": None, "lines": [], "total": total, "total_dollars": f"{total / 100:,.2f}", "match_total": -1})
+    if header is None:
+        raise QboFileError("That doesn't look like the Estimates by Job report. It needs columns named Type, Num and Amount "
+                           "(QuickBooks: Reports > Jobs, Time & Mileage > Estimates by Job, export to CSV).")
+    return rows, dict(skipped)
+
+
+def decide_estimates(rows, today=None):
+    """
+    Set row["outcome"] for estimates about to be imported (rows are all for matched jobs). The report has no status, so:
+    on a sold job the estimate whose total equals the job's price (the latest, if several) is Accepted and the job's other
+    estimates are Declined; on an unsold job, a recent one is still Sent and an older one is No answer; a sold job where no
+    estimate equals the price is No answer. Good / Better / Best options are not told apart: each becomes its own version.
+    """
+    today = today or timezone.localdate()
+    jobs = {j.pk: j for j in Job.objects.filter(pk__in={r["job"] for r in rows})}
+    by_job = {}
+    for r in rows:
+        by_job.setdefault(r["job"], []).append(r)
+    for job_id, group in by_job.items():
+        job = jobs[job_id]
+        sold = bool(job.contract_total_cents or job.sold_at)
+        group.sort(key=lambda r: (r["date"], r["number"]))
+        winner = next((r for r in reversed(group) if sold and job.contract_total_cents and r["total"] == job.contract_total_cents), None)
+        for r in group:
+            if winner is not None:
+                r["outcome"] = "accepted" if r is winner else "declined"
+                r["decided"] = winner["date"]
+            elif sold:
+                r["outcome"] = "no_answer"
+            else:
+                when = date.fromisoformat(r["date"]) if r["date"] else None
+                r["outcome"] = "sent" if when and (today - when).days <= NO_ANSWER_DAYS else "no_answer"
+    return rows
+
+
+def count_outcomes(plan):
+    return dict(Counter(r["outcome"] for r in plan if r.get("outcome")))
+
+
 def apply_open(plan, owed):
     """Fill each invoice's unpaid amount from the Open Invoices report: not on the list means paid in full."""
     for r in plan:
@@ -380,12 +459,12 @@ def make_plan(invoices, mode="invoices"):
     jobs_by_contact = {}
     for j in Job.objects.only("id", "primary_contact_id", "contract_total_cents", "job_number", "sold_at", "created_at"):
         jobs_by_contact.setdefault(j.primary_contact_id, []).append(j)
-    model = MaterialOrder if mode == "purchases" else Invoice
+    model = MaterialOrder if mode == "purchases" else Estimate if mode == "estimates" else Invoice
     already = set(model.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
     plan = []
     for inv in invoices:
         row = {**inv, "mode": mode, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
-        hits = [] if mode == "jobcost" else _match_number(inv, index)
+        hits = [] if mode in ("jobcost", "estimates") else _match_number(inv, index)
         if len(hits) == 1:
             job = next(j for j in index.values() if j.pk == hits[0])
             row.update(job=job.pk, job_number=job.job_number, how="number")
@@ -452,6 +531,8 @@ def apply(plan, include_customer_matches=False, record_payments=True):
         return apply_purchases(plan, include_customer_matches)
     if plan and plan[0].get("mode") == "jobcost":
         return apply_jobcost(plan, include_customer_matches)
+    if plan and plan[0].get("mode") == "estimates":
+        return apply_estimates(plan, include_customer_matches)
     made = Counter()
     for r in plan:
         if r["status"] not in ("ready", "duplicate") or not r["job"]:
@@ -522,4 +603,45 @@ def apply_purchases(plan, include_customer_matches=False):
         MaterialOrderLine.objects.bulk_create([MaterialOrderLine(order=order, description=ln["text"], quantity=Decimal(ln["qty"]), unit_cost_cents=ln["unit"]) for ln in r["lines"]])
         made["orders"] += 1
         made["lines"] += len(r["lines"])
+    return dict(made)
+
+
+def apply_estimates(plan, include_customer_matches=False, today=None):
+    """
+    Create each estimate with one line for its total. Safe to run twice: an estimate number already imported on that job is skipped.
+    Nothing here changes the job itself (its price, sold date or stage).
+    """
+    made, rows = Counter(), []
+    for r in plan:
+        if r["status"] == "duplicate":
+            made["duplicates"] += 1
+            continue
+        if r["status"] != "ready" or not r["job"]:
+            continue
+        if r["how"] == "customer" and not include_customer_matches:
+            made["skipped_customer"] += 1
+            continue
+        rows.append(dict(r))
+    decide_estimates(rows, today)
+    next_version = {}
+    with transaction.atomic():
+        for r in sorted(rows, key=lambda r: (r["job"], r["date"], r["number"])):
+            if Estimate.objects.filter(job_id=r["job"], source_ref=r["number"]).exists():
+                made["duplicates"] += 1
+                continue
+            if r["job"] not in next_version:
+                last = Estimate.objects.filter(job_id=r["job"]).order_by("-version").values_list("version", flat=True).first() or 0
+                next_version[r["job"]] = last
+            next_version[r["job"]] += 1
+            when = timezone.make_aware(datetime.combine(date.fromisoformat(r["date"]), datetime.min.time())) if r["date"] else timezone.now()
+            est = Estimate.objects.create(job_id=r["job"], version=next_version[r["job"]], tier=Estimate.Tier.SINGLE, status=r["outcome"], sent_at=when, source_ref=r["number"],
+                                          notes=f"Brought in from QuickBooks estimate {r['number']}. Only the total came across, not the line items.")
+            if r["outcome"] == "accepted":
+                Estimate.objects.filter(pk=est.pk).update(accepted_at=when, accepted_total_cents=r["total"])
+            elif r["outcome"] == "declined":
+                decided = r.get("decided") or r["date"]
+                Estimate.objects.filter(pk=est.pk).update(declined_at=timezone.make_aware(datetime.combine(date.fromisoformat(decided), datetime.min.time())) if decided else when)
+            EstimateLine.objects.create(estimate=est, description=f"QuickBooks estimate {r['number']} (total only)", quantity=1, unit_price_cents=r["total"])
+            made["estimates"] += 1
+            made[r["outcome"]] += 1
     return dict(made)

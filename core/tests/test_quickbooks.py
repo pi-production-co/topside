@@ -7,6 +7,7 @@ from .common import (
     Permission,
     PipelineTestBase,
     QBO_DETAIL_REROOF,
+    QBO_ESTIMATES,
     QBO_JOBCOST,
     QBO_OPEN,
     QBO_PO_SAMPLE,
@@ -419,3 +420,121 @@ class QuickbooksPurchaseImportTests(PipelineTestBase):
     def test_page_offers_both_report_kinds(self):
         self.client.force_login(self.boss)
         self.assertContains(self.client.get(reverse("qbo_import")), "Purchase orders and bills")
+
+
+class QuickbooksEstimateImportTests(QuickbooksRealReportTests):
+    """r99: the Estimates by Job report (one total per estimate, no lines, no status)."""
+    def rows(self):
+        import io
+        from .. import qbo_import
+        return qbo_import.parse_estimates(io.StringIO(QBO_ESTIMATES, newline=""))
+
+    def plan(self):
+        from .. import qbo_import
+        return qbo_import.make_plan(self.rows()[0], "estimates")
+
+    def unsell(self, job, when):
+        """An unsold job: no price, no sold date, created on the date in the QuickBooks job name."""
+        from django.utils import timezone
+        from ..models import Job
+        Job.objects.filter(pk=job.pk).update(sold_at=None, contract_total_cents=0,
+                                             created_at=timezone.make_aware(__import__("datetime").datetime.combine(when, __import__("datetime").datetime.min.time())))
+
+    def test_parse_reads_number_date_total_and_skips_zero(self):
+        rows, skipped = self.rows()
+        self.assertEqual([(r["number"], r["date"], r["total"]) for r in rows],
+                         [("44001", "2026-07-16", 140000), ("44002", "2026-07-20", 150000), ("43001", "2026-02-12", 1400000)])
+        self.assertEqual(rows[0]["customer"], "Hayes, Pat and Sam:Gutter 2026.07.16")
+        self.assertEqual(skipped["estimates with no amount"], 1)
+
+    def test_wrong_file_is_explained(self):
+        import io
+        from .. import qbo_import
+        with self.assertRaises(qbo_import.QboFileError):
+            qbo_import.parse_estimates(io.StringIO(QBO_REAL_INV, newline=""))
+
+    def test_matches_by_customer_and_job_date(self):
+        plan = self.plan()
+        self.assertEqual({r["number"]: (r["status"], r["how"], r["job"]) for r in plan},
+                         {"44001": ("ready", "date", self.hayes.pk), "44002": ("ready", "date", self.hayes.pk), "43001": ("ready", "date", self.hayes_old.pk)})
+
+    def test_sold_job_accepts_the_estimate_equal_to_its_price_and_declines_the_others(self):
+        from .. import qbo_import
+        from ..models import Estimate
+        self.hayes.contract_total_cents = 150000
+        self.hayes.save()
+        made = qbo_import.apply_estimates(self.plan(), today=date(2026, 10, 12))
+        self.assertEqual((made["estimates"], made["accepted"], made["declined"]), (3, 1, 1))
+        by = {e.source_ref: e for e in Estimate.objects.all()}
+        self.assertEqual((by["44002"].status, by["44002"].accepted_total_cents, by["44002"].total_cents), ("accepted", 150000, 150000))
+        self.assertEqual(by["44001"].status, "declined")
+        self.assertEqual(by["44001"].declined_at.date(), date(2026, 7, 20))        # decided the day the winner was written
+        self.assertEqual([by["44001"].version, by["44002"].version], [1, 2])
+        self.assertEqual(by["44001"].lines.count(), 1)
+        self.hayes.refresh_from_db()
+        self.assertEqual((self.hayes.contract_total_cents, self.hayes.sold_at), (150000, date(2026, 7, 16)))   # the job itself is untouched
+
+    def test_unsold_jobs_recent_is_waiting_old_is_no_answer(self):
+        from .. import qbo_import
+        from ..models import Estimate
+        self.unsell(self.hayes, date(2026, 7, 16))
+        self.unsell(self.hayes_old, date(2026, 2, 10))
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 8, 1))
+        by = {e.source_ref: e for e in Estimate.objects.all()}
+        self.assertEqual(by["44001"].status, "sent")          # 16 days old
+        self.assertEqual(by["43001"].status, "no_answer")     # 170 days old
+        self.assertEqual(by["44002"].status, "sent")
+
+    def test_sold_job_with_no_matching_total_is_no_answer(self):
+        from .. import qbo_import
+        from ..models import Estimate
+        self.hayes.contract_total_cents = 123400
+        self.hayes.save()
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 7, 21))
+        self.assertEqual(set(Estimate.objects.filter(job=self.hayes).values_list("status", flat=True)), {"no_answer"})
+
+    def test_second_import_adds_nothing_and_later_versions_continue(self):
+        from .. import qbo_import
+        from ..models import Estimate
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 10, 12))
+        again = qbo_import.apply_estimates(qbo_import.make_plan(self.rows()[0], "estimates"), today=date(2026, 10, 12))
+        self.assertEqual(again.get("estimates", 0), 0)
+        self.assertEqual(again["duplicates"], 3)
+        self.assertEqual(Estimate.objects.count(), 3)
+
+    def test_no_answer_estimates_are_not_counted_as_waiting(self):
+        from .. import qbo_import, estimate_stats, followups
+        from ..models import Estimate
+        self.unsell(self.hayes, date(2026, 7, 16))
+        self.unsell(self.hayes_old, date(2026, 2, 10))
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 8, 1))
+        self.assertEqual(Estimate.objects.filter(status="no_answer").count(), 1)
+        waiting = [r["estimate"].source_ref for r in followups.due(0)]
+        self.assertEqual(sorted(waiting), ["44001", "44002"])
+        self.assertNotIn("43001", waiting)
+        self.assertEqual(estimate_stats.build()["out"]["n"], 2)            # the two recent proposals; the old one is not "out for an answer"
+
+    def test_declined_ones_do_not_all_land_in_the_recent_win_rate(self):
+        from .. import qbo_import, estimate_stats
+        self.hayes_old.contract_total_cents = 1400000
+        self.hayes_old.save()
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 10, 12))
+        from ..models import Estimate
+        e = Estimate.objects.get(source_ref="43001")
+        self.assertEqual(estimate_stats._when(e).date(), date(2026, 2, 12))
+
+    def test_page_shows_outcomes_and_imports(self):
+        self.hayes.contract_total_cents = 150000
+        self.hayes.save()
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"mode": "estimates", "report": SimpleUploadedFile("est.csv", QBO_ESTIMATES.encode())})
+        self.assertContains(r, "qbo-estimate-outcomes")
+        self.assertContains(r, "44002")
+        r = self.client.post(reverse("qbo_import"), {"do": "import"}, follow=True)
+        self.assertContains(r, "3 estimates imported (1 accepted, 1 declined")
+
+    def test_estimate_list_and_admin_still_open(self):
+        from .. import qbo_import
+        qbo_import.apply_estimates(self.plan(), today=date(2026, 10, 12))
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("admin:core_estimate_changelist")).status_code, 200)
