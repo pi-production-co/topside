@@ -315,6 +315,68 @@ def parse_jobcost(stream):
     return rows, dict(skipped)
 
 
+def _cents(value):
+    try:
+        return int((Decimal(str(value or 0)) * 100).quantize(Decimal(1)))
+    except InvalidOperation:
+        return 0
+
+
+def _api_lines(doc, total):
+    """Lines of a QuickBooks estimate or invoice as the importer wants them; anything the lines do not explain (tax) becomes one more line."""
+    lines = []
+    for ln in doc.get("Line") or []:
+        kind = ln.get("DetailType")
+        amount = _cents(ln.get("Amount"))
+        if kind == "SalesItemLineItemDetail":
+            d = ln.get("SalesItemLineItemDetail") or {}
+            item = ((d.get("ItemRef") or {}).get("name") or "").strip()
+            desc = _tidy(ln.get("Description") or "")
+            text = f"{_section_name(item)} - {desc}" if item and desc else (desc or item or "Item")
+            qty, unit = _qty(str(d.get("Qty") or "")), _cents(d.get("UnitPrice"))
+            if not qty or not unit or int((qty * unit).quantize(Decimal(1))) != amount:
+                qty, unit = Decimal(1), amount
+            if amount == 0 and not desc:
+                continue
+            lines.append({"text": text[:300], "qty": str(qty), "unit": unit})
+        elif kind == "DiscountLineDetail" and amount:
+            lines.append({"text": "Discount", "qty": "1", "unit": -amount})
+    left = total - sum(int((Decimal(ln["qty"]) * ln["unit"]).quantize(Decimal(1))) for ln in lines)
+    if left:
+        lines.append({"text": "Sales tax and adjustments", "qty": "1", "unit": left})
+    return lines
+
+
+def _api_row(doc, mode, skipped):
+    total = _cents(doc.get("TotalAmt"))
+    if total <= 0:
+        skipped["with no amount"] += 1
+        return None
+    number = str(doc.get("DocNumber") or doc.get("Id") or "")[:60]
+    if not number:
+        skipped["with no number"] += 1
+        return None
+    memo = " ".join(x for x in (doc.get("PrivateNote") or "", (doc.get("CustomerMemo") or {}).get("value") or "") if x)
+    row = {"number": number, "date": (doc.get("TxnDate") or "")[:10], "due": (doc.get("DueDate") or "")[:10] if mode == "invoices" else "",
+           "customer": (doc.get("CustomerRef") or {}).get("name", ""), "vendor": "", "job_text": memo[:300], "open": None,
+           "lines": _api_lines(doc, total), "total": total, "total_dollars": f"{total / 100:,.2f}"}
+    if mode == "estimates":
+        row.update(match_total=-1, txn_status=(doc.get("TxnStatus") or "").lower())
+    else:
+        row["open"] = max(min(_cents(doc.get("Balance")), total), 0)
+    return row
+
+
+def rows_from_api(items, mode):
+    """Estimates or invoices fetched through the live connection, shaped like the rows read from a report file."""
+    skipped, rows = Counter(), []
+    for doc in items:
+        r = _api_row(doc, mode, skipped)
+        if r:
+            rows.append(r)
+    return rows, dict(skipped)
+
+
 NO_ANSWER_DAYS = 60            # an unsold estimate older than this is "No answer", not still waiting
 
 
@@ -369,6 +431,9 @@ def decide_estimates(rows, today=None):
     estimate equals the price is No answer. Good / Better / Best options are not told apart: each becomes its own version.
     """
     today = today or timezone.localdate()
+    for r in rows:                                       # a preview may already have set these; decide afresh
+        r.pop("outcome", None)
+        r.pop("decided", None)
     jobs = {j.pk: j for j in Job.objects.filter(pk__in={r["job"] for r in rows})}
     by_job = {}
     for r in rows:
@@ -377,11 +442,26 @@ def decide_estimates(rows, today=None):
         job = jobs[job_id]
         sold = bool(job.contract_total_cents or job.sold_at)
         group.sort(key=lambda r: (r["date"], r["number"]))
-        winner = next((r for r in reversed(group) if sold and job.contract_total_cents and r["total"] == job.contract_total_cents), None)
-        for r in group:
+        rest = []
+        for r in group:                                    # QuickBooks' own status, when the estimate came through the connection
+            st = r.get("txn_status", "")
+            if st == "accepted" or (st == "closed" and sold):
+                r["outcome"] = "accepted"
+            elif st == "rejected":
+                r["outcome"] = "declined"
+            elif st == "closed":
+                r["outcome"] = "no_answer"
+            else:
+                rest.append(r)
+        won = next((r for r in group if r.get("outcome") == "accepted"), None)
+        winner = next((r for r in reversed(rest) if sold and not won and job.contract_total_cents and r["total"] == job.contract_total_cents), None)
+        for r in rest:
             if winner is not None:
                 r["outcome"] = "accepted" if r is winner else "declined"
                 r["decided"] = winner["date"]
+            elif won is not None:
+                r["outcome"] = "declined"
+                r["decided"] = won["date"]
             elif sold:
                 r["outcome"] = "no_answer"
             else:
@@ -635,13 +715,17 @@ def apply_estimates(plan, include_customer_matches=False, today=None):
             next_version[r["job"]] += 1
             when = timezone.make_aware(datetime.combine(date.fromisoformat(r["date"]), datetime.min.time())) if r["date"] else timezone.now()
             est = Estimate.objects.create(job_id=r["job"], version=next_version[r["job"]], tier=Estimate.Tier.SINGLE, status=r["outcome"], sent_at=when, source_ref=r["number"],
-                                          notes=f"Brought in from QuickBooks estimate {r['number']}. Only the total came across, not the line items.")
+                                          notes=f"Brought in from QuickBooks estimate {r['number']}." + ("" if r.get("lines") else " Only the total came across, not the line items."))
             if r["outcome"] == "accepted":
                 Estimate.objects.filter(pk=est.pk).update(accepted_at=when, accepted_total_cents=r["total"])
             elif r["outcome"] == "declined":
                 decided = r.get("decided") or r["date"]
                 Estimate.objects.filter(pk=est.pk).update(declined_at=timezone.make_aware(datetime.combine(date.fromisoformat(decided), datetime.min.time())) if decided else when)
-            EstimateLine.objects.create(estimate=est, description=f"QuickBooks estimate {r['number']} (total only)", quantity=1, unit_price_cents=r["total"])
+            if r.get("lines"):
+                EstimateLine.objects.bulk_create([EstimateLine(estimate=est, description=ln["text"][:300], quantity=Decimal(ln["qty"]), unit_price_cents=ln["unit"], sort_order=i)
+                                                  for i, ln in enumerate(r["lines"])])
+            else:
+                EstimateLine.objects.create(estimate=est, description=f"QuickBooks estimate {r['number']} (total only)", quantity=1, unit_price_cents=r["total"])
             made["estimates"] += 1
             made[r["outcome"]] += 1
     return dict(made)

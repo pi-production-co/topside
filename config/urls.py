@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_connect_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -53,6 +53,11 @@ urlpatterns = [
     path("admin/map-locations/", admin.site.admin_view(map_views.map_locations), name="map_locations"),
     path("admin/map-locations/status/", admin.site.admin_view(map_views.map_locations_status), name="map_locations_status"),
     path("admin/import/quickbooks/", admin.site.admin_view(qbo_views.qbo_import), name="qbo_import"),
+    path("admin/quickbooks/", admin.site.admin_view(qbo_connect_views.qbo_connection), name="qbo_connection"),
+    path("admin/quickbooks/connect/", admin.site.admin_view(qbo_connect_views.qbo_connect), name="qbo_connect"),
+    path("admin/quickbooks/callback/", admin.site.admin_view(qbo_connect_views.qbo_callback), name="qbo_callback"),
+    path("admin/quickbooks/disconnect/", admin.site.admin_view(qbo_connect_views.qbo_disconnect), name="qbo_disconnect"),
+    path("admin/quickbooks/log/", admin.site.admin_view(qbo_connect_views.qbo_log), name="qbo_log"),
     path("admin/import/quickbooks/sample/<str:name>.csv", admin.site.admin_view(qbo_views.qbo_sample), name="qbo_sample"),
     path("admin/jobs/<int:pk>/qbo-detail/", admin.site.admin_view(qbo_views.qbo_job_detail), name="qbo_job_detail"),
     path("admin/import/people/", admin.site.admin_view(hcp_views.hcp_people), name="hcp_people"),

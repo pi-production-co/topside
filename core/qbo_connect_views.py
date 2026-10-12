@@ -1,0 +1,75 @@
+"""Setup > QuickBooks connection: connect, reconnect, disconnect, and the log of what went wrong (see core/qbo_api.py). Owners only."""
+from django.conf import settings
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from . import branding, qbo_api, two_step
+from .models import QboConnection, QboLog
+from .roles import may_hcp_import
+
+
+def _check(request):
+    if not may_hcp_import(request.user):
+        raise PermissionDenied
+
+
+@never_cache
+def qbo_connection(request):
+    _check(request)
+    conn = QboConnection.current()
+    b = branding.current(request)
+    ctx = {**admin.site.each_context(request), "title": "QuickBooks connection", "conn": conn, "configured": qbo_api.configured(),
+           "environment": qbo_api.environment(), "demo": settings.DEMO_MODE, "two_step_on": two_step.is_on(request.user),
+           "two_step_url": reverse("two_step"), "log_url": reverse("qbo_log"), "import_url": reverse("qbo_import"),
+           "contact_name": b.company_name, "contact_email": b.company_email, "contact_phone": b.company_phone,
+           "redirect": qbo_api.redirect_uri(request), "connected": conn.status == QboConnection.Status.CONNECTED}
+    return render(request, "core/qbo_connection.html", ctx)
+
+
+@require_POST
+def qbo_connect(request):
+    _check(request)
+    if settings.DEMO_MODE:
+        messages.error(request, "The demo copy never connects to a real QuickBooks.")
+    elif not two_step.is_on(request.user):
+        messages.error(request, "Turn on two-step sign-in for your own login first (Two-step sign-in in the sidebar). The person who connects QuickBooks must have it.")
+    else:
+        try:
+            return HttpResponseRedirect(qbo_api.begin(request))
+        except qbo_api.QboError as exc:
+            messages.error(request, str(exc))
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@never_cache
+def qbo_callback(request):
+    _check(request)
+    if settings.DEMO_MODE:
+        raise PermissionDenied
+    try:
+        conn = qbo_api.finish(request, request.user)
+    except qbo_api.QboError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Connected to QuickBooks{' (' + conn.company_name + ')' if conn.company_name else ''}.")
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@require_POST
+def qbo_disconnect(request):
+    _check(request)
+    qbo_api.disconnect(QboConnection.current())
+    messages.success(request, "Disconnected from QuickBooks. Topside no longer holds any QuickBooks login.")
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@never_cache
+def qbo_log(request):
+    _check(request)
+    ctx = {**admin.site.each_context(request), "title": "QuickBooks log", "rows": QboLog.objects.all()[:200], "back": reverse("qbo_connection")}
+    return render(request, "core/qbo_log.html", ctx)

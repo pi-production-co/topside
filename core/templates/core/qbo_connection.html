@@ -1,0 +1,43 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi">
+  <h1>QuickBooks connection</h1>
+  <p class="lead">Connect Topside to the company's QuickBooks so estimates and invoices can be pulled in with one button instead of exporting reports. Topside only reads. It never changes anything in QuickBooks, and it asks QuickBooks for data only when an owner presses an import button.</p>
+
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <div class="hi-card" id="qbo-connection-status">
+    <h2>Status: {{ conn.get_status_display }}{% if environment == "sandbox" %} <small style="color:var(--warn)">(test mode: Intuit's fake companies only)</small>{% endif %}</h2>
+    {% if connected %}
+      <p class="lead" style="margin:0 0 8px">Connected{% if conn.company_name %} to <b>{{ conn.company_name }}</b>{% endif %}{% if conn.connected_at %} on {{ conn.connected_at|date:"M j, Y" }}{% endif %}.{% if conn.last_used_at %} Last used {{ conn.last_used_at|date:"M j, Y g:i a" }}.{% endif %}</p>
+      <a class="hi-btn" href="{{ import_url }}">Import from QuickBooks</a>
+      <form method="post" action="{% url 'qbo_disconnect' %}" style="display:inline">{% csrf_token %}<button class="hi-btn" type="submit" style="background:transparent;color:var(--text);border-color:var(--line)">Disconnect</button></form>
+    {% elif conn.status == "reconnect" %}
+      <p class="lead" id="qbo-needs-reconnect" style="margin:0 0 8px"><b>QuickBooks needs to be reconnected.</b> {{ conn.last_error }} This happens if the connection goes unused for about 100 days or an owner removes the app in QuickBooks. Press Reconnect and approve it again; nothing is lost.</p>
+    {% else %}
+      <p class="lead" style="margin:0 0 8px">Not connected.</p>
+    {% endif %}
+
+    {% if demo %}<p class="lead" style="margin:8px 0 0"><b>This is the demo copy.</b> It never connects to a real QuickBooks.</p>
+    {% elif not configured %}<div class="hi-note" id="qbo-not-configured" style="margin-top:10px"><b>Not set up on the server yet.</b> Add <code>QBO_CLIENT_ID</code> and <code>QBO_CLIENT_SECRET</code> (from your app at developer.intuit.com) to the host's environment settings, and <code>QBO_ENVIRONMENT</code> (<code>sandbox</code> or <code>production</code>). Then reload this page. The redirect address to register with Intuit is <code>{{ redirect }}</code>.</div>
+    {% elif not connected %}
+      {% if not two_step_on %}<div class="hi-note" id="qbo-needs-two-step" style="margin-top:10px">The person who connects QuickBooks must have two-step sign-in on. <a href="{{ two_step_url }}">Turn it on for your login</a> first.</div>{% endif %}
+      <form method="post" action="{% url 'qbo_connect' %}">{% csrf_token %}<button class="hi-btn" type="submit"{% if not two_step_on %} disabled style="opacity:.5"{% endif %}>{% if conn.status == "reconnect" %}Reconnect to QuickBooks{% else %}Connect to QuickBooks{% endif %}</button></form>
+    {% endif %}
+  </div>
+
+  <div class="hi-card"><h2>What this does and does not do</h2>
+    <ul class="hi-samples">
+      <li>Reads estimates (with their lines), invoices and what is still owed, when an owner asks.</li>
+      <li>Never writes to QuickBooks and never runs by itself in the background.</li>
+      <li>Keeps the login encrypted on the server; it is never shown on any page.</li>
+      <li>Disconnect any time here, or remove the app in QuickBooks. Either one stops it at once.</li>
+    </ul>
+    <p class="lead" style="margin:10px 0 0"><a href="{{ log_url }}">QuickBooks log</a> (failed calls and connect history, for troubleshooting).</p>
+  </div>
+
+  <div class="hi-card" id="qbo-support"><h2>Questions or trouble with this connection?</h2>
+    <p class="lead" style="margin:0">Contact {{ contact_name }}{% if contact_email %}: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}{% if contact_phone %}, {{ contact_phone }}{% endif %}{% if not contact_email and not contact_phone %} (add an email or phone in Branding so it shows here){% endif %}. When you write, include the time and, from the QuickBooks log, the <i>intuit_tid</i> code of the failed line.</p>
+  </div>
+</div>
+{% endblock %}

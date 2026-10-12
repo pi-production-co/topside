@@ -56,7 +56,7 @@
       <div class="stat"><b>{{ summary.paid_n|default:0 }}</b>paid in full</div>
       <div class="stat"><b>{{ summary.partly_n|default:0 }}</b>partly paid</div>
       <div class="stat"><b>{{ summary.unpaid_n|default:0 }}</b>still unpaid</div></div>
-    <p class="lead" style="margin:6px 0 0">From the open invoices report: an invoice that is not on its list is treated as paid in full. {{ open_info.invoices_n }} invoices still owe money there.{% if open_info.unapplied_n %} <b>{{ open_info.unapplied_n }} payments or credits in that report are not applied to any invoice</b> (they are not imported; worth asking the accountant to apply them).{% endif %}</p>
+    <p class="lead" style="margin:6px 0 0">{% if open_info.api %}From QuickBooks: each invoice's balance is what it still owes (a zero balance means paid in full).{% else %}From the open invoices report: an invoice that is not on its list is treated as paid in full.{% endif %} {{ open_info.invoices_n }} invoices still owe money there.{% if open_info.unapplied_n %} <b>{{ open_info.unapplied_n }} payments or credits in that report are not applied to any invoice</b> (they are not imported; worth asking the accountant to apply them).{% endif %}</p>
     {% if open_missing %}<p class="lead" style="margin:6px 0 0" id="qbo-open-missing">Owed in QuickBooks but not in the sales file or not matched to a job, so they will not appear: {{ open_missing|join:", " }}.</p>{% endif %}{% endif %}
     {% if no_balance %}<p class="lead" id="qbo-no-balance" style="margin:6px 0 0"><b>This report has no open balance column</b>, so it cannot say which invoices are already paid. If you import it, every invoice will show as unpaid. Upload the Open Invoices report together with it (the second file box below) to record the payments, or leave the payments box unticked and add them yourself.</p>{% endif %}
     {% if outcomes %}<div class="stats" id="qbo-estimate-outcomes" style="margin-top:8px">
@@ -86,6 +86,17 @@
     <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% elif jobcost %}job costs{% elif estimates_mode %}estimates{% else %}invoices{% endif %}</button>
   </form>
   {% endif %}
+
+  {% if qbo_ready and not plan %}<form class="hi-card" id="qbo-pull" method="post">{% csrf_token %}<input type="hidden" name="do" value="pull">
+    <h2>Pull straight from QuickBooks</h2>
+    <p class="lead" style="margin:0 0 6px">Reads from the connected QuickBooks (read only) and shows the same preview as a file would. Nothing is saved until you confirm.</p>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="estimates" checked> <span>Estimates <small>With their lines and QuickBooks' own accepted / rejected status.</small></span></label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="invoices"> <span>Invoices <small>With lines and what is still owed (no Open Invoices file needed).</small></span></label>
+    <label>From this date on <small>Estimates or invoices dated on or after it.</small></label>
+    <input type="date" name="since" value="{{ since_default }}" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft);color:var(--text)">
+    <div><button class="hi-btn" type="submit">Read from QuickBooks and show me what would happen</button></div></form>
+  {% elif qbo_needs_reconnect and not plan %}<div class="hi-note" id="qbo-pull-reconnect">QuickBooks needs to be reconnected before you can pull from it. <a href="{{ connection_url }}">Open the QuickBooks connection</a>.</div>
+  {% elif not plan %}<p class="lead" style="margin:0 0 12px">Want to skip the exports? <a href="{{ connection_url }}">Connect Topside to QuickBooks</a>.</p>{% endif %}
 
   {% if demo_samples and not plan %}<div class="hi-card" id="qbo-demo-samples"><h2>Demo: sample QuickBooks files</h2>
     <p class="lead" style="margin:0 0 6px">This is a demo copy, so here are fictional reports in QuickBooks' own layouts, built from the demo's jobs. Download one, upload it below and show the preview.</p>

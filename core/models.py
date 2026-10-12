@@ -1284,3 +1284,44 @@ class ChangeLog(models.Model):
 
     def __str__(self):
         return f"{self.who} {self.get_action_display().lower()} {self.label} {self.object_repr}"
+
+
+class QboConnection(models.Model):
+    """The one live connection to the company's QuickBooks (core/qbo_api.py). Tokens are stored encrypted and never shown anywhere."""
+    class Status(models.TextChoices):
+        CONNECTED = "connected", "Connected"
+        RECONNECT = "reconnect", "Needs to be reconnected"
+        DISCONNECTED = "disconnected", "Not connected"
+
+    realm_id = models.CharField(max_length=40, blank=True)
+    environment = models.CharField(max_length=12, default="sandbox")
+    access_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
+    refresh_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
+    access_expires_at = models.DateTimeField(null=True, blank=True, editable=False)
+    refresh_expires_at = models.DateTimeField(null=True, blank=True, editable=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DISCONNECTED)
+    company_name = models.CharField(max_length=200, blank=True)
+    connected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    connected_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+
+    def __str__(self):
+        return f"QuickBooks ({self.get_status_display()})"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class QboLog(models.Model):
+    """Every failed call to QuickBooks and every connect / refresh / disconnect, for troubleshooting. Never holds a token, key or customer record."""
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    what = models.CharField(max_length=40)
+    request = models.CharField(max_length=300, blank=True)
+    status = models.PositiveSmallIntegerField(null=True, blank=True)
+    intuit_tid = models.CharField(max_length=120, blank=True)
+    message = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
