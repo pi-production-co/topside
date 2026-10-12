@@ -9226,6 +9226,97 @@ class QuickbooksJobCostTests(QuickbooksRealReportTests):
         self.assertContains(r, "QuickBooks cost set on 2 jobs")
 
 
+QBO_DETAIL_REROOF = (
+    ',"Act. Cost","Act. Revenue","($) Diff."\r\n"Parts","","",\r\n"Labor","","",\r\n'
+    '"Roofing Subcontractor (Tear off and replace)",18225.00,0.00,-18225.00\r\n"Total Labor",18225.00,0.00,-18225.00\r\n'
+    '"P.O. ITEMS","","",\r\n"Delivery (Delivery)",50.00,0.00,-50.00\r\n"Metal Roofing (Metal Roofing)",11432.00,0.00,-11432.00\r\n'
+    '"Sales Tax (Sales Tax)",1170.41,0.00,-1170.41\r\n"Total P.O. ITEMS",12652.41,0.00,-12652.41\r\n"Total Parts",30877.41,0.00,-30877.41\r\n'
+    '"Service","","",\r\n"Payroll",1143.39,0.00,-1143.39\r\n"Revenue","","",\r\n"Re-Roof",0.00,56934.00,56934.00\r\n"Total Revenue",0.00,56934.00,56934.00\r\n'
+    '"Total Service",1143.39,56934.00,55790.61\r\n"Other Charges","","",\r\n"Credit Card Fee (Credit Card Fee)",1877.04,1708.02,-169.02\r\n'
+    '"Total Other Charges",1877.04,1708.02,-169.02\r\n"TOTAL",33897.84,58642.02,24744.18\r\n'
+)
+
+
+class QuickbooksJobDetailTests(PipelineTestBase):
+    def setUp(self):
+        super().setUp()
+        self.j = self.job("scheduled", name="Pat Hayes", address="1 Oak St")
+        self.j.contract_total_cents = 5693400
+        self.j.save()
+
+    def parse(self, text=QBO_DETAIL_REROOF):
+        import io
+        from . import qbo_detail
+        return qbo_detail.parse(io.StringIO(text, newline=""))
+
+    def test_pieces_are_sorted_and_add_up_to_the_total(self):
+        d = self.parse()
+        self.assertEqual((d["subs"], d["materials"], d["labor"], d["fees"]), (1822500, 1265241, 114339, 187704))
+        self.assertEqual(d["other"], 0)
+        self.assertEqual(d["cost"], 3389784)
+        self.assertEqual((d["revenue"], d["fee_revenue"]), (5693400, 170802))
+
+    def test_anything_unexplained_lands_in_other(self):
+        d = self.parse(QBO_DETAIL_REROOF.replace('"TOTAL",33897.84', '"TOTAL",34000.00'))
+        self.assertEqual(d["other"], 10216)
+
+    def test_wrong_file_is_explained(self):
+        from . import qbo_detail, qbo_import
+        import io
+        with self.assertRaises(qbo_import.QboFileError):
+            qbo_detail.parse(io.StringIO(QBO_OPEN, newline=""))
+
+    def save(self, counted=False):
+        from .models import BrandSettings
+        BrandSettings.objects.update_or_create(pk=1, defaults={"card_fees_in_margin": counted})
+        d = self.parse()
+        self.j.qbo_cost_cents, self.j.qbo_detail = d["cost"], {k: d[k] for k in ("materials", "subs", "labor", "fees", "other", "revenue", "fee_revenue")}
+        self.j.save()
+
+    def test_card_fees_are_left_out_of_margin_unless_branding_says_to_count_them(self):
+        self.save(counted=False)
+        s = self.j.cost_summary()
+        self.assertEqual(s["total_cost_cents"], 3389784 - 187704)
+        self.assertEqual((s["materials_cents"], s["sub_labor_cents"], s["in_house_labor_cents"]), (1265241, 1822500, 114339))
+        self.assertEqual(s["margin_cents"], 5693400 - (3389784 - 187704))
+        self.save(counted=True)
+        self.assertEqual(self.j.cost_summary()["total_cost_cents"], 3389784)
+
+    def test_profit_report_uses_the_split_and_the_same_total(self):
+        from . import profit
+        self.save()
+        self.j.completed_at = date.today()
+        self.j.save()
+        row = next(r for r in profit.build({"period": "all"})["rows"] if r["id"] == self.j.pk)
+        self.assertEqual((row["materials"], row["subs"], row["labor"], row["cost"]), (1265241, 1822500, 114339, 3389784 - 187704))
+
+    def test_page_previews_then_saves_then_can_clear(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.boss)
+        url = reverse("qbo_job_detail", args=[self.j.pk])
+        r = self.client.post(url, {"report": SimpleUploadedFile("d.csv", QBO_DETAIL_REROOF.encode())})
+        self.assertContains(r, "qbo-detail-preview")
+        self.assertContains(r, "left out")
+        self.j.refresh_from_db()
+        self.assertIsNone(self.j.qbo_cost_cents)                      # a preview changes nothing
+        r = self.client.post(url, {"do": "save"}, follow=True)
+        self.assertContains(r, "Saved: this job")
+        self.j.refresh_from_db()
+        self.assertEqual((self.j.qbo_cost_cents, self.j.qbo_detail["subs"]), (3389784, 1822500))
+        self.assertContains(self.client.get(reverse("job_overview", args=[self.j.pk])), "subcontractors $18,225.00")
+        self.client.post(url, {"do": "clear"})
+        self.j.refresh_from_db()
+        self.assertIsNone(self.j.qbo_cost_cents)
+
+    def test_only_people_who_see_costs_and_edit_jobs_may_use_it(self):
+        from django.contrib.auth.models import Permission, User
+        u = User.objects.create_user("viewer95", password="x", is_staff=True)
+        u.groups.clear()
+        u.user_permissions.add(Permission.objects.get(codename="view_job"))
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("qbo_job_detail", args=[self.j.pk])).status_code, 403)
+
+
 QBO_PO_SAMPLE = '''"Purchases by Vendor Detail"
 
 "Date","Transaction type","Num","Vendor","Customer","Memo/Description","Qty","Rate","Amount"

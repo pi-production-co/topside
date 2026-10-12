@@ -109,7 +109,9 @@
         <ul class="plain">{% for i in info.invoices %}<li>{{ i.inv.get_kind_display }} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>
       </details>{% endif %}
       {% if can_see_costs %}<details><summary>Costs</summary>
-        <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.</p>
+        <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.{% if info.money.split %} <a href="{% url 'qbo_job_detail' job.pk %}">QuickBooks detail</a>{% endif %}</p>
+        {% if info.money.split %}<p class="sm" style="margin:6px 0 0">From QuickBooks: materials {{ split_fmt.materials }}, subcontractors {{ split_fmt.subs }}, in-house payroll {{ split_fmt.labor }}{% if info.money.split.fees %}, card fees {{ split_fmt.fees }} ({% if info.money.split.fees_left_out %}left out{% else %}counted{% endif %}){% endif %}.</p>{% endif %}
+        {% if can_edit %}<p class="sm" style="margin:6px 0 0"><a href="{% url 'qbo_job_detail' job.pk %}">{% if info.money.split %}Replace{% else %}Add{% endif %} the QuickBooks detail report for this job</a></p>{% endif %}
       </details>{% endif %}
     </section>
     {% endif %}

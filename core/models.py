@@ -190,6 +190,7 @@ class Job(Timestamped):
     heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
     qbo_cost_cents = models.BigIntegerField(null=True, blank=True, editable=False, help_text="Actual job cost from the QuickBooks Job Profitability report (replaces what Topside adds up when set)")
     qbo_cost_as_of = models.DateField(null=True, blank=True, editable=False)
+    qbo_detail = models.JSONField(null=True, blank=True, editable=False, help_text="Cost split (cents) from this job's QuickBooks Job Profitability Detail report")
     contract_total_cents = cents()
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
@@ -216,6 +217,17 @@ class Job(Timestamped):
             from . import job_numbers
             self.job_number = job_numbers.claim() or f"J{self.pk:05d}"
             super().save(update_fields=["job_number"])
+
+    def qbo_costs(self):
+        """None when QuickBooks gave no cost for this job. Otherwise the figure that counts (card fees left out unless Branding says to count them) and the split, if there is one."""
+        if self.qbo_cost_cents is None:
+            return None
+        d = self.qbo_detail or {}
+        fees = int(d.get("fees", 0))
+        counted = bool(BrandSettings.objects.filter(pk=1).values_list("card_fees_in_margin", flat=True).first())
+        left_out = 0 if counted else fees
+        return {"total": self.qbo_cost_cents - left_out, "quickbooks_total": self.qbo_cost_cents, "split": bool(d), "fees": fees, "fees_left_out": left_out,
+                "materials": int(d.get("materials", 0)), "labor": int(d.get("labor", 0)), "subs": int(d.get("subs", 0)), "other": int(d.get("other", 0))}
 
     def cost_summary(self):
         """True job cost and margin, computed live from source rows."""
@@ -246,7 +258,10 @@ class Job(Timestamped):
         subs = sub_paid - sub_back
 
         tracked_cost = materials + in_house + subs
-        total_cost = tracked_cost if self.qbo_cost_cents is None else self.qbo_cost_cents      # QuickBooks' figure already covers materials, subs and the rest
+        q = self.qbo_costs()
+        total_cost = tracked_cost if q is None else q["total"]      # QuickBooks' figure already covers materials, subs, payroll and the rest
+        if q and q["split"]:
+            materials, in_house, subs = q["materials"], q["labor"], q["subs"]
         margin = self.contract_total_cents - total_cost
         pct = round(margin / self.contract_total_cents * 100, 1) if self.contract_total_cents else None
         return {
@@ -258,6 +273,7 @@ class Job(Timestamped):
             "total_cost_cents": total_cost,
             "tracked_cost_cents": tracked_cost,
             "qbo_cost_cents": self.qbo_cost_cents,
+            "qbo_split": q,
             "qbo_cost_as_of": self.qbo_cost_as_of,
             "margin_cents": margin,
             "margin_pct": pct,
@@ -1126,6 +1142,7 @@ class BrandSettings(models.Model):
     login_headline = models.CharField("Sign-in welcome line", max_length=100, blank=True, help_text="Shown above the sign-in form. Leave empty for 'Welcome back to your company name'.")
     login_note = models.CharField("Sign-in note", max_length=300, blank=True, help_text="Small print under the sign-in form, such as 'Forgot your password? Call the office at 555-0100.'")
     app_name = models.CharField("App name on phones", max_length=30, blank=True, help_text="The name under the icon when someone adds this to their phone's home screen. Leave empty to use the company name. Keep it short.")
+    card_fees_in_margin = models.BooleanField("Count credit card fees in job costs", default=False, help_text="Only matters for jobs where you uploaded the QuickBooks Detail report. Customers pay a surcharge that covers the fee, but the surcharge is not part of the contract total, so counting the fee makes card-paid jobs look about 3% less profitable than they are. Leave this off to keep card fees out of job margin.")
     auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
     updated_at = models.DateTimeField(auto_now=True)

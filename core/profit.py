@@ -92,9 +92,10 @@ def build(params, today=None):
     for j in jobs:
         mat, lab, sub = materials.get(j.pk, 0), labor.get(j.pk, 0), subs.get(j.pk, 0)
         cost = mat + lab + sub
-        if j.qbo_cost_cents is not None:
-            mat = lab = sub = 0               # QuickBooks gives one lump figure; it replaces the pieces
-            cost = j.qbo_cost_cents
+        q = j.qbo_costs()
+        if q:                                 # QuickBooks' figure replaces the pieces; with the Detail report it also gives its own pieces
+            mat, lab, sub = (q["materials"], q["labor"], q["subs"]) if q["split"] else (0, 0, 0)
+            cost = q["total"]
         contract = j.contract_total_cents
         margin = contract - cost
         pct = round(margin / contract * 100, 1) if contract else None

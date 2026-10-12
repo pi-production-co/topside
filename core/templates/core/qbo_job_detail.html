@@ -1,0 +1,29 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi">
+  <h1>QuickBooks detail for {{ job.job_number|default:"this job" }}</h1>
+  <p class="lead">{{ job.primary_contact.name }}. Upload this one job's <b>Job Profitability Detail</b> report (QuickBooks: Reports > Job Profitability Detail, pick the job, export to CSV). Its cost is split into materials, subcontractors, your own payroll and card fees. The total becomes the job's cost from QuickBooks. <a href="{{ overview }}">Back to the job</a></p>
+
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if current %}<div class="hi-card"><h2>Right now</h2>
+    <p class="lead" style="margin:0">QuickBooks cost on this job: <b>{{ current }}</b>{% if has_split %}, already split into pieces{% else %} as one lump figure{% endif %}.</p>
+    <form method="post" onsubmit="return confirm('Remove the QuickBooks cost from this job?');">{% csrf_token %}<input type="hidden" name="do" value="clear"><button class="hi-btn" type="submit" style="background:transparent;color:var(--bad);border-color:var(--bad)">Remove the QuickBooks cost</button></form></div>{% endif %}
+
+  {% if detail %}
+  <div class="hi-card" id="qbo-detail-preview"><h2>What the report says</h2>
+    <table>{% for label, amount in rows %}<tr><td>{{ label }}</td><td class="num">{{ amount }}</td></tr>{% endfor %}
+    <tr><td><b>Total cost in QuickBooks</b></td><td class="num"><b>{{ cost_text }}</b></td></tr></table>
+    {% if detail.fees %}<p class="lead" style="margin:8px 0 0">Card fees are {% if counted %}<b>counted</b>{% else %}<b>left out</b>{% endif %} of this job's margin (Branding > Job costs). The customer's surcharge in QuickBooks was {{ fee_revenue_text }}, which is not part of the contract total. <a href="{{ branding_url }}">Change this setting</a>.</p>{% endif %}
+    <p class="lead" style="margin:8px 0 0">Cost that counts: <b>{{ net_text }}</b>. Contract {{ contract_text }}, so margin <b>{{ margin_text }}</b>.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="do" value="save"><button class="hi-btn" type="submit">Save this as the job's cost</button></form>
+  </div>{% endif %}
+
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <h2>{% if detail %}Try a different file{% else %}Upload the report{% endif %}</h2>
+    <label>Job Profitability Detail (CSV)</label>
+    <div><input type="file" name="report" accept=".csv,text/csv" required></div>
+    <button class="hi-btn" type="submit">Read the file and show me</button>
+  </form>
+</div>
+{% endblock %}

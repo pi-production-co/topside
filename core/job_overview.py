@@ -55,7 +55,8 @@ def build(job, now=None):
               "sub_work_orders": job.sub_work_orders.count(), "files": job.files.count(), "notes": job.notes.count(), "visits": len(visits)}
     return {
         "money": {"contract": job.contract_total_cents, "invoiced": invoiced, "collected": summary["collected_cents"], "to_collect": job.contract_total_cents - summary["collected_cents"],
-                  "cost": summary["total_cost_cents"], "margin": summary["margin_cents"], "margin_pct": summary["margin_pct"], "unapproved": summary["unapproved_time_entries"]},
+                  "cost": summary["total_cost_cents"], "margin": summary["margin_cents"], "margin_pct": summary["margin_pct"], "unapproved": summary["unapproved_time_entries"],
+                  "split": summary["qbo_split"] if summary["qbo_split"] and summary["qbo_split"]["split"] else None},
         "estimates": estimates, "next_estimate_version": next_version, "invoices": invoices, "upcoming": upcoming[:UPCOMING_SHOWN], "more_upcoming": max(0, len(upcoming) - UPCOMING_SHOWN), "earlier": earlier,
         "notes_recent": notes_all[:RECENT_NOTES], "notes_all": notes_all, "photo_count": photos.count(), "thumbs": thumbs, "hours": round(hours, 1), "counts": counts,
     }

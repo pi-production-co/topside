@@ -642,3 +642,10 @@ Setup > Import from QuickBooks > Invoices now has an optional second file box fo
 - **Job profit report** now includes Housecall Pro-imported jobs that have a QuickBooks cost (before, only jobs created in Topside appeared).
 - **Purchase orders come in as Placed** (planned materials), not Delivered, because the accountant only prices a PO when the vendor's invoice arrives. Priced lines still count toward a job's cost until a QuickBooks job cost replaces them, so nothing is counted twice.
 - Splitting the cost into categories (materials, subs and so on) would need the per-job Detail report and is not built yet.
+
+## r96 - QuickBooks: per-job detail report (split a job's cost)
+
+- On a job's page, *Costs > Add the QuickBooks detail report for this job* (or `/admin/jobs/<id>/qbo-detail/`) takes that one job's **Job Profitability Detail** CSV. It shows the split first, and nothing is saved until you confirm.
+- The report's sections are sorted into: materials (P.O. ITEMS, with tax and delivery), subcontractors (Parts > Labor), in-house payroll (Service > Payroll), credit card fees, and other. The pieces always add up to the report's TOTAL; anything unexplained shows as Other.
+- The job's cost becomes the QuickBooks total, and the job page, overview and Job profit report show the split. *Remove the QuickBooks cost* on the same page goes back to what Topside adds up.
+- **Branding > Job costs > Count credit card fees** (off by default): the customer's card surcharge is revenue in QuickBooks but not part of the contract total, so counting the fee makes card-paid jobs look about 3% worse than they are. With it off the fee is left out of margin; the job page still shows it. Jobs with only the lump-sum import are unaffected.

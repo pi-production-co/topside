@@ -353,8 +353,12 @@ class JobAdmin(ModelAdmin):
         if s["unapproved_time_entries"]:
             warn = format_html("<br><em>{} time entries not yet approved</em>", s["unapproved_time_entries"])
         if s["qbo_cost_cents"] is not None:
+            q = s["qbo_split"]
             warn = format_html("<br><em>Total cost is the figure from QuickBooks as of {}. Topside's own tracking adds up to {}, which is not counted.</em>{}",
                                s["qbo_cost_as_of"].strftime("%m/%d/%Y") if s["qbo_cost_as_of"] else "the last import", dollars(s["tracked_cost_cents"]), warn)
+            if q["split"]:
+                warn = format_html("<br><em>Split from the QuickBooks Detail report. Other cost: {}. Card fees: {}{}.</em>{}", dollars(q["other"]), dollars(q["fees"]),
+                                   " (left out of the total, see Branding)" if q["fees_left_out"] else " (counted in the total)", warn)
         return format_html(
             "Contract: {}<br>Collected: {}<br>Materials: {}<br>In-house labor: {}<br>"
             "Sub labor: {}<br><strong>Total cost: {}</strong><br><strong>Margin: {}{}</strong>{}",
@@ -1040,6 +1044,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("Scheduling", {
             "description": "How the schedule behaves when you add visits.",
             "fields": ("auto_crew_match",),
+        }),
+        ("Job costs", {
+            "description": "How QuickBooks costs are shown on jobs.",
+            "fields": ("card_fees_in_margin",),
         }),
         ("Review requests", {
             "description": "After a job is finished, Review requests (in the sidebar) helps you text or email the customer a link that leads to your Google review page. Paste your Google review link here first.",

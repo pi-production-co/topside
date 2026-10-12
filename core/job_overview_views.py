@@ -23,7 +23,10 @@ def job_overview_page(request, pk):
     can_edit = u.has_perm("core.change_job")
     c = job.primary_contact
     money = {k: f"${info['money'][k] / 100:,.2f}" for k in ("contract", "invoiced", "collected", "to_collect", "cost", "margin")}
+    sp = info["money"]["split"]
+    split_fmt = {k: f"${sp[k] / 100:,.2f}" for k in ("materials", "subs", "labor", "fees")} if sp else {}
     return render(request, "core/job_overview.html", {
+        "split_fmt": split_fmt,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",

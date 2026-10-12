@@ -51,6 +51,7 @@ urlpatterns = [
     path("admin/map-locations/", admin.site.admin_view(map_views.map_locations), name="map_locations"),
     path("admin/map-locations/status/", admin.site.admin_view(map_views.map_locations_status), name="map_locations_status"),
     path("admin/import/quickbooks/", admin.site.admin_view(qbo_views.qbo_import), name="qbo_import"),
+    path("admin/jobs/<int:pk>/qbo-detail/", admin.site.admin_view(qbo_views.qbo_job_detail), name="qbo_job_detail"),
     path("admin/import/people/", admin.site.admin_view(hcp_views.hcp_people), name="hcp_people"),
     path("admin/import/people/<int:pk>/", admin.site.admin_view(hcp_views.hcp_people_review), name="hcp_people_review"),
     path("admin/import/<int:pk>/", admin.site.admin_view(hcp_views.hcp_review), name="hcp_review"),
