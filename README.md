@@ -649,3 +649,31 @@ Setup > Import from QuickBooks > Invoices now has an optional second file box fo
 - The report's sections are sorted into: materials (P.O. ITEMS, with tax and delivery), subcontractors (Parts > Labor), in-house payroll (Service > Payroll), credit card fees, and other. The pieces always add up to the report's TOTAL; anything unexplained shows as Other.
 - The job's cost becomes the QuickBooks total, and the job page, overview and Job profit report show the split. *Remove the QuickBooks cost* on the same page goes back to what Topside adds up.
 - **Branding > Job costs > Count credit card fees** (off by default): the customer's card surcharge is revenue in QuickBooks but not part of the contract total, so counting the fee makes card-paid jobs look about 3% worse than they are. With it off the fee is left out of margin; the job page still shows it. Jobs with only the lump-sum import are unaffected.
+
+## r97 - The test file is split into pieces
+
+`core/tests.py` (10,000+ lines) is now the folder `core/tests/`, one file per area. Nothing about the tests changed; the same ones run.
+
+| File | What it covers |
+|---|---|
+| `common.py` | Shared imports, helper functions, sample report text and the base classes the tests build on |
+| `test_board.py` | Schedule board lanes, placement, conflicts, moves, rain-outs, crew matching, split days |
+| `test_visits.py` | Visit lists, job work items, crew-lead view |
+| `test_reminders_places.py` | Reminder and review texts, SMS, weather, geocoding, map, places, people sorting |
+| `test_pipeline.py` | The job pipeline board, entry details, stage changes, whole-dollar display |
+| `test_claims_corrections.py` | Insurance claims, insurance detection, correction requests |
+| `test_job_numbers_merge.py` | Job numbers, merging jobs, the job overview page |
+| `test_customers_search.py` | Customer pages and directory, search, quick links, needs-attention, saved filters, change log entries |
+| `test_dashboard.py` | Dashboard, My day, My work |
+| `test_money.py` | Unpaid invoices, invoice printing, day sheets, the Job profit report |
+| `test_estimates.py` | Estimates, sharing and accepting, follow-ups, estimate dashboard, mail settings |
+| `test_reviews.py` | Review requests |
+| `test_photos_cloud.py` | Photos, cloud storage, video, offline use, field mode |
+| `test_backup_security.py` | Backups and restore, sign-in protection, two-step, roles, change history, error alerts |
+| `test_branding.py` | Branding, app icon, landing and sign-in pages, demo package |
+| `test_hcp_import.py` | Housecall Pro import |
+| `test_quickbooks.py` | QuickBooks import (invoices, open invoices, purchase orders, job costs, job detail) |
+
+Run everything with `python manage.py test --parallel 4`, or one area with, for example, `python manage.py test core.tests.test_quickbooks`.
+
+**Upgrading from r96:** the old `core/tests.py` must be removed, or the old and new tests would both run. With git: `git rm core/tests.py`, then `git add .` and commit.
