@@ -560,3 +560,11 @@ Each bar (and month in "See the numbers", and the "Won this month" card) opens t
 - **History links:** a History button on a job's overview, and "Who changed this invoice / estimate" on those pages, open Activity filtered to that job or record. Visible to owners and admins only.
 - A customer accepting or declining online is logged as "Customer (online link)".
 - Only changes made by someone signed in are logged. Background imports, management commands and tests are not. Only fields that really changed are kept. The log is written automatically (`core/changelog.py`, `RememberWho` middleware) and can't be edited or deleted from the app. Migration 0028.
+
+## r87 - Error alerts (step 4 of the hardening plan)
+
+- When a page crashes (a 500 error), Topside emails a short report to the address in the environment setting **CRM_ALERT_EMAIL** (one address, or several separated by commas), through the same mail account as estimates. The report has the time, the page address (nothing after a `?`), who was signed in, and the error with the lines of code it passed through. It leaves out form data, cookies and variable values.
+- The same error is mailed at most once an hour, and no more than 20 alerts go out in an hour, so a broken page cannot flood the inbox. A failure to send an alert never makes the crash worse.
+- **Setup > Error alerts** (owners and admins) shows where alerts go and has a "Send a test alert" button.
+- To turn on: on Render, open the live service's Environment tab, add `CRM_ALERT_EMAIL` (for example `office@topsidecrm.com`), save, then use the test button. No migration, no new package. Code: `core/alerts.py`, `LOGGING` in settings.
+- Crashes in background work (imports, backups) are not mailed yet; they still appear in Render's logs.

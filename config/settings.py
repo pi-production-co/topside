@@ -177,6 +177,15 @@ if os.environ.get("CRM_SMTP_HOST"):
     }
 DEFAULT_FROM_EMAIL = os.environ.get("CRM_EMAIL_FROM", "").strip() or os.environ.get("CRM_SMTP_USER", "").strip() or "crm@localhost"
 
+# Error alerts: set CRM_ALERT_EMAIL (one address or several, separated by commas) to be emailed when a page crashes (core/alerts.py).
+CRM_ALERT_EMAIL = os.environ.get("CRM_ALERT_EMAIL", "").strip()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"error_alerts": {"class": "core.alerts.ErrorAlertHandler", "level": "ERROR"}},
+    "loggers": {"django.request": {"handlers": ["error_alerts"], "level": "ERROR", "propagate": True}},
+}
+
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.environ.get('CRM_MEDIA_DIR') or BASE_DIR / 'media'
 
@@ -321,6 +330,7 @@ UNFOLD = {
                     {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Two-step sign-in", "icon": "phonelink_lock", "link": reverse_lazy("two_step")},
+                    {"title": "Error alerts", "icon": "notification_important", "link": reverse_lazy("error_alerts"), "permission": "core.roles.sees_user"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},

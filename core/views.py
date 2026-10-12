@@ -1405,3 +1405,23 @@ def two_step_page(request):
         ctx["svg"] = mark_safe(two_step.qr_svg(two_step.uri(u.get_username(), ts.secret, issuer or "Topside")))
     ctx["left"] = two_step.recovery_left(u) if ctx["on"] else 0
     return render(request, "core/two_step.html", ctx)
+
+
+def error_alerts(request):
+    """Shows whether error alerts are set up and sends a test one. Owners and admins only."""
+    from django.core.exceptions import PermissionDenied
+    from . import alerts, estimates
+
+    u = request.user
+    if not (u.is_superuser or u.has_perm("auth.add_user")):
+        raise PermissionDenied
+    ctx = {**admin.site.each_context(request), "title": "Error alerts", "to": alerts.recipients(), "mail_ready": estimates.email_ready(), "result": "", "ok": None}
+    if request.method == "POST":
+        try:
+            alerts.send_alert("Test alert", f"This is a test from Topside, sent by {u.get_username()}. If you can read it, error alerts will reach this address.")
+            ctx["ok"], ctx["result"] = True, "Test alert sent. Check the inbox (and spam) of: " + ", ".join(ctx["to"]) + "."
+        except ValueError as exc:
+            ctx["ok"], ctx["result"] = False, str(exc)
+        except Exception as exc:
+            ctx["ok"], ctx["result"] = False, "The test alert could not be sent. " + estimates.mail_error_detail(exc)
+    return render(request, "core/error_alerts.html", ctx)

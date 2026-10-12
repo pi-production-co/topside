@@ -9583,3 +9583,89 @@ class ChangeHistoryTests(DashboardBase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.assertNotIn('id="jo-history"', self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode())
         self.assertNotIn("Who changed this invoice", self.client.get(reverse("admin:core_invoice_change", args=[self.inv.pk])).content.decode())
+
+
+class ErrorAlertTests(TestCase):
+    def setUp(self):
+        from . import alerts
+        self.alerts = alerts
+        alerts._seen.clear()
+        alerts._sent.clear()
+
+    def boom(self):
+        import logging
+        try:
+            raise ValueError("secret customer Pat Hayes 555-0100")
+        except ValueError:
+            import sys
+            class Req:
+                path, method = "/admin/job/5/", "POST"
+                class user:
+                    is_authenticated = True
+                    @staticmethod
+                    def get_username():
+                        return "sam"
+            rec = logging.LogRecord("django.request", logging.ERROR, __file__, 1, "Internal Server Error", None, sys.exc_info())
+            rec.request = Req
+            self.alerts.ErrorAlertHandler().emit(rec)
+
+    def test_no_address_means_no_mail(self):
+        from django.core import mail
+        with self.settings(CRM_ALERT_EMAIL=""):
+            self.boom()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_report_has_page_user_and_traceback_but_no_data_and_is_throttled(self):
+        from django.core import mail
+        with self.settings(CRM_ALERT_EMAIL="a@x.com, b@x.com"):
+            self.boom()
+            self.boom()                                   # same error again: not mailed again
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertEqual(m.to, ["a@x.com", "b@x.com"])
+        self.assertIn("ValueError", m.subject)
+        self.assertIn("/admin/job/5/", m.body)
+        self.assertIn("sam", m.body)
+        self.assertIn("ValueError", m.body)
+
+    def test_hourly_cap(self):
+        from django.core import mail
+        with self.settings(CRM_ALERT_EMAIL="a@x.com"):
+            for i in range(25):
+                self.alerts._allowed(("E", i))
+            self.boom()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_a_failing_mail_server_never_raises(self):
+        from unittest import mock
+        with self.settings(CRM_ALERT_EMAIL="a@x.com"), mock.patch.object(self.alerts, "send_alert", side_effect=OSError("down")):
+            self.boom()                                   # must not raise
+
+    def test_a_real_crash_in_a_page_is_reported(self):
+        from django.core import mail
+        from unittest import mock
+        u = get_user_model().objects.create_superuser("boss2", password="x-pass-12345")
+        self.client.force_login(u)
+        self.client.raise_request_exception = False
+        with self.settings(CRM_ALERT_EMAIL="a@x.com"), mock.patch("core.estimates.email_ready", side_effect=RuntimeError("kaboom")):
+            r = self.client.get(reverse("error_alerts"))
+        self.assertEqual(r.status_code, 500)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("RuntimeError", mail.outbox[0].subject)
+
+    def test_page_shows_status_sends_test_and_is_owner_only(self):
+        from django.core import mail
+        u = get_user_model().objects.create_superuser("boss3", password="x-pass-12345")
+        self.client.force_login(u)
+        with self.settings(CRM_ALERT_EMAIL=""):
+            r = self.client.get(reverse("error_alerts"))
+            self.assertContains(r, "Not set up yet")
+            r = self.client.post(reverse("error_alerts"))
+            self.assertContains(r, "No alert address")
+        with self.settings(CRM_ALERT_EMAIL="a@x.com"):
+            r = self.client.post(reverse("error_alerts"))
+            self.assertContains(r, "Test alert sent")
+        self.assertEqual(len(mail.outbox), 1)
+        reg = get_user_model().objects.create_user("reg", password="x-pass-12345", is_staff=True)
+        self.client.force_login(reg)
+        self.assertEqual(self.client.get(reverse("error_alerts")).status_code, 403)
