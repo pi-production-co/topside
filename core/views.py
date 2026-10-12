@@ -1357,6 +1357,28 @@ def landing(request):
                                                  "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})
 
 
+LEGAL_UPDATED = "October 12, 2026"
+
+
+def _legal(request, page, heading):
+    from django.shortcuts import render
+
+    from . import branding
+    b = branding.current(request)
+    return render(request, "core/legal.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR, "page": page, "heading": heading,
+                                               "updated": LEGAL_UPDATED, "email": b.company_email, "phone": b.company_phone})
+
+
+def privacy(request):
+    """Public privacy policy (Intuit's app setup asks for its address). Says what is kept and how the QuickBooks connection is used."""
+    return _legal(request, "privacy", "Privacy policy")
+
+
+def terms(request):
+    """Public terms of use (the end-user agreement Intuit's app setup asks for)."""
+    return _legal(request, "terms", "Terms of use")
+
+
 def two_step_page(request):
     """Turn the optional second sign-in step on or off for the person who is signed in."""
     from . import branding, two_step

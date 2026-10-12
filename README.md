@@ -695,3 +695,9 @@ Setup > Import from QuickBooks has a fourth report kind, *Estimates (Estimates b
 - Each estimate comes in as its own version with one line for its total ("QuickBooks estimate 44002 (total only)") and a note saying only the total came across. The job's price, sold date and stage are not changed. Running the import again skips estimates already brought in.
 - The win rate now dates a declined estimate by the day it was declined (before, by its last edit), so a big import does not look like a burst of recent losses.
 - Migration 0031 (`Estimate.source_ref`, the No answer status).
+
+## r100 - Public privacy policy and terms of use
+
+`/privacy/` and `/terms/` are public pages (no sign-in), linked from the sign-in landing page. They use the company name, email and phone from Branding and say what Topside keeps, who sees it, how the QuickBooks connection is used (read-only accounting records, keys kept on the server, disconnect any time) and which services help run it. They exist because Intuit's developer app setup asks for a privacy policy address and an end-user agreement address. The wording is a plain-language draft; have the lawyer read it. The date is `LEGAL_UPDATED` in `core/views.py`. No migration.
+
+Addresses for the Intuit app form: host domain `app.topsidecrm.com`; privacy `https://app.topsidecrm.com/privacy/`; terms `https://app.topsidecrm.com/terms/`; launch, redirect and disconnect addresses (`/admin/quickbooks/`, `/callback/`, `/disconnect/`) come with the connection itself, a later release.

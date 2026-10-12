@@ -14,6 +14,7 @@
   img { max-width:180px; max-height:90px; margin-bottom:12px; }
   h1 { margin:0 0 6px; font-size:2rem; font-weight:750; }
   p { color:var(--muted); margin:0 0 22px; }
+  .legal { margin-top:26px; font-size:.85rem; } .legal a { color:var(--muted); }
   a.go { display:inline-block; min-height:44px; padding:11px 28px; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; text-decoration:none; }
   .demo { display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-size:.8rem; font-weight:700; }
 </style>
@@ -25,6 +26,7 @@
   <h1>{{ name }}</h1>
   <p>{% if demo %}A demonstration copy. Everything in it is made up.{% else %}Team sign-in.{% endif %}</p>
   <a class="go" href="{% url 'admin:index' %}">Sign in</a>
+  <p class="legal"><a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a></p>
 </main>
 </body>
 </html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ heading }} - {{ name }}</title>
+<link rel="icon" href="{% url 'brand_favicon' %}">
+<style>
+  :root { --bg:#fff; --text:#111827; --muted:#6b7280; --accent:{{ color }}; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --text:#f3f4f6; --muted:#9ca3af; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.55; padding:24px 16px 48px; }
+  main { max-width:720px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:1.7rem; }
+  h2 { margin:26px 0 6px; font-size:1.1rem; }
+  p, li { margin:0 0 10px; }
+  .when, nav { color:var(--muted); font-size:.9rem; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main id="{{ page }}-page">
+  <nav><a href="{% url 'landing' %}">{{ name }}</a> &middot; <a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a></nav>
+  <h1>{{ heading }}</h1>
+  <p class="when">{{ name }} &middot; last updated {{ updated }}</p>
+  {% if page == "privacy" %}
+  <p>Topside is the private business system {{ name }} uses to run its roofing work: customers, jobs, schedules, estimates, invoices, photos and reports. It is for {{ name }}'s own staff. It is not a public service, and nobody can sign up on their own.</p>
+
+  <h2>What is kept</h2>
+  <p>Information {{ name }} enters or imports about its customers and work: names, phone numbers, email and property addresses, job and scheduling details, notes, photos and video, estimates, invoices and payments, and staff names, hours and sign-ins. Passwords are stored in scrambled form and cannot be read, even by administrators.</p>
+
+  <h2>Who can see it</h2>
+  <p>Only people {{ name }} has given a sign-in. Each person sees only what their role allows (for example, crew members do not see money). Topside's change history records who changed jobs and money records.</p>
+
+  <h2>Connecting to QuickBooks</h2>
+  <p>An owner of {{ name }} can connect Topside to the company's QuickBooks (Intuit) account. When connected, Topside reads accounting records for the same business, such as customers, estimates, invoices, payments and job costs, so staff do not retype them. Topside does not sell or share this information, does not use it for advertising, and does not give it to anyone outside {{ name }} and the services that run Topside. Access keys that Intuit issues are kept only on the server and are not shown in the app. An owner can disconnect at any time inside Topside, or from the connected apps page in QuickBooks, and Topside stops reading from QuickBooks immediately.</p>
+
+  <h2>Services that help run Topside</h2>
+  <p>Topside is hosted with Render (servers and database). Photos and backups can be stored with Cloudflare. Estimate and reminder emails are sent through an email service, and a weather forecast and map lookups are requested using only a place, never a customer's name. These services handle information only to run Topside for {{ name }}.</p>
+
+  <h2>Keeping it safe</h2>
+  <p>Pages are served over an encrypted connection. Topside limits repeated failed sign-ins, offers optional two-step sign-in, keeps a change history, and makes regular backups.</p>
+
+  <h2>Keeping and removing information</h2>
+  <p>Information stays as long as {{ name }} needs it for its business and legal records. To correct or remove information about you, or to ask what is kept, contact {{ name }}{% if email %} at <a href="mailto:{{ email }}">{{ email }}</a>{% endif %}{% if phone %} or {{ phone }}{% endif %}.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, this page will show the new date.</p>
+  {% else %}
+  <p>These terms apply to anyone who signs in to Topside, the private business system {{ name }} uses to run its work. By signing in you agree to them.</p>
+
+  <h2>Who may use it</h2>
+  <p>Topside is for {{ name }}'s own staff and the people it authorizes. Your sign-in is personal: do not share it, and tell an owner right away if you think someone else has used it.</p>
+
+  <h2>What you may do</h2>
+  <p>Use Topside only for {{ name }}'s business. Keep customer information confidential and do not copy it out of Topside except as your job requires. Do not try to see information your role does not allow, to disrupt the system, or to get around its protections.</p>
+
+  <h2>QuickBooks and other services</h2>
+  <p>Where an owner connects Topside to QuickBooks or another service, that service's own terms also apply. Records brought in from QuickBooks remain {{ name }}'s accounting records; QuickBooks stays the official books.</p>
+
+  <h2>Accuracy</h2>
+  <p>Topside's reports, margins and totals depend on the information entered or imported. Check important figures against the official records before relying on them.</p>
+
+  <h2>No guarantee</h2>
+  <p>Topside is provided as it is, without a promise that it will always be available or free of errors. To the extent the law allows, {{ name }} and the people who maintain Topside are not liable for losses from its use or from its being unavailable.</p>
+
+  <h2>Ending access</h2>
+  <p>{{ name }} may suspend or end anyone's access at any time.</p>
+
+  <h2>Contact</h2>
+  <p>Questions about these terms: {{ name }}{% if email %}, <a href="mailto:{{ email }}">{{ email }}</a>{% endif %}{% if phone %}, {{ phone }}{% endif %}.</p>
+  {% endif %}
+</main>
+</body>
+</html>

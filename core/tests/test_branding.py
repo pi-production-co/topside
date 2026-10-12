@@ -510,3 +510,30 @@ class LandingPageTests(TestCase):
     def test_demo_copy_says_so(self):
         with override_settings(DEMO_MODE=True):
             self.assertContains(self.client.get("/"), "fictional")
+
+
+class LegalPagesTests(TestCase):
+    """r100: public privacy policy and terms of use (Intuit's app setup asks for both addresses)."""
+    def test_pages_are_public_and_name_the_company(self):
+        from ..models import BrandSettings
+        b = BrandSettings.load() if hasattr(BrandSettings, "load") else BrandSettings.objects.first() or BrandSettings.objects.create()
+        b.company_name, b.company_email, b.company_phone = "Acme Roofing", "office@acme.test", "501-555-0100"
+        b.save()
+        for url, title in (("/privacy/", "Privacy policy"), ("/terms/", "Terms of use")):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200)
+            self.assertContains(r, title)
+            self.assertContains(r, "Acme Roofing")
+            self.assertContains(r, "office@acme.test")
+        self.assertContains(self.client.get("/privacy/"), "Connecting to QuickBooks")
+        self.assertContains(self.client.get("/terms/"), "Who may use it")
+
+    def test_landing_page_links_to_them(self):
+        r = self.client.get("/")
+        self.assertContains(r, 'href="/privacy/"')
+        self.assertContains(r, 'href="/terms/"')
+
+    def test_pages_work_without_company_contact_details(self):
+        r = self.client.get("/privacy/")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "mailto:")
