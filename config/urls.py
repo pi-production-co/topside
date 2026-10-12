@@ -83,6 +83,7 @@ urlpatterns = [
     path("admin/estimate/<int:pk>/share/", admin.site.admin_view(estimate_views.estimate_share), name="estimate_share"),
     path("admin/estimate/<int:pk>/copy/", admin.site.admin_view(estimate_workflow_views.estimate_copy), name="estimate_copy"),
     path("admin/estimate/<int:pk>/accept/", admin.site.admin_view(estimate_workflow_views.estimate_accept), name="estimate_accept"),
+    path("admin/follow-ups/", admin.site.admin_view(estimate_workflow_views.follow_ups), name="follow_ups"),
     path("admin/pricebook/<int:pk>/", admin.site.admin_view(estimate_workflow_views.pricebook_item), name="pricebook_item"),
     path("admin/estimate/<int:pk>/email/", admin.site.admin_view(estimate_views.estimate_email), name="estimate_email"),
     path("admin/backups/", admin.site.admin_view(views.backups_page), name="backups"),

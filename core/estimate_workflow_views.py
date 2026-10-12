@@ -70,3 +70,35 @@ def pricebook_item(request, pk):
         raise PermissionDenied
     item = get_object_or_404(PriceBookItem, pk=pk)
     return JsonResponse({"description": item.name, "price_cents": item.price_cents, "cost_cents": item.cost_cents})
+
+
+@require_http_methods(["GET", "POST"])
+def follow_ups(request):
+    """Sent estimates with no answer yet, and a Remind button for each."""
+    from . import followups
+
+    u = request.user
+    if not (u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate")):
+        raise PermissionDenied
+    can_send = u.has_perm("core.change_estimate")
+    try:
+        days = int(request.GET.get("days") or request.POST.get("days") or followups.DEFAULT_DAYS)
+    except ValueError:
+        days = followups.DEFAULT_DAYS
+    days = days if days in followups.CHOICES else followups.DEFAULT_DAYS
+    if request.method == "POST":
+        if not can_send:
+            raise PermissionDenied
+        est = get_object_or_404(Estimate, pk=request.POST.get("estimate") or 0)
+        try:
+            row = followups.send_reminder(est, u, request, request.POST.get("message", ""))
+        except followups.FollowUpError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Reminder emailed to {row['customer']} ({row['email']}). It's saved on the job's communications.")
+        return HttpResponseRedirect(reverse("follow_ups") + f"?days={days}")
+    rows = followups.due(days)
+    ctx = {**admin.site.each_context(request), "title": "Estimate follow-ups", "rows": rows, "days": days, "choices": followups.CHOICES,
+           "can_send": can_send, "mail_ready": estimates.email_ready(),
+           "total": estimates.money(sum(r["total_cents"] for r in rows))}
+    return render(request, "core/follow_ups.html", ctx)

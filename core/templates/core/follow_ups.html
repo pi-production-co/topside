@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fu { max-width: 980px; --fu-line: #e5e7eb; --fu-muted: #6b7280; --fu-bg: #fff; --fu-text: #111827; --fu-accent: var(--color-primary-600, #7c3aed); color: var(--fu-text); }
+  .dark .fu { --fu-line: #2a2f3a; --fu-muted: #9ca3af; --fu-bg: #111827; --fu-text: #f3f4f6; --fu-accent: var(--color-primary-400, #a78bfa); }
+  .fu h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 6px; }
+  .fu .muted { color: var(--fu-muted); font-size: .9rem; }
+  .fu-days { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+  .fu-days a { border: 1px solid var(--fu-line); border-radius: 999px; padding: 4px 12px; text-decoration: none; color: inherit; }
+  .fu-days a.on { background: var(--fu-accent); border-color: var(--fu-accent); color: #fff; }
+  .fu-card { border: 1px solid var(--fu-line); border-radius: 12px; background: var(--fu-bg); padding: 14px 16px; margin: 10px 0; display: flex; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
+  .fu-card b { font-weight: 700; }
+  .fu-card .meta { color: var(--fu-muted); font-size: .88rem; margin-top: 3px; }
+  .fu-card form { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .fu button { border: 1px solid var(--fu-accent); border-radius: 9px; background: var(--fu-accent); color: #fff; font: inherit; font-weight: 650; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+  .fu .nomail { color: var(--fu-muted); font-size: .9rem; max-width: 220px; text-align: right; }
+  .fu .tag { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: .78rem; font-weight: 650; background: rgba(127,127,127,.15); margin-left: 6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fu">
+  <h1>Estimate follow-ups</h1>
+  <p class="muted">Estimates that went out and have had no answer. The longer the quiet, the higher on the list. Sending a reminder emails the customer the link to their estimate and starts the count again.</p>
+  <div class="fu-days">Quiet for at least:
+    {% for d in choices %}<a href="?days={{ d }}" class="{% if d == days %}on{% endif %}">{{ d }} days</a>{% endfor %}
+  </div>
+  {% if rows %}
+    <p><b id="fu-count">{{ rows|length }}</b> waiting · {{ total }} in estimates</p>
+    {% for r in rows %}
+      <div class="fu-card" id="fu-{{ r.estimate.pk }}">
+        <div>
+          <b>{{ r.customer }}</b> <span class="tag">{{ r.number }}</span>{% if r.expired %}<span class="tag">Expired</span>{% endif %}
+          <div>{{ r.address }} · {{ r.total }}</div>
+          <div class="meta">Sent {{ r.sent_days }} day{{ r.sent_days|pluralize }} ago ·
+            {% if r.opened %}opened {{ r.opened }} time{{ r.opened|pluralize }}{% else %}not opened{% endif %} ·
+            {% if r.reminders %}{{ r.reminders }} reminder{{ r.reminders|pluralize }} sent{% else %}no reminders yet{% endif %}</div>
+          <div class="meta"><a href="{% url 'job_overview' r.job.pk %}">Open the job</a> · <a href="{% url 'admin:core_estimate_change' r.estimate.pk %}">Open the estimate</a>{% if r.phone %} · {{ r.phone }}{% endif %}</div>
+        </div>
+        {% if can_send %}
+          {% if r.email and mail_ready %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="estimate" value="{{ r.estimate.pk }}"><input type="hidden" name="days" value="{{ days }}">
+              <button type="submit">Email a reminder</button><span class="meta">to {{ r.email }}</span></form>
+          {% elif not mail_ready %}<div class="nomail">Email is not set up on this site.</div>
+          {% else %}<div class="nomail">No email on file. Call or text{% if r.phone %} {{ r.phone }}{% endif %} instead.</div>{% endif %}
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p id="fu-none" class="muted">Nothing is waiting. Every estimate sent more than {{ days }} days ago has an answer or a recent reminder.</p>
+  {% endif %}
+</div>
+{% endblock %}

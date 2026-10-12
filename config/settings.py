@@ -294,6 +294,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
+                    {"title": "Estimate follow-ups", "icon": "mark_email_unread", "link": reverse_lazy("follow_ups"), "permission": "core.roles.sees_estimate"},
                     {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
                     {"title": "Unpaid invoices", "icon": "payments", "link": reverse_lazy("unpaid_invoices"), "permission": "core.roles.sees_invoice"},
                     {"title": "Job profit", "icon": "monitoring", "link": reverse_lazy("profit_report"), "permission": "core.roles.sees_profit"},

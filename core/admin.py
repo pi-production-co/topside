@@ -764,7 +764,8 @@ class EstimateAdmin(ModelAdmin):
             return resp
         extra = dict(extra_context or {})
         if "_popup" not in request.GET:
-            extra["est_stats"] = estimate_stats.build()
+            from . import followups
+            extra["est_stats"] = {**estimate_stats.build(), "follow_n": len(followups.due()), "follow_days": followups.DEFAULT_DAYS}
         return super().changelist_view(request, extra)
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):

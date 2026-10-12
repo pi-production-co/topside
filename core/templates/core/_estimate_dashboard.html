@@ -35,6 +35,7 @@
 <div class="es" id="est-dash">
   <div class="es-tiles">
     <a class="es-tile" href="?status__exact=sent" id="es-out"><div class="lbl">Out for an answer</div><div class="val">{{ est_stats.out.n }}</div><div class="sub">{{ est_stats.out.value }} waiting on customers</div></a>
+    {% if est_stats.follow_n %}<a class="es-tile" href="{% url 'follow_ups' %}" id="es-follow"><div class="lbl">Need a follow-up</div><div class="val">{{ est_stats.follow_n }}</div><div class="sub">no answer in {{ est_stats.follow_days }}+ days</div></a>{% endif %}
     <a class="es-tile" href="?won_month={{ est_stats.won_month.key }}" id="es-won"><div class="lbl">Won in {{ est_stats.won_month.month }}</div><div class="val">{{ est_stats.won_month.value }}</div><div class="sub">{{ est_stats.won_month.n }} accepted</div></a>
     <div class="es-tile" id="es-rate"><div class="lbl">Win rate</div><div class="val">{% if est_stats.win_rate is not None %}{{ est_stats.win_rate }}%{% else %}-{% endif %}</div><div class="sub">{% if est_stats.win_decided %}{{ est_stats.win_decided }} answered, last {{ est_stats.win_days }} days{% else %}No answers yet in {{ est_stats.win_days }} days{% endif %}</div></div>
     <div class="es-tile" id="es-avg"><div class="lbl">Average won</div><div class="val">{{ est_stats.avg_won|default:"-" }}</div><div class="sub">per accepted estimate</div></div>

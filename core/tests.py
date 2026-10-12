@@ -4655,6 +4655,7 @@ class SearchMoreGroupsTests(GlobalSearchTests):
 from unittest import mock  # noqa: E402
 
 from . import corrections as corr  # noqa: E402
+from . import followups as fu  # noqa: E402
 from . import reminders as rem  # noqa: E402
 from . import sms as smsmod  # noqa: E402
 from .models import ReminderSent, TimeCorrection  # noqa: E402
@@ -9385,6 +9386,106 @@ class EstimateWorkflowTests(DashboardBase):
         self.assertEqual(d, {"description": "Architectural shingles", "price_cents": 15000, "cost_cents": 9000})
         self.limited_user("view_job")
         self.assertEqual(self.client.get(reverse("pricebook_item", args=[self.item.pk])).status_code, 403)
+
+
+@override_settings(MAILERS=LOCMEM, DEFAULT_FROM_EMAIL="crm@acme.test")
+class FollowUpTests(DashboardBase):
+    """r91: sent estimates with no answer, and the reminder email."""
+    def setUp(self):
+        super().setUp()
+        from .models import Estimate, EstimateLine
+        self.Estimate, self.EstimateLine = Estimate, EstimateLine
+        self.j = self.job("estimate", name="Pat Hayes", address="12 Oak St")
+        self.j.primary_contact.email = "pat@example.com"
+        self.j.primary_contact.save()
+        self.e = self.make(self.j, 1, 8)
+        self.url = reverse("follow_ups")
+
+    def make(self, job, version, days_ago, tier="single", status="sent"):
+        e = self.Estimate.objects.create(job=job, version=version, tier=tier, status=status, sent_at=timezone.now() - timedelta(days=days_ago))
+        self.EstimateLine.objects.create(estimate=e, description="Roof", quantity=1, unit_price_cents=900000)
+        return e
+
+    def remind(self, est=None, **kw):
+        return self.client.post(self.url, {"estimate": (est or self.e).pk, **kw}, follow=True)
+
+    def test_old_sent_estimate_is_due_and_recent_one_is_not(self):
+        other = self.job("estimate", name="Dana Lee", address="9 Oak St")
+        self.make(other, 1, 2)
+        rows = fu.due(5)
+        self.assertEqual([r["customer"] for r in rows], ["Pat Hayes"])
+        self.assertEqual(len(fu.due(1)), 2)
+
+    def test_answered_drafts_and_lost_jobs_are_left_out(self):
+        for status in ("accepted", "declined", "draft"):
+            j = self.job("estimate", name=status.title() + " Person", address="1 A St")
+            self.make(j, 1, 20, status=status)
+        lost = self.job("lost", name="Lost Person", address="2 B St")
+        self.make(lost, 1, 20)
+        self.assertEqual([r["customer"] for r in fu.due(5)], ["Pat Hayes"])
+
+    def test_a_version_with_options_is_one_row_and_one_answer_removes_it(self):
+        j = self.job("estimate", name="Opt Person", address="3 C St")
+        self.make(j, 1, 9, "good")
+        best = self.make(j, 1, 9, "best")
+        self.assertEqual(len([r for r in fu.due(5) if r["customer"] == "Opt Person"]), 1)
+        best.status = "accepted"
+        best.save()
+        self.assertEqual([r for r in fu.due(5) if r["customer"] == "Opt Person"], [])
+
+    def test_page_lists_and_filters_by_days(self):
+        self.assertContains(self.client.get(self.url), "Pat Hayes")
+        self.assertContains(self.client.get(self.url + "?days=14"), "fu-none")
+        self.assertContains(self.client.get(self.url + "?days=banana"), "Pat Hayes")      # falls back to the default
+
+    def test_reminder_emails_with_link_records_note_and_resets_the_clock(self):
+        r = self.remind()
+        self.assertContains(r, "Reminder emailed to Pat Hayes")
+        self.assertEqual(len(_mail.outbox), 1)
+        m = _mail.outbox[0]
+        self.assertEqual(m.to, ["pat@example.com"])
+        self.assertIn("/e/", m.body)
+        self.assertIn("12 Oak St", m.body)
+        self.assertEqual(self.j.communications.filter(body__startswith=fu.PREFIX).count(), 1)
+        self.assertEqual(fu.due(5), [])                       # just reminded, so quiet again
+        row = fu.due(0)[0]
+        self.assertEqual(row["reminders"], 1)
+
+    def test_second_reminder_right_away_is_refused(self):
+        self.remind()
+        self.assertContains(self.remind(), "already sent")
+        self.assertEqual(len(_mail.outbox), 1)
+
+    def test_no_email_on_file_or_no_mail_setup(self):
+        self.j.primary_contact.email = ""
+        self.j.primary_contact.save()
+        self.assertContains(self.remind(), "no email address")
+        self.assertEqual(len(_mail.outbox), 0)
+        self.assertContains(self.client.get(self.url), "No email on file")
+        with override_settings(MAILERS={"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}):
+            self.assertContains(self.client.get(self.url), "not set up")
+
+    def test_failed_send_changes_nothing(self):
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("down")):
+            self.assertContains(self.remind(), "could not be sent")
+        self.assertEqual(self.j.communications.count(), 0)
+
+    def test_view_only_login_sees_list_but_cannot_send(self):
+        self.limited_user("view_estimate")
+        html = self.client.get(self.url).content.decode()
+        self.assertIn("Pat Hayes", html)
+        self.assertNotIn("Email a reminder", html)
+        self.assertEqual(self.remind().redirect_chain, [])
+        self.assertEqual(len(_mail.outbox), 0)
+
+    def test_login_without_estimate_permission_is_refused(self):
+        self.limited_user("view_job")
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_estimates_dashboard_links_to_the_page(self):
+        html = self.client.get(reverse("admin:core_estimate_changelist")).content.decode()
+        self.assertIn('id="es-follow"', html)
+        self.assertIn(self.url, html)
 
 
 class EstimateDashboardTests(DashboardBase):

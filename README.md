@@ -593,3 +593,14 @@ On any estimate page, three new things:
 - **Cost and margin**: people who can see job costs (the same people who see Profit) see cost and margin on the estimate page and a Margin column in the estimates list. Everyone else sees neither.
 
 Also: choosing a price-book item on an estimate line now fills in the description, price and cost right away, instead of only after saving. You can still change them. No database change.
+
+## r91: estimate follow-ups
+
+A new **Estimate follow-ups** page (sidebar, under Estimates) lists estimates that went out and have had no answer. Pick how long they have been quiet (3, 5, 7 or 14 days; 5 is the default). Each row shows the customer, address, total, how long ago it was sent, whether the customer opened it, and how many reminders have gone out. **Email a reminder** sends a short friendly email with the link to the estimate (the customer can accept or ask a question from it), saves it on the job's communications, and starts the quiet count over, so the estimate drops off the list until it has been quiet again.
+
+- Good/Better/Best options count as one estimate and get one reminder.
+- Estimates that were accepted, declined, still drafts, or on lost jobs are not listed.
+- A second reminder inside 2 days is refused (stops double-clicks and two people reminding the same customer).
+- No email on file means no button; the row shows the phone number instead.
+- The Estimates list has a "Need a follow-up" card linking here when anything is waiting.
+- People who can only view estimates see the list but not the button. No database change.
