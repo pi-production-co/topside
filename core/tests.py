@@ -8163,8 +8163,10 @@ class DemoPackageTests(TestCase):
 
     def test_reset_in_demo_mode_reloads(self):
         self.loaded()
-        n = Job.objects.count()
         with override_settings(DEMO_MODE=True):
+            call_command("demo_reset", "--load", verbosity=0)
+            n = Job.objects.count()                      # the reload adds a few jobs that only have estimates
+            self.assertGreater(n, 64)
             call_command("demo_reset", "--load", verbosity=0)
         self.assertEqual(Job.objects.count(), n)
 
@@ -9284,3 +9286,25 @@ class EstimateTrendTests(EstimateDashboardTests):
         body = r.content.decode()
         self.assertTrue(body.startswith("Month,Proposals sent"))
         self.assertIn("5000.00", body)
+
+
+class DemoEstimatesTests(DashboardBase):
+    def test_demo_estimates_fill_the_dashboard_and_run_once(self):
+        from django.core.management import call_command
+        from . import demo_seed, estimate_stats
+        from .models import Estimate
+        for n in range(12):
+            self.job("paid", name=f"Cust {n}", contract_total_cents=1000000 + n * 50000)
+        made = demo_seed.add_estimates()
+        self.assertGreater(made, 12)
+        s = estimate_stats.build()
+        self.assertGreater(s["out"]["n"], 0)
+        self.assertGreater(s["draft"]["n"], 0)
+        self.assertIsNotNone(s["win_rate"])
+        self.assertTrue(s["reps"])
+        self.assertEqual(demo_seed.add_estimates(), 0)
+        self.assertEqual(Estimate.objects.count(), made)
+        with self.settings(DEMO_MODE=False):
+            from django.core.management.base import CommandError
+            with self.assertRaises(CommandError):
+                call_command("demo_add_estimates")

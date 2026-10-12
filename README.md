@@ -530,3 +530,7 @@ The Estimates page now opens with cards: **Out for an answer** (count and dollar
 ## r81 - Monthly sales trend on the Estimates page
 
 A **Sales by month** card (last 12 months, accepted estimates) sits under the cards with a bar chart, a "See the numbers" table (proposals sent and won per month, with dollars), and a **Download for Excel** link that saves a CSV for accounting. No migration.
+
+## r82 - Demo estimates
+
+For the demo copy only: `python manage.py demo_add_estimates` (also run by `demo_reset --load`) adds three fictional salespeople, an accepted estimate for every priced job spread over the last 11 months, and new jobs with estimates still out (one with Good / Better / Best), drafts and declined ones, so the Estimates dashboard has something to show. Safe to run twice; refuses unless CRM_DEMO=1. No migration.

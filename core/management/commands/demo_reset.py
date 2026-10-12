@@ -42,5 +42,6 @@ class Command(BaseCommand):
             imp.refresh_from_db()
             made = demo_seed.add_invoices()
             demo_seed.add_work_items()
+            demo_seed.add_estimates()
             self.stdout.write(f"Added {made} demo invoices with payments.")
             self.stdout.write(self.style.SUCCESS(f"Loaded the fictional data ({imp.message}). Open Setup > Import from Housecall Pro to see the result page."))
