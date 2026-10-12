@@ -4590,6 +4590,65 @@ class GlobalSearchTests(PipelineTestBase):
         self.assertNotIn("Pat Hayes", self.client.get(reverse("admin:search") + "?s=hayes").content.decode())
 
 
+class SearchMoreGroupsTests(GlobalSearchTests):
+    """r89: estimates, invoices and notes are searchable too, and shown only to people who may see them."""
+    def setUp(self):
+        super().setUp()
+        self.est = Estimate.objects.create(job=self.hayes, version=2)
+        self.inv = Invoice.objects.create(job=self.hayes, kind="final", status="sent")
+        self.note = Note.objects.create(job=self.hayes, author=self.boss, body="Gate code is 4471, dog in the back yard")
+        self.all = dict(estimates=True, invoices=True, notes=True)
+
+    def test_estimate_number_finds_it(self):
+        n = f"{self.hayes.job_number}-2"
+        r = gsearch.search(n, **self.all)
+        self.assertEqual([x["id"] for x in r["estimates"]], [self.est.pk])
+
+    def test_invoice_number_finds_it(self):
+        r = gsearch.search(f"INV-{self.inv.pk:04d}", **self.all)
+        self.assertEqual([x["id"] for x in r["invoices"]], [self.inv.pk])
+
+    def test_note_text_finds_the_job_note_with_a_snippet(self):
+        r = gsearch.search("gate code", **self.all)
+        self.assertEqual(len(r["notes"]), 1)
+        self.assertIn("4471", r["notes"][0]["title"])
+        self.assertEqual(r["notes"][0]["job_id"], self.hayes.pk)
+
+    def test_job_number_change_notes_are_not_listed_as_notes(self):
+        Note.objects.create(job=self.hayes, author=self.boss, body="Job number changed from OLD-1 to NEW-2")
+        self.assertEqual(gsearch.search("OLD-1", **self.all)["notes"], [])
+
+    def test_groups_are_off_unless_asked_for(self):
+        r = gsearch.search("hayes")
+        self.assertEqual((r["estimates"], r["invoices"], r["notes"]), ([], [], []))
+
+    def test_results_page_lists_every_group(self):
+        html = self.client.get(reverse("search_page") + "?q=hayes").content.decode()
+        for want in ("Customers", "Jobs", "Estimates", "Invoices", f"INV-{self.inv.pk:04d}"):
+            self.assertIn(want, html)
+        self.assertIn("Gate code", self.client.get(reverse("search_page") + "?q=gate").content.decode())
+
+    def test_results_page_says_when_nothing_found(self):
+        self.assertIn("sr-none", self.client.get(reverse("search_page") + "?q=zzzzqq").content.decode())
+
+    def test_limited_login_does_not_see_money_or_notes(self):
+        u = get_user_model().objects.create_user("lim", password="pw", is_staff=True)
+        u.user_permissions.set(Permission.objects.filter(content_type__app_label="core", codename__in=["view_contact", "view_job"]))
+        self.client.force_login(u)
+        html = self.client.get(reverse("search_page") + "?q=hayes").content.decode()
+        self.assertNotIn(f"INV-{self.inv.pk:04d}", html)
+        self.assertNotIn("Estimates (", html)
+        self.assertNotIn("Gate code", self.client.get(reverse("search_page") + "?q=gate").content.decode())
+        pal = self.client.get(reverse("admin:search") + "?s=hayes").content.decode()
+        self.assertNotIn(reverse("admin:core_invoice_change", args=[self.inv.pk]), pal)
+
+    def test_palette_has_see_all_link_and_new_groups(self):
+        html = self.client.get(reverse("admin:search") + "?s=hayes").content.decode()
+        self.assertIn(reverse("admin:core_invoice_change", args=[self.inv.pk]), html)
+        self.assertIn(reverse("admin:core_estimate_change", args=[self.est.pk]), html)
+        self.assertIn(reverse("search_page"), html)
+
+
 # ---------------------------------------------------------------------------
 # r26: time corrections
 # ---------------------------------------------------------------------------

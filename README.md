@@ -573,3 +573,13 @@ Each bar (and month in "See the numbers", and the "Won this month" card) opens t
 
 - **Setup > Backups > Test restore** (next to each backup, owners only): loads that backup inside a database transaction that is always undone, then checks the record counts match. It changes nothing. A SQLite file backup is checked for readability. Run it monthly, at a quiet time (other users wait a few seconds while it runs). No migration.
 - **requirements.txt** now pins exact versions (the ones the tests ran on), and `UPGRADING.md` describes how to upgrade one package at a time, including re-checking the copied sign-in page after an Unfold upgrade.
+
+## r89: search finds more
+
+The search box (Ctrl+K from any page, or the search field in the sidebar) already found customers and jobs. It now also finds:
+
+- **Estimates** by number (for example `J-1042-2`), customer or address
+- **Invoices** by number (`INV-0012`, or the QuickBooks number once imported), customer or address
+- **Notes** by what they say (a gate code, "dog in back yard"), shown as a short piece of the note with a link to the job
+
+Each group appears only for people whose login can see it, so a crew login never sees invoices. The last item in the list, "See all results", opens a full results page (up to 25 per group) at `/admin/find/?q=...`. No database change.

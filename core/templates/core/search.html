@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sr { max-width: 760px; --sr-line: #e5e7eb; --sr-muted: #6b7280; --sr-bg: #fff; --sr-text: #111827; --sr-accent: var(--color-primary-600, #7c3aed); color: var(--sr-text); }
+  .dark .sr { --sr-line: #2a2f3a; --sr-muted: #9ca3af; --sr-bg: #111827; --sr-text: #f3f4f6; --sr-accent: var(--color-primary-400, #a78bfa); }
+  .sr h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 10px; }
+  .sr form { display: flex; gap: 8px; margin-bottom: 14px; }
+  .sr input[type=search] { flex: 1; border: 1px solid var(--sr-line); border-radius: 9px; background: var(--sr-bg); color: var(--sr-text); font: inherit; padding: 9px 12px; min-height: 42px; }
+  .sr button { border: 1px solid var(--sr-accent); border-radius: 9px; background: var(--sr-accent); color: #fff; font: inherit; font-weight: 650; padding: 9px 16px; min-height: 42px; cursor: pointer; }
+  .sr-card { border: 1px solid var(--sr-line); border-radius: 12px; background: var(--sr-bg); margin: 14px 0; overflow: hidden; }
+  .sr-card h2 { margin: 0; padding: 10px 16px; font-size: .95rem; font-weight: 700; border-bottom: 1px solid var(--sr-line); }
+  .sr-row { display: block; padding: 10px 16px; border-top: 1px solid var(--sr-line); color: inherit; text-decoration: none; }
+  .sr-row:first-of-type { border-top: 0; }
+  .sr-row:hover { background: rgba(127,127,127,.08); }
+  .sr-row b { display: block; font-weight: 650; }
+  .sr-row span { color: var(--sr-muted); font-size: .88rem; }
+  .sr .muted { color: var(--sr-muted); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sr">
+  <h1>Search</h1>
+  <form method="get" action="{% url 'search_page' %}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Name, phone, address, job number, INV-0012, a note…" autofocus>
+    <button type="submit">Search</button>
+  </form>
+  {% if short %}<p class="muted">Type at least 2 characters.</p>
+  {% elif q and not total %}<p class="muted" id="sr-none">Nothing found for “{{ q }}”.</p>{% endif %}
+  {% for g in groups %}
+    <div class="sr-card">
+      <h2>{{ g.label }} ({{ g.rows|length }})</h2>
+      {% for r in g.rows %}
+        <a class="sr-row" href="{{ r.url }}"><b>{{ r.title }}</b><span>{{ r.sub }}{% if r.sub and r.extra %} · {% endif %}{{ r.extra }}</span></a>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

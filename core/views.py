@@ -1447,3 +1447,23 @@ def backup_test(request, name):
     except backup.BackupError as e:
         messages.error(request, f"Test FAILED for {name}: {e}")
     return HttpResponseRedirect(reverse("backups"))
+
+
+def search_page(request):
+    """Full search results: every group the person may see, up to 25 each."""
+    from django.urls import reverse
+    from . import search as gsearch
+
+    q = (request.GET.get("q") or "").strip()[:100]
+    allow = gsearch.allowed(request.user)
+    found = gsearch.search(q, limit=25, **allow)
+    link = {"customers": lambda r: reverse("customer_page", args=[r["id"]]),
+            "jobs": lambda r: reverse("admin:core_job_change", args=[r["id"]]),
+            "estimates": lambda r: reverse("admin:core_estimate_change", args=[r["id"]]),
+            "invoices": lambda r: reverse("admin:core_invoice_change", args=[r["id"]]),
+            "notes": lambda r: reverse("job_overview", args=[r["job_id"]])}
+    labels = [("customers", "Customers"), ("jobs", "Jobs"), ("estimates", "Estimates"), ("invoices", "Invoices"), ("notes", "Notes")]
+    groups = [{"label": lab, "rows": [{**r, "url": link[k](r)} for r in found[k]]} for k, lab in labels if allow[k] and found[k]]
+    ctx = {**admin.site.each_context(request), "title": "Search", "q": q, "groups": groups,
+           "short": 0 < len(q) < gsearch.MIN_CHARS, "total": sum(len(g["rows"]) for g in groups)}
+    return render(request, "core/search.html", ctx)
