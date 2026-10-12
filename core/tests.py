@@ -8950,6 +8950,121 @@ class QuickbooksImportTests(PipelineTestBase):
         self.assertEqual(self.client.get(reverse("qbo_import")).status_code, 403)
 
 
+QBO_REAL_INV = (
+    '"ACME ROOFING, LLC",,,,,,,,,,,,\r\n"Sales by Product/Service Detail",,,,,,,,,,,,\r\n"October 1-12, 2026",,,,,,,,,,,,\r\n\r\n'
+    ',Transaction date,Transaction type,Num,Customer full name,Description,Qty,u1,Transaction Qty,u2,Sales price,Amount,Balance\r\n'
+    'Discount,,,,,,,,,,,,\r\n'
+    ',10/08/2026,Invoice,29000807,"Hayes, Pat and Sam:Gutters 2026.07.16",pmp,1.00,,1.00,,-350.00,-350.00,-350.00\r\n'
+    'Total for Discount,,,,,,1.00,,,,,-$350.00,\r\n'
+    'Revenue,,,,,,,,,,,,\r\nGutter,,,,,,,,,,,,\r\n'
+    ',10/08/2026,Invoice,29000807,"Hayes, Pat and Sam:Gutters 2026.07.16","Acme Roofing will complete the following:\r\n> Remove 200\' of gutter screens\r\n\r\n> Clean out debris",1.00,,1.00,,"1,850.00","1,850.00","2,550.00"\r\n'
+    ',10/12/2026,Invoice,46146,"Lee, Dana:Gutters 2026.09.23","Acme Roofing will complete the following:\r\n> New gutter",0.50,,0.50,,"4,355.00","2,177.50","4,727.50"\r\n'
+    'Total for Gutter,,,,,,2.50,,,,,"$4,727.50",\r\n'
+    'Repair,,,,,,,,,,,,\r\n'
+    ',10/02/2026,Invoice,29000836,"Moss, Carl:Repair 2026.09.29",See notes,1.00,,1.00,,199.00,199.00,199.00\r\n'
+    'Total for Repair,,,,,,1.00,,,,,"$199.00",\r\n'
+    'Unallocated Income,,,,,,,,,,,,\r\n'
+    ',10/08/2026,Invoice,28999460-18,"Nobody, The",Re-roof 2025.08.12,1.00,,1.00,,$0.00,$0.00,$0.00\r\n'
+    'Total for Unallocated Income,,,,,,1.00,,,,,$0.00,\r\n'
+    ',10/02/2026,Invoice,29000836,"Moss, Carl:Repair 2026.09.29",,,,,,,$0.00,$0.00\r\n'
+    'TOTAL,,,,,,25.00,,,,,"$35,095.86",\r\n'
+)
+QBO_REAL_PO = (
+    ',"Date","Num","Name","Source Name","Memo","Deliv Date","Qty","Rcv\'d","U/M","Backordered","Amount","Open Balance"\r\n'
+    '"Parts",,,,,,,,,,,,\r\n"Labor",,,,,,,,,,,,\r\n'
+    '"Roofing Subcontractor (Tear off and replace felt and shingles \u2013 1 layer - _ sq -_...",,,,,,,,,,,,\r\n'
+    ',"06/22/2026","13571","Hayes, Pat and Sam:Re-roof 2026.02.10","DC Roofing LLC","Job description: tear off 59 squares","06/22/2026",1,0,,1,14000.00,14000.00\r\n'
+    '"Total Roofing Subcontractor (Tear off...)",,,,,,,6,0,,6,34268.00,34268.00\r\n'
+    '"P.O. ITEMS",,,,,,,,,,,,\r\n"Fasteners (Fasteners)",,,,,,,,,,,,\r\n'
+    ',"09/22/2026","13655","Lee Holdings","ABC Supply","Clamp","09/22/2026",1,0,,1,205.90,205.90\r\n'
+    ',"09/22/2026","13655","Lee Holdings:Re-roof 2026.07.30","ABC Supply","Nails","09/22/2026",2,0,,2,370.00,370.00\r\n'
+    '"Total Fasteners (Fasteners)",,,,,,,3,0,,3,575.90,575.90\r\n'
+    '"TOTAL",,,,,,,22885.81,4.6,,22881.18,866374.52,703569.26\r\n'
+)
+
+
+class QuickbooksRealReportTests(PipelineTestBase):
+    """r93: layouts of the real QuickBooks reports (section rows, running Balance, Last-First names, Source Name)."""
+    def setUp(self):
+        super().setUp()
+        self.hayes = self.job("scheduled", name="Pat and Sam Hayes", address="1 Oak St")
+        self.hayes.sold_at = date(2026, 7, 16)
+        self.hayes.save()
+        self.hayes_old = self.job("complete", name="Pat and Sam Hayes", address="1 Oak St")
+        self.hayes_old.sold_at = date(2026, 2, 10)
+        self.hayes_old.save()
+
+    def parse(self, text=QBO_REAL_INV, mode="invoices"):
+        import io
+        from . import qbo_import
+        return qbo_import.parse(io.StringIO(text, newline=""), mode)
+
+    def test_section_rows_and_totals_are_not_lines_and_totals_are_right(self):
+        invs, skipped = self.parse()
+        by = {i["number"]: i for i in invs}
+        self.assertEqual(by["29000807"]["total"], 150000)           # 1,850 less the 350 discount, the discount on its own section
+        self.assertEqual(len(by["29000807"]["lines"]), 2)
+        self.assertEqual(by["46146"]["total"], 217750)              # not 4,727.50 (the Total for Gutter row)
+        self.assertEqual(by["46146"]["lines"][0]["qty"], "0.50")
+        self.assertEqual(by["29000836"]["total"], 19900)
+        self.assertGreaterEqual(skipped["section totals"], 4)
+
+    def test_running_balance_column_is_not_taken_as_an_open_balance(self):
+        invs, _ = self.parse()
+        self.assertTrue(all(i["open"] is None for i in invs))
+
+    def test_zero_dollar_invoice_and_empty_zero_line_are_dropped(self):
+        invs, skipped = self.parse()
+        self.assertNotIn("28999460-18", [i["number"] for i in invs])
+        self.assertEqual(skipped["$0 invoices"], 1)
+        self.assertEqual(skipped["empty $0 lines"], 1)
+
+    def test_description_is_one_clean_line_with_section_name(self):
+        invs, _ = self.parse()
+        text = {i["number"]: i["lines"][-1]["text"] for i in invs}["29000807"]
+        self.assertEqual(text, "Gutter - > Remove 200' of gutter screens > Clean out debris")
+
+    def test_last_first_customer_with_job_date_finds_the_right_job(self):
+        from . import qbo_import
+        plan = {r["number"]: r for r in qbo_import.make_plan(self.parse()[0])}
+        r = plan["29000807"]
+        self.assertEqual((r["status"], r["how"], r["job"]), ("ready", "date", self.hayes.pk))
+
+    def test_two_jobs_on_the_same_date_are_left_unmatched(self):
+        from . import qbo_import
+        self.hayes_old.sold_at = date(2026, 7, 16)
+        self.hayes_old.save()
+        r = {r["number"]: r for r in qbo_import.make_plan(self.parse()[0])}["29000807"]
+        self.assertEqual(r["status"], "unmatched")
+
+    def test_date_matches_import_without_ticking_but_name_only_matches_do_not(self):
+        from . import qbo_import
+        from .models import Invoice
+        self.job("lead", name="Dana Lee", address="5 Elm St")
+        made = qbo_import.apply(qbo_import.make_plan(self.parse()[0]))
+        self.assertEqual(Invoice.objects.filter(job=self.hayes).count(), 1)
+        self.assertEqual(made.get("skipped_customer"), 1)        # Lee, Dana: one job, no date match -> only with the box ticked
+
+    def test_purchase_report_uses_source_name_as_vendor_and_name_as_customer(self):
+        invs, skipped = self.parse(QBO_REAL_PO, "purchases")
+        by = {i["number"]: i for i in invs}
+        self.assertEqual((by["13571"]["vendor"], by["13571"]["customer"]), ("DC Roofing LLC", "Hayes, Pat and Sam:Re-roof 2026.02.10"))
+        self.assertEqual(by["13655"]["customer"], "Lee Holdings:Re-roof 2026.07.30")       # the line that names the job wins
+        self.assertEqual(by["13655"]["total"], 57590)
+        self.assertEqual(by["13655"]["lines"][0]["text"], "Fasteners - Clamp")
+        from . import qbo_import
+        plan = {r["number"]: r for r in qbo_import.make_plan(invs, "purchases")}
+        self.assertEqual(plan["13571"]["job"], self.hayes_old.pk)
+
+    def test_windows_text_file_uploads_and_balance_warning_shows(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"mode": "purchases", "report": SimpleUploadedFile("po.csv", QBO_REAL_PO.encode("cp1252"))})
+        self.assertContains(r, "matched by customer and job date")
+        r = self.client.post(reverse("qbo_import"), {"report": SimpleUploadedFile("inv.csv", QBO_REAL_INV.encode())})
+        self.assertContains(r, "qbo-no-balance")
+
+
 QBO_PO_SAMPLE = '''"Purchases by Vendor Detail"
 
 "Date","Transaction type","Num","Vendor","Customer","Memo/Description","Qty","Rate","Amount"

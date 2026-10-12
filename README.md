@@ -615,3 +615,15 @@ A new **My work** page (sidebar, top) for salespeople and project managers. It s
 - **Invoices still owed** on their jobs
 
 Each part shows only if that login may see that kind of record, so a PM never sees money they should not. The page needs the login to be linked to an employee (Setup > Users); otherwise it says so. Crew leads and laborers, who have no job access, are sent to My day. No database change.
+
+## r93: QuickBooks import fixed for the real reports
+
+Tested against real QuickBooks exports (Sales by Product/Service Detail and Purchase Order Detail). Changes:
+
+- Section rows and "Total for ..." rows are skipped. Before, they were added to the invoice above them as extra lines and inflated totals.
+- The Balance column in Sales by Product/Service Detail is a running subtotal, not what a customer owes, so it is no longer read as an open balance. If a report has no open balance, the preview now warns that every invoice will import as unpaid.
+- Customer names like `Williams, Anne and Drew:Gutters 2026.07.16` now match a Topside customer in any word order, and the date in the job part (the Housecall Pro job's created date) picks the right job when a customer has several. These matches import without ticking the box; name-only matches still need it. Two jobs with the same date are left unmatched, never guessed.
+- Purchase Order Detail: the vendor is read from Source Name and the customer/job from Name. Windows-encoded files (curly quotes) now upload.
+- Line descriptions are one tidy line (the "Company will complete the following:" lead-in is dropped) and start with the report's section name (for example "Fasteners - Clamp"). Zero-dollar invoices and empty $0 lines are ignored.
+
+No database change.

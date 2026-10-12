@@ -44,10 +44,12 @@
     <div class="stats">
       <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% else %}invoices{% endif %} in the file</div>
       <div class="stat"><b>{{ summary.ready_number|default:0 }}</b>matched by job number</div>
-      <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name</div>
+      <div class="stat"><b>{{ summary.ready_date|default:0 }}</b>matched by customer and job date</div>
+      <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name only</div>
       <div class="stat"><b>{{ summary.unmatched|default:0 }}</b>not matched</div>
       <div class="stat"><b>{{ summary.duplicate|default:0 }}</b>already imported</div>
     </div>
+    {% if no_balance %}<p class="lead" id="qbo-no-balance" style="margin:6px 0 0"><b>This report has no open balance column</b>, so it cannot say which invoices are already paid. If you import it, every invoice will show as unpaid. Import an open-invoice report afterwards to record the payments, or leave the payments box unticked and add them yourself.</p>{% endif %}
     {% if skipped %}<p class="lead" style="margin:6px 0 0">Ignored: {% for k, v in skipped.items %}{{ v }} {{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   </div>
 

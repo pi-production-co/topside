@@ -58,7 +58,12 @@ def qbo_import(request):
         else:
             try:
                 upload.seek(0)
-                invoices, skipped = qbo.parse(io.TextIOWrapper(upload.file, encoding="utf-8-sig", newline=""), mode)
+                raw = upload.read()
+                try:
+                    text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    text = raw.decode("cp1252")            # QuickBooks purchase reports use Windows text (curly quotes)
+                invoices, skipped = qbo.parse(io.StringIO(text, newline=""), mode)
                 plan = qbo.make_plan(invoices, mode)
             except qbo.QboFileError as exc:
                 messages.error(request, str(exc))
@@ -67,7 +72,8 @@ def qbo_import(request):
             else:
                 request.session[SESSION_KEY] = hcp.pack(plan)
                 unmatched = [r for r in plan if r["status"] == "unmatched"][:40]
-                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched,
+                no_balance = mode == "invoices" and bool(plan) and all(r["open"] is None for r in plan)
+                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance,
                                    sample=[r for r in plan if r["status"] == "ready"][:15])
                 return render(request, "core/qbo_import.html", context)
         return HttpResponseRedirect(reverse("qbo_import"))

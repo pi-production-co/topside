@@ -31,14 +31,14 @@ ALIASES = {
     "number": ["num", "invoice #", "invoice no", "invoice no.", "invoice number", "doc number", "transaction #", "transaction number", "no.", "number", "ref no."],
     "date": ["date", "invoice date", "transaction date", "txn date"],
     "due": ["due date", "due"],
-    "customer": ["customer", "customer name", "name", "customer/vendor"],
+    "customer": ["customer", "customer name", "customer full name", "name", "customer/vendor"],
     "job": ["job #", "job number", "job", "project", "class", "location"],
     "description": ["memo/description", "description", "memo", "product/service description", "line description", "item description"],
     "item": ["product/service", "item", "product", "service", "sku"],
     "qty": ["qty", "quantity"],
     "rate": ["rate", "sales price", "unit price", "price", "sales price/rate"],
     "amount": ["amount", "line amount", "total", "line total"],
-    "open": ["open balance", "balance", "balance due"],
+    "open": ["open balance", "balance due"],            # a bare "Balance" column is a running subtotal in the Sales by Product/Service Detail report, not an unpaid amount
     "type": ["transaction type", "type"],
     "vendor": ["vendor", "vendor name", "payee", "supplier"],
 }
@@ -90,6 +90,27 @@ def _qty(value):
     return n if n.is_finite() and n != 0 else None
 
 
+def _section_name(label):
+    """'Fasteners (Fasteners)' -> 'Fasteners'; 'Roofing Subcontractor (Tear off ...' -> 'Roofing Subcontractor'."""
+    label = re.sub(r"\.\.\.$", "", label).strip()
+    m = re.match(r"^(.*?)\s*\((.*)$", label)
+    if m and m.group(1):
+        inner = m.group(2).rstrip(") ").lower()
+        if inner == m.group(1).lower() or len(label) > 40:
+            return m.group(1).strip()
+    return label
+
+
+_BOILERPLATE = re.compile(r"^[A-Za-z\.\s/&]{0,45}\b(?:will complete|completed|will do) the following:?\s*", re.I)
+
+
+def _tidy(text):
+    """One line; the 'Company will complete the following:' lead-in every scope of work starts with is dropped."""
+    text = " ".join((text or "").split())
+    stripped = _BOILERPLATE.sub("", text, count=1).strip()
+    return stripped or text
+
+
 def find_columns(header, mode="invoices"):
     """{field: index} for the columns we recognise; the first matching spelling wins, in the order of ALIASES."""
     names = [_norm(h) for h in header]
@@ -100,6 +121,9 @@ def find_columns(header, mode="invoices"):
             if s in names:
                 found[field] = names.index(s)
                 break
+    if mode == "purchases" and "source name" in names and "name" in names:
+        # Purchase Order Detail: "Name" is the customer (and job) the order is billed to, "Source Name" is the vendor.
+        found["vendor"], found["customer"] = names.index("source name"), names.index("name")
     return found
 
 
@@ -132,7 +156,16 @@ def parse(stream, mode="invoices"):
     get = lambda row, f: (row[cols[f]].strip() if f in cols and cols[f] < len(row) else "")
     invoices, order, last = {}, [], None
     skipped = Counter()
+    section = ""
+    labelled_cols = set(cols.values())
     for row in rows:
+        label = row[0].strip() if row and 0 not in labelled_cols else ""
+        if label:                                   # QuickBooks puts section names and "Total for ..." in the unnamed first column
+            if label.lower().startswith("total"):
+                skipped["section totals"] += 1
+            else:
+                section = _section_name(label)
+            continue
         kind = _norm(get(row, "type"))
         wanted = ("purchase order", "bill", "expense") if mode == "purchases" else ("invoice",)
         if kind and not any(w in kind for w in wanted):
@@ -153,6 +186,9 @@ def parse(stream, mode="invoices"):
         if amount is None:
             skipped["lines without an amount"] += 1
             continue
+        if amount == 0 and not text and qty is None:
+            skipped["empty $0 lines"] += 1
+            continue
         last = number
         inv = invoices.get(number)
         if inv is None:
@@ -160,7 +196,9 @@ def parse(stream, mode="invoices"):
             order.append(number)
         for field, key in (("date", "date"), ("due", "due"), ("customer", "customer"), ("vendor", "vendor")):
             value = get(row, field)
-            if value and not inv[key]:
+            if field == "customer" and value and inv[key] and ":" in value and ":" not in inv[key]:
+                inv[key] = value                    # the same order can list the customer alone on one line and customer:job on another
+            elif value and not inv[key]:
                 inv[key] = value if field in ("customer", "vendor") else (_date(value).isoformat() if _date(value) else "")
         inv["job_text"] = (inv["job_text"] + " " + get(row, "job") + " " + text).strip()
         opened = _money(get(row, "open"))
@@ -170,12 +208,19 @@ def parse(stream, mode="invoices"):
         unit = int((Decimal(amount) / qty).quantize(Decimal(1)))
         item = get(row, "item")
         text_only = get(row, "description")
+        item = item or section                        # no Product/Service column: use the report's section name
+        text_only = _tidy(text_only)
         desc = f"{item} - {text_only}" if item and text_only and item != text_only else (item or text_only or "Imported line")
         inv["lines"].append({"text": desc[:300], "qty": str(qty), "unit": unit, "total": amount})
     result = [invoices[n] for n in order if invoices[n]["lines"]]
     for inv in result:
         inv["total"] = sum(ln["total"] for ln in inv["lines"])
         inv["total_dollars"] = f"{inv['total'] / 100:,.2f}"
+    if mode == "invoices":
+        empty = [i for i in result if i["total"] == 0]
+        if empty:
+            skipped["$0 invoices"] += len(empty)
+            result = [i for i in result if i["total"] != 0]
     return result, dict(skipped)
 
 
@@ -196,7 +241,31 @@ def _match_number(inv, index):
 
 
 def _norm_name(value):
-    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+    """Word order and punctuation do not matter: 'King, David & Patsy' = 'David and Patsy King' (both -> the same sorted words)."""
+    words = [w for w in re.findall(r"[a-z0-9]+", (value or "").lower()) if w not in ("and",)]
+    return " ".join(sorted(words))
+
+
+_LABEL_DATE = re.compile(r"(\d{4})\.(\d{1,2})\.(\d{1,2})")
+
+
+def label_date(text):
+    """QuickBooks sub-customers are named like 'Re-roof 2026.02.10' (the Housecall Pro job's created date)."""
+    m = _LABEL_DATE.search(text or "")
+    if not m:
+        return None
+    try:
+        return date(int(m[1]), int(m[2]), int(m[3]))
+    except ValueError:
+        return None
+
+
+def name_candidates(customer):
+    """'Gladden, Gregg:Daughter's Home (33 Danube):Repair 2026.09.09' -> the names to look up, most specific first."""
+    parts = [p.strip() for p in (customer or "").split(":") if p.strip()]
+    if len(parts) > 1:
+        parts = parts[:-1]                      # the last part is the job label
+    return list(reversed(parts))
 
 
 def make_plan(invoices, mode="invoices"):
@@ -206,7 +275,7 @@ def make_plan(invoices, mode="invoices"):
     for c in Contact.objects.only("id", "name"):
         by_name.setdefault(_norm_name(c.name), []).append(c.pk)
     jobs_by_contact = {}
-    for j in Job.objects.only("id", "primary_contact_id", "contract_total_cents", "job_number"):
+    for j in Job.objects.only("id", "primary_contact_id", "contract_total_cents", "job_number", "sold_at", "created_at"):
         jobs_by_contact.setdefault(j.primary_contact_id, []).append(j)
     model = MaterialOrder if mode == "purchases" else Invoice
     already = set(model.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
@@ -220,15 +289,26 @@ def make_plan(invoices, mode="invoices"):
         elif len(hits) > 1:
             row["why"] = "More than one job number appears in it."
         else:
-            contacts = by_name.get(_norm_name(inv["customer"]), [])
+            contacts = []
+            for cand in name_candidates(inv["customer"]):
+                contacts = by_name.get(_norm_name(cand), [])
+                if contacts:
+                    break
             if len(contacts) == 1:
                 theirs = jobs_by_contact.get(contacts[0], [])
+                when = label_date(inv["customer"])
+                dated = [j for j in theirs if when and (j.sold_at == when or timezone.localtime(j.created_at).date() == when)]
                 same = [j for j in theirs if j.contract_total_cents == inv["total"]]
-                pick = theirs[0] if len(theirs) == 1 else (same[0] if len(same) == 1 else None)
-                if pick:
-                    row.update(job=pick.pk, job_number=pick.job_number or f"#{pick.pk}", how="customer")
+                if len(dated) == 1:
+                    j = dated[0]
+                    row.update(job=j.pk, job_number=j.job_number or f"#{j.pk}", how="date")
                 else:
-                    row["why"] = "The customer has several jobs and none has this invoice's total."
+                    pick = theirs[0] if len(theirs) == 1 else (same[0] if len(same) == 1 else None)
+                    if pick:
+                        row.update(job=pick.pk, job_number=pick.job_number or f"#{pick.pk}", how="customer")
+                    else:
+                        row["why"] = ("The customer has several jobs and none was created on " + when.strftime("%m/%d/%Y") + ", and none has this invoice's total."
+                                      if when else "The customer has several jobs and none has this invoice's total.")
             elif len(contacts) > 1:
                 row["why"] = "Several customers share that name."
             else:
