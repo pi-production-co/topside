@@ -677,3 +677,10 @@ Setup > Import from QuickBooks > Invoices now has an optional second file box fo
 Run everything with `python manage.py test --parallel 4`, or one area with, for example, `python manage.py test core.tests.test_quickbooks`.
 
 **Upgrading from r96:** the old `core/tests.py` must be removed, or the old and new tests would both run. With git: `git rm core/tests.py`, then `git add .` and commit.
+
+## r98 - Demo: QuickBooks numbers and sample report files (demo copy only)
+
+- `python manage.py demo_add_quickbooks` (also run by `demo_reset --load`) gives most of the demo's finished jobs a fictional QuickBooks cost (margins from 22% to 44%, one job that lost money, a few with the full materials / subs / payroll / card-fee split) and puts planned purchase orders (status Placed, some lines unpriced) on some in-progress jobs. The six newest finished jobs are held back on purpose. Safe to run twice; refuses unless `CRM_DEMO=1`.
+- On the demo only, **Setup > Import from QuickBooks** shows a "Demo: sample QuickBooks files" box with five downloads in QuickBooks' own layouts, built from the demo's jobs: Sales by Product/Service Detail, Open Invoices, Job Profitability Summary, Job Profitability Detail (one job) and Purchase Order Detail. Upload one live to show the preview, then import. They do not exist on the real site (404).
+- Suggested demo path: Job profit report (costs and margins, the job that lost money) > open a job (Costs, with the split) > Import from QuickBooks > upload the invoices file plus the Open Invoices file (paid / partly paid / unpaid in the preview) > import > the job's Money card.
+- On an existing demo copy run `python manage.py demo_add_quickbooks` in the Render Shell after deploying; no reset is needed.

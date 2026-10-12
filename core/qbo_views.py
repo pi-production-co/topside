@@ -2,9 +2,10 @@
 import io
 import logging
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -12,7 +13,7 @@ from django.views.decorators.cache import never_cache
 
 from . import backup
 from . import hcp_import as hcp
-from . import qbo_detail
+from . import demo_qbo, qbo_detail
 from . import qbo_import as qbo
 from .models import BrandSettings, Job
 from .roles import may_hcp_import, may_profit
@@ -34,8 +35,21 @@ def _read_text(upload):
 
 def _context(request, **extra):
     state, _last = backup.status()
+    demo = [{"label": label, "help": text, "url": reverse("qbo_sample", args=[key])} for key, label, text, _f in demo_qbo.SAMPLES] if settings.DEMO_MODE else []
     return {**admin.site.each_context(request), "title": "Import from QuickBooks", "backup_state": state,
-            "backups_url": reverse("backups"), **extra}
+            "backups_url": reverse("backups"), "demo_samples": demo, **extra}
+
+
+def qbo_sample(request, name):
+    """DEMO COPY ONLY: a fictional report in QuickBooks' own layout, built from the demo's jobs, to upload during a demo."""
+    sample = next((x for x in demo_qbo.SAMPLES if x[0] == name), None)
+    if not settings.DEMO_MODE or not sample:
+        raise Http404
+    if not may_hcp_import(request.user):
+        raise PermissionDenied
+    resp = HttpResponse(sample[3](), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="sample-{name}.csv"'
+    return resp
 
 
 @never_cache
