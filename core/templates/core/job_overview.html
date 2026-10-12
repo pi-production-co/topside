@@ -58,6 +58,7 @@
     <span class="jo-badge type">{{ job.get_job_type_display }}</span>
     <div class="jo-actions">
       <a class="jo-btn" href="{{ list_url }}">All jobs</a>
+      {% if history_url %}<a class="jo-btn" href="{{ history_url }}" id="jo-history">History</a>{% endif %}
       {% if can_edit %}<a class="jo-btn primary" href="{{ edit_url }}">Edit</a>{% endif %}
     </div>
   </div>

@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from . import branding, geocoding, links, roles
+from . import branding, changelog, geocoding, links, roles
 from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
@@ -711,8 +711,8 @@ class EstimateAdmin(ModelAdmin):
     list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
-    readonly_fields = ("print_link", "online_status")
-    fields = ("print_link", "online_status", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
+    readonly_fields = ("print_link", "online_status", "history_link")
+    fields = ("print_link", "online_status", "history_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
 
     @admin.display(description="Estimate", ordering="job__job_number")
     def open_col(self, obj):
@@ -776,6 +776,14 @@ class EstimateAdmin(ModelAdmin):
     def total(self, obj):
         return dollars(obj.total_cents)
 
+    @admin.display(description="History")
+    def history_link(self, obj):
+        request = getattr(_request_here, "request", None)
+        u = getattr(request, "user", None)
+        if not obj or not obj.pk or u is None or not (u.is_superuser or u.has_perm("auth.add_user")):
+            return "-"
+        return format_html('<a href="{}">Who changed this estimate</a>', changelog.history_url(obj))
+
     @admin.display(description="Customer's online link")
     def online_status(self, obj):
         if not obj or not obj.pk:
@@ -802,8 +810,25 @@ class InvoiceAdmin(ModelAdmin):
     list_filter = ("kind", "status", ("payments__received_at", DateFieldListFilter))     # the dashboard's "Collected" card links here
     autocomplete_fields = ("job",)
     inlines = [InvoiceLineInline, PaymentInline]
-    readonly_fields = ("print_link",)
-    fields = ("print_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
+    readonly_fields = ("print_link", "history_link")
+    fields = ("print_link", "history_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        _request_here.request = request
+        try:
+            response = super().changeform_view(request, object_id, form_url, extra_context)
+            if hasattr(response, "render") and not getattr(response, "is_rendered", True):
+                response.render()               # drawn here, while this request is still known
+            return response
+        finally:
+            _request_here.request = None
+
+    @admin.display(description="History")
+    def history_link(self, obj):
+        u = getattr(getattr(_request_here, "request", None), "user", None)
+        if not obj or not obj.pk or u is None or not (u.is_superuser or u.has_perm("auth.add_user")):
+            return "-"
+        return format_html('<a href="{}">Who changed this invoice</a>', changelog.history_url(obj))
 
     @admin.display(description="Print")
     def print_col(self, obj):
@@ -1042,3 +1067,97 @@ class FailedSignInAdmin(ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+class _ObjectFilter(admin.SimpleListFilter):
+    """Hidden: the History links use ?object=invoice:12 to show one record's history."""
+    title = "record"
+    parameter_name = "object"
+
+    def lookups(self, request, model_admin):
+        return []
+
+    def queryset(self, request, queryset):
+        v = self.value() or ""
+        model, _, pk = v.partition(":")
+        return queryset.filter(model=model, object_id=int(pk)) if model and pk.isdigit() else queryset
+
+
+class _JobFilter(admin.SimpleListFilter):
+    title = "job"
+    parameter_name = "job"
+
+    def lookups(self, request, model_admin):
+        return []
+
+    def queryset(self, request, queryset):
+        return queryset.filter(job_id=int(self.value())) if (self.value() or "").isdigit() else queryset
+
+
+@admin.register(m.ChangeLog)
+class ChangeLogAdmin(ModelAdmin):
+    """Who changed what and when. Owners and admins only; read-only; written by core/changelog.py."""
+    list_display = ("when", "by", "what_happened", "record_type", "which", "job_col", "what")
+    list_filter = ("action", "label", ("at", DateFieldListFilter), _ObjectFilter, _JobFilter)
+    search_fields = ("who", "object_repr", "job__job_number", "job__primary_contact__name", "job__site__address")
+    list_select_related = ("job", "job__primary_contact")
+    date_hierarchy = "at"
+    readonly_fields = ("when", "by", "what_happened", "record_type", "which", "job_col", "what_full")
+    fields = ("when", "by", "what_happened", "record_type", "which", "job_col", "what_full")
+
+    @admin.display(description="When", ordering="at")
+    def when(self, obj):
+        return timezone.localtime(obj.at).strftime("%b %-d, %Y %-I:%M %p")
+
+    @admin.display(description="By", ordering="who")
+    def by(self, obj):
+        return obj.who
+
+    @admin.display(description="What happened", ordering="action")
+    def what_happened(self, obj):
+        return obj.get_action_display()
+
+    @admin.display(description="Record", ordering="label")
+    def record_type(self, obj):
+        return obj.label
+
+    @admin.display(description="Which one")
+    def which(self, obj):
+        return obj.object_repr
+
+    def _boss(self, request):
+        return request.user.is_superuser or request.user.has_perm("auth.add_user")
+
+    def has_module_permission(self, request):
+        return self._boss(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._boss(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Job")
+    def job_col(self, obj):
+        if not obj.job_id:
+            return "-"
+        return format_html('<a href="{}">{}</a>', reverse("job_overview", args=[obj.job_id]), f"{obj.job.job_number or 'Job'} {obj.job.primary_contact.name}")
+
+    @admin.display(description="What changed")
+    def what(self, obj):
+        return changelog.summary(obj)
+
+    @admin.display(description="What changed")
+    def what_full(self, obj):
+        if not obj.changes:
+            return "-"
+        rows = format_html_join("", "<tr><td style='padding:3px 14px 3px 0'><b>{}</b></td><td style='padding:3px 14px 3px 0'>{}</td><td style='padding:3px 0'>{}</td></tr>",
+                                ((c["f"], c["o"] if obj.action != "created" else "", c["n"] if obj.action != "deleted" else "") for c in obj.changes))
+        head = {"changed": ("Was", "Now"), "created": ("", "Value"), "deleted": ("Value", "")}[obj.action]
+        return format_html("<table><tr><th></th><th style='text-align:left;padding-right:14px'>{}</th><th style='text-align:left'>{}</th></tr>{}</table>", head[0], head[1], rows)

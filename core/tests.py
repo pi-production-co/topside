@@ -9489,3 +9489,97 @@ class TwoStepTests(TestCase):
         r = self.client.post(reverse("admin:auth_user_changelist"), {"action": "reset_two_step", "_selected_action": [self.u.pk]}, follow=True)
         self.assertContains(r, "switched off")
         self.assertFalse(self.ts.is_on(self.u))
+
+
+class ChangeHistoryTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        from .models import ChangeLog, Estimate, EstimateLine
+        self.Log = ChangeLog
+        self.j = self.job("scheduled", name="Pat Hayes", contract_total_cents=1000000)
+        self.inv = self.invoice(self.j, 600000)
+        self.Log.objects.all().delete()                   # the helpers above ran with nobody behind them, so nothing was logged anyway
+        self.e = Estimate.objects.create(job=self.j, version=1)
+        self.Estimate, self.Line = Estimate, EstimateLine
+
+    def test_nobody_signed_in_means_nothing_logged(self):
+        self.inv.status = "void"
+        self.inv.save()
+        self.assertEqual(self.Log.objects.count(), 0)
+
+    def test_admin_edit_is_logged_with_who_and_readable_values(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("admin:core_estimate_change", args=[self.e.pk]))
+        prefix = [fs.formset.prefix for fs in r.context["inline_admin_formsets"]][0]
+        post = {"job": self.j.pk, "version": 1, "tier": "single", "status": "sent", "tax_rate": "0", "notes": "", "_continue": "1",
+                f"{prefix}-TOTAL_FORMS": 0, f"{prefix}-INITIAL_FORMS": 0, f"{prefix}-MIN_NUM_FORMS": 0, f"{prefix}-MAX_NUM_FORMS": 1000}
+        self.client.post(reverse("admin:core_estimate_change", args=[self.e.pk]), post)
+        row = self.Log.objects.get(model="estimate", action="changed")
+        self.assertEqual(row.who, "boss")
+        self.assertEqual(row.job_id, self.j.pk)
+        self.assertEqual([(c["f"], c["o"], c["n"]) for c in row.changes], [("Status", "Draft", "Sent")])
+
+    def test_money_shown_as_dollars_and_stale_fields_do_not_show_as_changes(self):
+        from . import changelog
+        class R:  # a signed-in request
+            user = self.boss
+        changelog.set_request(R)
+        try:
+            stale = type(self.j).objects.get(pk=self.j.pk)
+            other = type(self.j).objects.get(pk=self.j.pk)
+            other.heads_up = "Dog in yard"
+            other.save()
+            stale.contract_total_cents = 1250000
+            stale.save(update_fields=["contract_total_cents"])         # stale.heads_up is out of date but was not saved
+        finally:
+            changelog.clear()
+        rows = list(self.Log.objects.filter(model="job", action="changed").order_by("id"))
+        self.assertEqual([(c["f"], c["o"], c["n"]) for c in rows[1].changes], [("Contract total", "$10,000.00", "$12,500.00")])
+
+    def test_create_and_delete_are_logged_and_payments_link_to_the_job(self):
+        from . import changelog
+        class R:
+            user = self.boss
+        changelog.set_request(R)
+        try:
+            from .models import Payment
+            p = Payment.objects.create(invoice=self.inv, method="check", amount_cents=50000, received_at=timezone.localdate())
+            p.delete()
+        finally:
+            changelog.clear()
+        acts = list(self.Log.objects.filter(model="payment").values_list("action", "job_id"))
+        self.assertEqual(acts, [("deleted", self.j.pk), ("created", self.j.pk)])        # newest first
+
+    def test_customer_acceptance_is_logged_as_the_customer(self):
+        from . import estimate_share
+        self.Line.objects.create(estimate=self.e, description="x", quantity=1, unit_price_cents=500000)
+        estimate_share.make_live(self.e)
+        estimate_share.accept(self.e, self.e.pk, "Pat Hayes", True, ip="1.2.3.4")
+        row = self.Log.objects.filter(model="estimate", action="changed").first()
+        self.assertEqual(row.who, "Customer (online link)")
+        self.assertTrue(any(c["f"] == "Status" and c["n"] == "Accepted" for c in row.changes))
+        self.assertTrue(self.Log.objects.filter(model="job", who="Customer (online link)").exists())
+
+    def test_activity_page_and_links_are_for_owners_only(self):
+        from . import changelog
+        class R:
+            user = self.boss
+        changelog.set_request(R)
+        try:
+            self.inv.status = "void"
+            self.inv.save()
+        finally:
+            changelog.clear()
+        url = reverse("admin:core_changelog_changelist")
+        self.client.force_login(self.boss)
+        html = self.client.get(url).content.decode()
+        self.assertIn("boss", html)
+        self.assertIn("Status", html)
+        self.assertContains(self.client.get(url + f"?job={self.j.pk}"), "boss")
+        self.assertContains(self.client.get(url + f"?object=invoice:{self.inv.pk}"), "boss")
+        self.assertIn('id="jo-history"', self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode())
+        self.assertIn(changelog.history_url(self.inv), self.client.get(reverse("admin:core_invoice_change", args=[self.inv.pk])).content.decode().replace("&amp;", "&"))
+        self.limited_user("view_job", "view_invoice", "change_invoice", "view_estimate")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertNotIn('id="jo-history"', self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode())
+        self.assertNotIn("Who changed this invoice", self.client.get(reverse("admin:core_invoice_change", args=[self.inv.pk])).content.decode())

@@ -12,6 +12,8 @@ class CoreConfig(AppConfig):
         from django.contrib.auth.signals import user_logged_in, user_login_failed
         user_login_failed.connect(_sign_in_failed, dispatch_uid="core_sign_in_failed")
         user_logged_in.connect(_sign_in_ok, dispatch_uid="core_sign_in_ok")
+        from . import changelog
+        changelog.connect()                                       # change history (core/changelog.py)
         admin.site.login_template = "core/login.html"           # adds the sign-in note (core/templates/core/login.html)
         post_migrate.connect(_make_role_groups, sender=self, dispatch_uid="core_make_role_groups")
         from .models import Employee

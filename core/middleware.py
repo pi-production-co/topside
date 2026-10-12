@@ -37,3 +37,17 @@ class RequirePasswordChange:
                     messages.info(request, "Welcome! Please choose your own password to continue.")
                 return HttpResponseRedirect(change)
         return self.get_response(request)
+
+
+class RememberWho:
+    """Lets the change history (core/changelog.py) know who is signed in while a request is handled."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from . import changelog
+        changelog.set_request(request)
+        try:
+            return self.get_response(request)
+        finally:
+            changelog.clear()

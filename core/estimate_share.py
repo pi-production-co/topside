@@ -20,6 +20,8 @@ from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
+from . import changelog
+
 from . import branding, estimates
 from .models import Communication, Contract, Estimate, Job, Note, StageDefinition
 
@@ -184,6 +186,11 @@ def _contracted_stage(job):
 
 
 def accept(estimate, option_id, name, agreed, ip=None, brand=None):
+    with changelog.actor("Customer (online link)"):
+        return _accept(estimate, option_id, name, agreed, ip, brand)
+
+
+def _accept(estimate, option_id, name, agreed, ip=None, brand=None):
     """The customer picks an option and types their name. Returns the accepted Estimate. Raises ShareError."""
     name = " ".join(str(name or "").split())[:NAME_MAX]
     if len(name) < 2:
@@ -241,6 +248,11 @@ def accept(estimate, option_id, name, agreed, ip=None, brand=None):
 
 
 def decline(estimate, reason="", ip=None, brand=None):
+    with changelog.actor("Customer (online link)"):
+        return _decline(estimate, reason, ip, brand)
+
+
+def _decline(estimate, reason="", ip=None, brand=None):
     brand = brand or branding.current()
     with transaction.atomic():
         group = list(Estimate.objects.select_for_update().filter(pk__in=[e.pk for e in members(estimate)]))

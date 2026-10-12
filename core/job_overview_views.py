@@ -34,6 +34,7 @@ def job_overview_page(request, pk):
         "new_estimate_url": reverse("admin:core_estimate_add") + f"?job={job.pk}&version={info['next_estimate_version']}" if u.has_perm("core.add_estimate") else "",
         "may_open_estimates": u.has_perm("core.change_estimate") or u.has_perm("core.view_estimate"),
         "may_print_estimates": u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate"),
+        "history_url": reverse("admin:core_changelog_changelist") + f"?job={job.pk}" if (u.is_superuser or u.has_perm("auth.add_user")) else "",
         "can_see_money": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"), "can_see_costs": roles.may_profit(u),
         "title": job.job_number or "Job",
     })

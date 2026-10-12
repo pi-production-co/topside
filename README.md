@@ -553,3 +553,10 @@ Each bar (and month in "See the numbers", and the "Won this month" card) opens t
 - Turning it off, or making new recovery codes, asks for the person's password.
 - **Lost phone:** an owner opens Users, ticks the person and picks "Switch off two-step sign-in (lost phone)". The Users list has a Two-step column.
 - Standard time-based codes (RFC 6238, tested against the standard's test values). New package `qrcode` (in requirements.txt) draws the picture. Migration 0027. The sign-in page is a copy of Unfold's with the code box added (`core/templates/core/login.html`); compare it with Unfold's `admin/login.html` after upgrading Unfold.
+
+## r86 - Change history (step 3 of the hardening plan)
+
+- **Setup > Activity** (owners and admins only) lists who changed what and when, on jobs and on the money records: invoices and their lines, payments, estimates and their lines, contracts. Each row shows the readable change ("Status: Draft -> Sent", "Contract total: $10,000.00 -> $12,500.00"); open a row for the full list. Search by person, job number, customer or address; filter by action, record type and date.
+- **History links:** a History button on a job's overview, and "Who changed this invoice / estimate" on those pages, open Activity filtered to that job or record. Visible to owners and admins only.
+- A customer accepting or declining online is logged as "Customer (online link)".
+- Only changes made by someone signed in are logged. Background imports, management commands and tests are not. Only fields that really changed are kept. The log is written automatically (`core/changelog.py`, `RememberWho` middleware) and can't be edited or deleted from the app. Migration 0028.

@@ -1231,3 +1231,31 @@ class TwoStep(models.Model):
 
     def __str__(self):
         return f"{self.user} ({'on' if self.enabled else 'not finished'})"
+
+
+class ChangeLog(models.Model):
+    """Who changed what and when, for the records money and prices hang on (core/changelog.py). Written automatically; never edited."""
+    class Action(models.TextChoices):
+        CREATED = "created", "Added"
+        CHANGED = "changed", "Changed"
+        DELETED = "deleted", "Deleted"
+
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    who = models.CharField(max_length=150, help_text="The login's name when it happened (or 'Customer (online link)').")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    model = models.CharField(max_length=30, db_index=True)
+    label = models.CharField(max_length=40)
+    object_id = models.PositiveIntegerField(null=True, blank=True)
+    object_repr = models.CharField(max_length=200)
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.SET_NULL, related_name="change_log")
+    changes = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        verbose_name = "activity"
+        verbose_name_plural = "activity"
+        indexes = [models.Index(fields=["model", "object_id"])]
+
+    def __str__(self):
+        return f"{self.who} {self.get_action_display().lower()} {self.label} {self.object_repr}"
