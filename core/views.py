@@ -1131,9 +1131,20 @@ def invoice_print(request, pk):
     if not _may_invoices(request.user):
         raise PermissionDenied
     inv = get_object_or_404(Invoice, pk=pk)
+    from django.contrib import messages
+
+    from . import estimates as _est, invoice_share as _share
+
     doc = invoices.build(inv, request)
+    info = _share.summary(inv)
+    can_share = request.user.has_perm("core.change_invoice") and inv.status != Invoice.Status.VOID
     context = {
         "doc": doc,
+        "can_share": can_share, "share": info, "share_url": _share.public_url(inv, request) if info["live"] else "",
+        "share_text": _share.share_text(inv, request) if info["live"] else "",
+        "email_ready": _est.email_ready(), "to": doc["customer_email"],
+        "subject": _share.default_subject(doc), "message": _share.default_message(doc),
+        "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
         "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
     }

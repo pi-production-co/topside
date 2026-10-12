@@ -17,7 +17,7 @@ _state = threading.local()
 # model key -> (label, fields to leave out)
 TRACKED = {
     "job": ("Job", {"id", "created_at", "updated_at"}),
-    "invoice": ("Invoice", {"id", "created_at", "updated_at"}),
+    "invoice": ("Invoice", {"id", "created_at", "updated_at", "share_token", "first_viewed_at", "last_viewed_at", "view_count"}),
     "invoiceline": ("Invoice line", {"id"}),
     "payment": ("Payment", {"id", "created_at", "updated_at"}),
     "estimate": ("Estimate", {"id", "created_at", "updated_at", "share_token", "first_viewed_at", "last_viewed_at", "view_count", "decided_ip"}),

@@ -3,13 +3,14 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_connect_views, qbo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, invoice_share_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_connect_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
+    path("i/<str:token>/", invoice_share_views.invoice_public, name="invoice_public"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
     path("r/<str:token>/go/", review_views.review_go, name="review_go"),
     path("manifest.webmanifest", views.app_manifest, name="app_manifest"),
@@ -48,6 +49,8 @@ urlpatterns = [
     path("admin/profit/", admin.site.admin_view(views.profit_report), name="profit_report"),
     path("admin/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
     path("admin/invoice/<int:pk>/print/", admin.site.admin_view(views.invoice_print), name="invoice_print"),
+    path("admin/invoice/<int:pk>/share/", admin.site.admin_view(invoice_share_views.invoice_share), name="invoice_share"),
+    path("admin/invoice/<int:pk>/email-link/", admin.site.admin_view(invoice_share_views.invoice_email_link), name="invoice_email_link"),
     path("admin/day-sheet/", admin.site.admin_view(views.day_sheet), name="day_sheet"),
     path("admin/import/", admin.site.admin_view(hcp_views.hcp_import), name="hcp_import"),
     path("admin/map-locations/", admin.site.admin_view(map_views.map_locations), name="map_locations"),

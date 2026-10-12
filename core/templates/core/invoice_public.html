@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>{% if gone %}Invoice not available{% else %}Your invoice{% if company %} from {{ company }}{% endif %}{% endif %}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: {{ color }}; --good: #047857; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; line-height: 1.45; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 14px 14px 60px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 22px 24px; margin-top: 14px; position: relative; }
+  .head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .head img { max-height: 60px; max-width: 220px; display: block; margin-bottom: 6px; }
+  .co { font-weight: 800; font-size: 1.25rem; }
+  .small { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+  .small a { color: inherit; }
+  .docno { text-align: right; }
+  .docno h1 { margin: 0; font-size: 1.4rem; letter-spacing: .04em; color: var(--accent); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .two h3 { margin: 0 0 3px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 6px; }
+  td { padding: 8px 6px; border-bottom: 1px solid #eef0f3; vertical-align: top; font-size: .95rem; }
+  .r { text-align: right; white-space: nowrap; }
+  .tot td { border: 0; padding: 3px 6px; }
+  .tot .grand td { font-weight: 800; font-size: 1.1rem; border-top: 2px solid var(--text); padding-top: 7px; }
+  .sub-h { margin: 18px 0 4px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .due-box { margin-top: 14px; display: flex; justify-content: flex-end; }
+  .due-box > div { border: 2px solid var(--accent); border-radius: 8px; padding: 8px 18px; text-align: right; }
+  .due-box .l { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .due-box .v { font-size: 1.5rem; font-weight: 850; }
+  .late { color: var(--bad); font-weight: 750; }
+  .terms { font-size: .82rem; color: #374151; white-space: pre-line; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 18px; }
+  .banner { border-radius: 10px; padding: 12px 14px; font-weight: 650; border: 1px solid var(--line); background: #fff; }
+  .banner.ok { border-color: var(--good); background: #ecfdf5; color: #065f46; }
+  .banner.err { border-color: var(--bad); background: #fef2f2; color: #991b1b; }
+  .banner.info { background: #f9fafb; color: #374151; }
+  .flash { margin-top: 14px; display: grid; gap: 8px; }
+  h2.act { margin: 0 0 10px; font-size: 1.15rem; }
+  .btn { display: inline-block; border: 0; border-radius: 10px; padding: 14px 22px; font-size: 1.05rem; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; text-decoration: none; }
+  .btn.plain { background: #fff; color: var(--text); border: 1px solid var(--line); font-weight: 650; padding: 11px 16px; font-size: .95rem; }
+  .btn[disabled] { opacity: .6; cursor: wait; }
+  .btn.block { width: 100%; text-align: center; }
+  .stamp { position: absolute; right: 24px; top: 96px; transform: rotate(-8deg); border: 4px solid; border-radius: 8px; padding: 2px 16px; font-size: 2rem; font-weight: 900; letter-spacing: .08em; opacity: .75; pointer-events: none; }
+  .stamp.PAID { color: #047857; } .stamp.VOID { color: #6b7280; } .stamp.DRAFT { color: #b45309; }
+  .gone { text-align: center; padding: 40px 20px; }
+  .demo { background: #fffbeb; border: 1px dashed #b45309; color: #92400e; border-radius: 8px; padding: 8px 12px; font-size: .88rem; margin-top: 10px; }
+  @media (max-width: 640px) { .card { padding: 16px; } .two { grid-template-columns: 1fr; } .docno { text-align: left; } }
+  @media print { body { background: #fff; } .noprint { display: none !important; } .card { box-shadow: none; padding: 0; margin: 0; } @page { margin: 14mm; }
+    .head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+{% if gone %}
+  <div class="card gone" id="inv-gone">
+    <h1 style="margin:0 0 8px;font-size:1.3rem">This invoice link isn't available</h1>
+    <p class="small">It may have been replaced with a newer link, or it hasn't been sent yet.{% if company %} Please contact {{ company }}{% if phone %} at <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}.{% endif %}</p>
+  </div>
+{% else %}
+  {% if flash %}<div class="flash noprint">{% for m in flash %}<div class="banner {% if m.level_tag == 'success' %}ok{% else %}err{% endif %}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+
+  <div class="card" id="inv-card">
+    {% if doc.stamp %}<div class="stamp {{ doc.stamp }}">{{ doc.stamp }}</div>{% endif %}
+    <div class="head">
+      <div>
+        {% if doc.logo_url %}<img src="{{ doc.logo_url }}" alt="">{% endif %}
+        <div class="co">{{ doc.company }}</div>
+        <div class="small">{% if doc.company_address %}{{ doc.company_address }}<br>{% endif %}{% if doc.phone %}<a href="tel:{{ doc.phone }}">{{ doc.phone }}</a>{% endif %}{% if doc.phone and doc.company_email %} &middot; {% endif %}{% if doc.company_email %}<a href="mailto:{{ doc.company_email }}">{{ doc.company_email }}</a>{% endif %}{% if doc.license %}<br>License {{ doc.license }}{% endif %}</div>
+      </div>
+      <div class="docno"><h1>INVOICE</h1><div class="small">No. {{ doc.number }}<br>{{ doc.date }}{% if doc.due %}<br>Due {{ doc.due }}{% endif %}</div></div>
+    </div>
+    <div class="two">
+      <div><h3>Bill to</h3><b>{{ doc.customer }}</b></div>
+      <div><h3>Job site</h3><b>{{ doc.address }}</b><div class="small">{{ doc.kind }} invoice</div></div>
+    </div>
+
+    <table>
+      <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+      <tbody>{% for ln in doc.lines %}<tr><td>{{ ln.description }}</td><td class="r">{{ ln.qty }}</td><td class="r">{{ ln.unit }}</td><td class="r">{{ ln.total }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="small">No line items.</td></tr>{% endfor %}</tbody>
+    </table>
+    <table class="tot"><tbody>
+      <tr><td></td><td class="r" style="width:130px">Subtotal</td><td class="r" style="width:110px">{{ doc.subtotal }}</td></tr>
+      {% if doc.tax_pct %}<tr><td></td><td class="r">Tax ({{ doc.tax_pct }}%)</td><td class="r">{{ doc.tax }}</td></tr>{% endif %}
+      <tr class="grand"><td></td><td class="r">Total</td><td class="r">{{ doc.total }}</td></tr>
+    </tbody></table>
+
+    {% if doc.payments %}
+    <div class="sub-h">Payments received</div>
+    <table><tbody>{% for p in doc.payments %}<tr><td>{{ p.date }}</td><td>{{ p.method }}</td><td class="r">{{ p.amount }}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
+
+    <div class="due-box"><div><div class="l">{% if doc.state == "paid" %}Balance{% else %}Balance due{% endif %}</div><div class="v{% if doc.state == 'overdue' %} late{% endif %}" id="inv-balance">{{ doc.balance }}</div>{% if doc.state == "overdue" %}<div class="small late">Past due since {{ doc.due }}</div>{% endif %}</div></div>
+
+    {% if doc.terms %}<div class="terms">{{ doc.terms }}</div>{% endif %}
+    <div class="noprint" style="margin-top:14px"><button type="button" class="btn plain" onclick="window.print()">Print or save as PDF</button></div>
+  </div>
+
+  {% if doc.state == "paid" %}
+  <div class="banner ok noprint" style="margin-top:14px" id="inv-paid">&#10003; Paid in full. Thank you!</div>
+  {% elif can_pay %}
+  <div class="card noprint" id="inv-pay">
+    <h2 class="act">Pay this invoice</h2>
+    <form method="post" action="" data-once>{% csrf_token %}
+      <input type="hidden" name="action" value="pay">
+      <button type="submit" class="btn block">Pay {{ doc.balance }} now</button>
+    </form>
+    {% if demo %}<div class="demo">Demo site: this button records a pretend payment on fictional data. No money moves.</div>{% endif %}
+  </div>
+  {% elif doc.state == "due" or doc.state == "overdue" %}
+  <div class="card noprint" id="inv-howto">
+    <h2 class="act">How to pay</h2>
+    <p class="small" style="margin:0">Please call us{% if phone %} at <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %} to pay by card, or send a check{% if doc.company %} payable to {{ doc.company }}{% endif %}{% if doc.company_address %} to {{ doc.company_address }}{% endif %}. Questions about this invoice? Call or email us any time.</p>
+  </div>
+  {% endif %}
+{% endif %}
+</div>
+<script>
+document.querySelectorAll('form[data-once]').forEach(function (f) {
+  f.addEventListener('submit', function () { f.querySelectorAll('button[type=submit]').forEach(function (b) { setTimeout(function () { b.disabled = true; }, 0); }); });
+});
+</script>
+</body>
+</html>

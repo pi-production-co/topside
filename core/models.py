@@ -843,6 +843,11 @@ class Invoice(Timestamped):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0)
     sent_at = models.DateTimeField(null=True, blank=True)
     source_ref = models.CharField(max_length=40, blank=True, db_index=True, editable=False, help_text="Invoice number in QuickBooks, when imported from there.")
+    # The customer's private link to this invoice (see core/invoice_share.py). The token is a secret: whoever has the address can open the page.
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    first_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    view_count = models.PositiveIntegerField(default=0, editable=False)
 
     def __str__(self):
         return f"{self.get_kind_display()} invoice for {self.job}"

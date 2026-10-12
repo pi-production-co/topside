@@ -44,7 +44,7 @@
   .sign div { border-top: 1px solid var(--text); padding-top: 4px; font-size: .8rem; color: var(--muted); }
   .pick { margin-top: 18px; font-size: .95rem; }
   @media (max-width: 640px) { .sheet { padding: 18px; } .two { grid-template-columns: 1fr; } .head { flex-direction: column; } .docno { text-align: left; } }
-  @media print { body { background: #fff; } .bar, .mail, .flash { display: none !important; } .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; } @page { margin: 14mm; }
+  @media print { body { background: #fff; } .bar, .mail, .flash, .xx { display: none !important; } .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; } @page { margin: 14mm; }
     .opt h2, .head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 
   .stamp { position: absolute; right: 40px; top: 108px; transform: rotate(-8deg); border: 4px solid; border-radius: 8px; padding: 2px 16px; font-size: 2rem; font-weight: 900; letter-spacing: .08em; opacity: .75; }
@@ -56,6 +56,15 @@
   .due-box .v { font-size: 1.5rem; font-weight: 850; }
   .late { color: #b91c1c; font-weight: 750; }
   .sub-h { margin: 18px 0 4px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .share-box { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+  .share-box .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .share-box input[type=text], .share-box input[type=email], .share-box textarea { flex: 1 1 280px; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  .share-box textarea { min-height: 130px; }
+  .share-box label { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .share-box button, .share-box a.b { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 650; font-size: .9rem; cursor: pointer; color: var(--text); text-decoration: none; }
+  .share-box button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .share-box .note { color: var(--muted); font-size: .88rem; margin: 0; }
+  .share-box details summary { cursor: pointer; font-weight: 650; }
 </style>
 </head>
 <body>
@@ -65,6 +74,45 @@
   {% if job_url %}<a href="{{ job_url }}">&larr; Back to the job</a>{% endif %}
 </div>
 {% if doc.state == "draft" %}<div class="flash"><div>This invoice is still a <b>draft</b>. The DRAFT stamp shows until you mark it Sent.</div></div>{% endif %}
+
+{% if flash %}<div class="flash">{% for m in flash %}<div class="{{ m.level_tag }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% if can_share %}
+<div class="xx" id="invoice-link"><div class="share-box">
+  <p class="note"><b>Customer link:</b> {{ share.text }}</p>
+  {% if share_url %}
+  <div class="row">
+    <input type="text" id="share-url" value="{{ share_url }}" readonly onclick="this.select()" aria-label="Customer link">
+    <button type="button" onclick="var i=document.getElementById('share-url');i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value);this.textContent='Copied'">Copy link</button>
+    {% if doc.customer_phone %}<a class="b" href="sms:{{ doc.customer_phone }}?&body={{ share_text|urlencode }}">Text it</a>{% endif %}
+  </div>
+  <p class="note">Anyone with this address can open the invoice, so send it only to the customer.</p>
+  {% else %}
+  <form method="post" action="{% url 'invoice_share' doc.invoice_id %}">{% csrf_token %}<input type="hidden" name="action" value="live">
+    <p class="note">Emailing the link turns it on automatically. To share it another way (text, in person), turn it on here. A draft invoice is marked <b>Sent</b>.</p>
+    <button type="submit" class="primary">Make link live</button>
+  </form>
+  {% endif %}
+  <details id="invoice-email">
+    <summary>Email the link to the customer</summary>
+    {% if email_ready %}
+    <form method="post" action="{% url 'invoice_email_link' doc.invoice_id %}" style="display:grid;gap:8px;margin-top:8px">{% csrf_token %}
+      <div><label for="m-to">To</label><input id="m-to" type="email" name="to" value="{{ to }}" required placeholder="customer@example.com"></div>
+      <div><label for="m-sub">Subject</label><input id="m-sub" type="text" name="subject" value="{{ subject }}" maxlength="200"></div>
+      <div><label for="m-msg">Message (the balance and a button to the invoice follow it)</label><textarea id="m-msg" name="message">{{ message }}</textarea></div>
+      <p class="note">It is saved on the job's communications, and a draft invoice is marked Sent.</p>
+      <div><button type="submit" class="primary">Send email</button></div>
+    </form>
+    {% else %}
+    <p class="note"><b>Email isn't set up yet</b>, so the CRM can't send it for you. Copy the link above and paste it into your own email or text.</p>
+    {% endif %}
+  </details>
+  {% if share_url %}
+  <form method="post" action="{% url 'invoice_share' doc.invoice_id %}" onsubmit="return confirm('The old link will stop working. Make a new one?')">{% csrf_token %}<input type="hidden" name="action" value="new">
+    <button type="submit">Replace link (turns the old one off)</button>
+  </form>
+  {% endif %}
+</div></div>
+{% endif %}
 
 <div class="sheet">
   {% if doc.stamp %}<div class="stamp {{ doc.stamp }}">{{ doc.stamp }}</div>{% endif %}
