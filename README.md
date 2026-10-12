@@ -627,3 +627,11 @@ Tested against real QuickBooks exports (Sales by Product/Service Detail and Purc
 - Line descriptions are one tidy line (the "Company will complete the following:" lead-in is dropped) and start with the report's section name (for example "Fasteners - Clamp"). Zero-dollar invoices and empty $0 lines are ignored.
 
 No database change.
+
+## r94 - QuickBooks: Open Invoices report (paid / partly paid / unpaid)
+
+Setup > Import from QuickBooks > Invoices now has an optional second file box for the QuickBooks **Open Invoices** report (CSV).
+- An invoice **not** on the open list is recorded as paid in full; one that is listed with less than its total owed gets a payment for the difference; a listed one owing the full amount stays unpaid. Missing due dates are filled from the report.
+- Payments are dated the invoice date and marked "Imported from QuickBooks (date and method unknown)" (the report does not say when or how they were paid).
+- The preview shows paid / partly paid / still unpaid counts, owed invoices that could not be attached to a job, and payments or credits QuickBooks has not applied to any invoice (never imported; ask the accountant to apply them).
+- Running the import again with the open report adds the missing payments to invoices that were already brought in without any (nothing is duplicated).

@@ -9065,6 +9065,84 @@ class QuickbooksRealReportTests(PipelineTestBase):
         self.assertContains(r, "qbo-no-balance")
 
 
+QBO_OPEN = (
+    '"Open Invoices",,,,,,,,,\r\n"As of October 12, 2026",,,,,,,,,\r\n\r\n'
+    ',"Type","Date","Num","P. O. #","Terms","Due Date","Class","Aging","Open Balance"\r\n'
+    '"Hayes, Pat and Sam",,,,,,,,,\r\n"Gutter 2026.07.16",,,,,,,,,\r\n'
+    ',"Invoice","07/20/2026","29000807",,"Net 30","08/19/2026","Residential","54",400.00\r\n'
+    ',"Payment","08/01/2026","1234",,,,,,-100.00\r\n'
+    '"Total Gutter 2026.07.16",,,,,,,,,300.00\r\n'
+    '"Total Hayes, Pat and Sam",,,,,,,,,300.00\r\n'
+    '"Zed Co",,,,,,,,,\r\n,"Invoice","01/01/2026","50001",,,"01/31/2026",,"",90.00\r\n'
+)
+
+
+class QuickbooksOpenInvoiceTests(QuickbooksRealReportTests):
+    def owed(self):
+        import io
+        from . import qbo_import
+        return qbo_import.parse_open(io.StringIO(QBO_OPEN, newline=""))
+
+    def test_open_report_reads_invoices_and_counts_unapplied_credits(self):
+        owed, info = self.owed()
+        self.assertEqual(owed["29000807"], {"open": 40000, "due": "2026-08-19"})
+        self.assertEqual(info["unapplied_n"], 1)
+        self.assertEqual(info["unapplied_cents"], -10000)
+        self.assertEqual(info["invoices_n"], 2)
+
+    def test_not_on_the_open_list_means_paid_and_partial_is_the_difference(self):
+        from . import qbo_import
+        plan = qbo_import.make_plan(self.parse()[0])
+        qbo_import.apply_open(plan, self.owed()[0])
+        by = {r["number"]: r for r in plan}
+        self.assertEqual(by["29000807"]["open"], 40000)             # total 1,500.00, owes 400.00
+        self.assertEqual(by["46146"]["open"], 0)                    # not on the list: paid in full
+        s = qbo_import.summarize(plan)
+        self.assertEqual(s["partly_n"], 1)
+
+    def test_apply_records_the_payment_and_balance(self):
+        from . import qbo_import
+        from .models import Invoice
+        plan = qbo_import.make_plan(self.parse()[0])
+        qbo_import.apply_open(plan, self.owed()[0])
+        qbo_import.apply(plan)
+        inv = Invoice.objects.get(job=self.hayes, source_ref="29000807")
+        self.assertEqual(inv.payments.get().amount_cents, 110000)
+        self.assertEqual(inv.balance_cents, 40000)
+
+    def test_second_import_adds_payments_to_invoices_already_brought_in_without_any(self):
+        from . import qbo_import
+        from .models import Invoice
+        qbo_import.apply(qbo_import.make_plan(self.parse()[0]))
+        inv = Invoice.objects.get(job=self.hayes, source_ref="29000807")
+        self.assertEqual(inv.payments.count(), 0)
+        plan = qbo_import.make_plan(self.parse()[0])
+        qbo_import.apply_open(plan, self.owed()[0])
+        made = qbo_import.apply(plan)
+        self.assertEqual(made["duplicates"], 1)
+        self.assertEqual(inv.payments.count(), 1)
+        qbo_import.apply(plan)                                      # and a third time changes nothing
+        self.assertEqual(inv.payments.count(), 1)
+
+    def test_page_takes_both_files_and_shows_paid_counts(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"report": SimpleUploadedFile("inv.csv", QBO_REAL_INV.encode()),
+                                                     "open_report": SimpleUploadedFile("open.csv", QBO_OPEN.encode())})
+        self.assertContains(r, "qbo-paid-stats")
+        self.assertContains(r, "not applied to any invoice")
+        self.assertContains(r, "50001")                             # owed in QuickBooks but nothing to attach it to
+        self.assertNotContains(r, "qbo-no-balance")
+
+    def test_wrong_file_as_open_report_is_explained(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"report": SimpleUploadedFile("inv.csv", QBO_REAL_INV.encode()),
+                                                     "open_report": SimpleUploadedFile("x.csv", QBO_REAL_INV.encode())}, follow=True)
+        self.assertContains(r, "doesn")
+        self.assertContains(r, "Open Invoices")
+
+
 QBO_PO_SAMPLE = '''"Purchases by Vendor Detail"
 
 "Date","Transaction type","Num","Vendor","Customer","Memo/Description","Qty","Rate","Amount"

@@ -19,6 +19,16 @@ MAX_UPLOAD = 40 * 1024 * 1024
 SESSION_KEY = "qbo_plan"
 
 
+def _read_text(upload):
+    upload.seek(0)
+    raw = upload.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252")            # QuickBooks reports can use Windows text (curly quotes)
+    return io.StringIO(text, newline="")
+
+
 def _context(request, **extra):
     state, _last = backup.status()
     return {**admin.site.each_context(request), "title": "Import from QuickBooks", "backup_state": state,
@@ -57,14 +67,15 @@ def qbo_import(request):
             messages.error(request, "That file is over 40 MB. Export a shorter date range.")
         else:
             try:
-                upload.seek(0)
-                raw = upload.read()
-                try:
-                    text = raw.decode("utf-8-sig")
-                except UnicodeDecodeError:
-                    text = raw.decode("cp1252")            # QuickBooks purchase reports use Windows text (curly quotes)
-                invoices, skipped = qbo.parse(io.StringIO(text, newline=""), mode)
+                invoices, skipped = qbo.parse(_read_text(upload), mode)
                 plan = qbo.make_plan(invoices, mode)
+                open_upload = request.FILES.get("open_report") if mode == "invoices" else None
+                open_info = None
+                if open_upload:
+                    if open_upload.size > MAX_UPLOAD:
+                        raise qbo.QboFileError("The open invoices file is over 40 MB.")
+                    owed, open_info = qbo.parse_open(_read_text(open_upload))
+                    qbo.apply_open(plan, owed)
             except qbo.QboFileError as exc:
                 messages.error(request, str(exc))
             except UnicodeDecodeError:
@@ -73,7 +84,10 @@ def qbo_import(request):
                 request.session[SESSION_KEY] = hcp.pack(plan)
                 unmatched = [r for r in plan if r["status"] == "unmatched"][:40]
                 no_balance = mode == "invoices" and bool(plan) and all(r["open"] is None for r in plan)
-                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance,
+                for r in plan:
+                    r["open_dollars"] = f"{r['open'] / 100:,.2f}" if r.get("open") is not None else ""
+                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance, open_info=open_info,
+                                   open_missing=[n for n in (owed if open_info else {}) if n not in {r["number"] for r in plan if r["status"] == "ready"}][:30] if open_info else [],
                                    sample=[r for r in plan if r["status"] == "ready"][:15])
                 return render(request, "core/qbo_import.html", context)
         return HttpResponseRedirect(reverse("qbo_import"))

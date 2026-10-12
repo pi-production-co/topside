@@ -224,6 +224,66 @@ def parse(stream, mode="invoices"):
     return result, dict(skipped)
 
 
+def parse_open(stream):
+    """
+    The QuickBooks "Open Invoices" report: what is still owed. Returns ({invoice number: {"open": cents, "due": iso}}, info).
+    Only Invoice rows count as owed. Payments, credit memos, deposits and journal entries that are not applied to an invoice
+    show up there too (usually as negative amounts); they are counted in info but never imported.
+    """
+    header, cols = None, {}
+    owed, info = {}, Counter()
+    for i, row in enumerate(csv.reader(stream)):
+        if i > MAX_ROWS:
+            raise QboFileError("That file has more than 200,000 lines.")
+        if header is None:
+            names = [_norm(c) for c in row]
+            if "num" in names and "open balance" in names and "type" in names:
+                header = row
+                cols = {n: names.index(n) for n in ("num", "open balance", "type", "due date", "date") if n in names}
+            elif i > 40:
+                break
+            continue
+        if not any(c.strip() for c in row):
+            continue
+        get = lambda n: row[cols[n]].strip() if n in cols and cols[n] < len(row) else ""
+        kind = _norm(get("type"))
+        if not kind:
+            continue                                   # customer / job heading and total rows
+        amount = _money(get("open balance"))
+        if amount is None:
+            continue
+        if kind != "invoice":
+            info["unapplied_n"] += 1
+            info["unapplied_cents"] += amount
+            continue
+        number = get("num")
+        if not number:
+            continue
+        due = _date(get("due date"))
+        entry = owed.setdefault(number[:40], {"open": 0, "due": ""})
+        entry["open"] += amount
+        if due and not entry["due"]:
+            entry["due"] = due.isoformat()
+    if header is None:
+        raise QboFileError("That doesn't look like the Open Invoices report. It needs columns named Type, Num and Open Balance "
+                           "(QuickBooks: Reports > Open Invoices, export to CSV).")
+    info["invoices_n"] = len(owed)
+    info["owed_cents"] = sum(v["open"] for v in owed.values())
+    return owed, dict(info)
+
+
+def apply_open(plan, owed):
+    """Fill each invoice's unpaid amount from the Open Invoices report: not on the list means paid in full."""
+    for r in plan:
+        if r.get("mode") == "purchases":
+            continue
+        entry = owed.get(r["number"])
+        r["open"] = max(min(entry["open"], r["total"]), 0) if entry else 0
+        if entry and entry["due"] and not r.get("due"):
+            r["due"] = entry["due"]
+    return plan
+
+
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*")
 
 
@@ -331,6 +391,9 @@ def summarize(plan):
         else:
             c[r["status"]] += 1
     c["invoices"] = len(plan)
+    for r in plan:
+        if r["status"] in ("ready", "duplicate") and r.get("open") is not None and r.get("mode") != "purchases":
+            c["paid_n" if r["open"] <= 0 else "unpaid_n" if r["open"] >= r["total"] else "partly_n"] += 1
     return dict(c)
 
 
@@ -346,13 +409,19 @@ def apply(plan, include_customer_matches=False, record_payments=True):
         return apply_purchases(plan, include_customer_matches)
     made = Counter()
     for r in plan:
-        if r["status"] != "ready" or not r["job"]:
+        if r["status"] not in ("ready", "duplicate") or not r["job"]:
             continue
-        if r["how"] == "customer" and not include_customer_matches:
+        if r["status"] == "ready" and r["how"] == "customer" and not include_customer_matches:
             made["skipped_customer"] += 1
             continue
-        if Invoice.objects.filter(job_id=r["job"], source_ref=r["number"]).exists():
+        existing = Invoice.objects.filter(job_id=r["job"], source_ref=r["number"]).first()
+        if existing:
             made["duplicates"] += 1
+            if record_payments and r["open"] is not None and not existing.payments.exists() and r["total"] - r["open"] > 0:
+                Payment.objects.create(invoice=existing, method=Payment.Method.CHECK, amount_cents=r["total"] - r["open"],
+                                       received_at=date.fromisoformat(r["date"]) if r["date"] else timezone.localdate(),
+                                       reference="Imported from QuickBooks (date and method unknown)")
+                made["payments"] += 1
             continue
         due = date.fromisoformat(r["due"]) if r["due"] else None
         when = date.fromisoformat(r["date"]) if r["date"] else None
@@ -366,7 +435,7 @@ def apply(plan, include_customer_matches=False, record_payments=True):
             paid = r["total"] - r["open"]
             if paid > 0:
                 Payment.objects.create(invoice=inv, method=Payment.Method.CHECK, amount_cents=paid, received_at=when or timezone.localdate(),
-                                       reference="Imported from QuickBooks (method unknown)")
+                                       reference="Imported from QuickBooks (date and method unknown)")
                 made["payments"] += 1
     return dict(made)
 

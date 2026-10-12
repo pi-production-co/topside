@@ -49,13 +49,19 @@
       <div class="stat"><b>{{ summary.unmatched|default:0 }}</b>not matched</div>
       <div class="stat"><b>{{ summary.duplicate|default:0 }}</b>already imported</div>
     </div>
-    {% if no_balance %}<p class="lead" id="qbo-no-balance" style="margin:6px 0 0"><b>This report has no open balance column</b>, so it cannot say which invoices are already paid. If you import it, every invoice will show as unpaid. Import an open-invoice report afterwards to record the payments, or leave the payments box unticked and add them yourself.</p>{% endif %}
+    {% if open_info %}<div class="stats" id="qbo-paid-stats" style="margin-top:8px">
+      <div class="stat"><b>{{ summary.paid_n|default:0 }}</b>paid in full</div>
+      <div class="stat"><b>{{ summary.partly_n|default:0 }}</b>partly paid</div>
+      <div class="stat"><b>{{ summary.unpaid_n|default:0 }}</b>still unpaid</div></div>
+    <p class="lead" style="margin:6px 0 0">From the open invoices report: an invoice that is not on its list is treated as paid in full. {{ open_info.invoices_n }} invoices still owe money there.{% if open_info.unapplied_n %} <b>{{ open_info.unapplied_n }} payments or credits in that report are not applied to any invoice</b> (they are not imported; worth asking the accountant to apply them).{% endif %}</p>
+    {% if open_missing %}<p class="lead" style="margin:6px 0 0" id="qbo-open-missing">Owed in QuickBooks but not in the sales file or not matched to a job, so they will not appear: {{ open_missing|join:", " }}.</p>{% endif %}{% endif %}
+    {% if no_balance %}<p class="lead" id="qbo-no-balance" style="margin:6px 0 0"><b>This report has no open balance column</b>, so it cannot say which invoices are already paid. If you import it, every invoice will show as unpaid. Upload the Open Invoices report together with it (the second file box below) to record the payments, or leave the payments box unticked and add them yourself.</p>{% endif %}
     {% if skipped %}<p class="lead" style="margin:6px 0 0">Ignored: {% for k, v in skipped.items %}{{ v }} {{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   </div>
 
   {% if sample %}<div class="hi-card"><h2>A few that would be imported</h2>
-    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th></tr>
-    {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td></tr>{% endfor %}
+    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th>{% if open_info %}<th class="num">Still owed</th>{% endif %}</tr>
+    {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td>{% if open_info %}<td class="num">${{ r.open_dollars }}</td>{% endif %}</tr>{% endfor %}
     </table></div>{% endif %}
 
   {% if unmatched %}<div class="hi-card"><h2>Not matched (first {{ unmatched|length }})</h2>
@@ -79,6 +85,8 @@
     <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="purchases"> <span>Purchase orders and bills (material costs) <small>Each becomes a material order marked Delivered, so its cost counts toward the job's profit.</small></span></label>
     <label>QuickBooks report (CSV) <small>An invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
     <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
+    <label>Open Invoices report (CSV, optional) <small>For invoices only. QuickBooks: Reports > Open Invoices, export to CSV. It says what is still owed, so everything not on it is recorded as paid, and partly paid ones get a payment for the difference.</small></label>
+    <div><input type="file" name="open_report" accept=".csv,text/csv"></div>
     <button class="hi-btn" type="submit">Read the file and show me what would happen</button>
   </form>
 </div>
