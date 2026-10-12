@@ -635,3 +635,10 @@ Setup > Import from QuickBooks > Invoices now has an optional second file box fo
 - Payments are dated the invoice date and marked "Imported from QuickBooks (date and method unknown)" (the report does not say when or how they were paid).
 - The preview shows paid / partly paid / still unpaid counts, owed invoices that could not be attached to a job, and payments or credits QuickBooks has not applied to any invoice (never imported; ask the accountant to apply them).
 - Running the import again with the open report adds the missing payments to invoices that were already brought in without any (nothing is duplicated).
+
+## r95 - QuickBooks: job costs, and purchase orders as Placed
+
+- **Job costs.** Setup > Import from QuickBooks has a third report kind, *Job costs (Job Profitability Summary)*. Each QuickBooks job row (customer, job label with its date) is matched to a Topside job the same way as invoices (customer plus the date in the label; customer name alone only if you tick the box). The job's actual cost is saved as one lump figure. It **replaces** what Topside adds up for that job (materials, labor, subs) on the job's cost summary, the overview and the Job profit report, and the job form says so. Importing again replaces the figures, never adds. Jobs with a $0 cost are ignored.
+- **Job profit report** now includes Housecall Pro-imported jobs that have a QuickBooks cost (before, only jobs created in Topside appeared).
+- **Purchase orders come in as Placed** (planned materials), not Delivered, because the accountant only prices a PO when the vendor's invoice arrives. Priced lines still count toward a job's cost until a QuickBooks job cost replaces them, so nothing is counted twice.
+- Splitting the cost into categories (materials, subs and so on) would need the per-job Detail report and is not built yet.

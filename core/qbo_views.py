@@ -48,7 +48,10 @@ def qbo_import(request):
         made = qbo.apply(plan, include_customer_matches=bool(request.POST.get("customer_matches")),
                          record_payments=bool(request.POST.get("payments")))
         request.session.pop(SESSION_KEY, None)
-        bits = [f"{made.get('orders', 0)} purchase orders and bills with {made.get('lines', 0)} lines imported" if "orders" in made
+        if "jobs" in made:
+            bits = [f"QuickBooks cost set on {made['jobs']} jobs (${made['cents'] / 100:,.2f} in all)"]
+        else:
+            bits = [f"{made.get('orders', 0)} purchase orders and bills with {made.get('lines', 0)} lines imported" if "orders" in made
                 else f"{made.get('invoices', 0)} invoices with {made.get('lines', 0)} lines imported"]
         if made.get("payments"):
             bits.append(f"{made['payments']} payments recorded")
@@ -60,14 +63,14 @@ def qbo_import(request):
         return HttpResponseRedirect(reverse("qbo_import"))
     if request.method == "POST":
         upload = request.FILES.get("report")
-        mode = "purchases" if request.POST.get("mode") == "purchases" else "invoices"
+        mode = request.POST.get("mode") if request.POST.get("mode") in ("purchases", "jobcost") else "invoices"
         if not upload:
             messages.error(request, "Choose the QuickBooks report file first.")
         elif upload.size > MAX_UPLOAD:
             messages.error(request, "That file is over 40 MB. Export a shorter date range.")
         else:
             try:
-                invoices, skipped = qbo.parse(_read_text(upload), mode)
+                invoices, skipped = qbo.parse_jobcost(_read_text(upload)) if mode == "jobcost" else qbo.parse(_read_text(upload), mode)
                 plan = qbo.make_plan(invoices, mode)
                 open_upload = request.FILES.get("open_report") if mode == "invoices" else None
                 open_info = None
@@ -86,7 +89,7 @@ def qbo_import(request):
                 no_balance = mode == "invoices" and bool(plan) and all(r["open"] is None for r in plan)
                 for r in plan:
                     r["open_dollars"] = f"{r['open'] / 100:,.2f}" if r.get("open") is not None else ""
-                context = _context(request, plan=True, purchases=mode == "purchases", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance, open_info=open_info,
+                context = _context(request, plan=True, purchases=mode == "purchases", jobcost=mode == "jobcost", summary=qbo.summarize(plan), skipped=skipped, unmatched=unmatched, no_balance=no_balance, open_info=open_info,
                                    open_missing=[n for n in (owed if open_info else {}) if n not in {r["number"] for r in plan if r["status"] == "ready"}][:30] if open_info else [],
                                    sample=[r for r in plan if r["status"] == "ready"][:15])
                 return render(request, "core/qbo_import.html", context)

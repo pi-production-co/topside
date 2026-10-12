@@ -272,6 +272,49 @@ def parse_open(stream):
     return owed, dict(info)
 
 
+def parse_jobcost(stream):
+    """
+    The QuickBooks "Job Profitability Summary" report: actual cost and revenue per customer / job.
+    Customers (and sub-customers) are heading rows with no numbers, closed by a "Total ..." row; a row with numbers is a job.
+    Returns (rows shaped like parsed invoices so make_plan can match them, skipped counts). Only the cost is imported.
+    """
+    header, c_cost, c_rev = None, None, None
+    stack, rows, skipped = [], [], Counter()
+    for i, row in enumerate(csv.reader(stream)):
+        if i > MAX_ROWS:
+            raise QboFileError("That file has more than 200,000 lines.")
+        if header is None:
+            names = [_norm(c) for c in row]
+            if "act. cost" in names:
+                header, c_cost = row, names.index("act. cost")
+                c_rev = names.index("act. revenue") if "act. revenue" in names else None
+            elif i > 40:
+                break
+            continue
+        label = row[0].strip() if row else ""
+        if not label:
+            continue
+        cost = _money(row[c_cost]) if c_cost < len(row) else None
+        if label.lower().startswith("total"):
+            name = label[5:].strip()
+            while stack and stack.pop() != name:
+                pass
+            continue
+        if cost is None:                                   # a customer or sub-customer heading
+            stack.append(label)
+            continue
+        revenue = _money(row[c_rev]) if c_rev is not None and c_rev < len(row) else None
+        if cost <= 0:
+            skipped["jobs with no cost"] += 1
+            continue
+        rows.append({"number": label[:200], "date": "", "due": "", "customer": ":".join(stack + [label]), "vendor": "", "job_text": "", "open": None,
+                     "lines": [], "total": cost, "total_dollars": f"{cost / 100:,.2f}", "match_total": revenue or 0})
+    if header is None:
+        raise QboFileError("That doesn't look like the Job Profitability Summary. It needs columns named Act. Cost and Act. Revenue "
+                           "(QuickBooks: Reports > Job Profitability Summary, export to CSV).")
+    return rows, dict(skipped)
+
+
 def apply_open(plan, owed):
     """Fill each invoice's unpaid amount from the Open Invoices report: not on the list means paid in full."""
     for r in plan:
@@ -342,7 +385,7 @@ def make_plan(invoices, mode="invoices"):
     plan = []
     for inv in invoices:
         row = {**inv, "mode": mode, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
-        hits = _match_number(inv, index)
+        hits = [] if mode == "jobcost" else _match_number(inv, index)
         if len(hits) == 1:
             job = next(j for j in index.values() if j.pk == hits[0])
             row.update(job=job.pk, job_number=job.job_number, how="number")
@@ -358,7 +401,7 @@ def make_plan(invoices, mode="invoices"):
                 theirs = jobs_by_contact.get(contacts[0], [])
                 when = label_date(inv["customer"])
                 dated = [j for j in theirs if when and (j.sold_at == when or timezone.localtime(j.created_at).date() == when)]
-                same = [j for j in theirs if j.contract_total_cents == inv["total"]]
+                same = [j for j in theirs if j.contract_total_cents == inv.get("match_total", inv["total"])]
                 if len(dated) == 1:
                     j = dated[0]
                     row.update(job=j.pk, job_number=j.job_number or f"#{j.pk}", how="date")
@@ -407,6 +450,8 @@ def apply(plan, include_customer_matches=False, record_payments=True):
     """Create the invoices. Safe to run twice: an invoice number already imported on that job is skipped."""
     if plan and plan[0].get("mode") == "purchases":
         return apply_purchases(plan, include_customer_matches)
+    if plan and plan[0].get("mode") == "jobcost":
+        return apply_jobcost(plan, include_customer_matches)
     made = Counter()
     for r in plan:
         if r["status"] not in ("ready", "duplicate") or not r["job"]:
@@ -440,8 +485,25 @@ def apply(plan, include_customer_matches=False, record_payments=True):
     return dict(made)
 
 
+def apply_jobcost(plan, include_customer_matches=False):
+    """Set each matched job's QuickBooks cost. Running it again replaces the figure (never adds to it)."""
+    made, per_job = Counter(), {}
+    for r in plan:
+        if r["status"] != "ready" or not r["job"]:
+            continue
+        if r["how"] == "customer" and not include_customer_matches:
+            made["skipped_customer"] += 1
+            continue
+        per_job[r["job"]] = per_job.get(r["job"], 0) + r["total"]       # two QuickBooks rows for one job add up
+    today = timezone.localdate()
+    for job_id, cents in per_job.items():
+        Job.objects.filter(pk=job_id).update(qbo_cost_cents=cents, qbo_cost_as_of=today)
+    made["jobs"], made["cents"] = len(per_job), sum(per_job.values())
+    return dict(made)
+
+
 def apply_purchases(plan, include_customer_matches=False):
-    """Purchase orders and bills become material orders (marked Delivered, so their cost counts toward the job's profit)."""
+    """Purchase orders and bills become material orders marked Placed: planned materials, not yet delivered or invoiced by the vendor."""
     made = Counter()
     for r in plan:
         if r["status"] != "ready" or not r["job"]:
@@ -455,9 +517,8 @@ def apply_purchases(plan, include_customer_matches=False):
         name = (r.get("vendor") or "QuickBooks vendor")[:200]
         supplier = Supplier.objects.filter(name__iexact=name).first() or Supplier.objects.create(name=name)
         when = date.fromisoformat(r["date"]) if r["date"] else None
-        order = MaterialOrder.objects.create(job_id=r["job"], supplier=supplier, status=MaterialOrder.Status.DELIVERED, source_ref=r["number"],
-                                             placed_at=timezone.make_aware(datetime.combine(when, datetime.min.time())) if when else None,
-                                             delivery_date=when)
+        order = MaterialOrder.objects.create(job_id=r["job"], supplier=supplier, status=MaterialOrder.Status.PLACED, source_ref=r["number"],
+                                             placed_at=timezone.make_aware(datetime.combine(when, datetime.min.time())) if when else None)
         MaterialOrderLine.objects.bulk_create([MaterialOrderLine(order=order, description=ln["text"], quantity=Decimal(ln["qty"]), unit_cost_cents=ln["unit"]) for ln in r["lines"]])
         made["orders"] += 1
         made["lines"] += len(r["lines"])

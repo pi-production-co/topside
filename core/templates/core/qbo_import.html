@@ -42,7 +42,7 @@
   <div class="hi-card">
     <h2>What I found</h2>
     <div class="stats">
-      <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% else %}invoices{% endif %} in the file</div>
+      <div class="stat"><b>{{ summary.invoices }}</b>{% if purchases %}orders and bills{% elif jobcost %}jobs with a cost{% else %}invoices{% endif %} in the file</div>
       <div class="stat"><b>{{ summary.ready_number|default:0 }}</b>matched by job number</div>
       <div class="stat"><b>{{ summary.ready_date|default:0 }}</b>matched by customer and job date</div>
       <div class="stat"><b>{{ summary.ready_customer|default:0 }}</b>matched by customer name only</div>
@@ -60,21 +60,21 @@
   </div>
 
   {% if sample %}<div class="hi-card"><h2>A few that would be imported</h2>
-    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">Total</th>{% if open_info %}<th class="num">Still owed</th>{% endif %}</tr>
+    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% else %}Invoice{% endif %}</th><th>Customer</th><th>Goes to job</th><th>By</th><th class="num">Lines</th><th class="num">{% if jobcost %}Cost{% else %}Total{% endif %}</th>{% if open_info %}<th class="num">Still owed</th>{% endif %}</tr>
     {% for r in sample %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.job_number }}</td><td>{{ r.how }}</td><td class="num">{{ r.lines|length }}</td><td class="num">${{ r.total_dollars }}</td>{% if open_info %}<td class="num">${{ r.open_dollars }}</td>{% endif %}</tr>{% endfor %}
     </table></div>{% endif %}
 
   {% if unmatched %}<div class="hi-card"><h2>Not matched (first {{ unmatched|length }})</h2>
-    <table><tr><th>{% if purchases %}PO / bill{% else %}Invoice{% endif %}</th><th>Customer</th><th>Why</th></tr>
+    <table><tr><th>{% if purchases %}PO / bill{% elif jobcost %}QuickBooks job{% else %}Invoice{% endif %}</th><th>Customer</th><th>Why</th></tr>
     {% for r in unmatched %}<tr><td>{{ r.number }}</td><td>{{ r.customer }}</td><td>{{ r.why }}</td></tr>{% endfor %}
     </table>
     <p class="lead" style="margin-top:8px">These are left alone. If many are unmatched, check that the report includes the Housecall Pro job number somewhere (invoice number, memo or a job/project column).</p></div>{% endif %}
 
   <form class="hi-card" method="post">{% csrf_token %}<input type="hidden" name="do" value="import">
     <h2>Import</h2>
-    {% if not purchases %}<label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>{% endif %}
+    {% if not purchases and not jobcost %}<label class="tick"><input type="checkbox" name="payments" value="1" checked> <span>Record what was already paid as a payment <small>Uses the report's open balance. The payment method is not known, so it is marked Check with a note saying it came from QuickBooks.</small></span></label>{% endif %}
     <label class="tick"><input type="checkbox" name="customer_matches" value="1"> <span>Also import the ones matched only by customer name <small>Less certain than a job number. Leave unticked unless the sample looks right.</small></span></label>
-    <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% else %}invoices{% endif %}</button>
+    <button class="hi-btn" type="submit">Import these {% if purchases %}purchase orders and bills{% elif jobcost %}job costs{% else %}invoices{% endif %}</button>
   </form>
   {% endif %}
 
@@ -82,8 +82,9 @@
     <h2>{% if plan %}Try a different file{% else %}Upload the report{% endif %}</h2>
     <label>What kind of report is it?</label>
     <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="invoices" checked> <span>Invoices (money in)</span></label>
-    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="purchases"> <span>Purchase orders and bills (material costs) <small>Each becomes a material order marked Delivered, so its cost counts toward the job's profit.</small></span></label>
-    <label>QuickBooks report (CSV) <small>An invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="purchases"> <span>Purchase orders and bills (material costs) <small>Each becomes a material order marked Placed: planned materials, not delivered or billed yet. Priced lines count toward the job's cost until a QuickBooks cost replaces them.</small></span></label>
+    <label class="tick" style="margin:2px 0"><input type="radio" name="mode" value="jobcost"> <span>Job costs (Job Profitability Summary) <small>Sets each job's actual cost from QuickBooks. That one figure replaces what Topside adds up for the job, and imported jobs then show up in the Job profit report. Importing again replaces the figures.</small></span></label>
+    <label>QuickBooks report (CSV) <small>For invoices: an invoice report that lists each line: invoice number, customer, date, description, quantity, rate and amount, plus the open balance if you want payments. Columns are found by name, so the exact report can vary.</small></label>
     <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
     <label>Open Invoices report (CSV, optional) <small>For invoices only. QuickBooks: Reports > Open Invoices, export to CSV. It says what is still owed, so everything not on it is recorded as paid, and partly paid ones get a payment for the difference.</small></label>
     <div><input type="file" name="open_report" accept=".csv,text/csv"></div>

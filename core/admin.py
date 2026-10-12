@@ -352,6 +352,9 @@ class JobAdmin(ModelAdmin):
         warn = ""
         if s["unapproved_time_entries"]:
             warn = format_html("<br><em>{} time entries not yet approved</em>", s["unapproved_time_entries"])
+        if s["qbo_cost_cents"] is not None:
+            warn = format_html("<br><em>Total cost is the figure from QuickBooks as of {}. Topside's own tracking adds up to {}, which is not counted.</em>{}",
+                               s["qbo_cost_as_of"].strftime("%m/%d/%Y") if s["qbo_cost_as_of"] else "the last import", dollars(s["tracked_cost_cents"]), warn)
         return format_html(
             "Contract: {}<br>Collected: {}<br>Materials: {}<br>In-house labor: {}<br>"
             "Sub labor: {}<br><strong>Total cost: {}</strong><br><strong>Margin: {}{}</strong>{}",

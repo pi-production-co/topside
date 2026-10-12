@@ -64,7 +64,7 @@ def build(params, today=None):
     f = clean(params)
     field = "completed_at" if f["basis"] == "completed" else "sold_at"
     lo, hi = _period(f["period"], today)
-    qs = Job.objects.select_related("primary_contact", "site", "stage", "sales_rep").filter(**{f"{field}__isnull": False}).filter(hcp_id="")
+    qs = Job.objects.select_related("primary_contact", "site", "stage", "sales_rep").filter(**{f"{field}__isnull": False}).filter(Q(hcp_id="") | Q(qbo_cost_cents__isnull=False))   # imported jobs have no costs here unless QuickBooks supplied one
     if lo:
         qs = qs.filter(**{f"{field}__gte": lo, f"{field}__lte": hi})
     if f["type"]:
@@ -92,6 +92,9 @@ def build(params, today=None):
     for j in jobs:
         mat, lab, sub = materials.get(j.pk, 0), labor.get(j.pk, 0), subs.get(j.pk, 0)
         cost = mat + lab + sub
+        if j.qbo_cost_cents is not None:
+            mat = lab = sub = 0               # QuickBooks gives one lump figure; it replaces the pieces
+            cost = j.qbo_cost_cents
         contract = j.contract_total_cents
         margin = contract - cost
         pct = round(margin / contract * 100, 1) if contract else None
@@ -110,7 +113,7 @@ def build(params, today=None):
             "type": j.get_job_type_display(), "type_key": j.job_type, "stage": j.stage.label, "rep": j.sales_rep.name if j.sales_rep_id else "",
             "rep_id": j.sales_rep_id, "date": d, "sold": j.sold_at, "completed": j.completed_at,
             "contract": contract, "collected": collected.get(j.pk, 0), "materials": mat, "labor": lab, "subs": sub, "cost": cost,
-            "margin": margin, "pct": pct, "unapproved": unapproved.get(j.pk, 0), "flags": flags,
+            "margin": margin, "pct": pct, "unapproved": unapproved.get(j.pk, 0), "flags": flags, "qbo": j.qbo_cost_cents is not None,
         })
     keys = {
         "newest": (lambda r: (r["date"], r["id"]), True), "worst": (lambda r: (r["pct"] is None, r["pct"] if r["pct"] is not None else 0), False),

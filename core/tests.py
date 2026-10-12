@@ -9143,6 +9143,89 @@ class QuickbooksOpenInvoiceTests(QuickbooksRealReportTests):
         self.assertContains(r, "Open Invoices")
 
 
+QBO_JOBCOST = (
+    '"ACME ROOFING, LLC",,,\r\n"Job Profitability Summary",,,\r\n\r\n'
+    ',"Act. Cost","Act. Revenue","($) Diff."\r\n'
+    '"Hayes, Pat and Sam","","",\r\n'
+    '"Gutter 2026.07.16",1200.50,1500.00,299.50\r\n'
+    '"Re-roof 2026.02.10",9000.00,14000.00,5000.00\r\n'
+    '"Total Hayes, Pat and Sam",10200.50,15500.00,5299.50\r\n'
+    '"Alessi Keyes","","",\r\n"NLR Station","","",\r\n'
+    '"General 2024.07.31 Panels",500.00,900.00,400.00\r\n'
+    '"Total NLR Station",500.00,900.00,400.00\r\n'
+    '"Total Alessi Keyes",500.00,900.00,400.00\r\n'
+    '"Zed Co","","",\r\n"Callback 2026.03.09",0.00,0.00,0.00\r\n"Total Zed Co",0.00,0.00,0.00\r\n'
+    '"TOTAL",10700.50,16400.00,5699.50\r\n'
+)
+
+
+class QuickbooksJobCostTests(QuickbooksRealReportTests):
+    def rows(self):
+        import io
+        from . import qbo_import
+        return qbo_import.parse_jobcost(io.StringIO(QBO_JOBCOST, newline=""))
+
+    def test_parse_nests_customers_and_skips_totals_and_zero_cost(self):
+        rows, skipped = self.rows()
+        self.assertEqual([r["customer"] for r in rows], ["Hayes, Pat and Sam:Gutter 2026.07.16", "Hayes, Pat and Sam:Re-roof 2026.02.10",
+                                                         "Alessi Keyes:NLR Station:General 2024.07.31 Panels"])
+        self.assertEqual(rows[0]["total"], 120050)
+        self.assertEqual(skipped["jobs with no cost"], 1)
+
+    def test_wrong_file_is_explained(self):
+        import io
+        from . import qbo_import
+        with self.assertRaises(qbo_import.QboFileError):
+            qbo_import.parse_jobcost(io.StringIO(QBO_REAL_INV, newline=""))
+
+    def test_matches_by_customer_and_job_date_and_applies_cost(self):
+        from . import qbo_import
+        plan = qbo_import.make_plan(self.rows()[0], "jobcost")
+        by = {r["number"]: r for r in plan}
+        self.assertEqual((by["Gutter 2026.07.16"]["status"], by["Gutter 2026.07.16"]["how"], by["Gutter 2026.07.16"]["job"]), ("ready", "date", self.hayes.pk))
+        self.assertEqual(by["Re-roof 2026.02.10"]["job"], self.hayes_old.pk)
+        self.assertEqual(by["General 2024.07.31 Panels"]["status"], "unmatched")
+        made = qbo_import.apply(plan)
+        self.assertEqual((made["jobs"], made["cents"]), (2, 1020050))
+        self.hayes.refresh_from_db()
+        self.assertEqual(self.hayes.qbo_cost_cents, 120050)
+        qbo_import.apply(plan)                                          # again: replaced, not added
+        self.hayes.refresh_from_db()
+        self.assertEqual(self.hayes.qbo_cost_cents, 120050)
+
+    def test_quickbooks_cost_replaces_tracked_cost_in_job_summary_and_profit_report(self):
+        from . import qbo_import, profit
+        self.hayes.contract_total_cents = 150000
+        self.hayes.hcp_id = "hcp-1"
+        self.hayes.completed_at = date.today()
+        self.hayes.save()
+        self.assertNotIn(self.hayes.pk, [r["id"] for r in profit.build({"period": "all"})["rows"]])     # imported job, no costs known
+        qbo_import.apply(qbo_import.make_plan(self.rows()[0], "jobcost"))
+        self.hayes.refresh_from_db()
+        s = self.hayes.cost_summary()
+        self.assertEqual((s["total_cost_cents"], s["margin_cents"]), (120050, 29950))
+        row = next(r for r in profit.build({"period": "all"})["rows"] if r["id"] == self.hayes.pk)
+        self.assertEqual((row["cost"], row["margin"], row["qbo"]), (120050, 29950, True))
+
+    def test_job_form_says_where_the_cost_came_from(self):
+        from . import qbo_import
+        qbo_import.apply(qbo_import.make_plan(self.rows()[0], "jobcost"))
+        from django.contrib import admin
+        self.hayes.refresh_from_db()
+        text = str(admin.site._registry[type(self.hayes)].cost_summary_display(self.hayes))
+        self.assertIn("figure from QuickBooks", text)
+        self.assertIn("$1,200.50", text)
+
+    def test_page_reads_the_file_and_imports(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.boss)
+        r = self.client.post(reverse("qbo_import"), {"mode": "jobcost", "report": SimpleUploadedFile("jp.csv", QBO_JOBCOST.encode())})
+        self.assertContains(r, "jobs with a cost")
+        self.assertContains(r, "Gutter 2026.07.16")
+        r = self.client.post(reverse("qbo_import"), {"do": "import"}, follow=True)
+        self.assertContains(r, "QuickBooks cost set on 2 jobs")
+
+
 QBO_PO_SAMPLE = '''"Purchases by Vendor Detail"
 
 "Date","Transaction type","Num","Vendor","Customer","Memo/Description","Qty","Rate","Amount"
@@ -9170,7 +9253,8 @@ class QuickbooksPurchaseImportTests(PipelineTestBase):
         self.assertEqual((made["orders"], made["lines"]), (1, 2))
         order = MaterialOrder.objects.get(job=j)
         self.assertEqual(order.supplier.name, "ABC Supply")
-        self.assertEqual(order.status, "delivered")
+        self.assertEqual(order.status, "placed")
+        self.assertIsNone(order.delivery_date)
         self.assertEqual(sum(int(l.quantity * l.unit_cost_cents) for l in order.lines.all()), 92000)
         again = qbo_import.make_plan(invoices, "purchases")
         self.assertEqual({r["number"]: r["status"] for r in again}["PO-77"], "duplicate")

@@ -188,6 +188,8 @@ class Job(Timestamped):
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
     lead_source = models.CharField(max_length=100, blank=True)
     heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
+    qbo_cost_cents = models.BigIntegerField(null=True, blank=True, editable=False, help_text="Actual job cost from the QuickBooks Job Profitability report (replaces what Topside adds up when set)")
+    qbo_cost_as_of = models.DateField(null=True, blank=True, editable=False)
     contract_total_cents = cents()
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
@@ -243,7 +245,8 @@ class Job(Timestamped):
         sub_back = sub_rows.filter(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
         subs = sub_paid - sub_back
 
-        total_cost = materials + in_house + subs
+        tracked_cost = materials + in_house + subs
+        total_cost = tracked_cost if self.qbo_cost_cents is None else self.qbo_cost_cents      # QuickBooks' figure already covers materials, subs and the rest
         margin = self.contract_total_cents - total_cost
         pct = round(margin / self.contract_total_cents * 100, 1) if self.contract_total_cents else None
         return {
@@ -253,6 +256,9 @@ class Job(Timestamped):
             "in_house_labor_cents": in_house,
             "sub_labor_cents": subs,
             "total_cost_cents": total_cost,
+            "tracked_cost_cents": tracked_cost,
+            "qbo_cost_cents": self.qbo_cost_cents,
+            "qbo_cost_as_of": self.qbo_cost_as_of,
             "margin_cents": margin,
             "margin_pct": pct,
             "unapproved_time_entries": unapproved,
