@@ -1,0 +1,41 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi">
+  <h1>Pull payments from QuickBooks</h1>
+  <p class="lead">Customers' payments land in QuickBooks (its payment page, a deposited check, a card taken by phone). This reads them and saves each one on the Topside invoice it paid, so the invoice, the balance and the customer's page stay right without typing. Nothing is saved until you press Save below.</p>
+
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if demo %}
+    <div class="hi-note" id="qbop-demo"><b>This is the demo copy.</b> It never connects to a real QuickBooks. Payments in the demo come from the pretend Pay button on the customer's invoice page.</div>
+  {% elif not connected %}
+    <div class="hi-note" id="qbop-not-connected">QuickBooks is not connected. <a href="{{ connection_url }}">Open the QuickBooks connection page</a> first.</div>
+  {% else %}
+    <div class="hi-card" id="qbop-form">
+      <h2>Look for payments</h2>
+      <form method="post">{% csrf_token %}<input type="hidden" name="do" value="pull">
+        <label>Payments dated on or after <input type="date" name="since" value="{{ since }}"></label>
+        <button class="hi-btn" type="submit">Pull payments</button>
+      </form>
+      <p class="lead" style="margin:8px 0 0">Only money applied to invoices is saved. Payments are matched by QuickBooks' invoice id, or by invoice number, never by customer name. If an invoice was imported with the Open Invoices report it carries an estimated payment; real payments that cover it replace it, and smaller ones leave it alone.</p>
+    </div>
+  {% endif %}
+
+  {% if plan %}
+  <div class="hi-card" id="qbop-preview">
+    <h2>What QuickBooks has</h2>
+    <p class="lead" style="margin:0 0 8px" id="qbop-summary"><b>{{ summary.ready }}</b> ready to save ({{ ready_dollars }}){% if summary.replaced %}, replacing <b>{{ summary.replaced }}</b> estimated payments{% endif %}; {{ summary.duplicate }} already in Topside; {{ summary.unmatched }} could not be matched{% if summary.kept %}; {{ summary.kept }} left alone{% endif %}.
+      {% if skipped_text %}Not pulled: {{ skipped_text }}.{% endif %}</p>
+    <table class="hi-table" id="qbop-table">
+      <thead><tr><th>Date</th><th>Customer</th><th>Invoice</th><th>Method</th><th>Reference</th><th style="text-align:right">Amount</th><th>Result</th></tr></thead>
+      <tbody>{% for r in rows %}<tr class="qbop-{{ r.status }}"><td>{{ r.date }}</td><td>{{ r.customer }}</td><td>{{ r.number|default:"?" }}</td><td>{{ r.method_label }}</td><td>{{ r.reference }}</td><td style="text-align:right">{{ r.dollars }}</td>
+        <td>{% if r.status == "ready" %}Will save{% elif r.status == "duplicate" %}Already there{% elif r.status == "kept" %}Left alone{% else %}Not matched{% endif %}{% if r.why %}<br><small>{{ r.why }}</small>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if more %}<p class="lead">{{ more }} more rows not shown.</p>{% endif %}
+    {% if summary.ready %}
+    <form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="do" value="save"><button class="hi-btn" type="submit" id="qbop-save">Save {{ summary.ready }} payments</button></form>
+    {% else %}<p class="lead" style="margin-top:10px">Nothing new to save.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

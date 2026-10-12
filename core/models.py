@@ -848,6 +848,7 @@ class Invoice(Timestamped):
     first_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
     last_viewed_at = models.DateTimeField(null=True, blank=True, editable=False)
     view_count = models.PositiveIntegerField(default=0, editable=False)
+    qbo_id = models.CharField(max_length=30, blank=True, db_index=True, editable=False, help_text="QuickBooks' internal id for this invoice (set when payments are pulled, and when Topside creates the invoice there).")
 
     def __str__(self):
         return f"{self.get_kind_display()} invoice for {self.job}"
@@ -899,6 +900,13 @@ class Payment(Timestamped):
     received_at = models.DateField()
     reference = models.CharField(max_length=100, blank=True, help_text="Check number, Stripe ID...")
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    # Where the payment came from, when it was not typed in by hand. provider_ref is unique per provider, so pulling twice never counts a payment twice.
+    provider = models.CharField(max_length=20, blank=True, editable=False, help_text="'quickbooks' when pulled from QuickBooks.")
+    provider_ref = models.CharField(max_length=80, blank=True, editable=False, help_text="The provider's id for this payment (QuickBooks payment id, then the invoice id it paid).")
+    fee_cents = models.PositiveIntegerField(default=0, editable=False, help_text="Card fee collected on top of amount_cents (not part of the invoice). Filled by a later release.")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["provider", "provider_ref"], condition=~models.Q(provider_ref=""), name="payment_provider_ref_once")]
 
     def __str__(self):
         return f"{self.get_method_display()} ${self.amount_cents / 100:,.2f}"

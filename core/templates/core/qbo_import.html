@@ -94,7 +94,8 @@
     <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="invoices"> <span>Invoices <small>With lines and what is still owed (no Open Invoices file needed).</small></span></label>
     <label>From this date on <small>Estimates or invoices dated on or after it.</small></label>
     <input type="date" name="since" value="{{ since_default }}" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft);color:var(--text)">
-    <div><button class="hi-btn" type="submit">Read from QuickBooks and show me what would happen</button></div></form>
+    <div><button class="hi-btn" type="submit">Read from QuickBooks and show me what would happen</button></div>
+    <p class="lead" style="margin:8px 0 0">Looking for customers' payments? <a id="qbo-payments-link" href="{% url 'qbo_payments' %}">Pull payments from QuickBooks</a>.</p></form>
   {% elif qbo_needs_reconnect and not plan %}<div class="hi-note" id="qbo-pull-reconnect">QuickBooks needs to be reconnected before you can pull from it. <a href="{{ connection_url }}">Open the QuickBooks connection</a>.</div>
   {% elif not plan %}<p class="lead" style="margin:0 0 12px">Want to skip the exports? <a href="{{ connection_url }}">Connect Topside to QuickBooks</a>.</p>{% endif %}
 

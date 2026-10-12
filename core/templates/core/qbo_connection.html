@@ -11,6 +11,7 @@
     {% if connected %}
       <p class="lead" style="margin:0 0 8px">Connected{% if conn.company_name %} to <b>{{ conn.company_name }}</b>{% endif %}{% if conn.connected_at %} on {{ conn.connected_at|date:"M j, Y" }}{% endif %}.{% if conn.last_used_at %} Last used {{ conn.last_used_at|date:"M j, Y g:i a" }}.{% endif %}</p>
       <a class="hi-btn" href="{{ import_url }}">Import from QuickBooks</a>
+      <a class="hi-btn" id="qbo-pull-payments-link" href="{% url 'qbo_payments' %}">Pull payments</a>
       <form method="post" action="{% url 'qbo_disconnect' %}" style="display:inline">{% csrf_token %}<button class="hi-btn" type="submit" style="background:transparent;color:var(--text);border-color:var(--line)">Disconnect</button></form>
     {% elif conn.status == "reconnect" %}
       <p class="lead" id="qbo-needs-reconnect" style="margin:0 0 8px"><b>QuickBooks needs to be reconnected.</b> {{ conn.last_error }} This happens if the connection goes unused for about 100 days or an owner removes the app in QuickBooks. Press Reconnect and approve it again; nothing is lost.</p>
@@ -28,7 +29,7 @@
 
   <div class="hi-card"><h2>What this does and does not do</h2>
     <ul class="hi-samples">
-      <li>Reads estimates (with their lines), invoices and what is still owed, when an owner asks.</li>
+      <li>Reads estimates (with their lines), invoices, what is still owed and the payments applied to invoices, when an owner asks.</li>
       <li>Never writes to QuickBooks and never runs by itself in the background.</li>
       <li>Keeps the login encrypted on the server; it is never shown on any page.</li>
       <li>Disconnect any time here, or remove the app in QuickBooks. Either one stops it at once.</li>
