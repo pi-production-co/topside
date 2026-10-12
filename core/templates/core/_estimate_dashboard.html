@@ -13,6 +13,21 @@
   .es-reps table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   .es-reps th { text-align: left; font-weight: 600; color: var(--es-muted); font-size: .78rem; padding: 2px 0; }
   .es-reps td { padding: 3px 0; border-top: 1px solid var(--es-line); font-variant-numeric: tabular-nums; }
+  .es-trend { margin-top: 12px; border: 1px solid var(--es-line); border-radius: 12px; background: var(--es-bg); padding: 10px 14px; }
+  .es-trend h3 { margin: 0 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--es-muted); display: flex; justify-content: space-between; gap: 10px; }
+  .es-trend h3 a { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .82rem; color: var(--es-accent); }
+  .es-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 120px; }
+  .es-bar { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; min-width: 0; }
+  .es-bar i { display: block; background: var(--es-accent); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
+  .es-bar.cur i { opacity: 1; }
+  .es-bar span { font-size: .7rem; color: var(--es-muted); margin-top: 3px; }
+  .es-bar b { font-size: .68rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .es-trend details { margin-top: 8px; font-size: .86rem; }
+  .es-trend summary { cursor: pointer; color: var(--es-accent); font-weight: 600; }
+  .es-trend table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .es-trend th { text-align: left; color: var(--es-muted); font-size: .78rem; font-weight: 600; }
+  .es-trend td, .es-trend th { padding: 3px 0; border-top: 1px solid var(--es-line); }
+  .es-trend th.n, .es-trend td.n { text-align: right; }
   .es-reps th.n, .es-reps td.n { text-align: right; }
 </style>
 <div class="es" id="est-dash">
@@ -28,6 +43,14 @@
     <table><tr><th>Salesperson</th><th class="n">Out now</th><th class="n">Won in {{ est_stats.won_month.month }}</th></tr>
       {% for r in est_stats.reps %}<tr><td>{{ r.rep }}</td><td class="n">{{ r.out }} &middot; {{ r.out_dollars }}</td><td class="n">{{ r.won }} &middot; {{ r.won_dollars }}</td></tr>{% endfor %}
     </table>
+  </div>{% endif %}
+  {% if est_stats.months %}
+  <div class="es-trend" id="es-trend"><h3><span>Sales by month <small style="text-transform:none;letter-spacing:0;font-weight:500">(accepted estimates, last 12 months)</small></span><a href="?trend_csv=1" id="es-csv">Download for Excel</a></h3>
+    <div class="es-bars">{% for m in est_stats.months %}<div class="es-bar{% if m.current %} cur{% endif %}" title="{{ m.label }}: {{ m.won_dollars }} won, {{ m.won_n }} accepted"><b>{{ m.won_dollars }}</b><i style="height:{{ m.pct }}%"></i><span>{{ m.short }}</span></div>{% endfor %}</div>
+    <details><summary>See the numbers</summary>
+      <table><tr><th>Month</th><th class="n">Sent</th><th class="n">Won</th></tr>
+        {% for m in est_stats.months reversed %}<tr><td>{{ m.label }}</td><td class="n">{{ m.sent_n }} &middot; {{ m.sent_dollars }}</td><td class="n">{{ m.won_n }} &middot; {{ m.won_dollars }}</td></tr>{% endfor %}
+      </table></details>
   </div>{% endif %}
 </div>
 {% endif %}

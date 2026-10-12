@@ -526,3 +526,7 @@ When Email to customer (or a review request) fails, the message now includes wha
 ## r80 - Estimates list is a dashboard
 
 The Estimates page now opens with cards: **Out for an answer** (count and dollars; click for the list), **Won this month**, **Win rate** (last 90 days), **Average won**, and **Drafts**, plus a **By salesperson** table (out now and won this month). Good / Better / Best options of one version count as one proposal, valued at the biggest option (or the accepted one). The list, filters and saved views are underneath as before. No migration.
+
+## r81 - Monthly sales trend on the Estimates page
+
+A **Sales by month** card (last 12 months, accepted estimates) sits under the cards with a bar chart, a "See the numbers" table (proposals sent and won per month, with dollars), and a **Download for Excel** link that saves a CSV for accounting. No migration.

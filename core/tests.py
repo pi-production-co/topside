@@ -9264,3 +9264,23 @@ class EstimateDashboardTests(DashboardBase):
 
     def test_empty_list_has_no_cards(self):
         self.assertNotIn('id="est-dash"', self.client.get(self.url).content.decode())
+
+
+class EstimateTrendTests(EstimateDashboardTests):
+    def test_trend_months_and_csv(self):
+        from . import estimate_stats
+        now = timezone.now()
+        a, b = self.job("scheduled", name="A"), self.job("scheduled", name="B")
+        self.est(a, status="accepted", cents=500000, accepted_at=now)
+        self.est(b, status="accepted", cents=200000, accepted_at=now - timedelta(days=65))
+        months = estimate_stats.build(now)["months"]
+        self.assertEqual(len(months), 12)
+        self.assertEqual((months[-1]["won_n"], months[-1]["won_dollars"]), (1, "$5,000"))
+        self.assertEqual(sum(m["won_n"] for m in months), 2)
+        html = self.client.get(self.url).content.decode()
+        self.assertIn('id="es-trend"', html)
+        r = self.client.get(self.url + "?trend_csv=1")
+        self.assertEqual(r["Content-Type"], "text/csv")
+        body = r.content.decode()
+        self.assertTrue(body.startswith("Month,Proposals sent"))
+        self.assertIn("5000.00", body)

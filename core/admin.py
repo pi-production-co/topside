@@ -714,6 +714,13 @@ class EstimateAdmin(ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         """Cards on top: what is out for an answer, what was won, the win rate."""
         from . import estimate_stats
+        if request.GET.get("trend_csv"):
+            import csv
+            from django.http import HttpResponse
+            resp = HttpResponse(content_type="text/csv")
+            resp["Content-Disposition"] = 'attachment; filename="estimate-sales-by-month.csv"'
+            csv.writer(resp).writerows(estimate_stats.trend_csv_rows())
+            return resp
         extra = dict(extra_context or {})
         if "_popup" not in request.GET:
             extra["est_stats"] = estimate_stats.build()
