@@ -682,12 +682,31 @@ class SubWorkOrderAdmin(ModelAdmin):
         return dollars(obj.final_total_cents)
 
 
+class WonMonthFilter(admin.SimpleListFilter):
+    """The Sales by month bars link here: accepted estimates whose accepted date falls in that month."""
+    title = "won in"
+    parameter_name = "won_month"
+
+    def lookups(self, request, model_admin):
+        from . import estimate_stats
+        return [(m["key"], m["label"]) for m in reversed(estimate_stats.build()["months"])]
+
+    def queryset(self, request, queryset):
+        from django.db.models import Q
+        from . import estimate_stats
+        bounds = estimate_stats.month_bounds(self.value()) if self.value() else None
+        if not bounds:
+            return queryset
+        start, end = bounds
+        return queryset.filter(status="accepted").filter(Q(accepted_at__gte=start, accepted_at__lt=end) | Q(accepted_at__isnull=True, updated_at__gte=start, updated_at__lt=end))
+
+
 @admin.register(m.Estimate)
 class EstimateAdmin(ModelAdmin):
     list_before_template = "core/_estimate_dashboard.html"
     list_display = ("open_col", "customer", "address", "tier", "status", "total", "print_col")
     list_display_links = ("open_col",)
-    list_filter = ("status", "tier")
+    list_filter = ("status", "tier", WonMonthFilter)
     search_fields = ("job__job_number", "job__primary_contact__name", "job__site__address", "job__site__city")
     list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)

@@ -534,3 +534,7 @@ A **Sales by month** card (last 12 months, accepted estimates) sits under the ca
 ## r82 - Demo estimates
 
 For the demo copy only: `python manage.py demo_add_estimates` (also run by `demo_reset --load`) adds three fictional salespeople, an accepted estimate for every priced job spread over the last 11 months, and new jobs with estimates still out (one with Good / Better / Best), drafts and declined ones, so the Estimates dashboard has something to show. Safe to run twice; refuses unless CRM_DEMO=1. No migration.
+
+## r83 - Click a month in Sales by month
+
+Each bar (and month in "See the numbers", and the "Won this month" card) opens the Estimates list filtered to the estimates accepted in that month. It is a normal list filter ("Won in" in the side panel), so it can be combined with other filters and saved as a view. No migration.

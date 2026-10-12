@@ -17,9 +17,11 @@
   .es-trend h3 { margin: 0 0 8px; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--es-muted); display: flex; justify-content: space-between; gap: 10px; }
   .es-trend h3 a { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .82rem; color: var(--es-accent); }
   .es-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 120px; }
-  .es-bar { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; min-width: 0; }
+  .es-bar { text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; min-width: 0; }
   .es-bar i { display: block; background: var(--es-accent); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
   .es-bar.cur i { opacity: 1; }
+  a.es-bar:hover i { opacity: 1; outline: 2px solid var(--es-accent); }
+  a.es-bar:hover { text-decoration: none; }
   .es-bar span { font-size: .7rem; color: var(--es-muted); margin-top: 3px; }
   .es-bar b { font-size: .68rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .es-trend details { margin-top: 8px; font-size: .86rem; }
@@ -33,7 +35,7 @@
 <div class="es" id="est-dash">
   <div class="es-tiles">
     <a class="es-tile" href="?status__exact=sent" id="es-out"><div class="lbl">Out for an answer</div><div class="val">{{ est_stats.out.n }}</div><div class="sub">{{ est_stats.out.value }} waiting on customers</div></a>
-    <a class="es-tile" href="?status__exact=accepted" id="es-won"><div class="lbl">Won in {{ est_stats.won_month.month }}</div><div class="val">{{ est_stats.won_month.value }}</div><div class="sub">{{ est_stats.won_month.n }} accepted</div></a>
+    <a class="es-tile" href="?won_month={{ est_stats.won_month.key }}" id="es-won"><div class="lbl">Won in {{ est_stats.won_month.month }}</div><div class="val">{{ est_stats.won_month.value }}</div><div class="sub">{{ est_stats.won_month.n }} accepted</div></a>
     <div class="es-tile" id="es-rate"><div class="lbl">Win rate</div><div class="val">{% if est_stats.win_rate is not None %}{{ est_stats.win_rate }}%{% else %}-{% endif %}</div><div class="sub">{% if est_stats.win_decided %}{{ est_stats.win_decided }} answered, last {{ est_stats.win_days }} days{% else %}No answers yet in {{ est_stats.win_days }} days{% endif %}</div></div>
     <div class="es-tile" id="es-avg"><div class="lbl">Average won</div><div class="val">{{ est_stats.avg_won|default:"-" }}</div><div class="sub">per accepted estimate</div></div>
     <a class="es-tile" href="?status__exact=draft" id="es-draft"><div class="lbl">Drafts</div><div class="val">{{ est_stats.draft.n }}</div><div class="sub">{{ est_stats.draft.value }} not yet sent</div></a>
@@ -46,10 +48,10 @@
   </div>{% endif %}
   {% if est_stats.months %}
   <div class="es-trend" id="es-trend"><h3><span>Sales by month <small style="text-transform:none;letter-spacing:0;font-weight:500">(accepted estimates, last 12 months)</small></span><a href="?trend_csv=1" id="es-csv">Download for Excel</a></h3>
-    <div class="es-bars">{% for m in est_stats.months %}<div class="es-bar{% if m.current %} cur{% endif %}" title="{{ m.label }}: {{ m.won_dollars }} won, {{ m.won_n }} accepted"><b>{{ m.won_dollars }}</b><i style="height:{{ m.pct }}%"></i><span>{{ m.short }}</span></div>{% endfor %}</div>
+    <div class="es-bars">{% for m in est_stats.months %}<a class="es-bar{% if m.current %} cur{% endif %}" href="?won_month={{ m.key }}" title="{{ m.label }}: {{ m.won_dollars }} won, {{ m.won_n }} accepted. Click to see them."><b>{{ m.won_dollars }}</b><i style="height:{{ m.pct }}%"></i><span>{{ m.short }}</span></a>{% endfor %}</div>
     <details><summary>See the numbers</summary>
       <table><tr><th>Month</th><th class="n">Sent</th><th class="n">Won</th></tr>
-        {% for m in est_stats.months reversed %}<tr><td>{{ m.label }}</td><td class="n">{{ m.sent_n }} &middot; {{ m.sent_dollars }}</td><td class="n">{{ m.won_n }} &middot; {{ m.won_dollars }}</td></tr>{% endfor %}
+        {% for m in est_stats.months reversed %}<tr><td><a href="?won_month={{ m.key }}">{{ m.label }}</a></td><td class="n">{{ m.sent_n }} &middot; {{ m.sent_dollars }}</td><td class="n">{{ m.won_n }} &middot; {{ m.won_dollars }}</td></tr>{% endfor %}
       </table></details>
   </div>{% endif %}
 </div>

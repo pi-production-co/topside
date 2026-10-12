@@ -9308,3 +9308,23 @@ class DemoEstimatesTests(DashboardBase):
             from django.core.management.base import CommandError
             with self.assertRaises(CommandError):
                 call_command("demo_add_estimates")
+
+
+class EstimateMonthClickTests(EstimateDashboardTests):
+    def test_bar_links_list_that_months_accepted_estimates(self):
+        now = timezone.now()
+        a, b = self.job("scheduled", name="Mia Thistle"), self.job("scheduled", name="Old Customer")
+        self.est(a, status="accepted", cents=500000, accepted_at=now)
+        self.est(b, status="accepted", cents=200000, accepted_at=now - timedelta(days=75))
+        key = timezone.localtime(now).strftime("%Y-%m")
+        html = self.client.get(self.url).content.decode()
+        self.assertIn(f'href="?won_month={key}"', html)
+        r = self.client.get(self.url + f"?won_month={key}")
+        self.assertContains(r, "Mia Thistle")
+        self.assertNotContains(r, "Old Customer")
+        self.assertEqual(r.status_code, 200)
+
+    def test_bad_month_value_is_ignored(self):
+        self.est(self.job("scheduled", name="Mia Thistle"), status="accepted", accepted_at=timezone.now())
+        r = self.client.get(self.url + "?won_month=nonsense")
+        self.assertEqual(r.status_code, 200)

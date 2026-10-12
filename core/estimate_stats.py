@@ -110,7 +110,7 @@ def build(now=None):
     top = max([t["won_v"] for t in trend.values()] + [1])
     months = []
     for (y, m), t in trend.items():
-        months.append({"label": f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} {y}", "short": ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1],
+        months.append({"key": f"{y}-{m:02d}", "label": f"{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} {y}", "short": ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1],
                        **t, "won_dollars": _fmt(t["won_v"]), "sent_dollars": _fmt(t["sent_v"]), "pct": round(80 * t["won_v"] / top), "current": (y, m) == (now.year, now.month)})
     win_rate = round(100 * won_90 / decided) if decided else None
     avg = round(sum(won_values) / len(won_values)) if won_values else None
@@ -119,7 +119,7 @@ def build(now=None):
         r["out_dollars"], r["won_dollars"] = _fmt(r["out_v"]), _fmt(r["won_v"])
     return {
         "out": {"n": sent, "value": _fmt(sent_v)}, "draft": {"n": draft, "value": _fmt(draft_v)},
-        "won_month": {"n": won_month, "value": _fmt(won_month_v), "month": month_start.strftime("%B")},
+        "won_month": {"key": f"{month_start.year}-{month_start.month:02d}", "n": won_month, "value": _fmt(won_month_v), "month": month_start.strftime("%B")},
         "win_rate": win_rate, "win_decided": decided, "win_days": WIN_RATE_DAYS,
         "avg_won": _fmt(avg) if avg is not None else None, "reps": rep_rows, "months": months, "any": bool(rows),
     }
@@ -131,3 +131,16 @@ def trend_csv_rows(now=None):
     for m in build(now)["months"]:
         out.append([m["label"], m["sent_n"], f"{m['sent_v'] / 100:.2f}", m["won_n"], f"{m['won_v'] / 100:.2f}"])
     return out
+
+
+def month_bounds(key):
+    """'2026-10' -> (start, end) as aware datetimes, or None if the text is not a month."""
+    from datetime import datetime
+    try:
+        y, m = (int(x) for x in key.split("-"))
+        start = datetime(y, m, 1)
+        end = datetime(y + (m == 12), m % 12 + 1, 1)
+    except (ValueError, AttributeError):
+        return None
+    tz = timezone.get_current_timezone()
+    return timezone.make_aware(start, tz), timezone.make_aware(end, tz)
