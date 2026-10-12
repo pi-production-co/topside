@@ -522,3 +522,7 @@ When Email to customer (or a review request) fails, the message now includes wha
 - The estimate page has a **Back to the job** link beside Print or email.
 - The job form's Estimates tab is now a read-only list with an "Open estimate" link on each row (it no longer creates empty estimates). New estimates start from the job page or the Estimates list.
 - Links only appear for pages the login is allowed to open. No migration.
+
+## r80 - Estimates list is a dashboard
+
+The Estimates page now opens with cards: **Out for an answer** (count and dollars; click for the list), **Won this month**, **Win rate** (last 90 days), **Average won**, and **Drafts**, plus a **By salesperson** table (out now and won this month). Good / Better / Best options of one version count as one proposal, valued at the biggest option (or the accepted one). The list, filters and saved views are underneath as before. No migration.

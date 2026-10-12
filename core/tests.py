@@ -9225,3 +9225,42 @@ class EstimateFlowTests(DashboardBase):
         r = self.client.get(reverse("admin:core_job_change", args=[self.j.pk]) + "?edit=1")
         self.assertContains(r, self.edit)
         self.assertContains(r, "Open estimate v1")
+
+
+class EstimateDashboardTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        from .models import Estimate, EstimateLine
+        self.Estimate, self.Line = Estimate, EstimateLine
+        self.url = reverse("admin:core_estimate_changelist")
+
+    def est(self, job, version=1, tier="single", status="draft", cents=100000, accepted_at=None):
+        e = self.Estimate.objects.create(job=job, version=version, tier=tier, status=status, accepted_at=accepted_at)
+        self.Line.objects.create(estimate=e, description="x", quantity=1, unit_price_cents=cents)
+        return e
+
+    def test_numbers(self):
+        from . import estimate_stats
+        now = timezone.now()
+        a, b, c, d = (self.job("scheduled", name=n) for n in ("A", "B", "C", "D"))
+        self.est(a, status="sent", cents=300000)
+        self.est(a, tier="good", status="sent", cents=200000)         # same proposal, an alternative: counts once at the biggest
+        self.est(b, status="accepted", cents=500000, accepted_at=now)
+        self.est(c, status="declined", cents=100000)
+        self.est(d, status="draft", cents=40000)
+        s = estimate_stats.build(now)
+        self.assertEqual((s["out"]["n"], s["out"]["value"]), (1, "$3,000"))
+        self.assertEqual((s["won_month"]["n"], s["won_month"]["value"]), (1, "$5,000"))
+        self.assertEqual((s["draft"]["n"], s["draft"]["value"]), (1, "$400"))
+        self.assertEqual(s["win_rate"], 50)
+        self.assertEqual(s["avg_won"], "$5,000")
+
+    def test_list_shows_cards_that_link_to_filters(self):
+        self.est(self.job("scheduled", name="A"), status="sent", cents=250000)
+        html = self.client.get(self.url).content.decode()
+        for want in ('id="est-dash"', 'id="es-out"', "?status__exact=sent", "$2,500"):
+            self.assertIn(want, html)
+        self.assertIn("Saved views", html)
+
+    def test_empty_list_has_no_cards(self):
+        self.assertNotIn('id="est-dash"', self.client.get(self.url).content.decode())

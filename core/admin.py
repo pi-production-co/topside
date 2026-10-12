@@ -684,7 +684,7 @@ class SubWorkOrderAdmin(ModelAdmin):
 
 @admin.register(m.Estimate)
 class EstimateAdmin(ModelAdmin):
-    list_before_template = "core/_saved_filters.html"
+    list_before_template = "core/_estimate_dashboard.html"
     list_display = ("open_col", "customer", "address", "tier", "status", "total", "print_col")
     list_display_links = ("open_col",)
     list_filter = ("status", "tier")
@@ -710,6 +710,14 @@ class EstimateAdmin(ModelAdmin):
     @admin.display(description="Customer copy")
     def print_col(self, obj):
         return format_html('<a href="{}">Print / email</a>', reverse("estimate_print", args=[obj.pk]))
+
+    def changelist_view(self, request, extra_context=None):
+        """Cards on top: what is out for an answer, what was won, the win rate."""
+        from . import estimate_stats
+        extra = dict(extra_context or {})
+        if "_popup" not in request.GET:
+            extra["est_stats"] = estimate_stats.build()
+        return super().changelist_view(request, extra)
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         _request_here.request = request
