@@ -797,3 +797,7 @@ A draft progress-billing application can now be changed instead of voided and re
 - You cannot record more than the balance still owed, and a void invoice takes no payments. Each payment is noted in the invoice's change history.
 - The Payments rows on the invoice edit form still work for corrections; they now show the card fee as read-only.
 - Migration 0037. Rules in `core/card_fee.py`, page in `core/payment_new_views.py`. This does the sums only; whether and how a surcharge may be charged (Arkansas rules) is a question for the lawyer, which is why it is off until you set a percent.
+
+## r112 - Left-side menu regrouped
+- The menu now has eight sections: **Home**, **Jobs & schedule** (Pipeline, Jobs, Schedule, Visit list, Crew day sheet), **Customers** (Customers, Contacts, Properties, Review requests, Reminder texts), **Sales & money**, **Crews & labor** (now with Sort employees and subs), **Materials**, **Setup** (people, roles, sign-in, Branding, Backups, Job stages, Activity, Failed sign-ins, Error alerts) and **Imports & cleanup** (the Housecall Pro and QuickBooks tools, Merge job segments, Job numbers, Find insurance jobs, Map locations).
+- Nothing was removed or renamed and every link keeps its permission, so each person still sees only the links they could see before. Menu is defined in `config/settings.py` (UNFOLD > SIDEBAR). No migration.
