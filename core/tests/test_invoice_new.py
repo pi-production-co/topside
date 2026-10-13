@@ -20,11 +20,27 @@ class NewInvoiceBase(EstimateBase):
 
 
 class SuggestionTests(NewInvoiceBase):
-    def test_first_invoice_defaults_to_a_deposit_of_the_contract(self):
+    def test_first_invoice_on_a_job_over_1000_defaults_to_a_50_percent_deposit(self):
         r = self.client.get(self.url)
-        self.assertContains(r, "Deposit (30%)")
-        self.assertContains(r, "3,000.00")
+        self.assertContains(r, "Deposit (50%)")
+        self.assertContains(r, "5,000.00")
         self.assertContains(r, 'value="deposit" checked')
+
+    def test_a_job_of_1000_or_less_defaults_to_one_final_invoice_for_the_whole_contract(self):
+        for total in (100000, 60000):
+            self.job.contract_total_cents = total
+            self.job.save()
+            r = self.client.get(self.url)
+            self.assertContains(r, 'value="final" checked', msg_prefix=str(total))
+            self.assertContains(r, f"{total / 100:,.2f}")
+        self.job.contract_total_cents = 100001
+        self.job.save()
+        self.assertContains(self.client.get(self.url), 'value="deposit" checked')
+
+    def test_picking_deposit_on_a_small_job_still_offers_50_percent(self):
+        self.job.contract_total_cents = 60000
+        self.job.save()
+        self.assertEqual(inew.suggest(self.job, "deposit")[0]["unit_cents"], 30000)
 
     def test_after_a_deposit_the_default_is_the_final_for_what_is_left(self):
         inew.create(self.job, "deposit", [{"description": "Deposit", "qty": Decimal("1"), "unit_cents": 300000}])

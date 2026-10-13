@@ -13,12 +13,13 @@ from django.utils import timezone
 
 from .models import Invoice, InvoiceLine
 
-DEFAULT_DEPOSIT_PCT = 30
+DEFAULT_DEPOSIT_PCT = 50
+DEPOSIT_OVER_CENTS = 100000          # the usual deposit is asked for on jobs over $1,000; smaller jobs are invoiced whole when done
 DUE_DAYS = 7
 MAX_LINES = 40
 
 HINTS = {
-    "deposit": "Deposit up front, as a percent of the contract.",
+    "deposit": "Deposit up front, as a percent of the contract. The usual deposit is 50% on jobs over $1,000.",
     "progress": "A payment part way through the job. Type the amount; the box above says how much is still left to invoice.",
     "final": "Everything on the contract not yet invoiced.",
     "supplement": "Extra work added after the contract was signed (a supplement, or a change the customer agreed to).",
@@ -38,7 +39,10 @@ def figures(job):
 
 
 def default_kind(job):
-    return "final" if job.invoices.exclude(status=Invoice.Status.VOID).exists() else ("deposit" if job.contract_total_cents else "progress")
+    if job.invoices.exclude(status=Invoice.Status.VOID).exists():
+        return "final"
+    contract = job.contract_total_cents or 0
+    return "deposit" if contract > DEPOSIT_OVER_CENTS else ("final" if contract else "progress")
 
 
 def suggest(job, kind, pct=DEFAULT_DEPOSIT_PCT):
