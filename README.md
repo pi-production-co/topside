@@ -771,3 +771,10 @@ Larger jobs can now be billed in applications for payment instead of a deposit a
 - **Not AIA's own forms.** AIA Documents G702 and G703 are copyrighted and licensed. This is a layout with the same columns and calculations under the heading "Application for Payment" and "Continuation sheet". If a contract requires the actual AIA forms (or an architect's certification and signatures), they have to come from AIA or its software; ask the contract holder whether this layout is accepted.
 - Migration 0036: `Job.retainage_pct`, `SovLine`, `PayAppLine`, `Invoice.application_no/period_to/app_data`. Code: `core/pay_apps.py`, `core/pay_app_views.py`, templates `progress_setup.html`, `pay_app_new.html`, `_pay_app.html`; tests `core/tests/test_pay_apps.py` (32).
 - Not built: editing a draft application (void it and make it again), per-item retainage columns, architect certification and signature blocks, a separate retainage percent for stored materials.
+
+## r108 - Edit a draft application for payment
+
+A draft progress-billing application can now be changed instead of voided and redone. **Edit this application** (top bar of the invoice page; also *Edit it* in the "still a draft" notice on the next-application page) opens the same form filled with what was saved: work this period, stored materials, dates and the release-retainage box. Saving keeps the same invoice and number and recalculates everything (earlier applications are counted once, never the draft itself). The same checks apply (over-claiming, nothing new), and a refused edit changes nothing. Once an application is sent it cannot be edited; void it and make a new one (the page says so). Retainage uses the job's current percent when a draft is re-saved.
+
+- Because an application's amount comes from its figures, the general invoice form no longer lets you change its line, kind or tax rate; use Edit this application. Due date, status and payments still work there.
+- No migration. Code: `pay_apps.update`, `pay_apps.can_edit`, `pay_app_views.pay_app_edit`; 12 more tests in `core/tests/test_pay_apps.py` (44 total).

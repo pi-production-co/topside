@@ -63,9 +63,32 @@ def pay_app_new(request, pk):
     job = _job(request, pk)
     if not pay_apps.is_set_up(job):
         return HttpResponseRedirect(reverse("progress_setup", args=[job.pk]))
-    draft = pay_apps.draft_application(job)
-    rows = pay_apps.starting_rows(job)
-    form = {"period_to": invoice_new.timezone.localdate().isoformat(), "due": invoice_new.default_due().isoformat(), "release": False, "values": {}}
+    return _application_form(request, job, None)
+
+
+@never_cache
+def pay_app_edit(request, pk):
+    """Change a draft application in place."""
+    inv = get_object_or_404(Invoice.objects.select_related("job__site", "job__primary_contact"), pk=pk)
+    if not request.user.has_perm("core.change_invoice"):
+        raise PermissionDenied
+    if not pay_apps.can_edit(inv):
+        messages.error(request, "Only a draft application can be changed. This one has been sent; void it and make a new one.")
+        return HttpResponseRedirect(reverse("invoice_print", args=[inv.pk]))
+    return _application_form(request, inv.job, inv)
+
+
+def _application_form(request, job, editing):
+    draft = None if editing else pay_apps.draft_application(job)
+    rows = pay_apps.starting_rows(job, editing)
+    saved = pay_apps.current_claims(editing) if editing else {}
+    data = editing.app_data if editing else None
+    form = {"period_to": (editing.period_to.isoformat() if editing and editing.period_to else invoice_new.timezone.localdate().isoformat()),
+            "due": (editing.due_date.isoformat() if editing and editing.due_date else "") if editing else invoice_new.default_due().isoformat(),
+            "release": bool(data and data.get("released")), "values": {}}
+    for sid, (work, stored) in saved.items():
+        form["values"][f"work_{sid}"] = _dollars(work) if work else ""
+        form["values"][f"stored_{sid}"] = _dollars(stored) if stored else ""
     error = ""
     if request.method == "POST" and not draft:
         form.update({"period_to": request.POST.get("period_to", ""), "due": request.POST.get("due", ""), "release": request.POST.get("release") == "1",
@@ -74,21 +97,30 @@ def pay_app_new(request, pk):
             period = invoice_new.parse_due(form["period_to"])
             if not period:
                 raise pay_apps.PayAppError("Enter the date the work is completed through.")
-            inv = pay_apps.create(job, pay_apps.parse_claims(job, request.POST), form["release"], period, invoice_new.parse_due(form["due"]))
+            claims, due = pay_apps.parse_claims(job, request.POST), invoice_new.parse_due(form["due"])
+            if editing:
+                inv = pay_apps.update(editing, claims, form["release"], period, due)
+            else:
+                inv = pay_apps.create(job, claims, form["release"], period, due)
         except (pay_apps.PayAppError, invoice_new.InvoiceFormError) as exc:
             error = str(exc)
         else:
-            admin.site._registry[Invoice].log_addition(request, inv, f"Application for payment No. {inv.application_no} made.")
-            messages.success(request, f"Application No. {inv.application_no} saved as a draft. Check it, then make the customer link live or email it.")
+            if editing:
+                admin.site._registry[Invoice].log_change(request, inv, f"Application for payment No. {inv.application_no} changed.")
+                messages.success(request, f"Application No. {inv.application_no} updated.")
+            else:
+                admin.site._registry[Invoice].log_addition(request, inv, f"Application for payment No. {inv.application_no} made.")
+                messages.success(request, f"Application No. {inv.application_no} saved as a draft. Check it, then make the customer link live or email it.")
             return HttpResponseRedirect(reverse("invoice_print", args=[inv.pk]))
     for r in rows:
         r["scheduled_fmt"], r["previous_fmt"] = _dollars(r["scheduled"]), _dollars(r["previous"])
         r["work_value"] = form["values"].get(f"work_{r['id']}", "")
-        r["stored_value"] = form["values"].get(f"stored_{r['id']}", _dollars(r["stored"]) if r["stored"] else "")
-    previous_certs = sum(i.subtotal_cents for i in pay_apps.applications(job))
-    ctx = {**admin.site.each_context(request), "title": "New application for payment", "job": job, "rows": rows, "form": form, "error": error, "draft": draft,
-           "number": pay_apps.next_number(job), "retainage": job.retainage_pct.normalize(), "previous_certs": previous_certs,
-           "setup_url": reverse("progress_setup", args=[job.pk]), "job_url": _back(job, request), "money": json.dumps(
-               {"retainage": float(job.retainage_pct), "previous_certs": previous_certs,
-                "rows": [{"id": r["id"], "scheduled": r["scheduled"], "previous": r["previous"]} for r in rows]})}
+        r["stored_value"] = form["values"].get(f"stored_{r['id']}", _dollars(r["stored"]) if r["stored"] and not editing else "")
+    previous_certs = sum(i.subtotal_cents for i in pay_apps.applications(job, editing))
+    ctx = {**admin.site.each_context(request), "title": "Edit application for payment" if editing else "New application for payment", "job": job, "rows": rows, "form": form,
+           "error": error, "draft": draft, "editing": editing, "number": editing.application_no if editing else pay_apps.next_number(job), "retainage": job.retainage_pct.normalize(),
+           "previous_certs": previous_certs, "setup_url": reverse("progress_setup", args=[job.pk]), "job_url": _back(job, request),
+           "back_url": reverse("invoice_print", args=[editing.pk]) if editing else "",
+           "money": json.dumps({"retainage": float(job.retainage_pct), "previous_certs": previous_certs,
+                                "rows": [{"id": r["id"], "scheduled": r["scheduled"], "previous": r["previous"]} for r in rows]})}
     return render(request, "core/pay_app_new.html", ctx)

@@ -1,10 +1,10 @@
 {% extends "core/qbo_import.html" %}
 {% block content %}
 <div class="hi" id="pay-app-new">
-  <h1>Application for payment No. {{ number }}</h1>
-  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Enter the work completed this period on each item. Retainage is {{ retainage }}% of everything completed and stored.{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} <a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
+  <h1>{% if editing %}Edit application for payment No. {{ number }}{% else %}Application for payment No. {{ number }}{% endif %}</h1>
+  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Enter the work completed this period on each item. Retainage is {{ retainage }}% of everything completed and stored.{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} {% if back_url %}<a href="{{ back_url }}" id="back-to-invoice">Back to the invoice</a> {% endif %}<a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
   {% if error %}<div class="hi-note" id="pay-app-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
-  {% if draft %}<div class="hi-note" id="pay-app-draft">Application No. {{ draft.application_no }} is still a draft. <a href="{% url 'invoice_print' draft.pk %}">Open it</a> to send it, or void it, before making another.</div>{% else %}
+  {% if draft %}<div class="hi-note" id="pay-app-draft">Application No. {{ draft.application_no }} is still a draft. <a href="{% url 'pay_app_edit' draft.pk %}" id="edit-draft-link">Edit it</a>, <a href="{% url 'invoice_print' draft.pk %}">open it</a> to send it, or void it, before making another.</div>{% else %}
 
   <form method="post" class="hi-card" id="pay-app-form">{% csrf_token %}
     <div style="display:flex;gap:18px;flex-wrap:wrap">
@@ -22,7 +22,7 @@
     <label class="tick" style="margin-top:12px"><input type="checkbox" name="release" value="1"{% if form.release %} checked{% endif %}> Release all retainage with this application <small>(normally the last one)</small></label>
     <div class="stats" style="margin-top:12px" id="pay-app-total"><div class="stat"><span>Completed and stored</span><b id="t-completed">$0.00</b></div><div class="stat"><span>Retainage held</span><b id="t-ret">$0.00</b></div><div class="stat"><span>Billed before</span><b id="t-prev">$0.00</b></div><div class="stat"><span>This application</span><b id="t-due">$0.00</b></div></div>
     <p class="lead" style="margin:10px 0 0">This saves a <b>draft</b>. Nothing goes to the customer or QuickBooks until you send it.</p>
-    <button class="hi-btn" type="submit">Save draft application</button>
+    <button class="hi-btn" type="submit">{% if editing %}Save changes{% else %}Save draft application{% endif %}</button>
   </form>
   {% endif %}
 </div>
@@ -50,6 +50,11 @@
       if (sched) pct.value = (done * 100 / sched).toFixed(1); totals(); }); });
   });
   document.querySelector('[name=release]').addEventListener('change', totals);
+  rows.forEach(function (tr) {
+    var sched = parseInt(tr.dataset.sched, 10), prev = parseInt(tr.dataset.prev, 10), pct = tr.querySelector('.pct');
+    var done = prev + Math.round(num(tr.querySelector('.work').value) * 100) + Math.round(num(tr.querySelector('.stored').value) * 100);
+    if (sched && done > prev) pct.value = (done * 100 / sched).toFixed(1);
+  });
   totals();
 })();
 </script>

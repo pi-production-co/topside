@@ -277,3 +277,96 @@ class QuickBooksTests(PayAppBase):
         self.assertEqual(len(lines), 1)
         self.assertEqual(lines[0]["amount"], D(27000))
         self.assertIn("Application for Payment No. 1", lines[0]["description"])
+
+
+class EditDraftTests(PayAppBase):
+    def test_a_draft_changes_in_place_and_keeps_its_number(self):
+        self.send(self.make(tear=(20000, 0)))
+        two = self.make(shingles=(10000, 0))
+        self.assertEqual(two.app_data["g702"]["previous"], D(18000))
+        again = pa.update(two, self.claims(shingles=(20000, 0), flash=(0, 3000)), False, date(2026, 11, 15), date(2026, 12, 15))
+        self.assertEqual((again.pk, again.application_no, again.status, again.period_to, again.due_date), (two.pk, 2, "draft", date(2026, 11, 15), date(2026, 12, 15)))
+        g = again.app_data["g702"]
+        self.assertEqual((g["previous"], g["completed"], g["retainage"], g["due"]), (D(18000), D(43000), D(4300), D(20700)))     # earlier application counted once; itself never
+        self.assertEqual(again.lines.count(), 1)
+        self.assertEqual((again.total_cents, again.lines.get().description[:35]), (D(20700), "Application for Payment No. 2, work"))
+        self.assertEqual({(l.sov_line_id, l.work_cents, l.stored_cents) for l in again.app_lines.all()}, {(self.shingles.pk, D(20000), 0), (self.flash.pk, 0, D(3000))})
+
+    def test_editing_the_only_application_does_not_count_itself_as_previous(self):
+        one = self.make(tear=(10000, 0))
+        again = pa.update(one, self.claims(tear=(15000, 0)), False, date(2026, 10, 31), None)
+        self.assertEqual((again.app_data["g702"]["previous"], again.app_data["lines"][0]["previous"], again.total_cents), (0, 0, D(13500)))
+
+    def test_release_can_be_switched_on_while_editing(self):
+        one = self.make(tear=(20000, 0))
+        again = pa.update(one, self.claims(tear=(20000, 0)), True, date(2026, 10, 31), None)
+        self.assertEqual((again.total_cents, again.app_data["released"]), (D(20000), True))
+
+    def test_the_same_rules_apply_when_editing(self):
+        one = self.make(tear=(1000, 0))
+        with self.assertRaisesMessage(pa.PayAppError, "more than its scheduled value"):
+            pa.update(one, self.claims(tear=(25000, 0)), False, date(2026, 10, 31), None)
+        with self.assertRaisesMessage(pa.PayAppError, "nothing new"):
+            pa.update(one, self.claims(), False, date(2026, 10, 31), None)
+        self.assertEqual(Invoice.objects.get(pk=one.pk).total_cents, D(900))                    # a refused edit changes nothing
+
+    def test_a_sent_application_cannot_be_edited(self):
+        sent = self.send(self.make(tear=(1000, 0)))
+        self.assertFalse(pa.can_edit(sent))
+        with self.assertRaisesMessage(pa.PayAppError, "void it"):
+            pa.update(sent, self.claims(tear=(2000, 0)), False, date(2026, 10, 31), None)
+
+    def test_the_edit_page_shows_the_saved_figures_and_saves_changes(self):
+        one = self.make(tear=(1234.5, 0), flash=(0, 500))
+        url = reverse("pay_app_edit", args=[one.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "Edit application for payment No. 1")
+        self.assertContains(r, 'value="1,234.50"')
+        self.assertContains(r, 'value="500.00"')
+        self.assertContains(r, 'value="2026-10-31"')
+        data = {"period_to": "2026-11-05", "due": "2026-12-01", f"work_{self.tear.pk}": "2,000.00", f"stored_{self.flash.pk}": ""}
+        r = self.client.post(url, data, follow=True)
+        self.assertContains(r, "Application No. 1 updated")
+        one.refresh_from_db()
+        self.assertEqual((one.total_cents, one.period_to, Invoice.objects.count()), (D(1800), date(2026, 11, 5), 1))
+
+    def test_edit_problems_keep_what_was_typed(self):
+        one = self.make(tear=(1000, 0))
+        r = self.client.post(reverse("pay_app_edit", args=[one.pk]), {"period_to": "2026-10-31", f"work_{self.tear.pk}": "99,999"})
+        self.assertContains(r, "more than its scheduled value")
+        self.assertContains(r, "99,999")
+        self.assertEqual(Invoice.objects.get(pk=one.pk).total_cents, D(900))
+
+    def test_a_sent_application_sends_you_back_with_a_message(self):
+        sent = self.send(self.make(tear=(1000, 0)))
+        r = self.client.get(reverse("pay_app_edit", args=[sent.pk]), follow=True)
+        self.assertRedirects(r, reverse("invoice_print", args=[sent.pk]))
+        self.assertContains(r, "Only a draft application can be changed")
+
+    def test_the_edit_link_shows_only_on_a_draft_application(self):
+        one = self.make(tear=(1000, 0))
+        self.assertContains(self.client.get(reverse("invoice_print", args=[one.pk])), 'id="edit-application-link"')
+        self.send(one)
+        self.assertNotContains(self.client.get(reverse("invoice_print", args=[one.pk])), 'id="edit-application-link"')
+        plain = Invoice.objects.create(job=self.job, kind="final")
+        self.assertNotContains(self.client.get(reverse("invoice_print", args=[plain.pk])), 'id="edit-application-link"')
+
+    def test_the_draft_notice_offers_edit_instead_of_only_void(self):
+        one = self.make(tear=(1000, 0))
+        self.assertContains(self.client.get(reverse("pay_app_new", args=[self.job.pk])), reverse("pay_app_edit", args=[one.pk]))
+
+    def test_the_general_invoice_form_cannot_change_an_applications_amount(self):
+        one = self.make(tear=(1000, 0))
+        r = self.client.get(reverse("admin:core_invoice_change", args=[one.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'name="lines-0-unit_price_cents"')
+        self.assertNotContains(r, 'name="tax_rate"')
+        plain = Invoice.objects.create(job=self.job, kind="final")
+        self.assertContains(self.client.get(reverse("admin:core_invoice_change", args=[plain.pk])), 'name="tax_rate"')
+
+    def test_edit_needs_permission(self):
+        one = self.make(tear=(1000, 0))
+        self.client.force_login(self.laborer)
+        self.assertIn(self.client.get(reverse("pay_app_edit", args=[one.pk])).status_code, (302, 403))
+        self.assertIn(self.client.post(reverse("pay_app_edit", args=[one.pk]), {f"work_{self.tear.pk}": "5"}).status_code, (302, 403))
+        self.assertEqual(Invoice.objects.get(pk=one.pk).total_cents, D(900))

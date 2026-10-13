@@ -70,6 +70,7 @@
 <body>
 <div class="bar">
   <button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
+  {% if edit_app_url %}<a href="{{ edit_app_url }}" id="edit-application-link">Edit this application</a>{% endif %}
   {% if edit_url %}<a href="{{ edit_url }}">Edit invoice / record a payment</a>{% endif %}
   {% if job_url %}<a href="{{ job_url }}">&larr; Back to the job</a>{% endif %}
 </div>

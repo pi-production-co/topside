@@ -178,6 +178,18 @@ class InvoiceLineInline(TabularInline):
     extra = 0
 
 
+class ApplicationLineInline(InvoiceLineInline):
+    """An application for payment's one line is worked out from its figures; change it with Edit this application, not here."""
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class PaymentInline(TabularInline):
     model = m.Payment
     extra = 0
@@ -883,7 +895,14 @@ class InvoiceAdmin(ModelAdmin):
         return False            # invoices are started from a job (New invoice), where the job and suggested lines are filled in
 
     def get_readonly_fields(self, request, obj=None):
-        return (*self.readonly_fields, "job")                  # an invoice never moves to another job
+        extra = ("kind", "tax_rate") if obj is not None and obj.application_no else ()        # an application's amount comes from its figures
+        return (*self.readonly_fields, "job", *extra)                  # an invoice never moves to another job
+
+    def get_inline_instances(self, request, obj=None):
+        found = super().get_inline_instances(request, obj)
+        if obj is not None and obj.application_no:
+            found = [ApplicationLineInline(self.model, self.admin_site) if isinstance(i, InvoiceLineInline) else i for i in found]
+        return found
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         _request_here.request = request

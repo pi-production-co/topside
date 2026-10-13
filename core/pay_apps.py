@@ -32,9 +32,12 @@ class PayAppError(Exception):
 # --------------------------------------------------------------------------
 # Reading the state of a job
 # --------------------------------------------------------------------------
-def applications(job):
-    """Non-void applications, oldest first."""
-    return list(job.invoices.exclude(status=Invoice.Status.VOID).exclude(application_no=None).order_by("application_no", "pk"))
+def applications(job, exclude=None):
+    """Non-void applications, oldest first. `exclude` leaves out one (the draft being edited)."""
+    qs = job.invoices.exclude(status=Invoice.Status.VOID).exclude(application_no=None)
+    if exclude is not None:
+        qs = qs.exclude(pk=exclude.pk)
+    return list(qs.order_by("application_no", "pk"))
 
 
 def is_set_up(job):
@@ -136,24 +139,27 @@ def save_setup(job, retainage_pct, original=None, change_orders=()):
 # --------------------------------------------------------------------------
 # Making an application
 # --------------------------------------------------------------------------
-def _previous_work(job):
+def _previous_work(job, exclude=None):
     prev = {}
-    for pl in PayAppLine.objects.filter(invoice__job=job).exclude(invoice__status=Invoice.Status.VOID):
+    qs = PayAppLine.objects.filter(invoice__job=job).exclude(invoice__status=Invoice.Status.VOID)
+    if exclude is not None:
+        qs = qs.exclude(invoice=exclude)
+    for pl in qs:
         prev[pl.sov_line_id] = prev.get(pl.sov_line_id, 0) + pl.work_cents
     return prev
 
 
-def _last_stored(job):
+def _last_stored(job, exclude=None):
     """Materials presently stored as of the latest application (the figure carries forward as the starting point)."""
-    apps = applications(job)
+    apps = applications(job, exclude)
     if not apps:
         return {}
     return {pl.sov_line_id: pl.stored_cents for pl in PayAppLine.objects.filter(invoice=apps[-1])}
 
 
-def starting_rows(job):
+def starting_rows(job, exclude=None):
     """What the form shows before anything is typed: each item with its previous work and currently stored materials."""
-    prev, stored = _previous_work(job), _last_stored(job)
+    prev, stored = _previous_work(job, exclude), _last_stored(job, exclude)
     rows = []
     for it in job.sov_lines.all():
         d = prev.get(it.pk, 0)
@@ -170,7 +176,7 @@ def _retention(completed, pct):
     return int((Decimal(completed) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def calculate(job, claims, release=False, period_to=None):
+def calculate(job, claims, release=False, period_to=None, exclude=None):
     """
     claims: {sov_line_id: (work_this_period_cents, stored_now_cents)}. Returns the saved-figures dict (see Invoice.app_data) and raises
     PayAppError when something is over-claimed or there is nothing new to bill.
@@ -178,7 +184,7 @@ def calculate(job, claims, release=False, period_to=None):
     items = list(job.sov_lines.all())
     if not items:
         raise PayAppError("Set up the schedule of values first.")
-    prev = _previous_work(job)
+    prev = _previous_work(job, exclude)
     pct = Decimal(job.retainage_pct)
     lines, total_c, total_g = [], 0, 0
     for it in items:
@@ -192,13 +198,13 @@ def calculate(job, claims, release=False, period_to=None):
         total_c += it.scheduled_cents
         total_g += g
     original = sum(it.scheduled_cents for it in items if not it.change_order)
-    previous_certs = sum(i.subtotal_cents for i in applications(job))
+    previous_certs = sum(i.subtotal_cents for i in applications(job, exclude))
     held = 0 if release else _retention(total_g, pct)
     earned = total_g - held
     due = earned - previous_certs
     if due <= 0:
         raise PayAppError("There is nothing new to bill: this comes to $0.00 more than earlier applications. Enter work done this period" + (", or release the retainage." if previous_certs else "."))
-    return {"no": next_number(job), "period_to": (period_to or timezone.localdate()).isoformat(), "retainage_pct": str(pct), "released": bool(release),
+    return {"no": exclude.application_no if exclude is not None else next_number(job), "period_to": (period_to or timezone.localdate()).isoformat(), "retainage_pct": str(pct), "released": bool(release),
             "g702": {"original": original, "changes": total_c - original, "contract_to_date": total_c, "completed": total_g, "retainage": held, "earned": earned,
                      "previous": previous_certs, "due": due, "balance_to_finish": total_c - earned},
             "lines": lines}
@@ -231,6 +237,36 @@ def create(job, claims, release=False, period_to=None, due=None):
         if ln["work"] or ln["stored"]:
             PayAppLine.objects.create(invoice=inv, sov_line_id=ln["sov"], work_cents=ln["work"], stored_cents=ln["stored"])
     return inv
+
+
+def can_edit(invoice):
+    """Only a draft application can be changed; once it is sent, void it and make a new one."""
+    return bool(invoice.application_no) and invoice.status == Invoice.Status.DRAFT
+
+
+def current_claims(invoice):
+    """{sov_line_id: (work, stored)} as saved on an application."""
+    return {pl.sov_line_id: (pl.work_cents, pl.stored_cents) for pl in invoice.app_lines.all()}
+
+
+@transaction.atomic
+def update(invoice, claims, release=False, period_to=None, due=None):
+    """Change a draft application in place: same number, same invoice, new figures."""
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if not can_edit(invoice):
+        raise PayAppError("Only a draft application can be changed. This one has been sent; void it and make a new one.")
+    data = calculate(invoice.job, claims, release, period_to, exclude=invoice)
+    invoice.app_data, invoice.period_to, invoice.due_date = data, period_to or invoice.period_to, due
+    invoice.save(update_fields=["app_data", "period_to", "due_date", "updated_at"])
+    line = invoice.lines.order_by("pk").first()
+    line.description, line.quantity, line.unit_price_cents = description(data), 1, data["g702"]["due"]
+    line.save()
+    invoice.lines.exclude(pk=line.pk).delete()
+    invoice.app_lines.all().delete()
+    for ln in data["lines"]:
+        if ln["work"] or ln["stored"]:
+            PayAppLine.objects.create(invoice=invoice, sov_line_id=ln["sov"], work_cents=ln["work"], stored_cents=ln["stored"])
+    return invoice
 
 
 def display(invoice):
