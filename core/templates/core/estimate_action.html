@@ -43,7 +43,8 @@
         <input type="text" name="signer" id="signer" maxlength="120" value="{{ post.signer|default:est.job.primary_contact.name }}">
         {% if can_deposit %}
         <label for="deposit">Draft a deposit invoice for this percent of the total (0 for none)</label>
-        <input type="number" name="deposit" id="deposit" min="0" max="100" step="1" value="{{ post.deposit|default:'0' }}">
+        <input type="number" name="deposit" id="deposit" min="0" max="100" step="1" value="{% if post %}{{ post.deposit|default:'0' }}{% else %}{{ deposit_default }}{% endif %}">
+        {% if deposit_default %}<p class="sm" id="deposit-note" style="margin:4px 0 0">Filled in at {{ deposit_default }}% because the usual deposit is {{ deposit_default }}% on jobs over $1,000. Change it, or set 0 for none.</p>{% endif %}
         {% endif %}
         <button type="submit">Mark as accepted</button><a class="ea-back" href="{{ back }}">Cancel</a>
       </form>

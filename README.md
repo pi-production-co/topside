@@ -784,3 +784,8 @@ A draft progress-billing application can now be changed instead of voided and re
 - Job overview: the Invoices section is now open by default (for people who may add invoices) and shows a blue **+ Add an invoice** button, even when the job has no invoices yet.
 - Job edit form, Invoices tab: same **+ Add an invoice** button under the list, with "This job has no invoices yet." when empty.
 - Both go to the job's New invoice page (suggested deposit/final lines already filled in).
+
+## r110 - 50% deposit pre-filled when marking an estimate accepted
+- On "Mark as accepted", the deposit box now starts at **50** when the estimate total is over $1,000 (0 otherwise), with a note saying why. Change it or set 0 for none.
+- Stays at 0 if the job already has an invoice or uses progress billing (so a deposit isn't drafted twice).
+- Nothing is created until you press Mark as accepted; the percent is still yours to change.

@@ -857,3 +857,33 @@ class EstimateMonthClickTests(EstimateDashboardTests):
         self.est(self.job("scheduled", name="Mia Thistle"), status="accepted", accepted_at=timezone.now())
         r = self.client.get(self.url + "?won_month=nonsense")
         self.assertEqual(r.status_code, 200)
+
+
+
+class DepositDefaultTests(EstimateWorkflowTests):
+    def url(self, est):
+        return reverse("estimate_accept", args=[est.pk])
+
+    def test_over_1000_prefills_50_percent(self):
+        r = self.client.get(self.url(self.best))          # 9,000.00
+        self.assertContains(r, 'name="deposit" id="deposit" min="0" max="100" step="1" value="50"')
+        self.assertContains(r, 'id="deposit-note"')
+
+    def test_1000_or_less_prefills_zero(self):
+        self.best.lines.update(unit_price_cents=100000)
+        r = self.client.get(self.url(self.best))
+        self.assertContains(r, 'value="0"')
+        self.assertNotContains(r, 'id="deposit-note"')
+
+    def test_existing_invoice_or_progress_billing_prefills_zero(self):
+        from ..models import Invoice, SovLine
+        SovLine.objects.create(job=self.j, description="Tear off", scheduled_cents=500000)
+        self.assertContains(self.client.get(self.url(self.best)), 'value="0"')
+        self.j.sov_lines.all().delete()
+        Invoice.objects.create(job=self.j, kind="deposit")
+        self.assertContains(self.client.get(self.url(self.best)), 'value="0"')
+
+    def test_accepting_with_the_prefilled_50_makes_the_deposit(self):
+        from ..models import Invoice
+        self.accept(self.best, deposit="50")
+        self.assertEqual(Invoice.objects.filter(job=self.j, kind="deposit").count(), 1)

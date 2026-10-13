@@ -46,6 +46,19 @@ def deposit_percent_ok(pct):
     return isinstance(pct, int) and 0 <= pct <= 100
 
 
+def default_deposit_percent(estimate):
+    """The usual deposit (50%) is pre-filled when marking an estimate accepted on a job over $1,000, unless the
+    job already has an invoice (a deposit may have been asked for already) or uses progress billing."""
+    from . import invoice_new
+    from .models import Invoice
+
+    if estimate.total_cents <= invoice_new.DEPOSIT_OVER_CENTS:
+        return 0
+    if Invoice.objects.filter(job=estimate.job).exists() or estimate.job.sov_lines.exists():
+        return 0
+    return invoice_new.DEFAULT_DEPOSIT_PCT
+
+
 def accept_by_staff(estimate, user, how="paper", signer="", deposit_percent=0):
     """Marks this option accepted (the other options of its version are declined), sets the job's price and
     sold date, records a contract, moves the job to Contracted and, if asked, drafts a deposit invoice.

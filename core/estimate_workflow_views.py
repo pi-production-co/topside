@@ -59,7 +59,7 @@ def estimate_accept(request, pk):
             messages.success(request, " ".join(bits))
             return HttpResponseRedirect(reverse("job_overview", args=[est.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else reverse("admin:core_estimate_change", args=[est.pk]))
     return render(request, "core/estimate_action.html", {**_ctx(request, est, "Mark as accepted"), "mode": "accept", "error": error,
-                                                         "hows": wf.HOW.items(), "can_deposit": request.user.has_perm("core.add_invoice"),
+                                                         "hows": wf.HOW.items(), "deposit_default": wf.default_deposit_percent(est), "can_deposit": request.user.has_perm("core.add_invoice"),
                                                          "post": request.POST})
 
 
