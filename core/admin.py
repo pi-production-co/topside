@@ -194,6 +194,12 @@ class ApplicationLineInline(InvoiceLineInline):
 class PaymentInline(TabularInline):
     model = m.Payment
     extra = 0
+    readonly_fields = ("card_fee",)
+    fields = ("method", "amount_cents", "received_at", "reference", "card_fee")
+
+    @admin.display(description="Card fee on top")
+    def card_fee(self, obj):
+        return dollars(obj.fee_cents) if obj and obj.fee_cents else "-"
 
 
 class MaterialOrderLineInline(TabularInline):
@@ -1092,6 +1098,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("Scheduling", {
             "description": "How the schedule behaves when you add visits.",
             "fields": ("auto_crew_match",),
+        }),
+        ("Card payments", {
+            "description": "A fee added on top when a customer pays by card over the phone. Leave at 0 for none.",
+            "fields": ("card_fee_pct",),
         }),
         ("Job costs", {
             "description": "How QuickBooks costs are shown on jobs.",

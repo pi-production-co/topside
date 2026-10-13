@@ -1,0 +1,46 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="payment-new">
+  <h1>Record a payment</h1>
+  <p class="lead">{{ inv.get_kind_display }} for <b>{{ job_name }}</b>. Still owed: <b>${{ balance }}</b>. <a href="{{ back }}">Back to the invoice</a></p>
+  {% if error %}<div class="hi-note" id="payment-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  <form method="post" class="hi-card" id="payment-form">{% csrf_token %}
+    <label for="method">How did they pay?</label>
+    <select name="method" id="method">{% for value, label in methods %}<option value="{{ value }}"{% if form.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="amount">Amount toward this invoice ($)</label>
+    <input type="text" name="amount" id="amount" value="{{ form.amount }}" inputmode="decimal" style="width:160px">
+    {% if percent %}
+    <div id="fee-box" style="display:none;margin-top:10px">
+      <label for="fee">Card fee ({{ percent }}) ($) <small>Filled in for you. Change it only if the card terminal shows a different fee.</small></label>
+      <input type="text" name="fee" id="fee" value="{{ form.fee }}" inputmode="decimal" style="width:160px" placeholder="auto">
+      <p class="lead" id="fee-total" style="margin:8px 0 0"></p>
+    </div>
+    {% endif %}
+    <label for="date">Date received</label>
+    <input type="date" name="date" id="date" value="{{ form.date }}">
+    <label for="reference">Reference <small>Check number, last 4 of the card, confirmation number (optional)</small></label>
+    <input type="text" name="reference" id="reference" value="{{ form.reference }}" maxlength="100" style="width:100%">
+    <button class="hi-btn" type="submit">Save payment</button>
+  </form>
+</div>
+{% if percent %}
+<script>
+(function () {
+  var pct = parseFloat("{{ percent_raw }}"), method = document.getElementById('method'), amount = document.getElementById('amount'),
+      fee = document.getElementById('fee'), box = document.getElementById('fee-box'), total = document.getElementById('fee-total');
+  function cents(v) { var n = parseFloat(String(v).replace(/[$,]/g, '')); return isNaN(n) ? 0 : Math.round(n * 100); }
+  function d(c) { return (c / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+  function update() {
+    var card = method.value === 'card';
+    box.style.display = card ? 'block' : 'none';
+    if (!card) return;
+    var a = cents(amount.value), f = fee.value.trim() ? cents(fee.value) : Math.round(a * pct / 100 + 1e-9);
+    total.textContent = a > 0 ? 'Charge the customer $' + d(a + f) + ' ($' + d(a) + ' for the invoice + $' + d(f) + ' card fee).' : '';
+    fee.placeholder = a > 0 ? d(Math.round(a * pct / 100 + 1e-9)) : 'auto';
+  }
+  [method, amount, fee].forEach(function (el) { el.addEventListener('input', update); el.addEventListener('change', update); });
+  update();
+})();
+</script>
+{% endif %}
+{% endblock %}

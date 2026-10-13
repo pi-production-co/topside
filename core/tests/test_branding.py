@@ -160,7 +160,7 @@ class BrandSettingsTests(PipelineTestBase):
 
     def test_admin_form_saves_name_and_color(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
-        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"})
+        r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {"company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "estimate_valid_days": "30", "reminder_send_hour": "16", "card_fee_pct": "0", "reminder_message": REMINDER_DEFAULT, "_save": "Save"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()
         self.assertEqual((b.company_name, b.primary_color), ("Ridgeline Roofing", "#1e40af"))
@@ -169,7 +169,7 @@ class BrandSettingsTests(PipelineTestBase):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
         r = self.client.post(reverse("admin:core_brandsettings_change", args=[1]), {
             "company_name": "Ridgeline Roofing", "primary_color": "#1e40af", "company_phone": "501-555-0101", "company_email": "hi@ridge.test",
-            "company_address": "1 Main", "license_number": "L-1", "estimate_valid_days": "45", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "estimate_terms": "Net 10.", "_save": "Save"})
+            "company_address": "1 Main", "license_number": "L-1", "estimate_valid_days": "45", "reminder_send_hour": "16", "card_fee_pct": "0", "reminder_message": REMINDER_DEFAULT, "estimate_terms": "Net 10.", "_save": "Save"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()
         self.assertEqual((b.company_phone, b.company_email, b.license_number, b.estimate_valid_days, b.estimate_terms), ("501-555-0101", "hi@ridge.test", "L-1", 45, "Net 10."))
@@ -184,7 +184,7 @@ class BrandSettingsTests(PipelineTestBase):
     def test_admin_form_uploads_then_clears_a_logo(self):
         self.client.get(reverse("admin:core_brandsettings_changelist"))
         url = reverse("admin:core_brandsettings_change", args=[1])
-        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "card_fee_pct": "0", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
         self.assertEqual(self.client.post(url, {**base, "logo": self.png()}).status_code, 302)
         b = BrandSettings.objects.get()
         self.assertTrue(b.logo and b.logo.storage.exists(b.logo.name))
@@ -327,7 +327,7 @@ class SignInBrandingTests(_BrandHelpers):
     def test_branding_form_saves_the_new_fields_and_checks_the_photo(self):
         url = reverse("admin:core_brandsettings_change", args=[1])
         self.client.get(reverse("admin:core_brandsettings_changelist"))
-        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "card_fee_pct": "0", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
         r = self.client.post(url, {**base, "login_headline": "Hello crew", "login_note": "Call the office", "app_name": "Ridge CRM"})
         self.assertEqual(r.status_code, 302)
         b = BrandSettings.objects.get()

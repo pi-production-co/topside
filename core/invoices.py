@@ -40,7 +40,7 @@ def build(invoice, request=None, today=None):
     except ValueError:
         logo_url = ""
     lines = [{"description": ln.description, "qty": _qty(ln.quantity), "unit": money(ln.unit_price_cents), "total": money(ln.total_cents)} for ln in invoice.lines.all()]
-    payments = [{"date": _date(p.received_at), "method": p.get_method_display(), "reference": p.reference, "amount": money(p.amount_cents)}
+    payments = [{"date": _date(p.received_at), "method": p.get_method_display(), "reference": p.reference, "amount": money(p.amount_cents), "fee": money(p.fee_cents) if p.fee_cents else ""}
                 for p in sorted(invoice.payments.all(), key=lambda p: (p.received_at, p.pk))]
     sub = invoice.subtotal_cents
     when = timezone.localdate(invoice.sent_at) if invoice.sent_at else timezone.localdate(invoice.created_at)

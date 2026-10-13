@@ -71,7 +71,8 @@
 <div class="bar">
   <button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
   {% if edit_app_url %}<a href="{{ edit_app_url }}" id="edit-application-link">Edit this application</a>{% endif %}
-  {% if edit_url %}<a href="{{ edit_url }}">Edit invoice / record a payment</a>{% endif %}
+  {% if pay_url %}<a href="{{ pay_url }}" id="record-payment-link">Record a payment</a>{% endif %}
+  {% if edit_url %}<a href="{{ edit_url }}">Edit invoice</a>{% endif %}
   {% if job_url %}<a href="{{ job_url }}">&larr; Back to the job</a>{% endif %}
 </div>
 {% if doc.state == "draft" %}<div class="flash"><div>This invoice is still a <b>draft</b>. The DRAFT stamp shows until you mark it Sent.</div></div>{% endif %}
@@ -155,7 +156,7 @@
 
   {% if doc.payments %}
   <div class="sub-h">Payments received</div>
-  <table><tbody>{% for p in doc.payments %}<tr><td>{{ p.date }}</td><td>{{ p.method }}{% if p.reference %} &middot; {{ p.reference }}{% endif %}</td><td class="r">{{ p.amount }}</td></tr>{% endfor %}</tbody></table>
+  <table><tbody>{% for p in doc.payments %}<tr><td>{{ p.date }}</td><td>{{ p.method }}{% if p.reference %} &middot; {{ p.reference }}{% endif %}</td><td class="r">{{ p.amount }}{% if p.fee %}<br><small>+ {{ p.fee }} card fee</small>{% endif %}</td></tr>{% endfor %}</tbody></table>
   {% endif %}
 
   <div class="due-box"><div><div class="l">{% if doc.state == "paid" %}Balance{% else %}Balance due{% endif %}</div><div class="v{% if doc.state == 'overdue' %} late{% endif %}">{{ doc.balance }}</div>{% if doc.state == "overdue" %}<div class="small late">Past due since {{ doc.due }}</div>{% endif %}</div></div>

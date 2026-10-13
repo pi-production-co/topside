@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 from django.utils import timezone
@@ -941,7 +941,7 @@ class Payment(Timestamped):
     # Where the payment came from, when it was not typed in by hand. provider_ref is unique per provider, so pulling twice never counts a payment twice.
     provider = models.CharField(max_length=20, blank=True, editable=False, help_text="'quickbooks' when pulled from QuickBooks.")
     provider_ref = models.CharField(max_length=80, blank=True, editable=False, help_text="The provider's id for this payment (QuickBooks payment id, then the invoice id it paid).")
-    fee_cents = models.PositiveIntegerField(default=0, editable=False, help_text="Card fee collected on top of amount_cents (not part of the invoice). Filled by a later release.")
+    fee_cents = models.PositiveIntegerField(default=0, editable=False, help_text="Card fee collected on top of amount_cents (not part of the invoice). Set by Record a payment when Branding has a card fee percent.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["provider", "provider_ref"], condition=~models.Q(provider_ref=""), name="payment_provider_ref_once")]
@@ -1196,6 +1196,7 @@ class BrandSettings(models.Model):
     login_note = models.CharField("Sign-in note", max_length=300, blank=True, help_text="Small print under the sign-in form, such as 'Forgot your password? Call the office at 555-0100.'")
     app_name = models.CharField("App name on phones", max_length=30, blank=True, help_text="The name under the icon when someone adds this to their phone's home screen. Leave empty to use the company name. Keep it short.")
     card_fees_in_margin = models.BooleanField("Count credit card fees in job costs", default=False, help_text="Only matters for jobs where you uploaded the QuickBooks Detail report. Customers pay a surcharge that covers the fee, but the surcharge is not part of the contract total, so counting the fee makes card-paid jobs look about 3% less profitable than they are. Leave this off to keep card fees out of job margin.")
+    card_fee_pct = models.DecimalField("Card fee percent", max_digits=4, decimal_places=2, default=0, validators=[MinValueValidator(0), MaxValueValidator(10)], help_text="Added on top when a customer pays an invoice by card over the phone (Record a payment > Card). It is kept on the payment, not the invoice, so invoice totals and job margin do not change. 0 means no fee. Check the rules for card surcharges where you work before turning this on.")
     auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
     updated_at = models.DateTimeField(auto_now=True)

@@ -1148,6 +1148,7 @@ def invoice_print(request, pk):
         "subject": _share.default_subject(doc), "message": _share.default_message(doc),
         "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
+        "pay_url": reverse("payment_new", args=[inv.pk]) if request.user.has_perm("core.add_payment") and inv.status != Invoice.Status.VOID else "",
         "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
     }
     return render(request, "core/invoice_print.html", context)

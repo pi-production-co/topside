@@ -789,3 +789,11 @@ A draft progress-billing application can now be changed instead of voided and re
 - On "Mark as accepted", the deposit box now starts at **50** when the estimate total is over $1,000 (0 otherwise), with a note saying why. Change it or set 0 for none.
 - Stays at 0 if the job already has an invoice or uses progress billing (so a deposit isn't drafted twice).
 - Nothing is created until you press Mark as accepted; the percent is still yours to change.
+
+## r111 - Record a payment, with a card fee for phone payments
+- New **Record a payment** page, opened from the invoice's print page (it replaces the old "Edit invoice / record a payment" link; **Edit invoice** is still there). Pick how they paid, the amount toward the invoice, the date and a reference.
+- **Branding > Card payments > Card fee percent** (0 by default = no fee). When it is above 0 and you pick **Card**, the page fills in the fee and shows "Charge the customer $X ($A for the invoice + $F card fee)". Change the fee box only if the card terminal shows a different figure.
+- The fee is kept on the payment (`fee_cents`), never on the invoice: the invoice total, balance and the job's margin do not change. The printed invoice shows "+ $F card fee" under that payment. Check and Cash payments never carry a fee.
+- You cannot record more than the balance still owed, and a void invoice takes no payments. Each payment is noted in the invoice's change history.
+- The Payments rows on the invoice edit form still work for corrections; they now show the card fee as read-only.
+- Migration 0037. Rules in `core/card_fee.py`, page in `core/payment_new_views.py`. This does the sums only; whether and how a surcharge may be charged (Arkansas rules) is a question for the lawyer, which is why it is off until you set a percent.

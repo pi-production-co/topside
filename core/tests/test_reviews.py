@@ -62,7 +62,7 @@ class ReviewPlanTests(ReviewBase):
         self.assertIn("thank you for choosing", rev.plan(today=self.today)["ready"][0]["message"])
 
     def test_branding_form_validates_review_settings(self):
-        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
+        base = {"company_name": "X", "primary_color": "#7c3aed", "estimate_valid_days": "30", "reminder_send_hour": "16", "card_fee_pct": "0", "reminder_message": REMINDER_DEFAULT, "_save": "Save"}
         url = reverse("admin:core_brandsettings_change", args=[1])
         for extra, expect in (({"review_url": "http://g.page/x"}, "must start with https"), ({"review_message": "Thanks {nope} {link}"}, "Unknown placeholder"),
                               ({"review_message": "Thanks, please review"}, "Put {link}"), ({"review_message": "Thanks {link"}, "stray")):
