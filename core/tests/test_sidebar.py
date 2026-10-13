@@ -49,3 +49,33 @@ class MenuLayoutTests(EstimateBase):
         r = self.client.get(reverse("dashboard"))
         for name in ("Jobs &amp; schedule", "Imports &amp; cleanup", "Customers"):
             self.assertContains(r, name)
+
+
+class SignInRedirectTests(EstimateBase):
+    """A bookmarked sign-in link used to land on a 'page not found' screen after signing in (r113)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.logout()
+
+    def test_signing_in_from_the_bare_sign_in_page_lands_on_the_dashboard(self):
+        r = self.client.post(reverse("admin:login"), {"username": "boss", "password": "pw"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r["Location"], "/admin/")
+
+    def test_signing_in_returns_to_the_page_you_asked_for(self):
+        target = reverse("admin:core_invoice_changelist")
+        r = self.client.get(target)
+        self.assertEqual(r.status_code, 302)
+        r = self.client.post(r["Location"], {"username": "boss", "password": "pw"})
+        self.assertEqual(r["Location"], target)
+
+    def test_next_field_is_on_the_form_and_wrong_password_stays_on_the_page(self):
+        r = self.client.get(reverse("admin:login") + "?next=/admin/pipeline/")
+        self.assertContains(r, 'name="next" value="/admin/pipeline/"')
+        r = self.client.post(reverse("admin:login") + "?next=/admin/pipeline/", {"username": "boss", "password": "nope", "next": "/admin/pipeline/"})
+        self.assertEqual(r.status_code, 200)
+
+    def test_an_outside_address_in_next_is_not_followed(self):
+        r = self.client.post(reverse("admin:login"), {"username": "boss", "password": "pw", "next": "https://evil.example/"})
+        self.assertEqual(r["Location"], "/admin/")
