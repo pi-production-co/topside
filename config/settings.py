@@ -335,7 +335,7 @@ UNFOLD = {
             {
                 "title": "Materials",
                 "separator": True,
-                "collapsible": True,      # closed until you are on one of its pages
+                "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
                     {"title": "Material orders", "icon": "local_shipping", "link": reverse_lazy("admin:core_materialorder_changelist"), "permission": "core.roles.sees_order"},
                     {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist"), "permission": "core.roles.sees_supplier"},
@@ -345,7 +345,7 @@ UNFOLD = {
             {
                 "title": "Setup",
                 "separator": True,
-                "collapsible": True,      # closed until you are on one of its pages
+                "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
@@ -361,7 +361,7 @@ UNFOLD = {
             {
                 "title": "Imports & cleanup",
                 "separator": True,
-                "collapsible": True,      # closed until you are on one of its pages
+                "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
                     {"title": "Import from Housecall Pro", "icon": "upload_file", "link": reverse_lazy("hcp_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Import from QuickBooks", "icon": "request_page", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},

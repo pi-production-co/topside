@@ -826,3 +826,8 @@ A draft progress-billing application can now be changed instead of voided and re
 - **Left menu:** Materials, Setup and Imports & cleanup are collapsible and start closed (they open by themselves when you are on one of their pages). The five daily groups stay open.
 - **Menu icons:** every link now has its own icon (Crew days, Customers, Job stages, Import from QuickBooks and Find insurance jobs were sharing icons).
 - No migration.
+
+## r118 - Every menu group can be folded
+- All eight headings in the left menu now fold and unfold (arrow on the right). Home to Crews & labor start open; Materials, Setup and Imports & cleanup start folded. The group holding the page you are on always opens.
+- The browser remembers what you fold, per heading, on that device (this replaces the r117 setting; the three folded-by-default groups are marked `"start_closed": True` in `config/settings.py`).
+- Our own copy of Unfold's menu template is in `templates/unfold/helpers/app_list.html`. No migration.

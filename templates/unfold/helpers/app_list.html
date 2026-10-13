@@ -1,0 +1,61 @@
+{% load i18n unfold %}
+
+{% if sidebar_navigation %}
+    <div id="nav-sidebar-apps" class="h-0 grow overflow-auto scrollbar-default-hover">
+        {% for group in sidebar_navigation %}
+            {% if group.items %}
+                {% has_nav_item_active group.items as has_active %}
+
+                {# Every group can be folded. A group opens when it holds the current page; otherwise it starts open unless the menu says start_closed, and a choice made here is remembered in this browser. #}
+                <div class="hidden mb-1.5 has-[ol]:has-[li]:block" x-data="{navigationOpen: {% if has_active %}true{% elif group.start_closed %}false{% else %}true{% endif %}, key: 'topside-menu:{{ group.title|slugify }}', forced: {% if has_active %}true{% else %}false{% endif %},
+                    init() { if (this.forced) return; try { var v = localStorage.getItem(this.key); if (v !== null) this.navigationOpen = (v === '1'); } catch (e) {} },
+                    toggle() { this.navigationOpen = !this.navigationOpen; try { localStorage.setItem(this.key, this.navigationOpen ? '1' : '0'); } catch (e) {} }}">
+                    {% if group.separator %}
+                        <hr class="border-t border-base-200 mx-6 my-2 dark:border-base-800" />
+                    {% endif %}
+
+                    {% if group.title %}
+                        <h2 class="font-semibold flex flex-row group items-center mb-1 mx-3 py-1.5 px-3 select-none text-font-important-light text-sm dark:text-font-important-dark cursor-pointer hover:text-primary-600 dark:hover:text-primary-500" x-on:click="toggle()">
+                            {{ group.title }}
+
+                            {% include "unfold/helpers/app_list_badge.html" with item=group %}
+
+                            <span class="material-symbols-outlined ml-auto transition-transform group-hover:text-primary-600 dark:group-hover:text-primary-500" x-bind:class="{'rotate-90': navigationOpen}">
+                                chevron_right
+                            </span>
+                        </h2>
+                    {% endif %}
+
+                    <ol class="flex flex-col px-6" x-show="navigationOpen">
+                        {% for item in group.items %}
+                            {% if item.has_permission %}
+                                <li>
+                                    <a href="{% if item.link_callback %}{{ item.link_callback }}{% else %}{{ item.link }}{% endif %}" class="flex h-[38px] items-center -mx-3 px-3 rounded-default hover:text-primary-600 dark:hover:text-primary-500 {% if item.active %}bg-base-100 font-semibold text-primary-600 dark:bg-white/[.06] dark:text-primary-500 active{% endif %}" {% if item.link_attrs %}{% include "unfold/helpers/attrs.html" with attrs=item.link_attrs %}{% endif %}>
+                                        {% if item.icon_template %}
+                                            {% include item.icon_template with item=item %}
+                                        {% elif item.icon %}
+                                            <span class="material-symbols-outlined md-18 mr-3 w-[18px]">
+                                                {{ item.icon }}
+                                            </span>
+                                        {% endif %}
+
+                                        <span>{{ item.title|safe }}</span>
+
+                                        {% include "unfold/helpers/app_list_badge.html" with item=item %}
+                                    </a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                    </ol>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    {% include "unfold/helpers/app_list_all.html" %}
+{% else %}
+    <p>
+        {% trans "You don’t have permission to view or edit anything." as error_message %}
+        {% include "unfold/helpers/messages/error.html" with error=error_message %}
+    </p>
+{% endif %}

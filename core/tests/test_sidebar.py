@@ -87,8 +87,8 @@ class MenuTidyTests(TestCase):
         from django.conf import settings
         return settings.UNFOLD["SIDEBAR"]["navigation"]
 
-    def test_rarely_used_groups_are_collapsible_and_the_daily_ones_are_not(self):
-        flags = {g["title"]: bool(g.get("collapsible")) for g in self.groups()}
+    def test_rarely_used_groups_start_folded_and_the_daily_ones_start_open(self):
+        flags = {g["title"]: bool(g.get("start_closed")) for g in self.groups()}
         for t in ("Materials", "Setup", "Imports & cleanup"):
             self.assertTrue(flags[t], t)
         for t in ("Home", "Jobs & schedule", "Customers", "Sales & money", "Crews & labor"):
@@ -97,6 +97,14 @@ class MenuTidyTests(TestCase):
     def test_no_two_menu_links_share_an_icon(self):
         icons = [i["icon"] for g in self.groups() for i in g["items"]]
         self.assertEqual(sorted(set(i for i in icons if icons.count(i) > 1)), [])
+
+    def test_every_group_can_be_folded_in_the_rendered_menu(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_superuser("boss2", "b2@example.com", "pw")
+        self.client.force_login(u)
+        html = self.client.get("/admin/").content.decode()
+        self.assertEqual(html.count('x-on:click="toggle()"'), len(self.groups()))
+        self.assertIn("topside-menu:setup", html)
 
 
 class PhoneJobListTests(TestCase):
