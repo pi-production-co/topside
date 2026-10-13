@@ -805,3 +805,6 @@ A draft progress-billing application can now be changed instead of voided and re
 ## r113 - Sign-in lands on the right page
 - Going straight to the sign-in page (a bookmark, or a link that is not tied to a page) used to end on a "page not found" screen after signing in. The sign-in form was missing its hidden "where next" field and the site had no default landing page. Now you land on the dashboard, or on the page you asked for.
 - Only addresses on this site are followed after sign-in. No migration.
+
+## r114 - Unpaid invoices: Record payment button
+- On **Unpaid invoices**, each row's last button used to open the invoice edit form. It is now **Record payment** (opens the Record a payment page from r111; only shown to people allowed to record payments) next to **Open invoice**.

@@ -75,6 +75,19 @@ class UnpaidInvoiceTests(DashboardBase):
         row = recv.build(self.today)["overdue"][0]
         self.assertEqual((row["text_link"], row["mail_link"]), ("", ""))
 
+    def test_record_payment_button_goes_to_the_record_a_payment_page_and_needs_the_permission(self):
+        inv = self.invoice(self.hayes, 100000, due=self.today - timedelta(days=3))
+        html = self.client.get(reverse("unpaid_invoices")).content.decode()
+        self.assertIn(f'href="{reverse("payment_new", args=[inv.pk])}"', html)
+        self.assertIn("Record payment", html)
+        self.assertIn("Open invoice", html)
+        self.assertNotIn("Open / record payment", html)
+        u = self.limited_user("view_invoice")
+        self.client.force_login(get_user_model().objects.get(pk=u.pk))
+        html = self.client.get(reverse("unpaid_invoices")).content.decode()
+        self.assertNotIn(reverse("payment_new", args=[inv.pk]), html)
+        self.assertIn("Open invoice", html)
+
     def test_page_dashboard_link_and_permissions(self):
         self.invoice(self.hayes, 100000, due=self.today - timedelta(days=3))
         html = self.client.get(reverse("unpaid_invoices")).content.decode()
