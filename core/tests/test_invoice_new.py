@@ -169,3 +169,23 @@ class AddInvoiceButtonTests(NewInvoiceBase):
         r = self.client.get(reverse("job_overview", args=[self.job.pk]))
         self.assertContains(r, "+ Add an invoice")
         self.assertContains(r, '<details id="jo-invoices" open>')
+
+
+class InvoiceListButtonTests(NewInvoiceBase):
+    def test_invoice_list_has_add_button_to_picker(self):
+        r = self.client.get(reverse("admin:core_invoice_changelist"))
+        self.assertContains(r, 'id="add-invoice-button"')
+        self.assertContains(r, reverse("invoice_pick_job"))
+
+    def test_picker_lists_jobs_and_links_to_new_invoice(self):
+        r = self.client.get(reverse("invoice_pick_job"))
+        self.assertContains(r, self.url)
+        r = self.client.get(reverse("invoice_pick_job"), {"q": "zzz-no-such-job"})
+        self.assertNotContains(r, self.url)
+        self.assertContains(r, "No jobs match")
+
+    def test_picker_search_by_job_number_and_name(self):
+        self.job.job_number = "J-7777"
+        self.job.save()
+        self.assertContains(self.client.get(reverse("invoice_pick_job"), {"q": "7777"}), self.url)
+        self.assertContains(self.client.get(reverse("invoice_pick_job"), {"q": self.job.primary_contact.name[:3]}), self.url)

@@ -1,0 +1,2 @@
+<p style="margin:0 0 12px">{% if perms.core.add_invoice %}<a id="add-invoice-button" href="{% url 'invoice_pick_job' %}" style="display:inline-block;padding:8px 14px;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;text-decoration:none">+ Add an invoice</a> <span style="opacity:.7;margin-left:8px">Pick the job, then fill in the invoice.</span>{% endif %}</p>
+{% include "core/_saved_filters.html" %}

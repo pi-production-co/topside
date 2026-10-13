@@ -48,6 +48,7 @@ urlpatterns = [
     path("admin/saved-filters/", admin.site.admin_view(views.saved_filters_api), name="saved_filters"),
     path("admin/profit/", admin.site.admin_view(views.profit_report), name="profit_report"),
     path("admin/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
+    path("admin/invoice/add/", admin.site.admin_view(invoice_new_views.invoice_pick_job), name="invoice_pick_job"),
     path("admin/jobs/<int:job_pk>/invoice/new/", admin.site.admin_view(invoice_new_views.invoice_new), name="invoice_new"),
     path("admin/jobs/<int:pk>/progress-billing/", admin.site.admin_view(pay_app_views.progress_setup), name="progress_setup"),
     path("admin/jobs/<int:pk>/pay-app/new/", admin.site.admin_view(pay_app_views.pay_app_new), name="pay_app_new"),

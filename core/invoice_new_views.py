@@ -3,6 +3,7 @@ import json
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -15,6 +16,20 @@ from .models import Invoice, Job
 
 def _dollars(cents):
     return f"{cents / 100:,.2f}"
+
+
+@never_cache
+def invoice_pick_job(request):
+    """Add an invoice from the all-invoices list: find the job first (invoices are always started from a job)."""
+    if not request.user.has_perm("core.add_invoice"):
+        raise PermissionDenied
+    q = (request.GET.get("q") or "").strip()
+    jobs = Job.objects.select_related("site", "primary_contact").order_by("-created_at")
+    if q:
+        jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
+    rows = [{"job": j, "url": reverse("invoice_new", args=[j.pk])} for j in jobs[:30]]
+    ctx = {**admin.site.each_context(request), "title": "Add an invoice", "q": q, "rows": rows, "more": jobs.count() > 30}
+    return render(request, "core/invoice_pick_job.html", ctx)
 
 
 @never_cache

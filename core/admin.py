@@ -884,7 +884,7 @@ def estimates_margin_text(est, short=False):
 
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
-    list_before_template = "core/_saved_filters.html"
+    list_before_template = "core/_invoice_list_top.html"       # "Add an invoice" button, then the saved filters
     list_display = ("job", "kind", "status", "due_date", "total", "balance", "print_col")
     list_filter = ("kind", "status", ("payments__received_at", DateFieldListFilter))     # the dashboard's "Collected" card links here
     autocomplete_fields = ("job",)

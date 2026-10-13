@@ -780,6 +780,7 @@ A draft progress-billing application can now be changed instead of voided and re
 - No migration. Code: `pay_apps.update`, `pay_apps.can_edit`, `pay_app_views.pay_app_edit`; 12 more tests in `core/tests/test_pay_apps.py` (44 total).
 
 ## r109 - "Add an invoice" button
+- Invoices list (sidebar): **+ Add an invoice** button at the top. It opens a short "find the job" page (search by job number, customer or address), then the job's New invoice page.
 - Job overview: the Invoices section is now open by default (for people who may add invoices) and shows a blue **+ Add an invoice** button, even when the job has no invoices yet.
 - Job edit form, Invoices tab: same **+ Add an invoice** button under the list, with "This job has no invoices yet." when empty.
 - Both go to the job's New invoice page (suggested deposit/final lines already filled in).
