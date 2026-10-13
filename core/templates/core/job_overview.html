@@ -104,10 +104,10 @@
         <div><span>Still to collect</span><b>{{ money_fmt.to_collect }}</b></div>
         {% if can_see_costs %}<div><span>Margin{% if info.money.margin_pct is not None %} ({{ info.money.margin_pct }}%){% endif %}</span><b>{{ money_fmt.margin }}</b></div>{% endif %}
       </div>
-      {% if info.invoices %}
-      <details><summary>Invoices ({{ info.invoices|length }})</summary>
-        <ul class="plain">{% for i in info.invoices %}<li>{{ i.inv.get_kind_display }} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>
-      </details>{% endif %}
+      <details id="jo-invoices"{% if info.invoices %} open{% endif %}><summary>Invoices ({{ info.invoices|length }})</summary>
+        {% if info.invoices %}<ul class="plain">{% for i in info.invoices %}<li>{% if may_open_invoices %}<a href="{% url 'invoice_print' i.inv.pk %}">{{ i.inv.get_kind_display }}</a>{% else %}{{ i.inv.get_kind_display }}{% endif %} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>{% else %}<p class="sm" style="margin:6px 0 0">No invoices yet.</p>{% endif %}
+        {% if new_invoice_url %}<p style="margin:8px 0 0"><a id="new-invoice-link" href="{{ new_invoice_url }}">+ New invoice</a></p>{% endif %}
+      </details>
       {% if can_see_costs %}<details><summary>Costs</summary>
         <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.{% if info.money.split %} <a href="{% url 'qbo_job_detail' job.pk %}">QuickBooks detail</a>{% endif %}</p>
         {% if info.money.split %}<p class="sm" style="margin:6px 0 0">From QuickBooks: materials {{ split_fmt.materials }}, subcontractors {{ split_fmt.subs }}, in-house payroll {{ split_fmt.labor }}{% if info.money.split.fees %}, card fees {{ split_fmt.fees }} ({% if info.money.split.fees_left_out %}left out{% else %}counted{% endif %}){% endif %}.</p>{% endif %}

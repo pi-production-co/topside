@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, invoice_share_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, map_views, merge_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -48,6 +48,7 @@ urlpatterns = [
     path("admin/saved-filters/", admin.site.admin_view(views.saved_filters_api), name="saved_filters"),
     path("admin/profit/", admin.site.admin_view(views.profit_report), name="profit_report"),
     path("admin/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
+    path("admin/jobs/<int:job_pk>/invoice/new/", admin.site.admin_view(invoice_new_views.invoice_new), name="invoice_new"),
     path("admin/invoice/<int:pk>/print/", admin.site.admin_view(views.invoice_print), name="invoice_print"),
     path("admin/invoice/<int:pk>/share/", admin.site.admin_view(invoice_share_views.invoice_share), name="invoice_share"),
     path("admin/invoice/<int:pk>/quickbooks/", admin.site.admin_view(invoice_share_views.invoice_qbo), name="invoice_qbo"),

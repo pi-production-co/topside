@@ -1,0 +1,75 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="invoice-new">
+  <h1>New invoice</h1>
+  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}{% if job.job_number %} ({{ job.job_number }}){% endif %}.{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %}</p>
+
+  {% if error %}<div class="hi-note" id="invoice-new-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+
+  <div class="hi-card" id="invoice-new-figures">
+    <div class="stats">
+      <div class="stat"><span>Contract</span><b>${{ contract }}</b></div>
+      <div class="stat"><span>Already invoiced</span><b>${{ invoiced }}</b></div>
+      <div class="stat"><span>Left to invoice</span><b>${{ left }}</b></div>
+    </div>
+  </div>
+
+  <form method="post" class="hi-card" id="invoice-new-form">{% csrf_token %}
+    <h2>1. What kind of invoice?</h2>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      {% for value, label in kinds %}<label class="tick"><input type="radio" name="kind" value="{{ value }}"{% if form.kind == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
+    </div>
+    <p class="lead" id="kind-hint" style="margin:6px 0 0"></p>
+    <div id="deposit-box" style="display:none"><label for="dep-pct">Deposit percent <small>of the ${{ contract }} contract</small></label><input type="number" id="dep-pct" min="1" max="100" value="{{ deposit_pct }}" style="width:90px"> %</div>
+
+    <h2 style="margin-top:18px">2. What is being charged?</h2>
+    <table id="lines"><thead><tr><th>Description</th><th style="width:80px">Qty</th><th style="width:130px">Price each ($)</th></tr></thead>
+      <tbody>
+      {% for r in form.rows %}<tr><td><input type="text" name="desc" value="{{ r.description }}" maxlength="300" style="width:100%"></td><td><input type="text" name="qty" value="{{ r.qty }}" inputmode="decimal" style="width:100%"></td><td><input type="text" name="price" value="{{ r.price }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>{% endfor %}
+      </tbody></table>
+    <button type="button" class="hi-btn" id="add-line" style="background:transparent;color:var(--text);border-color:var(--line);margin-top:8px">+ Add a line</button>
+
+    <h2 style="margin-top:18px">3. Due date and tax</h2>
+    <label for="due">Due date</label><input type="date" id="due" name="due" value="{{ form.due }}">
+    <label for="tax">Sales tax percent <small>Leave blank when the amounts above already include tax (suggested amounts from the contract do).</small></label>
+    <input type="text" id="tax" name="tax" value="{{ form.tax }}" inputmode="decimal" style="width:90px" placeholder="0"> %
+
+    <p class="lead" style="margin:16px 0 0">This saves a <b>draft</b>. Nothing goes to the customer or to QuickBooks until you send it.</p>
+    <button class="hi-btn" type="submit">Save draft invoice</button>
+  </form>
+</div>
+<script>
+(function () {
+  var hints = {{ hints|safe }}, suggestions = {{ suggestions|safe }}, contract = {{ contract_cents }};
+  var body = document.querySelector('#lines tbody'), touched = {% if error %}true{% else %}false{% endif %};
+  var hint = document.getElementById('kind-hint'), depBox = document.getElementById('deposit-box'), pct = document.getElementById('dep-pct');
+  function row(d, q, p) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><input type="text" name="desc" maxlength="300" style="width:100%"></td><td><input type="text" name="qty" inputmode="decimal" style="width:100%"></td><td><input type="text" name="price" inputmode="decimal" placeholder="0.00" style="width:100%"></td>';
+    var i = tr.querySelectorAll('input'); i[0].value = d || ''; i[1].value = q || '1'; i[2].value = p || '';
+    body.appendChild(tr);
+  }
+  function kind() { return document.querySelector('input[name=kind]:checked').value; }
+  function show() { hint.textContent = hints[kind()] || ''; depBox.style.display = (kind() === 'deposit' && contract) ? 'block' : 'none'; }
+  function fill() {
+    body.innerHTML = '';
+    (suggestions[kind()] || []).forEach(function (s) { row(s.description, s.qty, s.price); });
+    if (kind() === 'deposit') depositFromPct();
+    show();
+  }
+  function depositFromPct() {
+    var n = parseInt(pct.value, 10); if (!(n > 0 && n <= 100) || !contract) return;
+    var i = body.querySelectorAll('tr')[0].querySelectorAll('input');
+    i[0].value = 'Deposit (' + n + '%)'; i[2].value = (Math.floor(contract * n / 100) / 100).toFixed(2);
+  }
+  body.addEventListener('input', function () { touched = true; });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=kind]'), function (r) {
+    r.addEventListener('change', function () { if (!touched || confirm('Replace the lines below with the suggestion for this kind?')) { fill(); touched = false; } else { show(); } });
+  });
+  pct.addEventListener('input', function () { if (kind() === 'deposit') { depositFromPct(); } });
+  document.getElementById('add-line').addEventListener('click', function () { row(); });
+  if (body.querySelectorAll('tr').length < 2) row();
+  show();
+})();
+</script>
+{% endblock %}

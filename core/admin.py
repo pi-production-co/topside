@@ -116,12 +116,34 @@ class JobEstimateInline(TabularInline):
 
 
 class JobInvoiceInline(TabularInline):
-    """Invoices on the job page: open one to edit lines and payments."""
+    """Invoices on the job page: a read-only list. Open one to see it, print it, send it or record a payment; start a new one from
+    the job overview's New invoice button (so the job and suggested lines are already filled in)."""
     model = m.Invoice
     tab = True
     extra = 0
-    fields = ("kind", "status", "due_date", "tax_rate")
-    show_change_link = True
+    max_num = 0
+    can_delete = False
+    verbose_name_plural = "Invoices (start a new one with New invoice on the job's overview page)"
+    fields = ("open_link", "kind", "status", "due_date", "total", "balance")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Invoice")
+    def open_link(self, obj):
+        return format_html('<a href="{}"><b>Open</b></a> &middot; <a href="{}">Print / send</a>', reverse("admin:core_invoice_change", args=[obj.pk]), reverse("invoice_print", args=[obj.pk]))
+
+    @admin.display(description="Total")
+    def total(self, obj):
+        return dollars(obj.total_cents)
+
+    @admin.display(description="Balance")
+    def balance(self, obj):
+        return dollars(obj.balance_cents)
 
 
 class JobTimeEntryInline(TabularInline):
@@ -856,6 +878,12 @@ class InvoiceAdmin(ModelAdmin):
     inlines = [InvoiceLineInline, PaymentInline]
     readonly_fields = ("print_link", "history_link")
     fields = ("print_link", "history_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
+
+    def has_add_permission(self, request):
+        return False            # invoices are started from a job (New invoice), where the job and suggested lines are filled in
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "job")                  # an invoice never moves to another job
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         _request_here.request = request
