@@ -808,3 +808,10 @@ A draft progress-billing application can now be changed instead of voided and re
 
 ## r114 - Unpaid invoices: Record payment button
 - On **Unpaid invoices**, each row's last button used to open the invoice edit form. It is now **Record payment** (opens the Record a payment page from r111; only shown to people allowed to record payments) next to **Open invoice**.
+
+## r115 - Lists open on the records you work with
+- **Jobs** now opens with a **Show** filter set to *Active jobs*, which hides jobs in the Lost stage. Choose *All jobs* to see everything. Picking a stage, searching, or using a link to a specific stage shows everything automatically.
+- **Estimates** opens on *Active*, which hides declined and no-answer estimates. Choose *All estimates* for the full list. Picking a status or searching shows everything.
+- **Invoices** list: new **Customer** and **Payment** columns (Unpaid / Part paid / Paid), newest first.
+- The "Core" heading in breadcrumbs and the app list is now **Records**.
+- No migration.

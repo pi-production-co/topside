@@ -4,6 +4,7 @@ from django.db.models.signals import m2m_changed, post_migrate, post_save, pre_s
 
 class CoreConfig(AppConfig):
     name = "core"
+    verbose_name = "Records"            # shown in page headings ("Records > Jobs") instead of "Core"
 
     def ready(self):
         from django.contrib import admin

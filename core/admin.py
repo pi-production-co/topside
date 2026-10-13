@@ -259,6 +259,53 @@ class JobAdminForm(forms.ModelForm):
         fields = "__all__"
 
 
+class ActiveOnlyFilter(admin.SimpleListFilter):
+    """A 'Show' choice at the top of the filters. The plain list starts on the active records (no lost jobs, no declined estimates);
+    'All' brings everything back. A search, or a filter on the same field (stage or status), shows everything so nothing is hidden by surprise."""
+    title = "Show"
+    parameter_name = "show"
+    active_label = "Active"
+    all_label = "All"
+    specific_params = ()
+
+    def __init__(self, request, params, model, model_admin):
+        super().__init__(request, params, model, model_admin)
+        asked = any(k in request.GET for k in ("q", *self.specific_params))
+        if self.parameter_name not in self.used_parameters and not asked:
+            self.used_parameters[self.parameter_name] = "active"
+
+    def lookups(self, request, model_admin):
+        return [("active", self.active_label), ("all", self.all_label)]
+
+    def choices(self, changelist):
+        for value, label in self.lookup_choices:
+            yield {"selected": self.value() == value, "query_string": changelist.get_query_string({self.parameter_name: value}), "display": label}
+
+    def hide(self, queryset):
+        return queryset
+
+    def queryset(self, request, queryset):
+        return self.hide(queryset) if self.value() == "active" else queryset
+
+
+class ActiveJobsFilter(ActiveOnlyFilter):
+    active_label = "Active jobs (hides lost)"
+    all_label = "All jobs"
+    specific_params = ("stage__id__exact",)
+
+    def hide(self, queryset):
+        return queryset.exclude(stage__key="lost")
+
+
+class ActiveEstimatesFilter(ActiveOnlyFilter):
+    active_label = "Active (hides declined and no answer)"
+    all_label = "All estimates"
+    specific_params = ("status__exact", "status")
+
+    def hide(self, queryset):
+        return queryset.exclude(status__in=[m.Estimate.Status.DECLINED, m.Estimate.Status.NO_ANSWER])
+
+
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
     form = JobAdminForm
@@ -266,7 +313,7 @@ class JobAdmin(ModelAdmin):
     list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
-    list_filter = ("job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
+    list_filter = (ActiveJobsFilter, "job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "primary_contact")
     readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
@@ -754,7 +801,7 @@ class EstimateAdmin(ModelAdmin):
     list_before_template = "core/_estimate_dashboard.html"
     list_display = ("open_col", "customer", "address", "tier", "status", "total", "print_col")
     list_display_links = ("open_col",)
-    list_filter = ("status", "tier", WonMonthFilter)
+    list_filter = (ActiveEstimatesFilter, "status", "tier", WonMonthFilter)
     search_fields = ("job__job_number", "job__primary_contact__name", "job__site__address", "job__site__city")
     list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)
@@ -891,7 +938,9 @@ def estimates_margin_text(est, short=False):
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
     list_before_template = "core/_invoice_list_top.html"       # "Add an invoice" button, then the saved filters
-    list_display = ("job", "kind", "status", "due_date", "total", "balance", "print_col")
+    list_display = ("job", "customer", "kind", "status", "payment", "due_date", "total", "balance", "print_col")
+    list_select_related = ("job", "job__primary_contact", "job__site")
+    ordering = ("-created_at", "-pk")                                                    # newest first
     list_filter = ("kind", "status", ("payments__received_at", DateFieldListFilter))     # the dashboard's "Collected" card links here
     autocomplete_fields = ("job",)
     inlines = [InvoiceLineInline, PaymentInline]
@@ -937,6 +986,20 @@ class InvoiceAdmin(ModelAdmin):
         if not obj or not obj.pk:
             return "Save the invoice first, then you can print it."
         return format_html('<a href="{}">Print this invoice</a> &middot; <a href="{}">Who owes us money</a>', reverse("invoice_print", args=[obj.pk]), reverse("unpaid_invoices"))
+
+    @admin.display(description="Customer", ordering="job__primary_contact__name")
+    def customer(self, obj):
+        return obj.job.primary_contact.name
+
+    @admin.display(description="Payment")
+    def payment(self, obj):
+        """Where the money stands. Drafts and void invoices are not owed yet."""
+        if obj.status != m.Invoice.Status.SENT:
+            return "-"
+        paid, total = obj.paid_cents, obj.total_cents
+        if total > 0 and paid >= total:
+            return "Paid"
+        return "Part paid" if paid > 0 else "Unpaid"
 
     @admin.display(description="Total")
     def total(self, obj):
