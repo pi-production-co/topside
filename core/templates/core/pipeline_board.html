@@ -28,6 +28,10 @@
   .pb-board { display: flex; gap: 12px; align-items: flex-start; min-width: min-content; }
   .pb-col { flex: 0 0 272px; background: var(--col); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 250px); min-height: 160px; }
   .pb-col.closed { opacity: .85; }
+  .pb-col.is-empty { flex: 0 0 132px; min-height: 0; }
+  .pb-col.is-empty .pb-head { border-bottom: 0; }
+  .pb-col.is-empty .pb-head small, .pb-col.is-empty .pb-empty { display: none; }
+  .pb-col.is-empty .pb-cards { min-height: 28px; padding: 4px; }
   .pb-head { padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
   .pb-head h2 { margin: 0; font-size: .9rem; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .pb-head h2 span { font-size: .75rem; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
@@ -120,7 +124,7 @@
     <div class="pb-scroll">
       <div class="pb-board">
         {% for col in board.columns %}
-          <section class="pb-col{% if col.closed %} closed{% endif %}" data-stage="{{ col.stage.pk }}" data-applies="{{ col.stage.applies_to }}">
+          <section class="pb-col{% if col.closed %} closed{% endif %}{% if not col.cards %} is-empty{% endif %}" data-stage="{{ col.stage.pk }}" data-applies="{{ col.stage.applies_to }}">
             <div class="pb-head">
               <h2><div>{{ col.stage.label }}{% if col.insurance_only %}<em class="pb-tag" style="font-style:normal">Insurance</em>{% endif %}</div><span>{{ col.cards|length }}</span></h2>
               <small><b>${{ col.total_cents_display }}</b>{% if col.stale_count %} &middot; <span class="pb-stale">{{ col.stale_count }} stale</span>{% endif %}</small>
@@ -153,6 +157,12 @@
   var cfg = { move: root.dataset.moveUrl, undo: root.dataset.undoUrl, csrf: root.dataset.csrf, canEdit: root.dataset.canEdit === '1' };
   Kit.setCsrf(cfg.csrf);
   var form = document.getElementById('pb-filter-form');
+  function openAtFirstStage() {                    // open on the first stage that has jobs, so empty columns do not hide the board
+    var sc = root.querySelector('.pb-scroll'), first = root.querySelector('.pb-col:not(.is-empty)');
+    if (sc && first && first.offsetLeft > 0) sc.scrollLeft = first.offsetLeft - sc.offsetLeft - 4;
+  }
+  openAtFirstStage();
+  window.addEventListener('load', openAtFirstStage);
   form.addEventListener('change', function (e) { if (e.target.hasAttribute('data-auto')) form.submit(); });
 
   function refresh() {

@@ -815,3 +815,8 @@ A draft progress-billing application can now be changed instead of voided and re
 - **Invoices** list: new **Customer** and **Payment** columns (Unpaid / Part paid / Paid), newest first.
 - The "Core" heading in breadcrumbs and the app list is now **Records**.
 - No migration.
+
+## r116 - Pipeline starts at the first stage with jobs; dashboard cards 3 by 2
+- **Pipeline board:** stages with no jobs now shrink to a narrow header (still valid drop targets), and the board opens scrolled to the first stage that has jobs, so you no longer see a screen of empty columns first (especially on a phone).
+- **Dashboard:** the six Results cards sit three across in two rows (two across on a phone) instead of leaving "New customers" alone.
+- No migration.

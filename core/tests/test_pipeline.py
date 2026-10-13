@@ -373,3 +373,15 @@ class StatusChangeTests(BoardTestBase):
         viewer.user_permissions.set(Permission.objects.filter(codename__in=["view_scheduleentry"]))
         c = self.client_class(); c.force_login(viewer)
         self.assertEqual(c.get(reverse("schedule_entry_detail", args=[v.pk])).json()["actions"], [])
+
+
+class EmptyColumnTests(PipelineTestBase):
+    def test_empty_stages_are_marked_compact_and_filled_ones_are_not(self):
+        self.job("estimate")
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("pipeline_board")).content.decode()
+        import re
+        tag = lambda sid: re.search(r'<section class="([^"]*)" data-stage="%d"' % sid, html).group(1)
+        self.assertIn("is-empty", tag(self.s["lead"].pk))
+        self.assertNotIn("is-empty", tag(self.s["estimate"].pk))
+        self.assertIn("pb-col:not(.is-empty)", html)  # scrolls to the first stage with jobs

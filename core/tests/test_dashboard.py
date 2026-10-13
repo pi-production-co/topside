@@ -761,3 +761,10 @@ class MyWorkTests(DashboardBase):
         self.assertIn(self.url, self.as_("rep").content.decode())
         self.client.force_login(self.boss)
         self.assertNotIn(f'href="{self.url}"', self.client.get(reverse("dashboard")).content.decode())
+
+
+class StatGridTests(__import__("django.test", fromlist=["x"]).SimpleTestCase):
+    def test_stat_cards_sit_three_across(self):
+        from django.template.loader import get_template
+        src = get_template("core/dashboard.html").template.source
+        self.assertIn("#db-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }", src)
