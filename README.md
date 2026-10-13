@@ -820,3 +820,9 @@ A draft progress-billing application can now be changed instead of voided and re
 - **Pipeline board:** stages with no jobs now shrink to a narrow header (still valid drop targets), and the board opens scrolled to the first stage that has jobs, so you no longer see a screen of empty columns first (especially on a phone).
 - **Dashboard:** the six Results cards sit three across in two rows (two across on a phone) instead of leaving "New customers" alone.
 - No migration.
+
+## r117 - Phone-friendly Jobs list, collapsible menu groups, unique icons
+- **Jobs list on a phone** (screens up to tablet width): each job shows as a small card with job number, stage, address, customer and phone (the heads-up line only when the job has one). Job type, rep, contract total and sold date stay on the desktop view and on the job itself. Column sorting is a desktop feature.
+- **Left menu:** Materials, Setup and Imports & cleanup are collapsible and start closed (they open by themselves when you are on one of their pages). The five daily groups stay open.
+- **Menu icons:** every link now has its own icon (Crew days, Customers, Job stages, Import from QuickBooks and Find insurance jobs were sharing icons).
+- No migration.

@@ -278,7 +278,7 @@ UNFOLD = {
                     {"title": "My work", "icon": "work", "link": reverse_lazy("my_work"), "permission": "core.my_work.sees_my_work"},
                     {"title": "My day", "icon": "today", "link": reverse_lazy("myday"), "permission": "core.myday.has_employee"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
-                    {"title": "Crew days", "icon": "groups", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
+                    {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
@@ -298,7 +298,7 @@ UNFOLD = {
                 "title": "Customers",
                 "separator": True,
                 "items": [
-                    {"title": "Customers", "icon": "groups", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
+                    {"title": "Customers", "icon": "people", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
                     {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist"), "permission": "core.roles.sees_contact"},
                     {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist"), "permission": "core.roles.sees_property"},
                     {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
@@ -335,6 +335,7 @@ UNFOLD = {
             {
                 "title": "Materials",
                 "separator": True,
+                "collapsible": True,      # closed until you are on one of its pages
                 "items": [
                     {"title": "Material orders", "icon": "local_shipping", "link": reverse_lazy("admin:core_materialorder_changelist"), "permission": "core.roles.sees_order"},
                     {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist"), "permission": "core.roles.sees_supplier"},
@@ -344,13 +345,14 @@ UNFOLD = {
             {
                 "title": "Setup",
                 "separator": True,
+                "collapsible": True,      # closed until you are on one of its pages
                 "items": [
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
                     {"title": "Two-step sign-in", "icon": "phonelink_lock", "link": reverse_lazy("two_step")},
                     {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
-                    {"title": "Job stages", "icon": "view_kanban", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
+                    {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Error alerts", "icon": "notification_important", "link": reverse_lazy("error_alerts"), "permission": "core.roles.sees_user"},
@@ -359,13 +361,14 @@ UNFOLD = {
             {
                 "title": "Imports & cleanup",
                 "separator": True,
+                "collapsible": True,      # closed until you are on one of its pages
                 "items": [
                     {"title": "Import from Housecall Pro", "icon": "upload_file", "link": reverse_lazy("hcp_import"), "permission": "core.roles.sees_hcp_import"},
-                    {"title": "Import from QuickBooks", "icon": "receipt_long", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
+                    {"title": "Import from QuickBooks", "icon": "request_page", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "QuickBooks connection", "icon": "link", "link": reverse_lazy("qbo_connection"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Job numbers", "icon": "tag", "link": reverse_lazy("job_numbers"), "permission": "core.roles.sees_hcp_import"},
-                    {"title": "Find insurance jobs", "icon": "policy", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},
+                    {"title": "Find insurance jobs", "icon": "manage_search", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},
                     {"title": "Map locations", "icon": "pin_drop", "link": reverse_lazy("map_locations"), "permission": "core.roles.sees_hcp_import"},
                 ],
             },

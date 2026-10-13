@@ -309,7 +309,7 @@ class ActiveEstimatesFilter(ActiveOnlyFilter):
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
     form = JobAdminForm
-    list_before_template = "core/_saved_filters.html"
+    list_before_template = "core/_job_list_top.html"
     list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
@@ -325,7 +325,7 @@ class JobAdmin(ModelAdmin):
 
     @admin.display(description="Heads-up", ordering="heads_up")
     def heads_up_col(self, obj):
-        return format_html('<span style="color:#b45309;font-weight:600">&#9888; {}</span>', obj.heads_up) if obj.heads_up else "-"
+        return format_html('<span class="has-headsup" style="color:#b45309;font-weight:600">&#9888; {}</span>', obj.heads_up) if obj.heads_up else "-"
 
     @admin.display(description="Phone")
     def customer_phone(self, obj):

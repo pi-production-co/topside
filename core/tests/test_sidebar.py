@@ -1,6 +1,7 @@
 """Tests: the left-side menu groups (r112)."""
 # ruff: noqa
 from django.conf import settings
+from django.test import TestCase
 from django.urls import reverse
 
 from .common import EstimateBase
@@ -79,3 +80,30 @@ class SignInRedirectTests(EstimateBase):
     def test_an_outside_address_in_next_is_not_followed(self):
         r = self.client.post(reverse("admin:login"), {"username": "boss", "password": "pw", "next": "https://evil.example/"})
         self.assertEqual(r["Location"], "/admin/")
+
+
+class MenuTidyTests(TestCase):
+    def groups(self):
+        from django.conf import settings
+        return settings.UNFOLD["SIDEBAR"]["navigation"]
+
+    def test_rarely_used_groups_are_collapsible_and_the_daily_ones_are_not(self):
+        flags = {g["title"]: bool(g.get("collapsible")) for g in self.groups()}
+        for t in ("Materials", "Setup", "Imports & cleanup"):
+            self.assertTrue(flags[t], t)
+        for t in ("Home", "Jobs & schedule", "Customers", "Sales & money", "Crews & labor"):
+            self.assertFalse(flags[t], t)
+
+    def test_no_two_menu_links_share_an_icon(self):
+        icons = [i["icon"] for g in self.groups() for i in g["items"]]
+        self.assertEqual(sorted(set(i for i in icons if icons.count(i) > 1)), [])
+
+
+class PhoneJobListTests(TestCase):
+    def test_jobs_list_hides_extra_columns_on_a_phone(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
+        self.client.force_login(u)
+        html = self.client.get("/admin/core/job/").content.decode()
+        self.assertIn("max-width: 768px", html)
+        self.assertIn("#result_list thead { display: none; }", html)
