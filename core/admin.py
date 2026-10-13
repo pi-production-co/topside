@@ -123,7 +123,8 @@ class JobInvoiceInline(TabularInline):
     extra = 0
     max_num = 0
     can_delete = False
-    verbose_name_plural = "Invoices (start a new one with New invoice on the job's overview page)"
+    template_after = "core/_job_invoice_add.html"      # the "Add an invoice" button under the list
+    verbose_name_plural = "Invoices"
     fields = ("open_link", "kind", "status", "due_date", "total", "balance")
     readonly_fields = fields
 

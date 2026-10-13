@@ -778,3 +778,8 @@ A draft progress-billing application can now be changed instead of voided and re
 
 - Because an application's amount comes from its figures, the general invoice form no longer lets you change its line, kind or tax rate; use Edit this application. Due date, status and payments still work there.
 - No migration. Code: `pay_apps.update`, `pay_apps.can_edit`, `pay_app_views.pay_app_edit`; 12 more tests in `core/tests/test_pay_apps.py` (44 total).
+
+## r109 - "Add an invoice" button
+- Job overview: the Invoices section is now open by default (for people who may add invoices) and shows a blue **+ Add an invoice** button, even when the job has no invoices yet.
+- Job edit form, Invoices tab: same **+ Add an invoice** button under the list, with "This job has no invoices yet." when empty.
+- Both go to the job's New invoice page (suggested deposit/final lines already filled in).

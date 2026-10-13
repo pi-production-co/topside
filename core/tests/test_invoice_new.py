@@ -156,3 +156,16 @@ class WhereItShowsTests(NewInvoiceBase):
         # the other way an invoice is made keeps working; it is not touched by the new page
         from .. import estimate_workflow as wf
         self.assertTrue(hasattr(wf, "accept_by_staff"))
+
+
+class AddInvoiceButtonTests(NewInvoiceBase):
+    def test_job_edit_page_has_add_invoice_button(self):
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job.pk]) + "?edit=1")
+        self.assertContains(r, 'id="add-invoice-button"')
+        self.assertContains(r, self.url)
+        self.assertContains(r, "no invoices yet")
+
+    def test_job_overview_shows_add_an_invoice_open_when_there_are_none(self):
+        r = self.client.get(reverse("job_overview", args=[self.job.pk]))
+        self.assertContains(r, "+ Add an invoice")
+        self.assertContains(r, '<details id="jo-invoices" open>')

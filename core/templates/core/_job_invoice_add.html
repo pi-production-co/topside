@@ -1,0 +1,3 @@
+{% load i18n %}{% with job=inline_admin_formset.formset.instance %}{% if job.pk and perms.core.add_invoice %}
+<p style="margin:12px 0 4px"><a id="add-invoice-button" class="button" style="display:inline-block;padding:8px 14px;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;text-decoration:none" href="{% url 'invoice_new' job.pk %}">+ Add an invoice</a>{% if not inline_admin_formset.formset.queryset %} <span style="opacity:.7;margin-left:8px">This job has no invoices yet.</span>{% endif %}</p>
+{% endif %}{% endwith %}
