@@ -1,0 +1,56 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="pay-app-new">
+  <h1>Application for payment No. {{ number }}</h1>
+  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Enter the work completed this period on each item. Retainage is {{ retainage }}% of everything completed and stored.{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} <a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
+  {% if error %}<div class="hi-note" id="pay-app-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  {% if draft %}<div class="hi-note" id="pay-app-draft">Application No. {{ draft.application_no }} is still a draft. <a href="{% url 'invoice_print' draft.pk %}">Open it</a> to send it, or void it, before making another.</div>{% else %}
+
+  <form method="post" class="hi-card" id="pay-app-form">{% csrf_token %}
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      <div><label for="period_to">Work completed through</label><input type="date" id="period_to" name="period_to" value="{{ form.period_to }}"></div>
+      <div><label for="due">Payment due</label><input type="date" id="due" name="due" value="{{ form.due }}"></div>
+    </div>
+    <table style="margin-top:12px"><thead><tr><th>Item</th><th class="num">Scheduled</th><th class="num">Previous</th><th style="width:100px">% done to date</th><th style="width:120px">Work this period ($)</th><th style="width:120px">Materials stored now ($)</th></tr></thead>
+      <tbody>
+      {% for r in rows %}<tr data-id="{{ r.id }}" data-sched="{{ r.scheduled }}" data-prev="{{ r.previous }}"><td>{{ r.description }}{% if r.change_order %} <small>(change order)</small>{% endif %}</td>
+        <td class="num">${{ r.scheduled_fmt }}</td><td class="num">${{ r.previous_fmt }}</td>
+        <td><input type="text" class="pct" inputmode="decimal" placeholder="{{ r.pct_previous }}" style="width:100%"></td>
+        <td><input type="text" name="work_{{ r.id }}" class="work" value="{{ r.work_value }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td>
+        <td><input type="text" name="stored_{{ r.id }}" class="stored" value="{{ r.stored_value }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>{% endfor %}
+      </tbody></table>
+    <label class="tick" style="margin-top:12px"><input type="checkbox" name="release" value="1"{% if form.release %} checked{% endif %}> Release all retainage with this application <small>(normally the last one)</small></label>
+    <div class="stats" style="margin-top:12px" id="pay-app-total"><div class="stat"><span>Completed and stored</span><b id="t-completed">$0.00</b></div><div class="stat"><span>Retainage held</span><b id="t-ret">$0.00</b></div><div class="stat"><span>Billed before</span><b id="t-prev">$0.00</b></div><div class="stat"><span>This application</span><b id="t-due">$0.00</b></div></div>
+    <p class="lead" style="margin:10px 0 0">This saves a <b>draft</b>. Nothing goes to the customer or QuickBooks until you send it.</p>
+    <button class="hi-btn" type="submit">Save draft application</button>
+  </form>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var money = {{ money|safe }}, rows = document.querySelectorAll('#pay-app-form tbody tr');
+  function num(v) { v = parseFloat(String(v || '').replace(/[$,]/g, '')); return isNaN(v) ? 0 : v; }
+  function fmt(c) { return '$' + (c / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+  function totals() {
+    var g = 0;
+    rows.forEach(function (tr) { g += parseInt(tr.dataset.prev, 10) + Math.round(num(tr.querySelector('.work').value) * 100) + Math.round(num(tr.querySelector('.stored').value) * 100); });
+    var rel = document.querySelector('[name=release]').checked, ret = rel ? 0 : Math.round(g * money.retainage / 100);
+    document.getElementById('t-completed').textContent = fmt(g); document.getElementById('t-ret').textContent = fmt(ret);
+    document.getElementById('t-prev').textContent = fmt(money.previous_certs); document.getElementById('t-due').textContent = fmt(g - ret - money.previous_certs);
+  }
+  rows.forEach(function (tr) {
+    var sched = parseInt(tr.dataset.sched, 10), prev = parseInt(tr.dataset.prev, 10), work = tr.querySelector('.work'), stored = tr.querySelector('.stored'), pct = tr.querySelector('.pct');
+    pct.addEventListener('input', function () {
+      var p = num(pct.value); if (p < 0 || p > 100) return;
+      var w = Math.round(sched * p / 100) - prev - Math.round(num(stored.value) * 100);
+      work.value = w > 0 ? (w / 100).toFixed(2) : ''; totals();
+    });
+    [work, stored].forEach(function (el) { el.addEventListener('input', function () {
+      var done = prev + Math.round(num(work.value) * 100) + Math.round(num(stored.value) * 100);
+      if (sched) pct.value = (done * 100 / sched).toFixed(1); totals(); }); });
+  });
+  document.querySelector('[name=release]').addEventListener('change', totals);
+  totals();
+})();
+</script>
+{% endblock %}

@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from . import job_overview, links, roles
+from . import job_overview, links, pay_apps, roles
 from .models import Job
 
 
@@ -36,6 +36,7 @@ def job_overview_page(request, pk):
         "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",
         "new_estimate_url": reverse("admin:core_estimate_add") + f"?job={job.pk}&version={info['next_estimate_version']}" if u.has_perm("core.add_estimate") else "",
         "new_invoice_url": reverse("invoice_new", args=[job.pk]) if u.has_perm("core.add_invoice") else "",
+        "progress_ready": pay_apps.is_set_up(job),
         "may_open_invoices": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"),
         "may_open_estimates": u.has_perm("core.change_estimate") or u.has_perm("core.view_estimate"),
         "may_print_estimates": u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate"),

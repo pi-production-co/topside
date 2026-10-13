@@ -1,0 +1,46 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="progress-setup">
+  <h1>Progress billing setup</h1>
+  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Larger jobs are billed in applications for payment, each measured against this list of work items (the schedule of values).{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %}</p>
+  {% if error %}<div class="hi-note" id="setup-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  {% if from_estimate %}<div class="hi-note" id="setup-from-estimate">These items come from the accepted estimate, scaled so they add up to the contract total (${{ contract }}). Rename, split or change them before the first application; they lock once one is made.</div>{% endif %}
+  {% if mismatch %}<div class="hi-note" id="setup-mismatch">The items add up to ${{ sov_total }}, but the job's contract total is ${{ contract }}. Applications are measured against the items.</div>{% endif %}
+
+  <form method="post" class="hi-card" id="setup-form">{% csrf_token %}
+    <h2>Retainage</h2>
+    <label for="retainage">Percent held back from each application until released <small>10 is usual; 0 for none</small></label>
+    <input type="text" id="retainage" name="retainage" value="{{ form.retainage }}" inputmode="decimal" style="width:90px"> %
+
+    <h2 style="margin-top:18px">Work items{% if billed %} <small style="font-weight:400;color:var(--muted)">(locked: an application exists)</small>{% endif %}</h2>
+    {% if billed %}
+      <table><thead><tr><th>Item</th><th class="num">Scheduled value</th></tr></thead><tbody>
+      {% for r in form.rows %}<tr><td>{{ r.description }}</td><td class="num">${{ r.amount }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}
+      <table id="items"><thead><tr><th>Item</th><th style="width:150px">Scheduled value ($)</th></tr></thead><tbody>
+      {% for r in form.rows %}<tr><td><input type="text" name="desc" value="{{ r.description }}" maxlength="300" style="width:100%"></td><td><input type="text" name="amount" value="{{ r.amount }}" inputmode="decimal" style="width:100%"></td></tr>{% endfor %}
+      </tbody></table>
+      <button type="button" class="hi-btn" id="add-item" style="background:transparent;color:var(--text);border-color:var(--line);margin-top:8px">+ Add an item</button>
+    {% endif %}
+
+    <h2 style="margin-top:18px">Change orders</h2>
+    <p class="lead" style="margin:0 0 6px">Work added after the contract was signed. It is added to the list and billed in later applications.</p>
+    {% if change_orders %}<table><tbody>{% for r in change_orders %}<tr><td>{{ r.description }}</td><td class="num">${{ r.amount }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <table id="cos"><tbody>
+      {% for r in form.change_rows %}<tr><td><input type="text" name="co_desc" value="{{ r.description }}" maxlength="300" placeholder="Change order item" style="width:100%"></td><td style="width:150px"><input type="text" name="co_amount" value="{{ r.amount }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>{% endfor %}
+      <tr><td><input type="text" name="co_desc" maxlength="300" placeholder="Change order item" style="width:100%"></td><td style="width:150px"><input type="text" name="co_amount" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>
+    </tbody></table>
+    <button class="hi-btn" type="submit">Save and make an application</button>
+  </form>
+</div>
+<script>
+(function () {
+  var add = document.getElementById('add-item');
+  if (add) add.addEventListener('click', function () {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><input type="text" name="desc" maxlength="300" style="width:100%"></td><td><input type="text" name="amount" inputmode="decimal" style="width:100%"></td>';
+    document.querySelector('#items tbody').appendChild(tr);
+  });
+})();
+</script>
+{% endblock %}

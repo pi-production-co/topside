@@ -14,8 +14,14 @@
     </div>
   </div>
 
+  <div class="hi-card" id="invoice-new-progress">
+    <h2>Larger job? Bill it in applications for payment</h2>
+    <p class="lead" style="margin:0 0 8px">Progress billing (AIA style): a schedule of values, percent complete on each item, retainage held back, and a printed application and continuation sheet each time. Use this <b>instead of</b> a deposit when the contract requires it.</p>
+    {% if progress_ready %}<a class="hi-btn" href="{% url 'pay_app_new' job.pk %}" style="margin-top:0">Make the next application for payment</a>{% else %}<a class="hi-btn" href="{% url 'progress_setup' job.pk %}" style="margin-top:0">Set up progress billing</a>{% endif %}
+  </div>
+
   <form method="post" class="hi-card" id="invoice-new-form">{% csrf_token %}
-    <h2>1. What kind of invoice?</h2>
+    <h2>Or a standard invoice. 1. What kind?</h2>
     <div style="display:flex;gap:14px;flex-wrap:wrap">
       {% for value, label in kinds %}<label class="tick"><input type="radio" name="kind" value="{{ value }}"{% if form.kind == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
     </div>

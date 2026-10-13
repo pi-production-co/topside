@@ -1,0 +1,36 @@
+{% if doc.app %}
+<style>
+  .pa { margin-top: 26px; break-before: page; page-break-before: always; font-size: .9rem; }
+  .pa h2 { margin: 0 0 2px; font-size: 1.15rem; }
+  .pa .sub { color: #6b7280; margin: 0 0 10px; }
+  .pa table { width: 100%; border-collapse: collapse; }
+  .pa th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; border-bottom: 1px solid #d1d5db; padding: 5px 6px; }
+  .pa td { padding: 5px 6px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  .pa .n { text-align: right; white-space: nowrap; }
+  .pa tfoot td { font-weight: 800; border-top: 2px solid #111827; border-bottom: 0; }
+  .pa .g702 { max-width: 560px; margin-bottom: 22px; }
+  .pa .g702 td:first-child { width: 36px; color: #6b7280; }
+  .pa .key td { font-weight: 800; background: rgba(0,0,0,.04); }
+  .pa .scroll { overflow-x: auto; }
+</style>
+<div class="pa" id="pay-application">
+  <h2>Application for Payment No. {{ doc.app.no }}</h2>
+  <p class="sub">Work completed through {{ doc.app.period_to }} &middot; {{ doc.customer }}, {{ doc.address }}</p>
+  <table class="g702"><tbody>
+    <tr><td>1.</td><td>Original contract sum</td><td class="n">${{ doc.app.g702.original }}</td></tr>
+    <tr><td>2.</td><td>Net change by change orders</td><td class="n">${{ doc.app.g702.changes }}</td></tr>
+    <tr><td>3.</td><td>Contract sum to date</td><td class="n">${{ doc.app.g702.contract_to_date }}</td></tr>
+    <tr><td>4.</td><td>Total completed and stored to date</td><td class="n">${{ doc.app.g702.completed }}</td></tr>
+    <tr><td>5.</td><td>Retainage{% if doc.app.released %} (released){% else %} ({{ doc.app.retainage_pct }}% of line 4){% endif %}</td><td class="n">${{ doc.app.g702.retainage }}</td></tr>
+    <tr><td>6.</td><td>Total earned less retainage</td><td class="n">${{ doc.app.g702.earned }}</td></tr>
+    <tr><td>7.</td><td>Less previous applications for payment</td><td class="n">${{ doc.app.g702.previous }}</td></tr>
+    <tr class="key"><td>8.</td><td>Current payment due</td><td class="n">${{ doc.app.g702.due }}</td></tr>
+    <tr><td>9.</td><td>Balance to finish, including retainage</td><td class="n">${{ doc.app.g702.balance_to_finish }}</td></tr>
+  </tbody></table>
+  <h2>Continuation sheet</h2>
+  <p class="sub">Schedule of values</p>
+  <div class="scroll"><table id="pay-app-sheet"><thead><tr><th>Item</th><th class="n">Scheduled value</th><th class="n">Previous work</th><th class="n">This period</th><th class="n">Stored materials</th><th class="n">Completed and stored</th><th class="n">%</th><th class="n">Balance to finish</th></tr></thead>
+    <tbody>{% for l in doc.app.lines %}<tr><td>{{ l.description }}{% if l.change_order %} <small>(change order)</small>{% endif %}</td><td class="n">{{ l.scheduled }}</td><td class="n">{{ l.previous }}</td><td class="n">{{ l.work }}</td><td class="n">{{ l.stored }}</td><td class="n">{{ l.total }}</td><td class="n">{{ l.pct }}</td><td class="n">{{ l.balance }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td>Totals</td><td class="n">{{ doc.app.totals.scheduled }}</td><td class="n">{{ doc.app.totals.previous }}</td><td class="n">{{ doc.app.totals.work }}</td><td class="n">{{ doc.app.totals.stored }}</td><td class="n">{{ doc.app.totals.total }}</td><td class="n">{{ doc.app.total_pct }}</td><td class="n">{{ doc.app.totals.balance }}</td></tr></tfoot></table></div>
+</div>
+{% endif %}

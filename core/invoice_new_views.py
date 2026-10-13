@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from . import invoice_new as new
+from . import pay_apps
 from .models import Invoice, Job
 
 
@@ -40,6 +41,6 @@ def invoice_new(request, job_pk):
     suggestions = {k: [{"description": s["description"], "qty": s["qty"], "price": _dollars(s["unit_cents"]) if s["unit_cents"] else ""} for s in v] for k, v in new.all_suggestions(job).items()}
     ctx = {**admin.site.each_context(request), "title": "New invoice", "job": job, "form": form, "error": error, "kinds": Invoice.Kind.choices,
            "hints": json.dumps(new.HINTS), "suggestions": json.dumps(suggestions), "contract": _dollars(fig["contract"]), "invoiced": _dollars(fig["invoiced"]),
-           "left": _dollars(fig["left"]), "deposit_pct": new.DEFAULT_DEPOSIT_PCT, "contract_cents": fig["contract"],
+           "left": _dollars(fig["left"]), "deposit_pct": new.DEFAULT_DEPOSIT_PCT, "contract_cents": fig["contract"], "progress_ready": pay_apps.is_set_up(job),
            "job_url": reverse("job_overview", args=[job.pk]) if request.user.has_perm("core.view_job") else ""}
     return render(request, "core/invoice_new.html", ctx)

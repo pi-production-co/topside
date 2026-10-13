@@ -95,6 +95,7 @@
     {% endif %}
 
     <div class="due-box"><div><div class="l">{% if doc.state == "paid" %}Balance{% else %}Balance due{% endif %}</div><div class="v{% if doc.state == 'overdue' %} late{% endif %}" id="inv-balance">{{ doc.balance }}</div>{% if doc.state == "overdue" %}<div class="small late">Past due since {{ doc.due }}</div>{% endif %}</div></div>
+  {% include "core/_pay_app.html" %}
 
     {% if doc.terms %}<div class="terms">{{ doc.terms }}</div>{% endif %}
     <div class="noprint" style="margin-top:14px"><button type="button" class="btn plain" onclick="window.print()">Print or save as PDF</button></div>

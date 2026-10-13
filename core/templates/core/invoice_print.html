@@ -158,6 +158,7 @@
   {% endif %}
 
   <div class="due-box"><div><div class="l">{% if doc.state == "paid" %}Balance{% else %}Balance due{% endif %}</div><div class="v{% if doc.state == 'overdue' %} late{% endif %}">{{ doc.balance }}</div>{% if doc.state == "overdue" %}<div class="small late">Past due since {{ doc.due }}</div>{% endif %}</div></div>
+  {% include "core/_pay_app.html" %}
 
   {% if doc.terms %}<div class="terms" style="margin-top:22px">{{ doc.terms }}</div>{% endif %}
 </div>

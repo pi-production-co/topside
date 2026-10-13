@@ -197,6 +197,7 @@ class Job(Timestamped):
     completed_at = models.DateField(null=True, blank=True)
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This job's sub-customer id in QuickBooks (invoices are filed under it).")
+    retainage_pct = models.DecimalField("Retainage %", max_digits=4, decimal_places=1, default=10, editable=False, help_text="Held back from each progress-billing application until released (core/pay_apps.py).")
 
     class Meta:
         ordering = ["-created_at"]
@@ -856,6 +857,10 @@ class Invoice(Timestamped):
     qbo_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     qbo_error = models.CharField(max_length=300, blank=True, editable=False)
     qbo_pay_url = models.CharField(max_length=600, blank=True, editable=False, help_text="QuickBooks' online payment page for this invoice.")
+    # Progress billing (AIA-style pay application, core/pay_apps.py): set only on invoices made as an application for payment.
+    application_no = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    period_to = models.DateField(null=True, blank=True, editable=False)
+    app_data = models.JSONField(null=True, blank=True, editable=False, help_text="The application's figures as they were when it was made, so later changes never rewrite an earlier application.")
 
     def __str__(self):
         return f"{self.get_kind_display()} invoice for {self.job}"
@@ -891,6 +896,32 @@ class InvoiceLine(models.Model):
     @property
     def total_cents(self):
         return int((self.quantity * self.unit_price_cents).quantize(Decimal(1)))
+
+
+class SovLine(Timestamped):
+    """One work item in a job's schedule of values (the list a progress-billing application is measured against)."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="sov_lines")
+    description = models.CharField(max_length=300)
+    scheduled_cents = cents()
+    change_order = models.BooleanField(default=False, help_text="Added after the contract was signed")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["change_order", "sort_order", "id"]
+
+    def __str__(self):
+        return self.description
+
+
+class PayAppLine(models.Model):
+    """What one application for payment claims on one schedule-of-values item."""
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="app_lines")
+    sov_line = models.ForeignKey(SovLine, on_delete=models.PROTECT, related_name="app_lines")
+    work_cents = cents(help_text="Work completed this period")
+    stored_cents = cents(help_text="Materials presently stored (not yet installed) as of this application")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["invoice", "sov_line"], name="payapp_line_once")]
 
 
 class Payment(Timestamped):
