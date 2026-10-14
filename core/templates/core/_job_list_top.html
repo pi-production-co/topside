@@ -1,19 +1,19 @@
+{% include "core/_phone_cards_base.html" %}
 <style>
-  /* Phone view of the Jobs list: each job becomes a small card (job number, stage, address, customer, phone). The rest is one tap away on the job. */
   @media (max-width: 768px) {
-    #result_list { display: block; width: 100%; }
-    #result_list thead { display: none; }
-    #result_list tbody { display: block; }
-    #result_list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 12px; border-top: 1px solid rgba(148,163,184,.35); position: relative; }
-    #result_list tbody tr > * { display: block; border: 0 !important; padding: 0 !important; width: auto !important; max-width: 100%; height: auto !important; min-height: 0 !important; line-height: 1.35; }
-    #result_list td.action-checkbox { order: 0; }
-    #result_list .field-job_number { order: 1; font-weight: 700; }
-    #result_list .field-stage { order: 2; margin-left: auto; font-size: .8rem; opacity: .75; }
-    #result_list .field-site { order: 3; flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #result_list .field-job_number { font-weight: 700; }
+    #result_list .field-stage { margin-left: auto; font-size: .8rem; opacity: .75; }
+    #result_list .field-site { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #result_list .field-heads_up_col { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #result_list .field-job_number { order: 1; }
+    #result_list .field-stage { order: 2; }
+    #result_list .field-site { order: 3; }
     #result_list .field-customer_link { order: 4; }
     #result_list .field-customer_phone { order: 5; }
-    #result_list .field-heads_up_col { order: 6; flex: 0 0 100%; font-size: .8rem; }
-    #result_list .field-heads_up_col:not(:has(.has-headsup)), #result_list .field-job_type, #result_list .field-sales_rep, #result_list .field-contract_total, #result_list .field-sold_at { display: none; }
+    #result_list .field-heads_up_col { order: 6; }
+    #result_list .field-job_type, #result_list .field-sales_rep, #result_list .field-contract_total, #result_list .field-sold_at { display: none; }
+    #result_list .field-heads_up_col { font-size: .8rem; }
+    #result_list .field-heads_up_col:not(:has(.has-headsup)) { display: none; }
   }
 </style>
 {% include "core/_saved_filters.html" %}

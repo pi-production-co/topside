@@ -1,0 +1,11 @@
+<style>
+  /* Phone view of a list: each row becomes a small card. The page that includes this sets the order of its fields. */
+  @media (max-width: 768px) {
+    #result_list { display: block; width: 100%; }
+    #result_list thead { display: none; }
+    #result_list tbody { display: block; }
+    #result_list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 12px; border-top: 1px solid rgba(148,163,184,.35); position: relative; }
+    #result_list tbody tr > * { display: block; border: 0 !important; padding: 0 !important; width: auto !important; max-width: 100%; height: auto !important; min-height: 0 !important; line-height: 1.35; }
+    #result_list td.action-checkbox { order: 0; }
+  }
+</style>

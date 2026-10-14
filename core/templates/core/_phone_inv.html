@@ -1,0 +1,14 @@
+{% include "core/_phone_cards_base.html" %}
+<style>
+  @media (max-width: 768px) {
+    #result_list .field-job { font-weight: 700; flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #result_list .field-status { font-size: .8rem; opacity: .75; }
+    #result_list .field-job { order: 1; }
+    #result_list .field-status { order: 3; }
+    #result_list .field-customer { order: 2; }
+    #result_list .field-payment { order: 4; }
+    #result_list .field-balance { order: 5; }
+    #result_list .field-due_date { order: 6; }
+    #result_list .field-kind, #result_list .field-total, #result_list .field-print_col { display: none; }
+  }
+</style>

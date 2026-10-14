@@ -1,0 +1,17 @@
+{% include "core/_phone_cards_base.html" %}
+<style>
+  @media (max-width: 768px) {
+    #result_list .field-open_col { font-weight: 700; }
+    #result_list .field-status { margin-left: auto; font-size: .8rem; opacity: .75; }
+    #result_list .field-address { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #result_list .field-open_col { order: 1; }
+    #result_list .field-status { order: 2; }
+    #result_list .field-customer { order: 3; }
+    #result_list .field-address { order: 4; }
+    #result_list .field-total { order: 5; }
+    #result_list .field-print_col { order: 6; }
+    #result_list .field-margin_col { order: 7; font-size: .8rem; opacity: .75; }
+    #result_list .field-tier { display: none; }
+    #est-dash #es-reps, #est-dash #es-trend, #est-dash #es-rate, #est-dash #es-avg { display: none; }
+  }
+</style>

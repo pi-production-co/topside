@@ -831,3 +831,9 @@ A draft progress-billing application can now be changed instead of voided and re
 - All eight headings in the left menu now fold and unfold (arrow on the right). Home to Crews & labor start open; Materials, Setup and Imports & cleanup start folded. The group holding the page you are on always opens.
 - The browser remembers what you fold, per heading, on that device (this replaces the r117 setting; the three folded-by-default groups are marked `"start_closed": True` in `config/settings.py`).
 - Our own copy of Unfold's menu template is in `templates/unfold/helpers/app_list.html`. No migration.
+
+## r119 - Phone card layout for more lists
+- On a phone (up to tablet width) the **Estimates**, **Invoices**, **Contacts** and **Properties** lists now show each row as a small card, like the Jobs list: Estimates (estimate, status, customer, address, total, margin if you may see it, Print / email); Invoices (job and address, customer, status, payment, balance, due date); Contacts (name, phone, email, Customer page link); Properties (address, city, contact).
+- On Estimates the phone view keeps the four top cards (Out for an answer, Won, Need a follow-up, Drafts) and hides the win rate, average, salesperson table and monthly chart so the list is on screen sooner; those stay on the desktop view.
+- Column sorting and the Kind/Total/Tier columns are desktop features. The Customers directory, Unpaid invoices and other pages already fit a phone and are unchanged.
+- Shared CSS: `core/templates/core/_phone_cards_base.html`; each list adds its own field order (`_phone_est.html`, `_phone_inv.html`, `_phone_con.html`, `_phone_prop.html`, `_job_list_top.html`). No migration.

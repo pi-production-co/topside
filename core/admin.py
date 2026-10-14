@@ -493,7 +493,7 @@ def _geocode_and_report(request, prop, changed_fields):
 
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
-    list_before_template = "core/_saved_filters.html"
+    list_before_template = "core/_contact_list_top.html"
     list_display = ("name", "call_link", "email_link", "source", "page_link")
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
@@ -527,7 +527,7 @@ class ContactAdmin(ModelAdmin):
 
 @admin.register(m.Property)
 class PropertyAdmin(ModelAdmin):
-    list_before_template = "core/_saved_filters.html"
+    list_before_template = "core/_property_list_top.html"
     form = PropertyForm
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
@@ -798,7 +798,7 @@ class WonMonthFilter(admin.SimpleListFilter):
 
 @admin.register(m.Estimate)
 class EstimateAdmin(ModelAdmin):
-    list_before_template = "core/_estimate_dashboard.html"
+    list_before_template = "core/_estimate_list_top.html"
     list_display = ("open_col", "customer", "address", "tier", "status", "total", "print_col")
     list_display_links = ("open_col",)
     list_filter = (ActiveEstimatesFilter, "status", "tier", WonMonthFilter)

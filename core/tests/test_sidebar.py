@@ -115,3 +115,13 @@ class PhoneJobListTests(TestCase):
         html = self.client.get("/admin/core/job/").content.decode()
         self.assertIn("max-width: 768px", html)
         self.assertIn("#result_list thead { display: none; }", html)
+
+
+class PhoneListsTests(TestCase):
+    def test_each_long_list_has_a_phone_card_layout(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_superuser("boss3", "b3@example.com", "pw")
+        self.client.force_login(u)
+        for path in ("/admin/core/job/", "/admin/core/estimate/", "/admin/core/invoice/", "/admin/core/contact/", "/admin/core/property/"):
+            html = self.client.get(path).content.decode()
+            self.assertIn("#result_list thead { display: none; }", html, path)
