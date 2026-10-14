@@ -491,6 +491,17 @@ def log_undo(request):
 # --------------------------------------------------------------------------
 # Customer page
 # --------------------------------------------------------------------------
+def _customer_invoice_url(contact, jobs):
+    """Where this customer's "Add an invoice" button goes: straight to the New invoice page when they have one job,
+    otherwise to the find-the-job page already searched for their name. Empty when they have no job yet."""
+    jobs = list(jobs)
+    if not jobs:
+        return ""
+    if len(jobs) == 1:
+        return reverse("invoice_new", args=[jobs[0].pk])
+    return f"{reverse('invoice_pick_job')}?{urlencode({'q': contact.name})}"
+
+
 def customer_page(request, pk):
     from django.http import Http404
     from . import customers as cu
@@ -518,6 +529,8 @@ def customer_page(request, pk):
         "add_job_url": reverse("admin:core_job_add"),
         "can_edit": request.user.has_perm("core.change_contact"),
         "can_add_job": request.user.has_perm("core.add_job"),
+        "can_add_invoice": request.user.has_perm("core.add_invoice"),
+        "new_invoice_url": _customer_invoice_url(contact, data["jobs"]),
         "log_cfg": log_cfg_for(request.user),
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }

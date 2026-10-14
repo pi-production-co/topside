@@ -856,3 +856,10 @@ A draft progress-billing application can now be changed instead of voided and re
 ## r123 - Estimate and invoice lines on a phone
 - On a phone (under 768 px) each line on the estimate and invoice edit pages is now a small labelled card (From the price book, What it is, Quantity, Price each, Our cost each, Order, Remove) instead of one wide row that scrolled sideways. Payments on the invoice page do the same (How paid, Amount, Received, Reference, Card fee on top). Computers still show the normal table.
 - New stylesheet `core/static/core/phone_lines.css`, loaded by the Estimate and Invoice admins (`class Media`). No migration.
+
+## r124 - Add buttons in a customer's empty boxes
+- On a customer page, a customer with no jobs now has a **+ Add a job** button in the Jobs box (the new job starts with that customer already picked). In the Invoices box:
+  - a customer with one job and no invoices gets **+ Add an invoice**, straight to that job's New invoice page;
+  - a customer with several jobs gets the same button, which opens the "find the job" page already searched for their name;
+  - a customer with no jobs sees a note that invoices start from a job, so add a job first.
+- The buttons only show to people allowed to add jobs or invoices, and disappear once the box has entries. No migration.

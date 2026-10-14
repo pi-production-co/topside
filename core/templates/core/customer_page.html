@@ -148,7 +148,7 @@
               </tr>{% endfor %}
             </tbody>
           </table>
-          {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.</div>{% endif %}
+          {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.{% if can_add_job %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ Add a job</a></div>{% endif %}</div>{% endif %}
         </div>
       </section>
 
@@ -170,7 +170,7 @@
               </tr>{% endfor %}
             </tbody>
           </table>
-          {% else %}<div class="cp-empty" style="padding:10px 8px">No invoices yet.</div>{% endif %}
+          {% else %}<div class="cp-empty" style="padding:10px 8px">No invoices yet.{% if new_invoice_url and can_add_invoice %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ new_invoice_url }}">+ Add an invoice</a></div>{% elif not jobs %}<div style="margin-top:6px">Invoices are started from a job, so add a job first.</div>{% endif %}</div>{% endif %}
         </div>
       </section>
       {% endif %}

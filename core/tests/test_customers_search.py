@@ -127,6 +127,42 @@ class CustomerPageTests(PipelineTestBase):
         self.assertContains(r, "12 Oak St")
         self.assertContains(r, "Open satellite view")
 
+    def test_empty_boxes_offer_add_buttons(self):
+        from ..models import Contact
+        lonely = Contact.objects.create(name="No Jobs Yet")
+        html = self.client.get(reverse("customer_page", args=[lonely.pk])).content.decode()
+        self.assertIn("+ Add a job", html)
+        self.assertIn(f"primary_contact={lonely.pk}", html)
+        self.assertNotIn("+ Add an invoice", html)                          # invoices start from a job
+        self.assertIn("add a job first", html)
+
+    def test_customer_with_one_job_and_no_invoices_gets_a_direct_invoice_button(self):
+        html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
+        self.assertIn("+ Add an invoice", html)
+        self.assertIn(reverse("invoice_new", args=[self.j.pk]), html)
+        self.assertNotIn("+ Add a job</a>", html)                           # the Jobs box has jobs
+
+    def test_customer_with_several_jobs_goes_through_the_find_the_job_page(self):
+        self.job("lead", name="Hayes", address="99 Pine St")
+        html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
+        self.assertIn(reverse("invoice_pick_job") + "?q=", html)
+
+    def test_no_add_buttons_once_there_are_entries(self):
+        self.invoice(self.j, 100000)
+        html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
+        self.assertNotIn("+ Add an invoice", html)
+
+    def test_people_who_may_not_add_do_not_see_the_buttons(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Permission
+        from ..models import Contact
+        lonely = Contact.objects.create(name="No Jobs Yet")
+        u = get_user_model().objects.create_user("viewer", "v@example.com", "pw", is_staff=True)
+        u.user_permissions.add(Permission.objects.get(codename="view_contact"))
+        self.client.force_login(u)
+        html = self.client.get(reverse("customer_page", args=[lonely.pk])).content.decode()
+        self.assertNotIn("+ Add a job", html)
+
     def test_page_shows_balance_warning_and_links(self):
         self.invoice(self.j, 600000, paid=250000)
         r = self.client.get(reverse("customer_page", args=[self.contact.pk]))
