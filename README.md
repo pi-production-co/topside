@@ -849,3 +849,6 @@ A draft progress-billing application can now be changed instead of voided and re
   - **Find insurance jobs:** the three-column table is now one card per job on a phone.
   - **Employees, Users, Material orders and Job stages** lists use the phone card layout (`_phone_generic.html`).
 - Left as they are on purpose (they scroll sideways inside their own box): the Schedule board, the Job profit tables, and the line-item grids on estimate and invoice edit pages. No migration.
+
+## r122 - Customer page fits a phone
+- On a phone the customer page was a little wider than the screen, and the Jobs and Invoices boxes were cut off at the right edge once they had entries (the wide table was stretching the page and the box hid the overflow). The page now stays the width of the screen, and those two tables scroll sideways inside their own boxes. Template-only change in `core/templates/core/customer_page.html`. No migration.

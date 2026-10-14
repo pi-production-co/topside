@@ -136,3 +136,11 @@ class PhoneFixesTests(TestCase):
         for path in ("/admin/core/employee/", "/admin/core/stagedefinition/", "/admin/core/materialorder/", "/admin/auth/user/"):
             html = self.client.get(path).content.decode()
             self.assertIn("#result_list thead { display: none; }", html, path)
+
+
+class CustomerPagePhoneTests(TestCase):
+    def test_customer_page_grid_cannot_be_pushed_wider_than_the_screen(self):
+        from django.template.loader import get_template
+        src = get_template("core/customer_page.html").template.source
+        self.assertIn(".cp-grid { grid-template-columns: minmax(0, 1fr); }", src)
+        self.assertIn(".cp-card { overflow-x: auto; }", src)

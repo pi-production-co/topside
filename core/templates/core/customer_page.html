@@ -31,14 +31,15 @@
   .cp-tile b { font-size: 1.2rem; }
   .cp-tile.bad b { color: var(--danger); } .cp-tile.good b { color: var(--good); }
   .cp-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-  @media (max-width: 960px) { .cp-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .cp-grid { grid-template-columns: minmax(0, 1fr); } }
   .cp-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin-bottom: 18px; overflow: hidden; }
   .cp-card > h2 { margin: 0; padding: 10px 16px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; background: var(--bg-soft); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
   .cp-card .body { padding: 12px 16px; }
+  @media (max-width: 700px) { .cp-card { overflow-x: auto; } .cp-card table { min-width: 460px; } }     /* phone: wide tables scroll inside their box instead of being cut off */
   .cp-empty { color: var(--muted); font-size: .88rem; padding: 4px 0; }
   .cp-prop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line); }
   .cp-prop:first-of-type { border-top: 0; }
-  @media (max-width: 700px) { .cp-prop { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) { .cp-prop { grid-template-columns: minmax(0, 1fr); } }
   .cp-prop .info { padding: 14px 16px; font-size: .9rem; }
   .cp-prop .info h3 { margin: 0 0 4px; font-size: 1rem; }
   .cp-prop .aerial { min-height: 220px; background: var(--bg-soft); border-left: 1px solid var(--line); position: relative; }
