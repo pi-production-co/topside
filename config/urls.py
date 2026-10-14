@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -91,6 +91,12 @@ urlpatterns = [
     path("admin/reminders/", admin.site.admin_view(views.reminders_page), name="reminders"),
     path("admin/reminders/send/", admin.site.admin_view(views.reminder_send), name="reminder_send"),
     path("admin/time-corrections/decide/", admin.site.admin_view(views.time_correction_decide), name="time_correction_decide"),
+    path("admin/jobs/<int:job_pk>/checklist/add/", admin.site.admin_view(checklist_views.checklist_add), name="checklist_add"),
+    path("admin/checklist/<int:pk>/", admin.site.admin_view(checklist_views.checklist_page), name="checklist_page"),
+    path("admin/checklist/<int:pk>/report/", admin.site.admin_view(checklist_views.checklist_report), name="checklist_report"),
+    path("admin/checklist/<int:pk>/delete/", admin.site.admin_view(checklist_views.checklist_delete), name="checklist_delete"),
+    path("admin/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),
+    path("admin/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),
     path("admin/visit-item/", admin.site.admin_view(views.visit_item), name="visit_item"),
     path("admin/myday/visit/", admin.site.admin_view(views.my_day_visit), name="myday_visit"),
     path("admin/job/<int:pk>/photos/", admin.site.admin_view(photo_views.gallery), name="job_photos"),

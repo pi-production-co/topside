@@ -159,6 +159,10 @@
       {% if v.phone %}<div class="md-meta"><a href="tel:{{ v.tel }}">{{ v.phone }}</a></div>{% endif %}
       {% if v.team %}<div class="md-meta">With: {{ v.team|join:", " }}</div>{% endif %}
       {% if v.items %}<div class="md-work"><b>Work for this visit{% if not read_only %} <span>(tap to tick off)</span>{% endif %}</b>{% for it in v.items %}<button type="button" class="md-item{% if it.done %} done{% endif %}" data-item="{{ it.id }}" data-done="{% if it.done %}1{% else %}0{% endif %}"><span class="box">{% if it.done %}&#10003;{% endif %}</span><span class="tx">{{ it.text }}</span></button>{% endfor %}</div>{% endif %}
+      {% if v.checklists or checklist_templates %}<div class="md-work"><b>Checklists</b>
+        {% for c in v.checklists %}<a class="md-item{% if c.complete %} done{% endif %}" href="{% url 'checklist_page' c.id %}" style="text-decoration:none"><span class="box">{% if c.complete %}&#10003;{% endif %}</span><span class="tx">{{ c.name }} <span class="md-meta">{{ c.done }} of {{ c.total }}</span></span></a>{% endfor %}
+        {% if checklist_templates and v.live %}<form method="post" action="{% url 'checklist_add' v.job_id %}" class="md-row" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="visit" value="{{ v.id }}"><input type="hidden" name="next" value="{% url 'myday' %}"><select name="template" class="md-in" aria-label="Checklist to add">{% for t in checklist_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="md-btn sm">+ Add checklist</button></form>{% endif %}
+      </div>{% endif %}
       {% if v.visit_notes %}<div class="md-note"><b>Visit notes</b>{{ v.visit_notes }}</div>{% endif %}
       {% if v.site_notes %}<div class="md-note"><b>Property notes</b>{{ v.site_notes }}</div>{% endif %}
       {% if not read_only and v.live %}

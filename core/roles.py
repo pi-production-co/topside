@@ -32,6 +32,7 @@ FAMILIES = {
     "subs": ["subcontractor", "subworkorder", "subpayment"],
     "paperwork": ["permit", "warranty"],
     "jobfiles": ["jobfile", "note", "communication"],
+    "checklists": ["checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem"],
 }
 
 ALL_CORE = [
@@ -39,6 +40,7 @@ ALL_CORE = [
     "inspection", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
+    "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
 ]
 
 
@@ -58,7 +60,7 @@ ROLE_TABLE = {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
-        "stagedefinition": "v",
+        "stagedefinition": "v", "checklists": "vacd",
     },
     "dispatcher": {
         "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
@@ -72,7 +74,7 @@ ROLE_TABLE = {
     "pm": {
         "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "visitline": "vac", "contact": "v", "property": "v", "estimate": "v",
         "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
-        "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
+        "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "checklists": "vac",
     },
     "crew_lead": {},      # My day only
     "laborer": {},        # My day only
@@ -227,6 +229,7 @@ sees_order = _sees("materialorder")
 sees_supplier = _sees("supplier")
 sees_pricebook = _sees("pricebookitem")
 sees_stage = _sees("stagedefinition")
+sees_checklist_template = _sees("checklisttemplate")
 sees_user = _sees("user", app="auth")
 sees_group = _sees("group", app="auth")
 

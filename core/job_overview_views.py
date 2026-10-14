@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from . import job_overview, links, pay_apps, roles
+from . import checklists, job_overview, links, pay_apps, roles
 from .models import Job
 
 
@@ -42,5 +42,6 @@ def job_overview_page(request, pk):
         "may_print_estimates": u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate"),
         "history_url": reverse("admin:core_changelog_changelist") + f"?job={job.pk}" if (u.is_superuser or u.has_perm("auth.add_user")) else "",
         "can_see_money": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"), "can_see_costs": roles.may_profit(u),
+        "checklist_rows": checklists.summaries(job), "checklist_templates": checklists.templates_for_picker() if checklists.can_add(u, job) else [],
         "title": job.job_number or "Job",
     })

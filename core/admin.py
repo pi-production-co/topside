@@ -684,6 +684,29 @@ class StageDefinitionAdmin(ModelAdmin):
     list_editable = ("sort_order",)
 
 
+class ChecklistTemplateItemInline(TabularInline):
+    model = m.ChecklistTemplateItem
+    extra = 3
+    fields = ("sort_order", "text", "needs_photo")
+
+
+@admin.register(m.ChecklistTemplate)
+class ChecklistTemplateAdmin(ModelAdmin):
+    """The lists crew tick off on a job (Setup > Checklist templates). Editing one never changes jobs that already have it."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("name", "item_count", "must_finish_before", "active", "sort_order")
+    list_display_links = ("name",)
+    list_editable = ("active", "sort_order")
+    inlines = [ChecklistTemplateItemInline]
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}
+
+    @admin.display(description="Items")
+    def item_count(self, obj):
+        return obj.items.count()
+
+
 @admin.register(m.ScheduleEntry)
 class ScheduleEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"

@@ -1,0 +1,131 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 760px; margin: 0 auto;
+  }
+  .dark .cl { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .cl * { box-sizing: border-box; }
+  .cl a { color: var(--accent); text-decoration: none; }
+  .cl-head { margin-bottom: 12px; }
+  .cl-head h1 { margin: 0; font-size: 1.4rem; font-weight: 750; }
+  .cl-meta { color: var(--muted); font-size: .9rem; margin-top: 2px; overflow-wrap: anywhere; }
+  .cl-bar { height: 12px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line); overflow: hidden; margin: 12px 0 4px; }
+  .cl-bar > i { display: block; height: 100%; background: var(--good); width: 0; transition: width .2s; }
+  .cl-count { font-weight: 700; font-size: .95rem; }
+  .cl-hold { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 10px; background: color-mix(in srgb, var(--warn) 10%, var(--bg)); font-size: .9rem; }
+  .cl-done { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--good); border-radius: 10px; background: color-mix(in srgb, var(--good) 9%, var(--bg)); font-weight: 650; }
+  .cl-item { border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg); padding: 10px 12px; margin-bottom: 10px; }
+  .cl-item.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--bg)); }
+  .cl-tick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0; text-align: left; border: 0; background: none; color: var(--text); font-size: 1.05rem; font-weight: 650; cursor: pointer; }
+  .cl-tick .box { flex: 0 0 32px; height: 32px; border: 2px solid var(--line-strong); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+  .cl-item.done .box { background: var(--good); border-color: var(--good); }
+  .cl-item.done .tx { text-decoration: line-through; color: var(--muted); }
+  .cl-tick[disabled] { cursor: default; opacity: .8; }
+  .cl-who { color: var(--muted); font-size: .8rem; margin: 0 0 0 44px; }
+  .cl-extra { margin: 8px 0 0 44px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cl-extra input[type=text] { flex: 1 1 200px; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); font-size: .95rem; }
+  .cl-btn { min-height: 42px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 700; font-size: .9rem; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none !important; }
+  .cl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .cl-btn.bad { color: var(--bad) !important; }
+  .cl-req { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--warn); }
+  .cl-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line-strong); display: block; }
+  .cl-err { color: var(--bad); font-weight: 650; font-size: .88rem; margin: 6px 0 0 44px; }
+  .cl-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  @media (max-width: 480px) { .cl-who, .cl-extra, .cl-err { margin-left: 0; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl" id="cl-root" data-csrf="{{ csrf_token }}" data-tick-url="{{ tick_url }}" data-photo-url="{{ photo_url }}" data-total="{{ progress.total }}">
+  <div class="cl-head">
+    <a href="{{ back_url }}">&larr; Back</a>
+    <h1>{{ cl.name }}</h1>
+    <div class="cl-meta">{{ job_label }} &middot; {{ address }}</div>
+  </div>
+
+  <div class="cl-count"><span id="cl-done">{{ progress.done }}</span> of {{ progress.total }} done</div>
+  <div class="cl-bar"><i id="cl-fill" style="width: {% widthratio progress.done progress.total 100 %}%"></i></div>
+  <div class="cl-hold" id="cl-hold" {% if not holds %}hidden{% endif %}>&#9888; This job can't be moved to <b>{{ holds|default:cl.must_finish_before.label }}</b> until this checklist is finished.</div>
+  <div class="cl-done" id="cl-finished" {% if not progress.complete %}hidden{% endif %}>&#10003; All done. Nice work.</div>
+
+  {% for r in rows %}
+  <div class="cl-item{% if r.done %} done{% endif %}" data-item="{{ r.id }}" data-needs-photo="{% if r.needs_photo %}1{% else %}0{% endif %}" data-has-photo="{% if r.photo_url %}1{% else %}0{% endif %}">
+    <button type="button" class="cl-tick" {% if not can_tick %}disabled{% endif %}><span class="box">{% if r.done %}&#10003;{% endif %}</span><span class="tx">{{ r.text }}</span></button>
+    <div class="cl-who">{% if r.needs_photo %}<span class="cl-req">Photo required</span> {% endif %}<span class="who">{% if r.done and r.who %}Done by {{ r.who }}{% if r.when %}, {{ r.when }}{% endif %}{% elif r.done and r.when %}Done {{ r.when }}{% endif %}</span></div>
+    <div class="cl-extra">
+      <a class="ph" href="{{ r.photo_url }}" target="_blank" rel="noopener" {% if not r.photo_url %}hidden{% endif %}><img class="cl-thumb" src="{{ r.photo_thumb }}" alt="Photo for this item"></a>
+      {% if can_tick %}
+      <button type="button" class="cl-btn cl-photo"><span class="lbl">{% if r.photo_url %}Replace photo{% else %}&#128247; Add photo{% endif %}</span></button>
+      <input type="text" class="note" maxlength="500" placeholder="Note (optional)" value="{{ r.note }}">
+      {% elif r.note %}<span>{{ r.note }}</span>{% endif %}
+    </div>
+    <div class="cl-err" hidden></div>
+  </div>
+  {% endfor %}
+
+  <div class="cl-foot">
+    <a class="cl-btn primary" href="{{ report_url }}" target="_blank" rel="noopener">Printable copy</a>
+    {% if delete_url %}<form method="post" action="{{ delete_url }}" onsubmit="return confirm('Remove this checklist from the job?');">{% csrf_token %}<button type="submit" class="cl-btn bad">Remove checklist</button></form>{% endif %}
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('cl-root'), csrf = root.dataset.csrf, total = +root.dataset.total;
+  function $(s, c) { return (c || document).querySelector(s); }
+  function paint(p) {
+    $('#cl-done').textContent = p.done;
+    $('#cl-fill').style.width = (p.total ? Math.round(p.done * 100 / p.total) : 0) + '%';
+    $('#cl-finished').hidden = !p.complete;
+    var h = $('#cl-hold'); if (h && p.complete) h.hidden = true;
+  }
+  function err(item, msg) { var e = $('.cl-err', item); e.textContent = msg || ''; e.hidden = !msg; }
+  function post(url, body, isForm) {
+    var opts = { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, body: isForm ? body : JSON.stringify(body) };
+    if (!isForm) opts.headers['Content-Type'] = 'application/json';
+    return fetch(url, opts).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Something went wrong. Try again.' }; }); });
+  }
+  root.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.cl-tick'); if (!btn || btn.disabled) return;
+    var item = btn.closest('.cl-item'), want = !item.classList.contains('done');
+    if (want && item.dataset.needsPhoto === '1' && item.dataset.hasPhoto !== '1') { err(item, 'This one needs a photo first. Tap Add photo.'); return; }
+    btn.disabled = true; err(item, '');
+    post(root.dataset.tickUrl, { item: +item.dataset.item, done: want, note: $('.note', item) ? $('.note', item).value : undefined }).then(function (d) {
+      btn.disabled = false;
+      if (!d.ok) { err(item, d.error); return; }
+      item.classList.toggle('done', d.done);
+      $('.box', item).innerHTML = d.done ? '&#10003;' : '';
+      $('.who', item).textContent = d.done ? ('Done' + (d.who ? ' by ' + d.who : '') + (d.when ? ', ' + d.when : '')) : '';
+      paint(d.progress);
+    }).catch(function () { btn.disabled = false; err(item, 'No connection. Try again in a moment.'); });
+  });
+  // The picture picker is made on the fly (not left in the page) so the admin's own file-field script never touches it.
+  root.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.cl-photo'); if (!b) return;
+    var item = b.closest('.cl-item'), inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(inp);          // attached (phones drop a loose picker before it answers), then removed
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      var fd = new FormData(); fd.append('item', item.dataset.item); fd.append('photo', f); err(item, '');
+      var lbl = $('.lbl', item); lbl.textContent = 'Uploading...';
+      post(root.dataset.photoUrl, fd, true).then(function (d) {
+        if (!d.ok) { lbl.textContent = 'Add photo'; err(item, d.error); return; }
+        item.dataset.hasPhoto = '1';
+        var a = $('.ph', item); a.hidden = false; a.href = d.url; $('img', a).src = d.thumb; lbl.textContent = 'Replace photo';
+      }).catch(function () { lbl.textContent = 'Add photo'; err(item, 'The picture did not upload. Try again.'); });
+    });
+    inp.click();
+  });
+  root.addEventListener('change', function (ev) {
+    var n = ev.target; if (!n.classList.contains('note')) return;
+    var item = n.closest('.cl-item'); post(root.dataset.tickUrl, { item: +item.dataset.item, done: item.classList.contains('done'), note: n.value });
+  });
+})();
+</script>
+{% endblock %}

@@ -213,6 +213,13 @@ class Job(Timestamped):
     def clean(self):
         if self.stage_id and self.stage.applies_to not in ("both", self.track):
             raise ValidationError({"stage": f"'{self.stage}' does not apply to {self.get_job_type_display()} jobs."})
+        if self.pk and self.stage_id:
+            was = Job.objects.filter(pk=self.pk).values_list("stage_id", flat=True).first()
+            if was is not None and was != self.stage_id:
+                from . import checklists
+                held = checklists.blocker_message(self, self.stage)
+                if held:
+                    raise ValidationError({"stage": held})
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -299,6 +306,73 @@ class JobStageHistory(models.Model):
 
     def __str__(self):
         return f"{self.job_id}: {self.from_stage} -> {self.to_stage}"
+
+
+# --------------------------------------------------------------------------
+# Checklists (core/checklists.py has the rules)
+# --------------------------------------------------------------------------
+class ChecklistTemplate(Timestamped):
+    """A reusable list the office writes once ("Roof inspection", "Final walkthrough"). Adding it to a job copies it, so editing it later never changes jobs already started."""
+    name = models.CharField(max_length=120, unique=True)
+    must_finish_before = models.ForeignKey(
+        "StageDefinition", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="Finish before this stage",
+        help_text="Optional. A job can't be moved into this stage until the checklist is finished (for example Complete, for a final walkthrough).")
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it on jobs without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ChecklistTemplateItem(models.Model):
+    template = models.ForeignKey(ChecklistTemplate, on_delete=models.CASCADE, related_name="items")
+    text = models.CharField(max_length=300)
+    needs_photo = models.BooleanField("Photo required", default=False, help_text="The item can't be ticked until a photo is attached.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.text
+
+
+class JobChecklist(Timestamped):
+    """One checklist on one job: a copy of a template (or typed in) with who ticked what, when."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="checklists")
+    name = models.CharField(max_length=120)
+    template = models.ForeignKey(ChecklistTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    must_finish_before = models.ForeignKey("StageDefinition", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="checklists")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.job_id})"
+
+
+class JobChecklistItem(models.Model):
+    checklist = models.ForeignKey(JobChecklist, on_delete=models.CASCADE, related_name="items")
+    text = models.CharField(max_length=300)
+    needs_photo = models.BooleanField(default=False)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    done = models.BooleanField(default=False)
+    done_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    done_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    photo = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.text
 
 
 # --------------------------------------------------------------------------

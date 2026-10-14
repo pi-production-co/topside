@@ -856,6 +856,8 @@ def my_day(request):
         context["visit_url"] = reverse("myday_visit")
         context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
+        from . import checklists
+        context["checklist_templates"] = [{"id": t.pk, "name": t.name} for t in checklists.templates_for_picker()] if not read_only else []
     return render(request, "core/my_day.html", context)
 
 

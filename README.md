@@ -863,3 +863,14 @@ A draft progress-billing application can now be changed instead of voided and re
   - a customer with several jobs gets the same button, which opens the "find the job" page already searched for their name;
   - a customer with no jobs sees a note that invoices start from a job, so add a job first.
 - The buttons only show to people allowed to add jobs or invoices, and disappear once the box has entries. No migration.
+
+## r125 - Job checklists
+Crew (and the office) can now tick off a list of things on a job, for example a roof inspection or a final walkthrough.
+- **Templates:** Setup > Checklist templates. Write a list once (what to check, which items need a photo, optionally "finish before this stage"). Adding a template to a job copies it, so editing the template later never changes jobs already started. A template can be switched off without deleting it.
+- **Adding to a job:** Job overview > Checklists > "+ Add checklist", or on a visit card in My day. Crew on the job can add one themselves.
+- **Filling in (phone first):** big tap boxes, a progress bar, an optional note per item, and a camera button. An item marked "photo required" can't be ticked until it has a picture; the picture also lands in the job's photos with the checklist and item in its caption. The app records who ticked each item and when, and the job's Activity history records it too.
+- **Holding a job back:** if a template says "finish before Complete" (or any stage), the job can't be moved into that stage (pipeline board or the job's edit form) until the checklist is finished. The message says which checklist is holding it.
+- **Printable copy:** the checklist page's "Printable copy" button shows a clean sheet with the items, who ticked them and when, notes and photos, ready to print or save as PDF for the customer. There's a switch to hide the names.
+- Office gets full access to checklists, project managers can add and change them, sales and dispatchers can view. New migration 0038 (also gives the existing roles those permissions).
+- On a phone the template editor's items are cards (more rules in `core/static/core/phone_lines.css`).
+- Code: `core/checklists.py` (rules), `core/checklist_views.py` (pages), `core/templates/core/checklist.html` and `checklist_report.html`; tests in `core/tests/test_checklists.py`.

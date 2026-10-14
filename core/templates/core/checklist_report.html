@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ cl.name }} - {{ job_label }}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: #7c3aed; --good: #047857; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; }
+  .sheet { max-width: 820px; margin: 0 auto; background: #fff; padding: 28px 32px 40px; }
+  .bar { max-width: 820px; margin: 0 auto; padding: 12px 32px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .bar button, .bar a { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 650; font-size: .9rem; cursor: pointer; color: var(--text); text-decoration: none; }
+  .bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.5rem; } .co { font-weight: 800; font-size: 1.1rem; }
+  .meta { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .sum { margin: 0 0 14px; font-weight: 700; }
+  .row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; page-break-inside: avoid; }
+  .mark { flex: 0 0 24px; height: 24px; border: 2px solid var(--line); border-radius: 6px; text-align: center; font-weight: 800; line-height: 20px; color: #fff; }
+  .row.done .mark { background: var(--good); border-color: var(--good); }
+  .body { flex: 1; min-width: 0; }
+  .tx { font-weight: 650; overflow-wrap: anywhere; }
+  .sub { color: var(--muted); font-size: .84rem; margin-top: 2px; }
+  .note { font-size: .9rem; margin-top: 3px; overflow-wrap: anywhere; }
+  .row img { margin-top: 8px; max-width: 260px; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; display: block; }
+  footer { margin-top: 24px; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 8px; }
+  @media (max-width: 600px) { .sheet { padding: 18px; } .bar { padding: 12px 18px; } }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { padding: 0; max-width: none; } @page { margin: 14mm; } }
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
+  <a href="?who={% if show_who %}0{% else %}1{% endif %}">{% if show_who %}Hide{% else %}Show{% endif %} who ticked each item</a></div>
+<div class="sheet">
+  <header>
+    <div><div class="co">{{ company }}</div><h1>{{ cl.name }}</h1></div>
+    <div class="meta" style="text-align:right">{{ job_label }}<br>{{ address }}<br>Customer: {{ customer }}<br>Prepared {{ date_line }}</div>
+  </header>
+  <p class="sum">{{ progress.done }} of {{ progress.total }} items done{% if finished %} &middot; finished {{ finished }}{% endif %}</p>
+  {% for r in rows %}
+  <div class="row{% if r.done %} done{% endif %}">
+    <div class="mark">{% if r.done %}&#10003;{% endif %}</div>
+    <div class="body">
+      <div class="tx">{{ r.text }}</div>
+      {% if r.done %}<div class="sub">Done{% if show_who and r.who %} by {{ r.who }}{% endif %}{% if r.when %}, {{ r.when }}{% endif %}</div>{% else %}<div class="sub">Not done</div>{% endif %}
+      {% if r.note %}<div class="note">{{ r.note }}</div>{% endif %}
+      {% if r.photo_url %}<img src="{{ r.photo_url }}" alt="Photo for {{ r.text }}">{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  <footer>{{ company }} &middot; {{ job_label }}</footer>
+</div>
+</body>
+</html>

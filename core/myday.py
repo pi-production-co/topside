@@ -188,6 +188,7 @@ def _card(emp, entry, named, today_open):
     else:
         maps = f"https://www.google.com/maps/search/?api=1&query={quote_plus(address)}"
     phone = job.primary_contact.phone or ""
+    from . import checklists           # imported here: checklists -> photos -> myday
     return {
         "id": entry.pk, "job_id": job.pk, "job_number": job.job_number, "kind": entry.get_kind_display(), "kind_key": entry.kind,
         "status": entry.status, "status_label": entry.get_status_display(),
@@ -197,6 +198,7 @@ def _card(emp, entry, named, today_open):
         "address": address, "maps_url": maps,
         "phone": phone, "tel": "".join(ch for ch in phone if ch.isdigit() or ch == "+"),
         "items": [{"id": i.pk, "text": i.text, "done": i.done} for i in entry.work_items.all()],
+        "checklists": checklists.summaries(job),
         "heads_up": job.heads_up, "site_notes": site.notes, "visit_notes": entry.notes, "team": _teammates(emp, entry, named),
         "live": entry.status in LIVE,
         "can_start": entry.status in ("planned", "confirmed"),

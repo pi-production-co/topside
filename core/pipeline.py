@@ -161,6 +161,11 @@ def move_job(job, stage_id, user=None):
     if not stage_applies(stage, job):
         raise PipelineError(f"'{stage.label}' only applies to {stage.get_applies_to_display().lower()} jobs, and {job.job_number} is {job.get_job_type_display().lower()}.")
 
+    from . import checklists            # imported here: checklists -> photos -> myday -> pipeline
+    held = checklists.blocker_message(job, stage)
+    if held:
+        raise PipelineError(held)
+
     today = timezone.localdate()
     old_stage = job.stage
     undo = {"job": job.pk, "to_stage": stage.pk, "from_stage": old_stage.pk,

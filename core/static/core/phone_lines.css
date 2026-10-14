@@ -42,3 +42,22 @@
   #lines-data .related-widget-wrapper, #payments-data .related-widget-wrapper { max-width: 100%; }
 
 }
+
+/* The checklist template editor (Setup > Checklist templates): each item is a card too */
+@media (max-width: 768px) {
+  #items-data { display: block; width: 100%; }
+  #items-data thead { display: none; }
+  #items-data tbody { display: block; }
+  #items-data tr { display: block; }
+  #items-data tbody.template, #items-data tr.hidden { display: none; }
+  #items-data tr.form-row:has(.delete:checked) + tr.form-delete { display: block; padding: 10px 12px; }
+  #items-data tr.form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; padding: 12px; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+  #items-data tr.form-row > td { display: block; min-width: 0; border: 0; padding: 0; height: auto; min-height: 0; }
+  #items-data tr.form-row > td::before { display: block; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; opacity: .65; margin-bottom: 3px; }
+  #items-data td.field-text { grid-column: 1 / -1; }
+  #items-data td.field-text::before { content: "What to check"; }
+  #items-data td.field-sort_order::before { content: "Order"; }
+  #items-data td.field-needs_photo::before { content: "Photo required"; }
+  #items-data td.delete::before { content: "Remove"; }
+  #items-data td input:not([type=checkbox]) { width: 100%; max-width: none; }
+}
