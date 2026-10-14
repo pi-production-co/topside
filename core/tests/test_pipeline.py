@@ -385,3 +385,12 @@ class EmptyColumnTests(PipelineTestBase):
         self.assertIn("is-empty", tag(self.s["lead"].pk))
         self.assertNotIn("is-empty", tag(self.s["estimate"].pk))
         self.assertIn("pb-col:not(.is-empty)", html)  # scrolls to the first stage with jobs
+
+
+class FoldableColumnTests(PipelineTestBase):
+    def test_stage_headings_are_tap_targets_that_fold(self):
+        self.job("estimate")
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("pipeline_board")).content.decode()
+        self.assertEqual(html.count('class="pb-head" role="button"'), len(pl.build_pipeline().columns))
+        self.assertIn("topside-pipeline-folded", html)

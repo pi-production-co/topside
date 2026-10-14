@@ -837,3 +837,7 @@ A draft progress-billing application can now be changed instead of voided and re
 - On Estimates the phone view keeps the four top cards (Out for an answer, Won, Need a follow-up, Drafts) and hides the win rate, average, salesperson table and monthly chart so the list is on screen sooner; those stay on the desktop view.
 - Column sorting and the Kind/Total/Tier columns are desktop features. The Customers directory, Unpaid invoices and other pages already fit a phone and are unchanged.
 - Shared CSS: `core/templates/core/_phone_cards_base.html`; each list adds its own field order (`_phone_est.html`, `_phone_inv.html`, `_phone_con.html`, `_phone_prop.html`, `_job_list_top.html`). No migration.
+
+## r120 - Pipeline stages fold and unfold
+- Tap or click a stage's heading on the Pipeline board to fold it down to just its heading and count (small arrow shows the state); tap again to open it. Press Enter or Space on the heading with the keyboard too.
+- A folded stage still accepts dropped cards. The browser remembers which stages you folded on that device, and the choice survives the board's automatic refresh. No migration.

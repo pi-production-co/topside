@@ -28,6 +28,12 @@
   .pb-board { display: flex; gap: 12px; align-items: flex-start; min-width: min-content; }
   .pb-col { flex: 0 0 272px; background: var(--col); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 250px); min-height: 160px; }
   .pb-col.closed { opacity: .85; }
+  .pb-head { cursor: pointer; }
+  .pb-chev { display: inline-block; width: .9em; margin-right: 2px; color: var(--muted); transition: transform .12s; }
+  .pb-col.folded .pb-chev { transform: rotate(-90deg); }
+  .pb-col.folded { flex: 0 0 132px; min-height: 0; }
+  .pb-col.folded .pb-head { border-bottom: 0; }
+  .pb-col.folded .pb-head small, .pb-col.folded .pb-cards { display: none; }
   .pb-col.is-empty { flex: 0 0 132px; min-height: 0; }
   .pb-col.is-empty .pb-head { border-bottom: 0; }
   .pb-col.is-empty .pb-head small, .pb-col.is-empty .pb-empty { display: none; }
@@ -125,8 +131,8 @@
       <div class="pb-board">
         {% for col in board.columns %}
           <section class="pb-col{% if col.closed %} closed{% endif %}{% if not col.cards %} is-empty{% endif %}" data-stage="{{ col.stage.pk }}" data-applies="{{ col.stage.applies_to }}">
-            <div class="pb-head">
-              <h2><div>{{ col.stage.label }}{% if col.insurance_only %}<em class="pb-tag" style="font-style:normal">Insurance</em>{% endif %}</div><span>{{ col.cards|length }}</span></h2>
+            <div class="pb-head" role="button" tabindex="0" aria-label="Fold or unfold {{ col.stage.label }}" title="Tap to fold or unfold">
+              <h2><div><i class="pb-chev" aria-hidden="true">&#9662;</i>{{ col.stage.label }}{% if col.insurance_only %}<em class="pb-tag" style="font-style:normal">Insurance</em>{% endif %}</div><span>{{ col.cards|length }}</span></h2>
               <small><b>${{ col.total_cents_display }}</b>{% if col.stale_count %} &middot; <span class="pb-stale">{{ col.stale_count }} stale</span>{% endif %}</small>
             </div>
             <div class="pb-cards">
@@ -157,6 +163,26 @@
   var cfg = { move: root.dataset.moveUrl, undo: root.dataset.undoUrl, csrf: root.dataset.csrf, canEdit: root.dataset.canEdit === '1' };
   Kit.setCsrf(cfg.csrf);
   var form = document.getElementById('pb-filter-form');
+  var FOLD_KEY = 'topside-pipeline-folded';           // tapping a stage heading folds it; the browser remembers which
+  function folded() { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); } catch (e) { return []; } }
+  function applyFolds() {
+    var f = folded();
+    root.querySelectorAll('.pb-col').forEach(function (c) { c.classList.toggle('folded', f.indexOf(c.dataset.stage) !== -1); });
+  }
+  function toggleFold(col) {
+    var id = col.dataset.stage, f = folded(), i = f.indexOf(id);
+    if (i === -1) f.push(id); else f.splice(i, 1);
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(f)); } catch (e) {}
+    applyFolds();
+  }
+  root.addEventListener('click', function (e) {
+    var head = e.target.closest('.pb-head'); if (head) toggleFold(head.closest('.pb-col'));
+  });
+  root.addEventListener('keydown', function (e) {
+    var head = e.target.closest && e.target.closest('.pb-head');
+    if (head && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleFold(head.closest('.pb-col')); }
+  });
+  applyFolds();
   function openAtFirstStage() {                    // open on the first stage that has jobs, so empty columns do not hide the board
     var sc = root.querySelector('.pb-scroll'), first = root.querySelector('.pb-col:not(.is-empty)');
     if (sc && first && first.offsetLeft > 0) sc.scrollLeft = first.offsetLeft - sc.offsetLeft - 4;
@@ -170,7 +196,7 @@
     return fetch(location.href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
       var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('pb-live');
       if (!fresh) { location.reload(); return; }
-      document.getElementById('pb-live').innerHTML = fresh.innerHTML;
+      document.getElementById('pb-live').innerHTML = fresh.innerHTML; applyFolds();
       var s = root.querySelector('.pb-scroll'); if (s) s.scrollLeft = left;
       window.scrollTo(window.scrollX, top);
     }).catch(function () { location.reload(); });
