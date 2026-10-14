@@ -586,6 +586,7 @@ class EmployeeForm(forms.ModelForm):
 @admin.register(m.Employee)
 class EmployeeAdmin(ModelAdmin):
     form = EmployeeForm
+    list_before_template = "core/_phone_generic.html"
     list_display = ("name", "role", "phone", "current_rate", "active")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
@@ -677,6 +678,7 @@ class SubcontractorAdmin(ModelAdmin):
 
 @admin.register(m.StageDefinition)
 class StageDefinitionAdmin(ModelAdmin):
+    list_before_template = "core/_phone_generic.html"
     list_display = ("sort_order", "label", "key", "applies_to")
     list_display_links = ("label",)
     list_editable = ("sort_order",)
@@ -923,7 +925,7 @@ class EstimateAdmin(ModelAdmin):
                 links_.append(format_html('<a href="{}">Copy as new version</a>', reverse("estimate_copy", args=[obj.pk])))
         if u is not None and (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
             links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
-        return format_html_join(" &middot; ", "{}", ((x,) for x in links_))
+        return format_html_join(mark_safe(" &middot; "), "{}", ((x,) for x in links_))
 
 
 def estimates_margin_text(est, short=False):
@@ -1012,6 +1014,7 @@ class InvoiceAdmin(ModelAdmin):
 
 @admin.register(m.MaterialOrder)
 class MaterialOrderAdmin(ModelAdmin):
+    list_before_template = "core/_phone_generic.html"
     list_display = ("job", "supplier", "status", "delivery_date", "delivery_window")
     list_filter = ("status", "supplier")
     date_hierarchy = "delivery_date"
@@ -1079,6 +1082,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
     actions = ["require_new_password", "reset_two_step"]
+    list_before_template = "core/_phone_generic.html"
     list_display = ("username", "employee_link", "email", "is_staff", "is_active", "two_step_on")
 
     def get_queryset(self, request):
@@ -1202,11 +1206,11 @@ class BrandSettingsAdmin(ModelAdmin):
     def preview(self, obj):
         shades = branding.palette(obj.primary_color or branding.STOCK_COLOR)
         swatches = format_html_join(
-            "", '<span title="{}" style="display:inline-block;width:34px;height:34px;background:{}"></span>',
+            "", '<span title="{}" style="flex:1 1 0;min-width:0;height:34px;background:{}"></span>',
             ((w, c) for w, c in shades.items()),
         )
         return format_html(
-            '<div style="display:flex;border-radius:8px;overflow:hidden;width:max-content;max-width:100%;border:1px solid #d1d5db">{}</div>'
+            '<div style="display:flex;border-radius:8px;overflow:hidden;width:100%;max-width:374px;border:1px solid #d1d5db">{}</div>'
             '<p style="margin:8px 0 0;font-size:.85rem;opacity:.75">Buttons and links use the middle-dark shade (the color you picked). These update when you press Save.</p>',
             swatches,
         )

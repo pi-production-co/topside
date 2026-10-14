@@ -24,6 +24,16 @@
   .cm td small, .cm .sm { color:var(--muted); font-size:.8rem; }
   .cm label.ch { display:inline-flex; gap:6px; align-items:center; margin-right:12px; white-space:nowrap; }
   .cm tr.off input[type=text] { opacity:.35; }
+  @media (max-width: 640px) {                       /* phone: each job is a card instead of a three-column table */
+    .cm-card { padding: 8px 12px; }
+    .cm table, .cm tbody { display:block; }
+    .cm tr:first-child { display:none; }
+    .cm tr { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+    .cm tr > td { display:block; border:0; padding:0; }
+    .cm tr > td:nth-child(2) { flex:1 1 0; min-width:0; font-weight:700; }
+    .cm tr > td:nth-child(3) { flex:0 0 100%; }
+    .cm tr > td:nth-child(4) { flex:0 0 100%; }
+  }
 </style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}

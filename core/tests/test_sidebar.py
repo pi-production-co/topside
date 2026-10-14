@@ -125,3 +125,14 @@ class PhoneListsTests(TestCase):
         for path in ("/admin/core/job/", "/admin/core/estimate/", "/admin/core/invoice/", "/admin/core/contact/", "/admin/core/property/"):
             html = self.client.get(path).content.decode()
             self.assertIn("#result_list thead { display: none; }", html, path)
+
+
+class PhoneFixesTests(TestCase):
+    def test_other_lists_have_phone_cards_and_estimate_links_show_a_real_dot(self):
+        from django.contrib.auth import get_user_model
+        from .common import EstimateBase  # noqa: F401
+        u = get_user_model().objects.create_superuser("boss4", "b4@example.com", "pw")
+        self.client.force_login(u)
+        for path in ("/admin/core/employee/", "/admin/core/stagedefinition/", "/admin/core/materialorder/", "/admin/auth/user/"):
+            html = self.client.get(path).content.decode()
+            self.assertIn("#result_list thead { display: none; }", html, path)

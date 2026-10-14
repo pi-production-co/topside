@@ -841,3 +841,11 @@ A draft progress-billing application can now be changed instead of voided and re
 ## r120 - Pipeline stages fold and unfold
 - Tap or click a stage's heading on the Pipeline board to fold it down to just its heading and count (small arrow shows the state); tap again to open it. Press Enter or Space on the heading with the keyboard too.
 - A folded stage still accepts dropped cards. The browser remembers which stages you folded on that device, and the choice survives the board's automatic refresh. No migration.
+
+## r121 - Phone-width audit fixes
+- Checked about 50 pages at phone width (390 px). Most already fit. Fixed:
+  - **Estimate edit page:** the "Customer copy" links showed the text `&middot;` between them; now a real dot.
+  - **Branding:** the "Your shades" colour strip ran off the right edge of a phone and pushed the page wider; it now fits.
+  - **Find insurance jobs:** the three-column table is now one card per job on a phone.
+  - **Employees, Users, Material orders and Job stages** lists use the phone card layout (`_phone_generic.html`).
+- Left as they are on purpose (they scroll sideways inside their own box): the Schedule board, the Job profit tables, and the line-item grids on estimate and invoice edit pages. No migration.
