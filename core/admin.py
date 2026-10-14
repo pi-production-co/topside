@@ -813,6 +813,7 @@ class EstimateAdmin(ModelAdmin):
 
     class Media:
         js = ("core/estimate_lines.js",)
+        css = {"all": ("core/phone_lines.css",)}           # line items become small cards on a phone (r123)
 
     @admin.display(description="Cost and margin")
     def margin_line(self, obj):
@@ -948,6 +949,9 @@ class InvoiceAdmin(ModelAdmin):
     inlines = [InvoiceLineInline, PaymentInline]
     readonly_fields = ("print_link", "history_link")
     fields = ("print_link", "history_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}           # line items and payments become small cards on a phone (r123)
 
     def has_add_permission(self, request):
         return False            # invoices are started from a job (New invoice), where the job and suggested lines are filled in

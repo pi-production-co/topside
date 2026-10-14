@@ -1,0 +1,44 @@
+/* Phone layout for the line-item grids on the estimate and invoice edit pages (r123).
+   Under 768px each line stops being one wide row that scrolls sideways and becomes a small
+   labelled card: what it is, then quantity / price (/ cost), with the delete box last. */
+@media (max-width: 768px) {
+  #lines-data, #payments-data { display: block; width: 100%; }
+  #lines-data thead, #payments-data thead { display: none; }
+  #lines-data tbody, #payments-data tbody { display: block; }
+  #lines-data tr, #payments-data tr { display: block; }
+  #lines-data tbody.template, #payments-data tbody.template,
+  #lines-data tr.hidden, #payments-data tr.hidden { display: none; }       /* the blank row JavaScript copies, and the "will be deleted" note */
+  #lines-data tr.form-row:has(.delete:checked) + tr.form-delete,
+  #payments-data tr.form-row:has(.delete:checked) + tr.form-delete { display: block; padding: 10px 12px; }
+  #lines-data tr.form-row, #payments-data tr.form-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px;
+    padding: 12px; border-bottom: 1px solid rgba(128, 128, 128, .25);
+  }
+  #lines-data tr.form-row > td, #payments-data tr.form-row > td {
+    display: block; min-width: 0; border: 0; padding: 0; height: auto; min-height: 0;
+  }
+  #lines-data tr.form-row > td::before, #payments-data tr.form-row > td::before {
+    display: block; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+    opacity: .65; margin-bottom: 3px;
+  }
+  /* wide fields get the whole row */
+  #lines-data td.field-price_book_item, #lines-data td.field-description,
+  #payments-data td.field-reference, #payments-data td.field-received_at { grid-column: 1 / -1; }
+  #payments-data td.field-received_at div, #payments-data td.field-received_at input { max-width: none; width: 100%; }
+  #lines-data td.field-price_book_item::before { content: "From the price book"; }
+  #lines-data td.field-description::before { content: "What it is"; }
+  #lines-data td.field-quantity::before { content: "Quantity"; }
+  #lines-data td.field-unit_price_cents::before { content: "Price each ($)"; }
+  #lines-data td.field-unit_cost_cents::before { content: "Our cost each ($)"; }
+  #lines-data td.field-sort_order::before { content: "Order"; }
+  #lines-data td.delete::before, #payments-data td.delete::before { content: "Remove"; }
+  #payments-data td.field-method::before { content: "How paid"; }
+  #payments-data td.field-amount_cents::before { content: "Amount ($)"; }
+  #payments-data td.field-received_at::before { content: "Received"; }
+  #payments-data td.field-reference::before { content: "Reference"; }
+  #payments-data td.field-card_fee::before { content: "Card fee on top"; }
+  #lines-data td input:not([type=checkbox]), #lines-data td select, #lines-data td textarea,
+  #payments-data td input:not([type=checkbox]), #payments-data td select { width: 100%; max-width: none; }
+  #lines-data .related-widget-wrapper, #payments-data .related-widget-wrapper { max-width: 100%; }
+
+}

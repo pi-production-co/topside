@@ -144,3 +144,26 @@ class CustomerPagePhoneTests(TestCase):
         src = get_template("core/customer_page.html").template.source
         self.assertIn(".cp-grid { grid-template-columns: minmax(0, 1fr); }", src)
         self.assertIn(".cp-card { overflow-x: auto; }", src)
+
+
+class PhoneLineItemTests(TestCase):
+    def test_estimate_and_invoice_pages_load_the_phone_line_stylesheet(self):
+        from django.contrib.auth import get_user_model
+        from .common import EstimateBase  # noqa: F401
+        from core import models as m
+        u = get_user_model().objects.create_superuser("boss5", "b5@example.com", "pw")
+        self.client.force_login(u)
+        from django.contrib import admin
+        for model in (m.Estimate, m.Invoice):
+            css = str(admin.site._registry[model].media)
+            self.assertIn("core/phone_lines.css", css, model.__name__)
+
+    def test_stylesheet_turns_lines_into_labelled_cards_and_keeps_hidden_rows_hidden(self):
+        from django.contrib.staticfiles import finders
+        path = finders.find("core/phone_lines.css")
+        self.assertTrue(path)
+        css = open(path, encoding="utf-8").read()
+        self.assertIn("@media (max-width: 768px)", css)
+        self.assertIn('td.field-unit_price_cents::before { content: "Price each ($)"; }', css)
+        self.assertIn("tbody.template", css)
+        self.assertIn("tr.hidden", css)

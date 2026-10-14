@@ -852,3 +852,7 @@ A draft progress-billing application can now be changed instead of voided and re
 
 ## r122 - Customer page fits a phone
 - On a phone the customer page was a little wider than the screen, and the Jobs and Invoices boxes were cut off at the right edge once they had entries (the wide table was stretching the page and the box hid the overflow). The page now stays the width of the screen, and those two tables scroll sideways inside their own boxes. Template-only change in `core/templates/core/customer_page.html`. No migration.
+
+## r123 - Estimate and invoice lines on a phone
+- On a phone (under 768 px) each line on the estimate and invoice edit pages is now a small labelled card (From the price book, What it is, Quantity, Price each, Our cost each, Order, Remove) instead of one wide row that scrolled sideways. Payments on the invoice page do the same (How paid, Amount, Received, Reference, Card fee on top). Computers still show the normal table.
+- New stylesheet `core/static/core/phone_lines.css`, loaded by the Estimate and Invoice admins (`class Media`). No migration.
