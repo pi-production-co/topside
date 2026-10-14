@@ -331,6 +331,8 @@ class ChecklistTemplateItem(models.Model):
     template = models.ForeignKey(ChecklistTemplate, on_delete=models.CASCADE, related_name="items")
     text = models.CharField(max_length=300)
     needs_photo = models.BooleanField("Photo required", default=False, help_text="The item can't be ticked until a photo is attached.")
+    is_heading = models.BooleanField("Section heading", default=False, help_text="A title that splits the list into parts (for example Step One). It has no tick box.")
+    required = models.BooleanField(default=True, help_text="Untick for items that are nice to do but shouldn't hold up finishing the checklist. If none are required, every item is.")
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -361,6 +363,8 @@ class JobChecklistItem(models.Model):
     checklist = models.ForeignKey(JobChecklist, on_delete=models.CASCADE, related_name="items")
     text = models.CharField(max_length=300)
     needs_photo = models.BooleanField(default=False)
+    is_heading = models.BooleanField(default=False)
+    required = models.BooleanField(default=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
     done = models.BooleanField(default=False)
     done_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

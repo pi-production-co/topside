@@ -16,6 +16,7 @@
   h1 { margin: 0; font-size: 1.5rem; } .co { font-weight: 800; font-size: 1.1rem; }
   .meta { color: var(--muted); font-size: .92rem; line-height: 1.5; }
   .sum { margin: 0 0 14px; font-weight: 700; }
+  .sec { margin: 20px 0 4px; font-weight: 800; font-size: 1.05rem; border-bottom: 2px solid var(--line); padding-bottom: 4px; break-after: avoid; }
   .row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); break-inside: avoid; page-break-inside: avoid; }
   .mark { flex: 0 0 24px; height: 24px; border: 2px solid var(--line); border-radius: 6px; text-align: center; font-weight: 800; line-height: 20px; color: #fff; }
   .row.done .mark { background: var(--good); border-color: var(--good); }
@@ -39,6 +40,7 @@
   </header>
   <p class="sum">{{ progress.done }} of {{ progress.total }} items done{% if finished %} &middot; finished {{ finished }}{% endif %}</p>
   {% for r in rows %}
+  {% if r.is_heading %}<div class="sec">{{ r.text }}</div>{% else %}
   <div class="row{% if r.done %} done{% endif %}">
     <div class="mark">{% if r.done %}&#10003;{% endif %}</div>
     <div class="body">
@@ -48,6 +50,7 @@
       {% if r.photo_url %}<img src="{{ r.photo_url }}" alt="Photo for {{ r.text }}">{% endif %}
     </div>
   </div>
+  {% endif %}
   {% endfor %}
   <footer>{{ company }} &middot; {{ job_label }}</footer>
 </div>

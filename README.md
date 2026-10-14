@@ -874,3 +874,10 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Office gets full access to checklists, project managers can add and change them, sales and dispatchers can view. New migration 0038 (also gives the existing roles those permissions).
 - On a phone the template editor's items are cards (more rules in `core/static/core/phone_lines.css`).
 - Code: `core/checklists.py` (rules), `core/checklist_views.py` (pages), `core/templates/core/checklist.html` and `checklist_report.html`; tests in `core/tests/test_checklists.py`.
+
+## r126 - Checklist sections, Required items, and the Operations checklist
+
+- Checklist template items can now be **Section headings** (a title with no tick box, like "Step One - Fundamentals") and can be marked **Required** or not. A checklist counts as finished when every Required item is ticked (if none is marked Required, every item is). Optional items still show a tick box and note, labelled "Optional".
+- Headings show on the phone page and the printable copy. Migration 0039 adds the fields.
+- Migration 0040 adds the starter template **"Operations checklist: Re-roofs and Service"** (five Steps, Step One's first four items Required) with Housecall Pro wording removed. Items whose wording was cut off in the screenshots end in "..." - finish them under Setup > Checklist templates. It has no stage hold set.
+- Fixed: a checklist with no "finish before" stage no longer breaks its page.

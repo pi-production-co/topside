@@ -46,21 +46,24 @@ def add_from_template(job, template, user=None, visit=None):
     if not template.active:
         raise ChecklistError("That checklist is switched off.")
     items = list(template.items.all())
-    if not items:
+    if not [i for i in items if not i.is_heading]:
         raise ChecklistError("That checklist has no items yet. Add some under Setup > Checklist templates.")
     cl = JobChecklist.objects.create(
         job=job, name=template.name, template=template, must_finish_before=template.must_finish_before,
         visit=visit if visit and visit.job_id == job.pk else None,
         created_by=user if getattr(user, "pk", None) else None,
     )
-    JobChecklistItem.objects.bulk_create([JobChecklistItem(checklist=cl, text=i.text, needs_photo=i.needs_photo, sort_order=n) for n, i in enumerate(items)])
+    JobChecklistItem.objects.bulk_create([JobChecklistItem(checklist=cl, text=i.text, needs_photo=i.needs_photo, is_heading=i.is_heading, required=i.required, sort_order=n) for n, i in enumerate(items)])
     return cl
 
 
 def progress(cl):
-    items = list(cl.items.all())
+    """Headings don't count. Finished means every Required item is ticked (every item, if none is marked Required)."""
+    items = [i for i in cl.items.all() if not i.is_heading]
     done = sum(1 for i in items if i.done)
-    return {"done": done, "total": len(items), "complete": bool(items) and done == len(items)}
+    must = [i for i in items if i.required] or items
+    left = sum(1 for i in must if not i.done)
+    return {"done": done, "total": len(items), "left": left, "complete": bool(items) and left == 0}
 
 
 def summaries(job):
@@ -87,6 +90,8 @@ def _recheck(cl, now):
 def tick(item, done, user, note=None, now=None):
     """Tick or untick one item. A photo-required item can't be ticked until it has a photo."""
     now = now or timezone.now()
+    if item.is_heading:
+        raise ChecklistError("That is a section heading, not a task.")
     if done and item.needs_photo and not item.photo_id:
         raise ChecklistError("This one needs a photo first. Tap Add photo.")
     fields = []

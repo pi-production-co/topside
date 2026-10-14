@@ -183,3 +183,53 @@ class PageTests(ChecklistBase):
         office = Group.objects.get(name="Role - Office")
         self.assertTrue(office.permissions.filter(codename="change_checklisttemplate").exists())
         self.assertTrue(Group.objects.get(name="Role - Project manager").permissions.filter(codename="add_jobchecklist").exists())
+
+
+class SectionsAndRequiredTests(ChecklistBase):
+    def setUp(self):
+        super().setUp()
+        t = ChecklistTemplate.objects.create(name="Ops list")
+        for n, (text, head, req) in enumerate([("Step One", True, True), ("Must do", False, True), ("Nice to do", False, False), ("Step Two", True, True), ("Also nice", False, False)]):
+            ChecklistTemplateItem.objects.create(template=t, text=text, is_heading=head, required=req, sort_order=n)
+        self.ops = t
+
+    def test_headings_are_copied_and_not_counted(self):
+        c = cl.add_from_template(self.job1, self.ops, self.al_user)
+        self.assertEqual(c.items.filter(is_heading=True).count(), 2)
+        p = cl.progress(c)
+        self.assertEqual((p["done"], p["total"], p["complete"]), (0, 3, False))
+
+    def test_finished_when_every_required_item_is_ticked(self):
+        c = cl.add_from_template(self.job1, self.ops, self.al_user)
+        p = cl.tick(c.items.get(text="Must do"), True, self.al_user)
+        self.assertTrue(p["complete"])
+        self.assertEqual((p["done"], p["total"]), (1, 3))
+        c.refresh_from_db()
+        self.assertIsNotNone(c.completed_at)
+
+    def test_a_list_with_nothing_marked_required_needs_every_item(self):
+        t = ChecklistTemplate.objects.create(name="All optional")
+        for n in range(2):
+            ChecklistTemplateItem.objects.create(template=t, text=f"Item {n}", required=False, sort_order=n)
+        c = cl.add_from_template(self.job1, t, self.al_user)
+        self.assertFalse(cl.tick(c.items.first(), True, self.al_user)["complete"])
+        self.assertTrue(cl.tick(c.items.last(), True, self.al_user)["complete"])
+
+    def test_a_heading_cannot_be_ticked(self):
+        c = cl.add_from_template(self.job1, self.ops, self.al_user)
+        with self.assertRaises(cl.ChecklistError):
+            cl.tick(c.items.get(text="Step One"), True, self.al_user)
+
+    def test_page_and_printout_show_headings(self):
+        c = cl.add_from_template(self.job1, self.ops, self.al_user)
+        self.client.force_login(self.al_user)
+        for name in ("checklist_page", "checklist_report"):
+            r = self.client.get(reverse(name, args=[c.pk]))
+            self.assertContains(r, "Step Two")
+
+    def test_the_operations_list_is_built_in_without_housecall_wording(self):
+        t = ChecklistTemplate.objects.get(name="Operations checklist: Re-roofs and Service")
+        texts = [i.text for i in t.items.all()]
+        self.assertEqual(sum(i.is_heading for i in t.items.all()), 5)
+        self.assertFalse([x for x in texts if "HCP" in x or "Housecall" in x])
+        self.assertEqual(t.items.filter(required=True, is_heading=False).count(), 4)

@@ -31,6 +31,8 @@
   .cl-btn { min-height: 42px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 700; font-size: .9rem; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none !important; }
   .cl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
   .cl-btn.bad { color: var(--bad) !important; }
+  .cl-sec { margin: 22px 0 8px; padding: 0 2px 4px; font-size: 1.05rem; font-weight: 800; border-bottom: 2px solid var(--line-strong); }
+  .cl-opt { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .cl-req { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--warn); }
   .cl-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line-strong); display: block; }
   .cl-err { color: var(--bad); font-weight: 650; font-size: .88rem; margin: 6px 0 0 44px; }
@@ -49,13 +51,14 @@
 
   <div class="cl-count"><span id="cl-done">{{ progress.done }}</span> of {{ progress.total }} done</div>
   <div class="cl-bar"><i id="cl-fill" style="width: {% widthratio progress.done progress.total 100 %}%"></i></div>
-  <div class="cl-hold" id="cl-hold" {% if not holds %}hidden{% endif %}>&#9888; This job can't be moved to <b>{{ holds|default:cl.must_finish_before.label }}</b> until this checklist is finished.</div>
+  {% if cl.must_finish_before_id %}<div class="cl-hold" id="cl-hold" {% if not holds %}hidden{% endif %}>&#9888; This job can't be moved to <b>{{ cl.must_finish_before.label }}</b> until this checklist is finished.</div>{% endif %}
   <div class="cl-done" id="cl-finished" {% if not progress.complete %}hidden{% endif %}>&#10003; All done. Nice work.</div>
 
   {% for r in rows %}
+  {% if r.is_heading %}<div class="cl-sec">{{ r.text }}</div>{% else %}
   <div class="cl-item{% if r.done %} done{% endif %}" data-item="{{ r.id }}" data-needs-photo="{% if r.needs_photo %}1{% else %}0{% endif %}" data-has-photo="{% if r.photo_url %}1{% else %}0{% endif %}">
     <button type="button" class="cl-tick" {% if not can_tick %}disabled{% endif %}><span class="box">{% if r.done %}&#10003;{% endif %}</span><span class="tx">{{ r.text }}</span></button>
-    <div class="cl-who">{% if r.needs_photo %}<span class="cl-req">Photo required</span> {% endif %}<span class="who">{% if r.done and r.who %}Done by {{ r.who }}{% if r.when %}, {{ r.when }}{% endif %}{% elif r.done and r.when %}Done {{ r.when }}{% endif %}</span></div>
+    <div class="cl-who">{% if not r.required %}<span class="cl-opt">Optional</span> {% endif %}{% if r.needs_photo %}<span class="cl-req">Photo required</span> {% endif %}<span class="who">{% if r.done and r.who %}Done by {{ r.who }}{% if r.when %}, {{ r.when }}{% endif %}{% elif r.done and r.when %}Done {{ r.when }}{% endif %}</span></div>
     <div class="cl-extra">
       <a class="ph" href="{{ r.photo_url }}" target="_blank" rel="noopener" {% if not r.photo_url %}hidden{% endif %}><img class="cl-thumb" src="{{ r.photo_thumb }}" alt="Photo for this item"></a>
       {% if can_tick %}
@@ -65,6 +68,7 @@
     </div>
     <div class="cl-err" hidden></div>
   </div>
+  {% endif %}
   {% endfor %}
 
   <div class="cl-foot">

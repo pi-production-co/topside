@@ -687,7 +687,7 @@ class StageDefinitionAdmin(ModelAdmin):
 class ChecklistTemplateItemInline(TabularInline):
     model = m.ChecklistTemplateItem
     extra = 3
-    fields = ("sort_order", "text", "needs_photo")
+    fields = ("sort_order", "is_heading", "text", "required", "needs_photo")
 
 
 @admin.register(m.ChecklistTemplate)

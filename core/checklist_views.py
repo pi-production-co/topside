@@ -36,12 +36,14 @@ def _when(dt):
 
 def _rows(cl, user):
     out = []
-    for i in cl.items.select_related("done_by", "photo"):
+    items = list(cl.items.select_related("done_by", "photo"))
+    any_required = any(i.required for i in items if not i.is_heading)   # none marked Required means every item is
+    for i in items:
         who = ""
         if i.done_by_id:
             who = i.done_by.get_full_name() or i.done_by.get_username()
         out.append({
-            "id": i.pk, "text": i.text, "needs_photo": i.needs_photo, "done": i.done, "note": i.note, "who": who, "when": _when(i.done_at),
+            "id": i.pk, "text": i.text, "needs_photo": i.needs_photo, "is_heading": i.is_heading, "required": i.required or not any_required, "done": i.done, "note": i.note, "who": who, "when": _when(i.done_at),
             "photo_thumb": (i.photo.thumb.url if i.photo.thumb else i.photo.file.url) if i.photo_id else "",
             "photo_url": (i.photo.annotated or i.photo.file).url if i.photo_id else "",
         })
