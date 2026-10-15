@@ -888,3 +888,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Saved filters are moved to the new addresses by migration 0041, so none are lost. The offline pages (My day, Field mode, job photos) are re-saved by the phone on its next visit.
 - **QuickBooks:** the return address is now `https://app.topsidecrm.com/app/quickbooks/callback/`. When the connection is set up with Intuit, list that one (and set `QBO_REDIRECT_URI` on Render to it if it is filled in). The old address would still redirect, but use the new one.
 - The checklist picker on a job's overview no longer pokes outside its card when a checklist has a long name.
+
+## r128 - Dark mode: the checklist picker
+
+- The "add a checklist" dropdown on a job's overview used the browser's default colours, which left it white on white in dark mode. It now follows the page's light and dark colours.
