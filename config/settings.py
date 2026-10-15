@@ -275,11 +275,11 @@ UNFOLD = {
                 "title": "Home",
                 "separator": False,
                 "items": [
+                    {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
                     {"title": "My work", "icon": "work", "link": reverse_lazy("my_work"), "permission": "core.my_work.sees_my_work"},
                     {"title": "My day", "icon": "today", "link": reverse_lazy("myday"), "permission": "core.myday.has_employee"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
                     {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
-                    {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
             },

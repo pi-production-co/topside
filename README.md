@@ -915,3 +915,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r132 - Sign-in page: easier-to-see boxes
 
 - The Username, Password and Two-step code boxes on the sign-in page had almost no border or fill, so in dark mode (and faintly in light mode) they disappeared into the page. They now have a clear outline, a slightly lighter fill in dark mode, rounded corners, and a coloured outline when you click into one. No database change.
+
+## r133 - Dashboard first in the Home menu
+
+- **Dashboard** is now the first item under Home (above My work). Menu order only; nothing else changes.
