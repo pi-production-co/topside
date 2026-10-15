@@ -959,3 +959,8 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - A new optional level under an address: **Customer, address, building, jobs.** A property's page now has a **Buildings** table (name and notes) for adding Building C, Clubhouse, Gym and so on. A job has an optional **Building** box (type to search) next to its address; a building from a different address is refused. Existing jobs are untouched and need no building.
 - On **Customers**, a customer with at least one job in a building shows jobs grouped by address, then building (repeat repairs on the same building sit together), with jobs that have no building directly under the address. Customers with no buildings look exactly as before. Searching a building name highlights its jobs. Deleting a building keeps its jobs. Backups include buildings automatically.
 - Not built (could be next): showing the building on the schedule bars, the job list and the customer page; bulk-adding buildings; an import column for building names.
+
+## r142 - New estimate button and a choice when you click a lane
+
+- The Dashboard has a **+ New estimate** button next to New customer and New job (for people who can add schedule entries). It opens the new visit form with "Estimate appointment" chosen, today's date, and 9:00 to 10:00 filled in; pick the job and the estimator.
+- On the Schedule, clicking an empty day in a lane now pops up a small menu: **Schedule a visit** or **Estimate appointment**. Either one opens the form with that day and that lane's person, crew or sub filled in; estimates default to 9:00 to 10:00, visits to 7:00 to 3:00. No database change.

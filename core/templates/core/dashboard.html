@@ -121,6 +121,7 @@
     {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
     {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
     {% if can_add_job %}<a class="db-btn{% if not can_add_customer %} primary{% endif %}" href="{{ add_job_url }}">+ New job</a>{% endif %}
+    {% if can_add_estimate_visit %}<a class="db-btn" href="{{ add_estimate_visit_url }}" title="Book an estimator's visit to a customer">+ New estimate</a>{% endif %}
     {% if can_schedule %}<a class="db-btn" href="{{ links.schedule }}">Schedule</a><a class="db-btn" href="{{ links.visits }}">Visit list</a>{% endif %}
     {% if can_pipeline %}<a class="db-btn" href="{{ links.pipeline }}">Pipeline</a>{% endif %}
     {% if can_customers %}<a class="db-btn" href="{{ links.customers }}">Customers</a>{% endif %}

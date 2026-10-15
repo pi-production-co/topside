@@ -856,6 +856,8 @@ def dashboard(request):
         "can_add_customer": u.has_perm("core.add_contact"),
         "can_add_job": u.has_perm("core.add_job"),
         "add_customer_url": reverse("admin:core_contact_add"),
+        "can_add_estimate_visit": u.has_perm("core.add_scheduleentry"),
+        "add_estimate_visit_url": f"{reverse('admin:core_scheduleentry_add')}?kind=estimate&day={timezone.localdate().isoformat()}",
         "add_job_url": reverse("admin:core_job_add"),
         "can_pipeline": show["pipeline"],
         "can_schedule": show["schedule"],

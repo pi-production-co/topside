@@ -758,8 +758,9 @@ class ScheduleEntryAdmin(ModelAdmin):
         except ValueError:
             return initial
         tz = timezone.get_current_timezone()
-        initial["starts_at"] = timezone.make_aware(datetime.combine(day, self.DEFAULT_START), tz)
-        initial["ends_at"] = timezone.make_aware(datetime.combine(day, self.DEFAULT_END), tz)
+        start, end = (time(9, 0), time(10, 0)) if request.GET.get("kind") == "estimate" else (self.DEFAULT_START, self.DEFAULT_END)
+        initial["starts_at"] = timezone.make_aware(datetime.combine(day, start), tz)
+        initial["ends_at"] = timezone.make_aware(datetime.combine(day, end), tz)
         return initial
 
     def _board_url(self, request):

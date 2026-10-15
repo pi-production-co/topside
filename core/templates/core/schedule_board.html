@@ -60,6 +60,10 @@
   .sb-label b { font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sb-label span { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sb-label .flag { color: var(--danger); font-weight: 600; }
+  .sb-addmenu { position: fixed; z-index: 200; background: var(--bg, #fff); color: var(--text, #111827); border: 1px solid var(--line-strong, #d1d5db); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.25); padding: 4px; display: flex; flex-direction: column; min-width: 190px; }
+  .dark .sb-addmenu { background: #1f2937; color: #f3f4f6; border-color: #4b5563; }
+  .sb-addmenu a { padding: 10px 12px; border-radius: 8px; text-decoration: none; color: inherit; min-height: 40px; display: flex; align-items: center; }
+  .sb-addmenu a:hover { background: rgba(124,58,237,.12); }
   .sb-cell { border-left: 1px solid var(--line); text-decoration: none; position: relative; }
   .sb-cell.weekend { background: var(--weekend); }
   .sb-cell.today { background: var(--today); }
@@ -330,6 +334,28 @@
 </script>
 {% include "core/_board_toast.html" %}
 
+<script>
+(function () {
+  // Tapping an empty day in a lane asks what to add: a work visit or an estimate appointment.
+  var root = document.getElementById('sb-root'), menu = null;
+  if (!root) return;
+  function close() { if (menu) { menu.remove(); menu = null; } }
+  root.addEventListener('click', function (e) {
+    var cell = e.target.closest('a.sb-cell');
+    if (!cell) return;
+    e.preventDefault(); e.stopPropagation(); close();
+    var href = cell.getAttribute('href');
+    menu = document.createElement('div');
+    menu.className = 'sb-addmenu';
+    menu.innerHTML = '<a href="' + href + '">Schedule a visit</a><a href="' + href + '&kind=estimate">Estimate appointment</a>';
+    document.body.appendChild(menu);
+    var w = menu.offsetWidth, x = Math.min(e.clientX, window.innerWidth - w - 8);
+    menu.style.left = Math.max(8, x) + 'px'; menu.style.top = (e.clientY + 8) + 'px';
+  }, true);
+  document.addEventListener('click', function (e) { if (menu && !e.target.closest('.sb-addmenu') && !e.target.closest('a.sb-cell')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
 <script>
 (function () {
   var root = document.getElementById('sb-root');
