@@ -1235,9 +1235,12 @@ def backups_page(request):
         b["size_text"] = backup.human_size(b["size"])
         b["url"] = reverse("backup_download", args=[b["name"]])
     extra = backup.extra_dir()
+    total_records, biggest = backup.table_sizes()
     context = {
         **admin.site.each_context(request),
         "title": "Backups",
+        "total_records": total_records,
+        "biggest": biggest,
         "rows": rows,
         "state": state,
         "last": last,

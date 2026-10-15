@@ -59,6 +59,12 @@
     {% if cloud_on and not cloud_pending and cloud_local %}<form method="post" action="{% url 'cloud_action' 'free' %}" onsubmit="return confirm('Remove the copies on the server&#39;s disk? They are safe in the bucket.');">{% csrf_token %}<button class="bk-btn alt" type="submit">Free up the disk</button></form>{% endif %}
   </div>
 
+  <div class="bk-card">
+    <h2>What is in the database</h2>
+    <p><b>{{ total_records|floatformat:"0g" }}</b> records in all. The biggest groups:
+      {% for name, n in biggest %}<b>{{ name }}</b> {{ n|floatformat:"0g" }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}.</p>
+  </div>
+
   <table>
     <thead><tr><th>Made</th><th>Size</th><th>Kind</th><th></th></tr></thead>
     <tbody>

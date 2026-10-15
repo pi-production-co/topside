@@ -389,6 +389,20 @@ def last_backup():
     return None
 
 
+def table_sizes(limit=8):
+    """(total records, [(plain name, count), ...] biggest first) for what a backup holds, so a large backup can be explained."""
+    from django.apps import apps
+    skip = {m.lower() for m in JSON_EXCLUDE}
+    rows = []
+    for model in apps.get_models():
+        label = model._meta.label_lower
+        if label in skip or model._meta.app_label in skip or model._meta.app_label in ("sessions", "contenttypes"):
+            continue
+        rows.append((str(model._meta.verbose_name_plural).capitalize(), model.objects.count()))
+    rows.sort(key=lambda r: -r[1])
+    return sum(n for _, n in rows), [r for r in rows if r[1]][:limit]
+
+
 def status(now=None):
     """('none'|'stale'|'ok', last backup dict or None)"""
     now = now or datetime.now()

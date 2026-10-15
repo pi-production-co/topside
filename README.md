@@ -925,3 +925,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - **Problem:** pressing **Test restore** on Render ended in a 502 and "memory exceeded". The backup was being read into memory in full, twice, and then a third time while loading, which a 512 MB server can't spare.
 - **Fix:** backups are now read **one record at a time** (making a backup, checking it, Test restore and a real restore). To load, the backup is cut into small temporary pieces that Django loads together in one all-or-nothing step, and the pieces are deleted afterwards. With 80,000 records the whole test restore peaked at about 79 MB, where the old way needed over 325 MB just to hold the file. Nothing about the backup files themselves changed, so old backups still work.
 - **Longer time allowed:** `render.yaml` now lets a page take up to 3 minutes (`--timeout 180`, was 60) so a long restore isn't cut off. If your Render service's Start Command was typed in the dashboard instead of coming from this file, change `--timeout 60` to `--timeout 180` there too. No database change.
+
+## r135 - Backups page: "What is in the database"
+
+- New card on **Setup > Backups** showing the total number of records and the biggest groups (for example "Estimate lines 52,000 · Communications 31,000"). It's there to explain a large backup, which also helps judge how long Test restore will take. Read-only; no database change.

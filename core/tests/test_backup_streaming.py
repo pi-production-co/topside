@@ -71,3 +71,27 @@ class SmallPiecesRestoreTests(TransactionTestCase):
         with mock.patch.object(bk, "_load_json", spy):
             bk.test_restore(r.path)
         self.assertEqual(seen, [])
+
+
+class TableSizesTests(TransactionTestCase):
+    def test_lists_the_biggest_groups_and_a_total(self):
+        for i in range(3):
+            Contact.objects.create(name=f"Pat {i}")
+        total, biggest = bk.table_sizes()
+        self.assertGreaterEqual(total, 3)
+        self.assertEqual(dict(biggest).get("Contacts"), 3)
+        self.assertTrue(all(n > 0 for _, n in biggest))
+        self.assertEqual(biggest, sorted(biggest, key=lambda r: -r[1]))
+
+
+class PageShowsSizesTests(TransactionTestCase):
+    def test_backups_page_shows_what_is_in_the_database(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_superuser("boss", "b@example.com", "pw-123456-x")
+        self.client.force_login(u)
+        for i in range(1200):
+            Contact.objects.create(name=f"Pat {i}")
+        with override_settings(BACKUP_DIR=Path(tempfile.mkdtemp()), BACKUP_EXTRA_DIR=""):
+            html = self.client.get("/app/backups/").content.decode()
+        self.assertIn("What is in the database", html)
+        self.assertIn("<b>Contacts</b> 1,200", html)
