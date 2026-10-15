@@ -36,6 +36,12 @@
   .cl-req { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--warn); }
   .cl-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line-strong); display: block; }
   .cl-err { color: var(--bad); font-weight: 650; font-size: .88rem; margin: 6px 0 0 44px; }
+  .cl-share { margin-top: 18px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg-soft); padding: 12px 14px; }
+  .cl-share h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 750; }
+  .cl-share p { margin: 4px 0 8px; color: var(--muted); font-size: .88rem; }
+  .cl-share .lnk { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 8px; }
+  .cl-share input[type=text] { flex: 1 1 240px; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); font-size: .85rem; min-width: 0; }
+  .cl-share form { display: inline; }
   .cl-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   @media (max-width: 480px) { .cl-who, .cl-extra, .cl-err { margin-left: 0; } }
 </style>
@@ -75,8 +81,33 @@
     <a class="cl-btn primary" href="{{ report_url }}" target="_blank" rel="noopener">Printable copy</a>
     {% if delete_url %}<form method="post" action="{{ delete_url }}" onsubmit="return confirm('Remove this checklist from the job?');">{% csrf_token %}<button type="submit" class="cl-btn bad">Remove checklist</button></form>{% endif %}
   </div>
+  {% if can_share %}
+  <div class="cl-share" id="cl-share">
+    <h2>Customer link</h2>
+    {% if share_url %}
+    <p>Anyone with this link can see the checklist, when each item was done and the photos. It never shows who ticked an item or your crew's notes.</p>
+    <div class="lnk"><input type="text" id="cl-share-url" value="{{ share_url }}" readonly aria-label="Customer link"><button type="button" class="cl-btn primary" id="cl-copy">Copy link</button></div>
+    <form method="post" action="{{ share_post }}">{% csrf_token %}<input type="hidden" name="action" value="new"><button type="submit" class="cl-btn" onclick="return confirm('Make a new link? The old one stops working.');">New link</button></form>
+    <form method="post" action="{{ share_post }}">{% csrf_token %}<input type="hidden" name="action" value="off"><button type="submit" class="cl-btn bad">Turn link off</button></form>
+    {% else %}
+    <p>Make a private link the customer can open on their phone, with no sign-in, to see this checklist and its photos. You can turn it off any time.</p>
+    <form method="post" action="{{ share_post }}">{% csrf_token %}<input type="hidden" name="action" value="on"><button type="submit" class="cl-btn primary">Make a customer link</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 
+<script>
+(function () {
+  var copy = document.getElementById('cl-copy'), box = document.getElementById('cl-share-url');
+  if (!copy || !box) return;
+  copy.addEventListener('click', function () {
+    function done() { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy link'; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(box.value).then(done, function () { box.select(); document.execCommand('copy'); done(); }); }
+    else { box.select(); document.execCommand('copy'); done(); }
+  });
+})();
+</script>
 <script>
 (function () {
   var root = document.getElementById('cl-root'), csrf = root.dataset.csrf, total = +root.dataset.total;

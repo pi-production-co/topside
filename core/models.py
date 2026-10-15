@@ -369,6 +369,8 @@ class JobChecklist(Timestamped):
     visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="checklists")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     completed_at = models.DateTimeField(null=True, blank=True)
+    # The customer's link to a read-only copy (see core/checklist_share.py). No token means no link. The token is a secret: whoever has the address can open the page.
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["created_at", "id"]

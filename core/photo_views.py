@@ -175,14 +175,28 @@ def report(request, pk):
     if not chosen:
         raise Http404
     chosen.sort(key=lambda p: (p.taken_at or p.created_at, p.pk))
+    # Pictures taken for a checklist item say which checklist and item they belong to; "cl=0" leaves them out.
+    from .models import JobChecklistItem
+    from_checklist = {i.photo_id: i for i in JobChecklistItem.objects.filter(checklist__job=job, photo_id__in=[p.pk for p in chosen]).select_related("checklist")}
+    show_cl = request.GET.get("cl", "1") == "1"
+    if not show_cl:
+        chosen = [p for p in chosen if p.pk not in from_checklist]
+        if not chosen:
+            raise Http404
     rows = [photos.photo_dict(p, request.user) for p in chosen]
     for r in rows:
         r["tag_text"] = ", ".join(photos.TAG_LABELS[t] for t in r["tags"])
+        item = from_checklist.get(r["id"])
+        if item:
+            r["checklist"] = f"{item.checklist.name}: {item.text}"
+            if r["caption"] == r["checklist"]:
+                r["caption"] = ""                       # the same words are shown as the checklist label
     today = timezone.localdate()
     context = {
         "company": branding.site_title(request), "job": job, "job_label": myday.job_label(job), "address": _address(job),
         "customer": job.primary_contact.name, "rows": rows, "count": len(rows),
         "date_line": f"{today:%B} {today.day}, {today.year}", "tag_labels": photos.TAG_LABELS,
-        "show_who": request.GET.get("who", "1") == "1",
+        "show_who": request.GET.get("who", "1") == "1", "show_cl": show_cl, "has_checklist_photos": bool(from_checklist),
+        "ids_param": ",".join(str(i) for i in ids),
     }
     return render(request, "core/photo_report.html", context)

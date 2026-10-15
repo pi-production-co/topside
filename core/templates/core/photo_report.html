@@ -29,7 +29,8 @@
 </head>
 <body>
 <div class="bar"><button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
-  <a href="?ids={% for r in rows %}{{ r.id }}{% if not forloop.last %},{% endif %}{% endfor %}&who={% if show_who %}0{% else %}1{% endif %}">{% if show_who %}Hide{% else %}Show{% endif %} who took each photo</a></div>
+  <a href="?ids={{ ids_param }}&who={% if show_who %}0{% else %}1{% endif %}&cl={% if show_cl %}1{% else %}0{% endif %}">{% if show_who %}Hide{% else %}Show{% endif %} who took each photo</a>
+  {% if has_checklist_photos %}<a href="?ids={{ ids_param }}&who={% if show_who %}1{% else %}0{% endif %}&cl={% if show_cl %}0{% else %}1{% endif %}">{% if show_cl %}Leave out{% else %}Include{% endif %} checklist photos</a>{% endif %}</div>
 <div class="sheet">
   <header>
     <div><div class="co">{{ company }}</div><h1>Photo report</h1></div>
@@ -40,7 +41,8 @@
     <figure>
       <img src="{{ r.url }}" alt="Photo {{ forloop.counter }}">
       <figcaption>
-        {% if r.tag_text %}<span class="tags">{{ r.tag_text }}</span> &middot; {% endif %}<span class="when">{{ r.when }}{% if show_who and r.who %} &middot; {{ r.who }}{% endif %}</span>
+        {% if r.tag_text %}<span class="tags">{{ r.tag_text }}</span> &middot; {% endif %}{% if r.checklist %}<span class="tags">Checklist</span> &middot; {% endif %}<span class="when">{{ r.when }}{% if show_who and r.who %} &middot; {{ r.who }}{% endif %}</span>
+        {% if r.checklist %}<div class="note"><b>{{ r.checklist }}</b></div>{% endif %}
         {% if r.caption %}<div class="note">{{ r.caption }}</div>{% endif %}
       </figcaption>
     </figure>

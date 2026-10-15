@@ -937,3 +937,11 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r137 - Customers search: easier-to-read highlighted jobs in dark mode
 
 - Jobs that match your search were shown in dark brown with blue text, which was hard to read. In dark mode they now sit on a soft navy band with a purple edge and light text; light mode keeps its pale yellow, with the same purple edge. A matched job that is closed or paid is no longer faded, so it stays as readable as the rest. The Visit list uses the same style. No database change.
+
+## r138 - Customer link for a checklist, and checklist photos in the photo report
+
+- **Customer link (migration 0046).** On a checklist's page there is now a **Customer link** card (for people who can change checklists, so the office and project managers, not crew). **Make a customer link** creates a private address like `app.topsidecrm.com/c/<long random code>/` that opens on any phone with no sign-in. The customer sees the checklist's name, the job address, how many items are done, each item with a tick and the date and time it was done, and its photo (tap to enlarge), plus a Print / save as PDF button. It **never shows who ticked an item or the crew's notes**. **Copy link** copies it; **New link** replaces it (the old one stops working at once); **Turn link off** removes it. Each of these is written to the job's history. With no link, nothing is public.
+- Photos on that page go through a route that only serves pictures belonging to that one checklist (the rest of the job's photos stay staff-only). When photos are in R2, the customer's phone is sent to a short-lived private link (15 minutes).
+- A checklist with optional items shows "All required items finished" once the required ones are done, and "Finished" only when every item is.
+- **Checklist photos in the photo report.** Pictures taken for a checklist item (they were already in the job's photos and the report) now carry a **Checklist** label and the checklist and item name in bold, instead of a plain caption. The report has a new **Leave out checklist photos / Include checklist photos** button (shown when the job has any); the choice is kept when you open the report for a hand-picked set of photos.
+- Not built (could be next): emailing the link from the checklist page; a "viewed by the customer" count; letting the customer sign off.

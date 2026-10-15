@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -12,6 +12,8 @@ urlpatterns = [
     path("texts/", views.texts_signup, name="texts_signup"),
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("i/<str:token>/", invoice_share_views.invoice_public, name="invoice_public"),
+    path("c/<str:token>/", checklist_share_views.checklist_public, name="checklist_public"),
+    path("c/<str:token>/photo/<int:item>/", checklist_share_views.checklist_public_photo, name="checklist_public_photo"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
     path("r/<str:token>/go/", review_views.review_go, name="review_go"),
     path("manifest.webmanifest", views.app_manifest, name="app_manifest"),
@@ -95,6 +97,7 @@ urlpatterns = [
     path("app/jobs/<int:job_pk>/checklist/add/", admin.site.admin_view(checklist_views.checklist_add), name="checklist_add"),
     path("app/checklist/<int:pk>/", admin.site.admin_view(checklist_views.checklist_page), name="checklist_page"),
     path("app/checklist/<int:pk>/report/", admin.site.admin_view(checklist_views.checklist_report), name="checklist_report"),
+    path("app/checklist/<int:pk>/share/", admin.site.admin_view(checklist_share_views.checklist_share), name="checklist_share"),
     path("app/checklist/<int:pk>/delete/", admin.site.admin_view(checklist_views.checklist_delete), name="checklist_delete"),
     path("app/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),
     path("app/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),
