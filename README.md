@@ -929,3 +929,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r135 - Backups page: "What is in the database"
 
 - New card on **Setup > Backups** showing the total number of records and the biggest groups (for example "Estimate lines 52,000 · Communications 31,000"). It's there to explain a large backup, which also helps judge how long Test restore will take. Read-only; no database change.
+
+## r136 - Search button on the Customers page
+
+- A **Search** button now sits next to the search box on Customers. Typing still searches as you go; the button (or pressing Enter) searches right away. No database change.

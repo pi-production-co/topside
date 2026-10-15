@@ -13,6 +13,7 @@
     <h1 class="cd-title">Customers</h1>
     <form class="cd-filters" method="get" id="cd-form">
       <input type="search" name="q" value="{{ d.q }}" placeholder="Name, phone, address, job #, claim #" aria-label="Search customers" autocomplete="off" autofocus>
+      <button type="submit" class="cd-btn">Search</button>
       <select name="sort" aria-label="Sort">{% for key, label in sorts %}<option value="{{ key }}"{% if d.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       <label><input type="checkbox" name="open" value="1"{% if d.open_only %} checked{% endif %}> Open jobs</label>
       <label><input type="checkbox" name="upcoming" value="1"{% if d.upcoming_only %} checked{% endif %}> Has upcoming visit</label>
