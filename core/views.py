@@ -125,7 +125,7 @@ def schedule_day(request):
     blocks, lo, hi = [], 6, 20
     columns = []
     for lane in board.lanes:
-        col = {"label": lane.label, "sublabel": lane.sublabel, "kind": lane.kind, "blocks": []}
+        col = {"label": lane.label, "sublabel": lane.sublabel, "kind": lane.kind, "blocks": [], "add_qs": urlencode(lane.add_params)}
         for bar in lane.bars:
             e = bar.entry
             if not (e.starts_at < d1 and e.ends_at > d0):
@@ -136,7 +136,7 @@ def schedule_day(request):
             e_min = 24 * 60 if e_loc >= timezone.localtime(d1) else e_loc.hour * 60 + e_loc.minute
             lo, hi = min(lo, s_min // 60), max(hi, -(-e_min // 60))
             col["blocks"].append({"bar": bar, "s": s_min, "e": max(e_min, s_min + 20)})
-        if col["blocks"]:
+        if col["blocks"] or lane.kind in ("person", "crew"):   # people and crews always get a column so an empty one can be clicked to book
             columns.append(col)
     hi = min(hi, 24)
     span = (hi - lo) * 60
@@ -156,7 +156,10 @@ def schedule_day(request):
         **admin.site.each_context(request),
         "title": "Schedule by the hour",
         "day": day, "is_today": day == today, "columns": columns, "hours": hours, "mode": mode,
-        "rows_px": (hi - lo) * 48, "hour_count": hi - lo,
+        "rows_px": (hi - lo) * 48, "hour_count": hi - lo, "first_hour": lo,
+        "add_url": reverse("admin:core_scheduleentry_add"),
+        "board_qs": urlencode([("from_board", 1), ("board_start", sched.snap_to_monday(day).isoformat()), ("board_days", 7), ("board_mode", mode)]),
+        "has_blocks": any(c["blocks"] for c in columns),
         "nav": {
             "prev": link(date=(day - timedelta(days=1)).isoformat()),
             "next": link(date=(day + timedelta(days=1)).isoformat()),

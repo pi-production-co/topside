@@ -964,3 +964,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 
 - The Dashboard has a **+ New estimate** button next to New customer and New job (for people who can add schedule entries). It opens the new visit form with "Estimate appointment" chosen, today's date, and 9:00 to 10:00 filled in; pick the job and the estimator.
 - On the Schedule, clicking an empty day in a lane now pops up a small menu: **Schedule a visit** or **Estimate appointment**. Either one opens the form with that day and that lane's person, crew or sub filled in; estimates default to 9:00 to 10:00, visits to 7:00 to 3:00. No database change.
+
+## r143 - Click to add on the by-the-hour view
+
+- On **By the hour**, clicking an empty spot in a person's or crew's column opens the same small menu (**Schedule a visit** or **Estimate appointment**) showing the half hour you clicked. The form opens with that day, that start time and that person or crew filled in (estimates run one hour, visits eight, never past midnight). Every person (or crew in Crews mode) now has a column even with nothing booked, so there is always somewhere to click; subs and the unassigned lanes appear only when they have something that day. After saving you return to the week board. No database change.

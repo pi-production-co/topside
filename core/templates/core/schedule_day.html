@@ -24,6 +24,11 @@
   .sd-block b { display: block; }
   .sd-block span { color: var(--muted); }
   .sd-block.off { opacity: .55; text-decoration: line-through; }
+  .sd-col { cursor: copy; }
+  .sd-addmenu { position: fixed; z-index: 200; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.25); padding: 4px; display: flex; flex-direction: column; min-width: 200px; }
+  .sd-addmenu small { padding: 6px 12px 2px; color: var(--muted); }
+  .sd-addmenu a { padding: 10px 12px; border-radius: 8px; text-decoration: none; color: inherit; min-height: 40px; display: flex; align-items: center; }
+  .sd-addmenu a:hover { background: rgba(124,58,237,.12); }
   .sd-empty { padding: 28px; text-align: center; color: var(--muted); }
 </style>
 {% endblock %}
@@ -55,7 +60,7 @@
       {% for c in columns %}<div class="sd-head">{{ c.label }}{% if c.sublabel %}<small>{{ c.sublabel }}</small>{% endif %}</div>{% endfor %}
       <div class="sd-hours">{% for h in hours %}<span class="sd-hour" style="top: {{ h.top }}%;">{{ h.label }}</span>{% endfor %}</div>
       {% for c in columns %}
-      <div class="sd-col">
+      <div class="sd-col" data-qs="{{ c.add_qs }}" title="Click an empty time to add a visit or estimate">
         {% for b in c.blocks %}
         <a class="sd-block{% if b.bar.entry.status == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ b.bar.entry.kind }}); top: {{ b.top }}%; height: {{ b.height }}%;" href="{{ b.url }}" title="{{ b.bar.tooltip }}">
           <b>{{ b.bar.entry.get_kind_display }}</b>
@@ -69,5 +74,33 @@
   {% else %}
   <div class="sd-scroll"><p class="sd-empty">Nothing scheduled this day.</p></div>
   {% endif %}
+  {% if columns and not has_blocks %}<p class="sd-empty">Nothing scheduled this day.</p>{% endif %}
 </div>
+{% if columns %}
+<script>
+(function () {
+  var firstHour = {{ first_hour }}, hours = {{ hour_count }}, addUrl = "{{ add_url }}", day = "{{ day|date:'Y-m-d' }}", boardQs = "{{ board_qs }}", menu = null;
+  function close() { if (menu) { menu.remove(); menu = null; } }
+  document.querySelectorAll('.sd-col').forEach(function (col) {
+    col.addEventListener('click', function (e) {
+      if (e.target.closest('.sd-block')) return;
+      close();
+      var r = col.getBoundingClientRect(), mins = Math.floor(((e.clientY - r.top) / r.height * hours * 60) / 30) * 30 + firstHour * 60;
+      mins = Math.max(0, Math.min(mins, 23 * 60 + 30));
+      var hh = ('0' + Math.floor(mins / 60)).slice(-2), mm = ('0' + (mins % 60)).slice(-2);
+      var href = addUrl + '?day=' + day + '&at=' + hh + ':' + mm + (col.dataset.qs ? '&' + col.dataset.qs : '') + '&' + boardQs;
+      var h12 = ((Math.floor(mins / 60) + 11) % 12) + 1, label = h12 + ':' + mm + (mins >= 720 ? ' pm' : ' am');
+      menu = document.createElement('div'); menu.className = 'sd-addmenu';
+      menu.innerHTML = '<small>Starting ' + label + '</small><a href="' + href + '">Schedule a visit</a><a href="' + href + '&kind=estimate">Estimate appointment</a>';
+      document.body.appendChild(menu);
+      menu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+      menu.style.top = Math.min(e.clientY + 8, window.innerHeight - menu.offsetHeight - 8) + 'px';
+      e.stopPropagation();
+    });
+  });
+  document.addEventListener('click', function (e) { if (menu && !e.target.closest('.sd-addmenu')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+{% endif %}
 {% endblock %}

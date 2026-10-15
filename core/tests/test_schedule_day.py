@@ -39,3 +39,20 @@ class ByTheHourTests(BoardTestBase):
     def test_late_visit_stretches_the_hours(self):
         self.visit(MONDAY, start_h=21, end_h=23, kind="estimate", assigned_crew=self.crew)
         self.assertContains(self.client.get(self.url()), "9 pm")
+
+    def test_people_get_a_column_even_when_empty_and_columns_carry_their_lane(self):
+        r = self.client.get(self.url())
+        self.assertContains(r, 'data-qs="employees=')
+        self.assertContains(r, "sd-addmenu")
+
+    def test_form_opens_at_the_clicked_time(self):
+        r = self.client.get(reverse("admin:core_scheduleentry_add") + "?day=2026-10-19&at=13:30&kind=estimate")
+        self.assertContains(r, 'value="13:30:00"')
+        self.assertContains(r, 'value="14:30:00"')
+
+    def test_late_click_does_not_run_past_midnight(self):
+        r = self.client.get(reverse("admin:core_scheduleentry_add") + "?day=2026-10-19&at=15:00")
+        self.assertContains(r, 'value="15:00:00"')
+        self.assertContains(r, 'value="23:00:00"')
+        r = self.client.get(reverse("admin:core_scheduleentry_add") + "?day=2026-10-19&at=20:00")
+        self.assertContains(r, 'value="23:59:00"')

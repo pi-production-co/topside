@@ -1,5 +1,5 @@
 import threading
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from django import forms
 from django.contrib import admin, messages
@@ -753,12 +753,21 @@ class ScheduleEntryAdmin(ModelAdmin):
         """Board links pass ?day=YYYY-MM-DD; fill in a standard 7am-3pm visit."""
         initial = super().get_changeform_initial_data(request)
         initial.pop("day", None)
+        initial.pop("at", None)
         try:
             day = date.fromisoformat(request.GET.get("day", ""))
         except ValueError:
             return initial
         tz = timezone.get_current_timezone()
-        start, end = (time(9, 0), time(10, 0)) if request.GET.get("kind") == "estimate" else (self.DEFAULT_START, self.DEFAULT_END)
+        estimate = request.GET.get("kind") == "estimate"
+        start, end = (time(9, 0), time(10, 0)) if estimate else (self.DEFAULT_START, self.DEFAULT_END)
+        try:   # the by-the-hour view passes the clicked time, like 13:30
+            at = datetime.strptime(request.GET.get("at", ""), "%H:%M")
+            start = at.time()
+            later = at + timedelta(hours=1 if estimate else 8)
+            end = later.time() if later.date() == at.date() else time(23, 59)
+        except ValueError:
+            pass
         initial["starts_at"] = timezone.make_aware(datetime.combine(day, start), tz)
         initial["ends_at"] = timezone.make_aware(datetime.combine(day, end), tz)
         return initial
