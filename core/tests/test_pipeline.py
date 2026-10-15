@@ -229,7 +229,7 @@ class EntryDetailTests(BoardTestBase):
         self.assertIn("Monday, October 5", d["when"])
         self.assertIn("7:00 AM - 3:00 PM", d["when"])
         self.assertTrue(d["rainable"] and d["can_edit"])
-        self.assertTrue(d["edit_url"].startswith("/admin/core/scheduleentry/"))
+        self.assertTrue(d["edit_url"].startswith("/app/core/scheduleentry/"))
 
     def test_unassigned_delivery_and_multi_day_labels(self):
         dv = self.visit(MONDAY, kind="delivery")

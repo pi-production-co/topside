@@ -1386,6 +1386,19 @@ def landing(request):
                                                  "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})
 
 
+def legacy_admin_redirect(request, rest=""):
+    """Old addresses (/admin/...) keep working: bookmarks, home-screen shortcuts and links in old emails land on /app/... instead."""
+    from django.http import HttpResponseRedirect
+
+    target = "/app/" + rest
+    if request.META.get("QUERY_STRING"):
+        target += "?" + request.META["QUERY_STRING"]
+    resp = HttpResponseRedirect(target)
+    if request.method not in ("GET", "HEAD"):
+        resp.status_code = 307          # keeps a POST a POST
+    return resp
+
+
 LEGAL_UPDATED = "October 12, 2026"
 
 

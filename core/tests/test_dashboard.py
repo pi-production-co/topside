@@ -202,54 +202,54 @@ class DashboardPageTests(DashboardBase):
     def test_landing_page_is_the_dashboard_and_greets_by_name(self):
         self.boss.first_name = "Sarah"
         self.boss.save()
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertEqual(r.status_code, 200)
         self.assertTemplateUsed(r, "core/dashboard.html")
         self.assertRegex(r.content.decode(), r"Good (morning|afternoon|evening), Sarah")
-        self.assertEqual(reverse("admin:index"), "/admin/")
+        self.assertEqual(reverse("admin:index"), "/app/")
 
     def test_falls_back_to_username_and_old_index_moved(self):
-        self.assertContains(self.client.get("/admin/"), ", boss")
-        r = self.client.get("/admin/apps/")
+        self.assertContains(self.client.get("/app/"), ", boss")
+        r = self.client.get("/app/apps/")
         self.assertEqual(r.status_code, 200)
         self.assertTemplateNotUsed(r, "core/dashboard.html")
 
     def test_login_lands_on_dashboard(self):
         self.client.logout()
-        r = self.client.post("/admin/login/?next=/admin/", {"username": "boss", "password": "pw"}, follow=True)
+        r = self.client.post("/app/login/?next=/app/", {"username": "boss", "password": "pw"}, follow=True)
         self.assertTemplateUsed(r, "core/dashboard.html")
 
     def test_anonymous_is_sent_to_login(self):
         self.client.logout()
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertEqual(r.status_code, 302)
-        self.assertIn("/admin/login/", r["Location"])
+        self.assertIn("/app/login/", r["Location"])
 
     def test_shows_numbers_in_dollars(self):
         self.job("estimate", name="A", contract_total_cents=1234500, sold_at=timezone.localdate())
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertIn("$12,345", html)
         self.assertIn('data-stat="sold"', html)
 
     def test_range_switch_and_bad_range(self):
-        self.assertContains(self.client.get("/admin/?range=year"), "so far")
-        self.assertEqual(self.client.get("/admin/?range=<script>").status_code, 200)
-        self.assertNotContains(self.client.get("/admin/?range=<script>"), "<script>alert")
+        self.assertContains(self.client.get("/app/?range=year"), "so far")
+        self.assertEqual(self.client.get("/app/?range=<script>").status_code, 200)
+        self.assertNotContains(self.client.get("/app/?range=<script>"), "<script>alert")
 
     def test_names_are_escaped(self):
         j = self.job("lead", name="<b>Evil</b>")
         Note.objects.create(job=j, body="<script>alert(1)</script>")
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertNotIn("<b>Evil</b>", html)
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;b&gt;Evil&lt;/b&gt;", html)
 
     def test_company_name_comes_from_branding(self):
         BrandSettings(company_name="Pauli Roofing").save()
-        self.assertContains(self.client.get("/admin/"), "Pauli Roofing")
+        self.assertContains(self.client.get("/app/"), "Pauli Roofing")
 
     def test_empty_database_renders(self):
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Nothing scheduled today")
 
@@ -262,14 +262,14 @@ class DashboardPermissionTests(DashboardBase):
 
     def test_schedule_only_user_sees_no_money_or_pipeline(self):
         self.limited_user("view_scheduleentry")
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertIn('id="db-today"', html)
         for hidden in ("$7,777", "db-owed", "db-pipeline", "db-activity", "data-stat="):
             self.assertNotIn(hidden, html)
 
     def test_job_viewer_without_invoice_rights_sees_no_money(self):
         self.limited_user("view_job")
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertIn('id="db-pipeline"', html)
         self.assertNotIn("db-owed", html)
         self.assertNotIn("db-history", html)
@@ -278,14 +278,14 @@ class DashboardPermissionTests(DashboardBase):
 
     def test_money_viewer_sees_collected_and_owed(self):
         self.limited_user("view_job", "view_invoice", "view_payment")
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertIn("db-owed", html)
         self.assertIn('data-stat="collected"', html)
         self.assertIn("$1,234", html)
 
     def test_user_with_nothing_gets_friendly_welcome_not_numbers(self):
         self.limited_user()
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertEqual(r.status_code, 200)
         html = r.content.decode()
         self.assertIn("doesn&rsquo;t have any company numbers", html)
@@ -488,7 +488,7 @@ class MyDayPageTests(MyDayBase):
         self.assertContains(r, reverse("myday"))                      # sidebar entry
 
     def test_crew_login_lands_on_my_day_not_an_empty_dashboard(self):
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertRedirects(r, reverse("myday"))
 
     def test_login_not_linked_to_an_employee_gets_a_friendly_message(self):
@@ -569,9 +569,9 @@ class MyDayPageTests(MyDayBase):
 class MyDayDashboardTests(MyDayBase):
     def test_manager_dashboard_shows_who_is_clocked_in(self):
         self.client.force_login(self.boss)
-        self.assertContains(self.client.get("/admin/"), "Nobody is clocked in right now")
+        self.assertContains(self.client.get("/app/"), "Nobody is clocked in right now")
         myday.clock_in(self.al, self.job1.pk)
-        r = self.client.get("/admin/")
+        r = self.client.get("/app/")
         self.assertContains(r, "Al Laborer")
         self.assertContains(r, 'id="db-clocked"')
 
@@ -580,7 +580,7 @@ class MyDayDashboardTests(MyDayBase):
         u = get_user_model().objects.create_user("sched", password="pw", is_staff=True)
         u.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
         self.client.force_login(u)
-        self.assertNotContains(self.client.get("/admin/"), 'id="db-clocked"')
+        self.assertNotContains(self.client.get("/app/"), 'id="db-clocked"')
 
 
 class DashboardCardLinkTests(DashboardBase):

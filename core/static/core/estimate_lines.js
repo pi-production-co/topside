@@ -4,7 +4,7 @@
     var sel = ev.target;
     if (!sel || sel.tagName !== "SELECT" || !/-price_book_item$/.test(sel.name || "") || !sel.value) return;
     var prefix = sel.name.replace(/price_book_item$/, "");
-    fetch("/admin/pricebook/" + encodeURIComponent(sel.value) + "/", { credentials: "same-origin" })
+    fetch("/app/pricebook/" + encodeURIComponent(sel.value) + "/", { credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return;

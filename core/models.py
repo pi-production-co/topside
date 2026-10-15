@@ -1228,7 +1228,7 @@ class SavedFilter(Timestamped):
     """A named set of filters for one list page ("Unassigned installs", "Insurance jobs this month"). See core/saved_filters.py."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_filters")
-    path = models.CharField(max_length=200, help_text="The page it belongs to, like /admin/core/job/")
+    path = models.CharField(max_length=200, help_text="The page it belongs to, like /app/core/job/")
     name = models.CharField(max_length=60)
     query = models.CharField(max_length=1000, help_text="The filter part of the address, like stage__id__exact=3&job_type=insurance")
     shared = models.BooleanField(default=False, help_text="Everyone on the team sees it, not just you.")

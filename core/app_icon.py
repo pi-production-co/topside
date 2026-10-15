@@ -79,7 +79,7 @@ def manifest(brand, version=""):
     """The web app manifest (what Android/Chrome and newer iPhones read)."""
     suffix = f"?v={version}" if version else ""
     return {
-        "name": app_name(brand), "short_name": short_name(brand), "start_url": "/admin/", "scope": "/", "display": "standalone",
+        "name": app_name(brand), "short_name": short_name(brand), "start_url": "/app/", "scope": "/", "display": "standalone",
         "background_color": "#ffffff", "theme_color": brand.primary_color or branding.STOCK_COLOR,
         "icons": [
             {"src": f"/brand/app-icon-192.png{suffix}", "sizes": "192x192", "type": "image/png", "purpose": "any"},

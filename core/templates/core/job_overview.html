@@ -153,7 +153,7 @@
       <h2>Checklists</h2>
       {% if checklist_rows %}<ul class="plain">{% for c in checklist_rows %}<li><a href="{% url 'checklist_page' c.id %}"><b>{{ c.name }}</b></a> &middot; {% if c.complete %}<span style="color:#047857;font-weight:650">done &#10003;</span>{% else %}{{ c.done }} of {{ c.total }} done{% endif %}{% if c.holds %} <span class="sm" style="color:#b45309">&middot; holds the job from {{ c.holds }}</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}<p class="sm" style="margin:0 0 6px">No checklists on this job yet.</p>{% endif %}
-      {% if checklist_templates %}<form method="post" action="{% url 'checklist_add' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">{% csrf_token %}<select name="template" aria-label="Checklist to add" style="flex:1 1 200px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px">{% for t in checklist_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="jo-btn">+ Add checklist</button></form>{% endif %}
+      {% if checklist_templates %}<form method="post" action="{% url 'checklist_add' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%">{% csrf_token %}<select name="template" aria-label="Checklist to add" style="flex:1 1 200px;min-width:0;max-width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px">{% for t in checklist_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="jo-btn">+ Add checklist</button></form>{% endif %}
     </section>
 
     <section class="jo-card">

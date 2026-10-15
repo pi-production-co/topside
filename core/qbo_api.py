@@ -66,7 +66,7 @@ def configured():
 
 
 def redirect_uri(request):
-    return (getattr(settings, "QBO_REDIRECT_URI", "") or request.build_absolute_uri("/admin/quickbooks/callback/")).strip()
+    return (getattr(settings, "QBO_REDIRECT_URI", "") or request.build_absolute_uri("/app/quickbooks/callback/")).strip()
 
 
 # ---- the one place that talks to the network (tests replace this) ------------

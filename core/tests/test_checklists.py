@@ -146,7 +146,7 @@ class PageTests(ChecklistBase):
 
     def test_crew_can_start_a_checklist_from_my_day_and_it_shows_there(self):
         self.client.force_login(self.al_user)
-        r = self.client.post(reverse("checklist_add", args=[self.job1.pk]), {"template": self.tpl.pk, "next": "/admin/myday/"})
+        r = self.client.post(reverse("checklist_add", args=[self.job1.pk]), {"template": self.tpl.pk, "next": "/app/myday/"})
         self.assertEqual(r.status_code, 302)
         c = JobChecklist.objects.get(job=self.job1)
         self.assertEqual(r.url, reverse("checklist_page", args=[c.pk]))

@@ -12,9 +12,9 @@
     if (!navigator.onLine) return;
     var urls = [];
     document.querySelectorAll('a[href]').forEach(function (a) {
-      try { var u = new URL(a.href, location.href); if (u.origin === location.origin && /^\/admin\/job\/\d+\/photos\/$/.test(u.pathname)) urls.push(u.pathname + u.search); } catch (e) {}
+      try { var u = new URL(a.href, location.href); if (u.origin === location.origin && /^\/app\/job\/\d+\/photos\/$/.test(u.pathname)) urls.push(u.pathname + u.search); } catch (e) {}
     });
-    urls.push('/admin/field/', '/admin/myday/');
+    urls.push('/app/field/', '/app/myday/');
     sw.postMessage({ type: 'warm', urls: urls.filter(function (x, i) { return urls.indexOf(x) === i; }).slice(0, 25) });
   }).catch(function () {});
 })();

@@ -62,7 +62,7 @@ class SignInRedirectTests(EstimateBase):
     def test_signing_in_from_the_bare_sign_in_page_lands_on_the_dashboard(self):
         r = self.client.post(reverse("admin:login"), {"username": "boss", "password": "pw"})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(r["Location"], "/admin/")
+        self.assertEqual(r["Location"], "/app/")
 
     def test_signing_in_returns_to_the_page_you_asked_for(self):
         target = reverse("admin:core_invoice_changelist")
@@ -72,14 +72,14 @@ class SignInRedirectTests(EstimateBase):
         self.assertEqual(r["Location"], target)
 
     def test_next_field_is_on_the_form_and_wrong_password_stays_on_the_page(self):
-        r = self.client.get(reverse("admin:login") + "?next=/admin/pipeline/")
-        self.assertContains(r, 'name="next" value="/admin/pipeline/"')
-        r = self.client.post(reverse("admin:login") + "?next=/admin/pipeline/", {"username": "boss", "password": "nope", "next": "/admin/pipeline/"})
+        r = self.client.get(reverse("admin:login") + "?next=/app/pipeline/")
+        self.assertContains(r, 'name="next" value="/app/pipeline/"')
+        r = self.client.post(reverse("admin:login") + "?next=/app/pipeline/", {"username": "boss", "password": "nope", "next": "/app/pipeline/"})
         self.assertEqual(r.status_code, 200)
 
     def test_an_outside_address_in_next_is_not_followed(self):
         r = self.client.post(reverse("admin:login"), {"username": "boss", "password": "pw", "next": "https://evil.example/"})
-        self.assertEqual(r["Location"], "/admin/")
+        self.assertEqual(r["Location"], "/app/")
 
 
 class MenuTidyTests(TestCase):
@@ -102,7 +102,7 @@ class MenuTidyTests(TestCase):
         from django.contrib.auth import get_user_model
         u = get_user_model().objects.create_superuser("boss2", "b2@example.com", "pw")
         self.client.force_login(u)
-        html = self.client.get("/admin/").content.decode()
+        html = self.client.get("/app/").content.decode()
         self.assertEqual(html.count('x-on:click="toggle()"'), len(self.groups()))
         self.assertIn("topside-menu:setup", html)
 
@@ -112,7 +112,7 @@ class PhoneJobListTests(TestCase):
         from django.contrib.auth import get_user_model
         u = get_user_model().objects.create_superuser("boss", "b@example.com", "pw")
         self.client.force_login(u)
-        html = self.client.get("/admin/core/job/").content.decode()
+        html = self.client.get("/app/core/job/").content.decode()
         self.assertIn("max-width: 768px", html)
         self.assertIn("#result_list thead { display: none; }", html)
 
@@ -122,7 +122,7 @@ class PhoneListsTests(TestCase):
         from django.contrib.auth import get_user_model
         u = get_user_model().objects.create_superuser("boss3", "b3@example.com", "pw")
         self.client.force_login(u)
-        for path in ("/admin/core/job/", "/admin/core/estimate/", "/admin/core/invoice/", "/admin/core/contact/", "/admin/core/property/"):
+        for path in ("/app/core/job/", "/app/core/estimate/", "/app/core/invoice/", "/app/core/contact/", "/app/core/property/"):
             html = self.client.get(path).content.decode()
             self.assertIn("#result_list thead { display: none; }", html, path)
 
@@ -133,7 +133,7 @@ class PhoneFixesTests(TestCase):
         from .common import EstimateBase  # noqa: F401
         u = get_user_model().objects.create_superuser("boss4", "b4@example.com", "pw")
         self.client.force_login(u)
-        for path in ("/admin/core/employee/", "/admin/core/stagedefinition/", "/admin/core/materialorder/", "/admin/auth/user/"):
+        for path in ("/app/core/employee/", "/app/core/stagedefinition/", "/app/core/materialorder/", "/app/auth/user/"):
             html = self.client.get(path).content.decode()
             self.assertIn("#result_list thead { display: none; }", html, path)
 
@@ -167,3 +167,20 @@ class PhoneLineItemTests(TestCase):
         self.assertIn('td.field-unit_price_cents::before { content: "Price each ($)"; }', css)
         self.assertIn("tbody.template", css)
         self.assertIn("tr.hidden", css)
+
+
+class NewAddressTests(TestCase):
+    """The app lives at /app/; the old /admin/ addresses still get people there."""
+
+    def test_old_addresses_redirect_and_keep_the_query(self):
+        r = self.client.get("/admin/core/job/?stage__id__exact=3")
+        self.assertEqual((r.status_code, r["Location"]), (302, "/app/core/job/?stage__id__exact=3"))
+        self.assertEqual(self.client.get("/admin/")["Location"], "/app/")
+        self.assertEqual(self.client.post("/admin/checklist/tick/").status_code, 307)
+
+    def test_the_app_is_served_from_app(self):
+        r = self.client.get("/app/login/")
+        self.assertEqual(r.status_code, 200)
+        from django.urls import reverse
+        self.assertEqual(reverse("admin:index"), "/app/")
+        self.assertEqual(reverse("myday"), "/app/myday/")

@@ -364,7 +364,7 @@ class AppIconTests(_BrandHelpers):
         r = self.anon.get(reverse("app_manifest"))
         self.assertEqual((r.status_code, r["Content-Type"]), (200, "application/manifest+json"))
         data = r.json()
-        self.assertEqual((data["name"], data["short_name"], data["theme_color"], data["display"], data["start_url"]), ("Ridge CRM", "Ridge CRM", "#1e40af", "standalone", "/admin/"))
+        self.assertEqual((data["name"], data["short_name"], data["theme_color"], data["display"], data["start_url"]), ("Ridge CRM", "Ridge CRM", "#1e40af", "standalone", "/app/"))
         self.assertEqual([i["sizes"] for i in data["icons"]], ["192x192", "512x512"])
         for icon in data["icons"]:
             self.assertEqual(self.anon.get(icon["src"]).status_code, 200)
@@ -494,9 +494,9 @@ class DemoPackageTests(TestCase):
         u = get_user_model().objects.create_superuser("demoboss", "d@example.com", "pw-for-test-1")
         self.client.force_login(u)
         with override_settings(DEMO_MODE=True):
-            html = self.client.get("/admin/").content.decode()
+            html = self.client.get("/app/").content.decode()
         self.assertIn("DEMO - fictional data", html)
-        self.assertNotIn("DEMO - fictional data", self.client.get("/admin/").content.decode())
+        self.assertNotIn("DEMO - fictional data", self.client.get("/app/").content.decode())
 
 
 class LandingPageTests(TestCase):
@@ -504,7 +504,7 @@ class LandingPageTests(TestCase):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Sign in")
-        self.assertContains(r, "/admin/")
+        self.assertContains(r, "/app/")
         self.assertNotContains(r, "fictional")
 
     def test_demo_copy_says_so(self):

@@ -461,7 +461,7 @@ class BackupPageTests(TestCase):
         self.assertEqual(b"".join(ok.streaming_content)[:2], b"PK")
         (self.tmp / "secret.zip").write_bytes(b"x")
         for bad in ("secret.zip", "..%2Fsecret.zip", "crm-backup-20200101-000000.zip"):
-            self.assertEqual(self.client.get(f"/admin/backups/download/{bad}/").status_code, 404, bad)
+            self.assertEqual(self.client.get(f"/app/backups/download/{bad}/").status_code, 404, bad)
 
     def test_dashboard_nudges_owner_only(self):
         self.as_role("owner")
@@ -679,11 +679,11 @@ class SignInProtectionTests(TestCase):
 
     def bad(self, name="sam", n=1, ip="1.2.3.4"):
         for _ in range(n):
-            r = self.client.post(self.login, {"username": name, "password": "nope", "next": "/admin/"}, REMOTE_ADDR=ip)
+            r = self.client.post(self.login, {"username": name, "password": "nope", "next": "/app/"}, REMOTE_ADDR=ip)
         return r
 
     def good(self, name="sam", ip="1.2.3.4"):
-        return self.client.post(self.login, {"username": name, "password": "right-pass-123", "next": "/admin/"}, REMOTE_ADDR=ip)
+        return self.client.post(self.login, {"username": name, "password": "right-pass-123", "next": "/app/"}, REMOTE_ADDR=ip)
 
     def test_four_wrong_then_right_works_and_clears_the_count(self):
         from ..models import FailedSignIn
@@ -751,7 +751,7 @@ class TwoStepTests(TestCase):
         return secret, r
 
     def sign_in(self, code="", password="right-pass-123", ip="1.1.1.1"):
-        return self.client.post(self.login, {"username": "sam", "password": password, "code": code, "next": "/admin/"}, REMOTE_ADDR=ip)
+        return self.client.post(self.login, {"username": "sam", "password": password, "code": code, "next": "/app/"}, REMOTE_ADDR=ip)
 
     def test_rfc_6238_test_vector(self):
         import base64
@@ -941,7 +941,7 @@ class ErrorAlertTests(TestCase):
         except ValueError:
             import sys
             class Req:
-                path, method = "/admin/job/5/", "POST"
+                path, method = "/app/job/5/", "POST"
                 class user:
                     is_authenticated = True
                     @staticmethod
@@ -966,7 +966,7 @@ class ErrorAlertTests(TestCase):
         m = mail.outbox[0]
         self.assertEqual(m.to, ["a@x.com", "b@x.com"])
         self.assertIn("ValueError", m.subject)
-        self.assertIn("/admin/job/5/", m.body)
+        self.assertIn("/app/job/5/", m.body)
         self.assertIn("sam", m.body)
         self.assertIn("ValueError", m.body)
 

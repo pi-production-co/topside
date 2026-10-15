@@ -109,7 +109,7 @@ else:
 
 
 # Where people land after signing in when they did not come from a particular page (for example a bookmarked sign-in link).
-LOGIN_REDIRECT_URL = "/admin/"
+LOGIN_REDIRECT_URL = "/app/"
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

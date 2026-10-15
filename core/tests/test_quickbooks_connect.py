@@ -80,7 +80,7 @@ class QboApiTests(PipelineTestBase):
     def request_with_session(self):
         from django.test import RequestFactory
         from django.contrib.sessions.backends.db import SessionStore
-        r = RequestFactory().get("/admin/quickbooks/callback/")
+        r = RequestFactory().get("/app/quickbooks/callback/")
         r.session = SessionStore()
         return r
 
@@ -93,7 +93,7 @@ class QboApiTests(PipelineTestBase):
         self.assertEqual((q["client_id"], q["response_type"], q["scope"]), (["cid-123"], ["code"], ["com.intuit.quickbooks.accounting"]))
         self.assertEqual(q["state"], [r.session["qbo_state"]])
         self.assertGreaterEqual(len(q["state"][0]), 30)
-        self.assertTrue(q["redirect_uri"][0].endswith("/admin/quickbooks/callback/"))
+        self.assertTrue(q["redirect_uri"][0].endswith("/app/quickbooks/callback/"))
 
     def test_endpoints_come_from_the_discovery_document(self):
         self.fake(discovery={"authorization_endpoint": "https://example.intuit.test/auth", "token_endpoint": "https://example.intuit.test/token"})

@@ -9,7 +9,7 @@ pip install django
 python manage.py migrate
 python manage.py seed_stages        # default pipeline stages (safe to re-run)
 python manage.py createsuperuser
-python manage.py runserver          # http://127.0.0.1:8000/admin/
+python manage.py runserver          # http://127.0.0.1:8000/app/
 ```
 
 SQLite is used on your own computer. On the web host the app uses PostgreSQL: it switches
@@ -150,7 +150,7 @@ total cost, and margin. It is shown read-only on each job in the admin.
 
 ## Job profit report
 
-**Sales & money -> Job profit** (`/admin/profit/`) lists every finished job with what it brought in, what it cost and what was
+**Sales & money -> Job profit** (`/app/profit/`) lists every finished job with what it brought in, what it cost and what was
 left, plus totals and breakdowns by job type and by sales rep. Built for the owner, accounting and executives.
 
 - **Who sees it:** anyone who can view invoices, time entries *and* material orders. By default that is Owner, Office and
@@ -169,7 +169,7 @@ left, plus totals and breakdowns by job type and by sales rep. Built for the own
 
 ## Import from Housecall Pro
 
-**Setup -> Import from Housecall Pro** (`/admin/import/`, owner only) brings customers and job history over from two
+**Setup -> Import from Housecall Pro** (`/app/import/`, owner only) brings customers and job history over from two
 Housecall Pro CSV exports (the customer export and the jobs report). It is meant to be run once, but is safe to run again.
 
 1. **Make a backup** first (Setup -> Backups).
@@ -196,7 +196,7 @@ What it does:
 
 ## Insurance claim tracker
 
-**Sales & money -> Insurance claims** (`/admin/claims/`) shows every insurance job in one place: what the insurance company
+**Sales & money -> Insurance claims** (`/app/claims/`) shows every insurance job in one place: what the insurance company
 still owes you, and which claims need a call.
 
 - **Numbers per claim:** *Approved (RCV)* is the final RCV if there is one, otherwise the initial RCV plus every supplement.
@@ -389,13 +389,13 @@ Estimates, invoices and payments stay where they are, so check both totals after
 
 ## Landing page (r52)
 
-The bare address (for example app.topsidecrm.com/) shows the company name, logo and a Sign in button that goes to /admin/. It shows nothing private. On the demo copy it also says DEMO.
+The bare address (for example app.topsidecrm.com/) shows the company name, logo and a Sign in button that goes to /app/. It shows nothing private. On the demo copy it also says DEMO.
 
 ## Job overview (r53)
 
 Opening a job (from the list, search, the schedule, the customer page) now shows a read-only overview: customer and place with tap-to-call, text and
 map links, the money (contract, invoiced, collected, still to collect, margin for people allowed to see costs), upcoming and earlier days, and recent
-notes and photos. The Edit button opens the full form (`/admin/core/job/<id>/change/?edit=1`). Saving returns to the overview; Save and continue
+notes and photos. The Edit button opens the full form (`/app/core/job/<id>/change/?edit=1`). Saving returns to the overview; Save and continue
 editing stays in the form. Money is hidden from logins that cannot see invoices. Code: `core/job_overview.py`, `core/job_overview_views.py`,
 `core/templates/core/job_overview.html`, and the redirect in `JobAdmin.changeform_view`.
 
@@ -421,7 +421,7 @@ Payment received on invoices). A card only links to a page the person may open.
 
 ## Phone layout, Field mode and pipeline links (r59)
 - My day and the Photos page get much larger buttons, fields and text on phone-width screens (under 700px). Desktop is unchanged.
-- New **Field mode** page (sidebar: "Field mode", shown to anyone with an employee record, at `/admin/field/`): a few giant buttons. Clock in/out (opens My day at the clock), then for each of today's visits Take photos (opens the camera for that visit), Directions and Call customer, and Call the office (the phone number in Branding; hidden if none).
+- New **Field mode** page (sidebar: "Field mode", shown to anyone with an employee record, at `/app/field/`): a few giant buttons. Clock in/out (opens My day at the clock), then for each of today's visits Take photos (opens the camera for that visit), Directions and Call customer, and Call the office (the phone number in Branding; hidden if none).
 - Dashboard pipeline stage rows now link to the Jobs list filtered to that stage (only for people who can open Jobs).
 - No migration.
 
@@ -582,7 +582,7 @@ The search box (Ctrl+K from any page, or the search field in the sidebar) alread
 - **Invoices** by number (`INV-0012`, or the QuickBooks number once imported), customer or address
 - **Notes** by what they say (a gate code, "dog in back yard"), shown as a short piece of the note with a link to the job
 
-Each group appears only for people whose login can see it, so a crew login never sees invoices. The last item in the list, "See all results", opens a full results page (up to 25 per group) at `/admin/find/?q=...`. No database change.
+Each group appears only for people whose login can see it, so a crew login never sees invoices. The last item in the list, "See all results", opens a full results page (up to 25 per group) at `/app/find/?q=...`. No database change.
 
 ## r90: estimates workflow
 
@@ -645,7 +645,7 @@ Setup > Import from QuickBooks > Invoices now has an optional second file box fo
 
 ## r96 - QuickBooks: per-job detail report (split a job's cost)
 
-- On a job's page, *Costs > Add the QuickBooks detail report for this job* (or `/admin/jobs/<id>/qbo-detail/`) takes that one job's **Job Profitability Detail** CSV. It shows the split first, and nothing is saved until you confirm.
+- On a job's page, *Costs > Add the QuickBooks detail report for this job* (or `/app/jobs/<id>/qbo-detail/`) takes that one job's **Job Profitability Detail** CSV. It shows the split first, and nothing is saved until you confirm.
 - The report's sections are sorted into: materials (P.O. ITEMS, with tax and delivery), subcontractors (Parts > Labor), in-house payroll (Service > Payroll), credit card fees, and other. The pieces always add up to the report's TOTAL; anything unexplained shows as Other.
 - The job's cost becomes the QuickBooks total, and the job page, overview and Job profit report show the split. *Remove the QuickBooks cost* on the same page goes back to what Topside adds up.
 - **Branding > Job costs > Count credit card fees** (off by default): the customer's card surcharge is revenue in QuickBooks but not part of the contract total, so counting the fee makes card-paid jobs look about 3% worse than they are. With it off the fee is left out of margin; the job page still shows it. Jobs with only the lump-sum import are unaffected.
@@ -700,13 +700,13 @@ Setup > Import from QuickBooks has a fourth report kind, *Estimates (Estimates b
 
 `/privacy/` and `/terms/` are public pages (no sign-in), linked from the sign-in landing page. They use the company name, email and phone from Branding and say what Topside keeps, who sees it, how the QuickBooks connection is used (read-only accounting records, keys kept on the server, disconnect any time) and which services help run it. They exist because Intuit's developer app setup asks for a privacy policy address and an end-user agreement address. The wording is a plain-language draft; have the lawyer read it. The date is `LEGAL_UPDATED` in `core/views.py`. No migration.
 
-Addresses for the Intuit app form: host domain `app.topsidecrm.com`; privacy `https://app.topsidecrm.com/privacy/`; terms `https://app.topsidecrm.com/terms/`; launch, redirect and disconnect addresses (`/admin/quickbooks/`, `/callback/`, `/disconnect/`) come with the connection itself, a later release.
+Addresses for the Intuit app form: host domain `app.topsidecrm.com`; privacy `https://app.topsidecrm.com/privacy/`; terms `https://app.topsidecrm.com/terms/`; launch, redirect and disconnect addresses (`/app/quickbooks/`, `/callback/`, `/disconnect/`) come with the connection itself, a later release.
 
 ## r101 - Live QuickBooks connection
 
 **Setup > QuickBooks connection** (owners) connects Topside to the company's QuickBooks (Intuit Enterprise Suite / QuickBooks Online) so estimates and invoices can be pulled in with one button. It only reads. Nothing runs by itself: QuickBooks is contacted only when an owner presses Connect, an import button or Disconnect.
 
-- **Server settings** (Render > Environment): `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET` (from your app at developer.intuit.com), `QBO_ENVIRONMENT` = `sandbox` (Intuit's fake companies, the default) or `production`. Optional `QBO_REDIRECT_URI` (normally blank; it is `https://app.topsidecrm.com/admin/quickbooks/callback/` and must be listed in the Intuit app). New package `cryptography`.
+- **Server settings** (Render > Environment): `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET` (from your app at developer.intuit.com), `QBO_ENVIRONMENT` = `sandbox` (Intuit's fake companies, the default) or `production`. Optional `QBO_REDIRECT_URI` (normally blank; it is `https://app.topsidecrm.com/app/quickbooks/callback/` and must be listed in the Intuit app). New package `cryptography`.
 - **Connecting** needs two-step sign-in on the owner's own login. The demo copy never connects. A random `state` value is kept in the session and checked on return (CSRF).
 - **Tokens** are stored encrypted in the database (key derived from `DJANGO_SECRET_KEY`; changing that key means reconnecting) and never appear on a page, in the log or in an error. The access token (about an hour) is refreshed just before a request when it has under 5 minutes left, and the new refresh token Intuit returns is saved at once. Endpoints come from Intuit's discovery document (cached a day; built-in fallbacks).
 - **Failures:** temporary ones (network, 429, 5xx) are retried twice with a short wait; an expired access token is refreshed and the call repeated once; a refused login (invalid_grant), an expired refresh token or a second 401 marks the connection **Needs to be reconnected** with a Reconnect button; validation (400) and refusal (403, e.g. a feature the company's plan lacks) are explained in plain words and not retried. Every failure goes in **QuickBooks log** with Intuit's `intuit_tid` (kept 90 days).
@@ -881,3 +881,10 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Headings show on the phone page and the printable copy. Migration 0039 adds the fields.
 - Migration 0040 adds the starter template **"Operations checklist: Re-roofs and Service"** (five Steps, Step One's first four items Required) with Housecall Pro wording removed. Items whose wording was cut off in the screenshots end in "..." - finish them under Setup > Checklist templates. It has no stage hold set.
 - Fixed: a checklist with no "finish before" stage no longer breaks its page.
+
+## r127 - The app moves from /admin/ to /app/
+
+- Every page now lives under **/app/** (for example `app.topsidecrm.com/app/`) instead of `/admin/`. Old addresses (bookmarks, phone home-screen shortcuts, links in old emails) redirect to the matching /app/ page, keeping any filters in the address.
+- Saved filters are moved to the new addresses by migration 0041, so none are lost. The offline pages (My day, Field mode, job photos) are re-saved by the phone on its next visit.
+- **QuickBooks:** the return address is now `https://app.topsidecrm.com/app/quickbooks/callback/`. When the connection is set up with Intuit, list that one (and set `QBO_REDIRECT_URI` on Render to it if it is filled in). The old address would still redirect, but use the new one.
+- The checklist picker on a job's overview no longer pokes outside its card when a checklist has a long name.

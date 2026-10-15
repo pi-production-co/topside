@@ -862,7 +862,7 @@ class SavedFilterLogicTests(DashboardBase):
         f2, created2 = sfmod.save(self.boss, self.path, "insurance jobs", "job_type=insurance&stage__id__exact=2", shared=True)
         self.assertEqual((f2.pk, created2, f2.shared), (f.pk, False, True))
         self.assertEqual(SavedFilter.objects.count(), 1)
-        for args in ((self.path, "", "a=1"), (self.path, "x" * 61, "a=1"), ("/admin/auth/user/", "ok", "a=1"), ("https://evil.example/", "ok", "a=1"), (self.path, "ok", "")):
+        for args in ((self.path, "", "a=1"), (self.path, "x" * 61, "a=1"), ("/app/auth/user/", "ok", "a=1"), ("https://evil.example/", "ok", "a=1"), (self.path, "ok", "")):
             with self.subTest(args=args), self.assertRaises(sfmod.SavedFilterError):
                 sfmod.save(self.boss, *args)
 

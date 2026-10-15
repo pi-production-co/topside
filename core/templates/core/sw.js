@@ -1,9 +1,9 @@
 /* Topside offline shell. Keeps the crew pages (My day, Field mode, job photo pages) and the files they need,
    so they open with no signal. Nothing else is saved, and everything is wiped at sign-out or when a different person signs in. */
-var VERSION = 'v1';
+var VERSION = 'v2';
 var PAGES = 'topside-pages-' + VERSION;
 var STATIC = 'topside-static-' + VERSION;
-var KEEP = [/^\/admin\/myday\/$/, /^\/admin\/field\/$/, /^\/admin\/job\/\d+\/photos\/$/];
+var KEEP = [/^\/app\/myday\/$/, /^\/app\/field\/$/, /^\/app\/job\/\d+\/photos\/$/];
 var WAIT_MS = 4000;       // on a weak signal, give up on the network after this long and use the saved copy
 
 function keepable(url) { return url.origin === self.location.origin && KEEP.some(function (re) { return re.test(url.pathname); }); }
@@ -14,7 +14,7 @@ function offlinePage() {
     '<title>Offline</title><body style="font-family:system-ui,sans-serif;padding:28px;max-width:520px;margin:auto;line-height:1.5">' +
     '<h1 style="font-size:1.4rem">No signal, and this page was not saved yet</h1>' +
     '<p>Open this page once while you have signal and it will be there next time. Photos you take are kept on the phone and upload by themselves later.</p>' +
-    '<p><a href="/admin/field/">Try Field mode</a> &middot; <a href="/admin/myday/">Try My day</a></p></body>',
+    '<p><a href="/app/field/">Try Field mode</a> &middot; <a href="/app/myday/">Try My day</a></p></body>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
