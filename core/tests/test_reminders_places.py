@@ -93,7 +93,8 @@ class GeocodingAdminTests(PipelineTestBase):
         self.addCleanup(override.disable)
 
     def add_payload(self, **kw):
-        data = {"contact": self.contact.pk, "address": "12 Oak St", "city": "Little Rock", "state": "AR", "zip_code": "72201", "latitude": "", "longitude": "", "notes": ""}
+        data = {"contact": self.contact.pk, "address": "12 Oak St", "city": "Little Rock", "state": "AR", "zip_code": "72201", "latitude": "", "longitude": "", "notes": "",
+                "buildings-TOTAL_FORMS": "0", "buildings-INITIAL_FORMS": "0", "buildings-MIN_NUM_FORMS": "0", "buildings-MAX_NUM_FORMS": "1000"}
         data.update(kw)
         return data
 
@@ -198,7 +199,7 @@ class PlacesWidgetTests(PipelineTestBase):
         html = self.pages()[0].content.decode()
         self.assertEqual(html.count("data-places-key"), 1)
         with mock.patch("core.geocoding._fetch_json", return_value={}):
-            r = self.client.post(reverse("admin:core_property_add"), {"contact": self.contact.pk, "address": "12 Oak St", "city": "Conway", "state": "AR", "zip_code": "72032", "latitude": "35.088100", "longitude": "-92.442100", "notes": ""})
+            r = self.client.post(reverse("admin:core_property_add"), {"contact": self.contact.pk, "address": "12 Oak St", "city": "Conway", "state": "AR", "zip_code": "72032", "latitude": "35.088100", "longitude": "-92.442100", "notes": "", "buildings-TOTAL_FORMS": "0", "buildings-INITIAL_FORMS": "0", "buildings-MIN_NUM_FORMS": "0", "buildings-MAX_NUM_FORMS": "1000"})
         self.assertEqual(r.status_code, 302)
         p = Property.objects.get(address="12 Oak St")
         self.assertEqual((str(p.latitude), str(p.longitude)), ("35.088100", "-92.442100"))   # picked position is kept, not re-geocoded

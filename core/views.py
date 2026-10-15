@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import admin
@@ -107,6 +107,65 @@ def schedule_board(request):
         "picker": _lane_picker(board, request.user),
     }
     return render(request, "core/schedule_board.html", context)
+
+
+def schedule_day(request):
+    """One day by the hour: a column per person or crew, hours down the side. Read-only; click a block to open the visit."""
+    if not _may(request.user, "scheduleentry"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    today = timezone.localdate()
+    day = _parse_date(request.GET.get("date"), today)
+    mode = request.GET.get("mode", sched.PEOPLE)
+    mode = mode if mode in (sched.PEOPLE, sched.CREWS) else sched.PEOPLE
+    board = sched.build_board(day, days=7, mode=mode)
+    tz = timezone.get_current_timezone()
+    d0 = timezone.make_aware(datetime.combine(day, time.min), tz)
+    d1 = d0 + timedelta(days=1)
+    blocks, lo, hi = [], 6, 20
+    columns = []
+    for lane in board.lanes:
+        col = {"label": lane.label, "sublabel": lane.sublabel, "kind": lane.kind, "blocks": []}
+        for bar in lane.bars:
+            e = bar.entry
+            if not (e.starts_at < d1 and e.ends_at > d0):
+                continue
+            s_loc = max(timezone.localtime(e.starts_at), timezone.localtime(d0))
+            e_loc = min(timezone.localtime(e.ends_at), timezone.localtime(d1))
+            s_min = s_loc.hour * 60 + s_loc.minute
+            e_min = 24 * 60 if e_loc >= timezone.localtime(d1) else e_loc.hour * 60 + e_loc.minute
+            lo, hi = min(lo, s_min // 60), max(hi, -(-e_min // 60))
+            col["blocks"].append({"bar": bar, "s": s_min, "e": max(e_min, s_min + 20)})
+        if col["blocks"]:
+            columns.append(col)
+    hi = min(hi, 24)
+    span = (hi - lo) * 60
+    for col in columns:
+        for b in col["blocks"]:
+            b["top"] = round((b["s"] - lo * 60) * 100 / span, 3)
+            b["height"] = round((min(b["e"], hi * 60) - b["s"]) * 100 / span, 3)
+            b["url"] = reverse("admin:core_scheduleentry_change", args=[b["bar"].entry.pk])
+    hours = [{"label": (datetime(2000, 1, 1, h % 24).strftime("%I %p").lstrip("0").lower()), "top": round((h - lo) * 100 / (hi - lo), 3)} for h in range(lo, hi)]
+
+    def link(**kw):
+        params = {"date": day.isoformat(), "mode": mode}
+        params.update(kw)
+        return f"{reverse('schedule_day')}?{urlencode(params)}"
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "Schedule by the hour",
+        "day": day, "is_today": day == today, "columns": columns, "hours": hours, "mode": mode,
+        "rows_px": (hi - lo) * 48, "hour_count": hi - lo,
+        "nav": {
+            "prev": link(date=(day - timedelta(days=1)).isoformat()),
+            "next": link(date=(day + timedelta(days=1)).isoformat()),
+            "today": link(date=today.isoformat()),
+            "people": link(mode=sched.PEOPLE), "crews": link(mode=sched.CREWS),
+            "week": f"{reverse('schedule_board')}?{urlencode({'start': day.isoformat(), 'mode': mode})}",
+        },
+    }
+    return render(request, "core/schedule_day.html", context)
 
 
 # --------------------------------------------------------------------------

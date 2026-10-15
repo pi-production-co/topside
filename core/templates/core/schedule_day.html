@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sd { --line: #e5e7eb; --muted: #6b7280; --text: #111827; --bg: #fff; --soft: #f9fafb; --now: #7c3aed;
+        --k-estimate: #e11d48; --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669; --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777;
+        color: var(--text); }
+  .dark .sd { --line: #374151; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --soft: #1f2937; }
+  .sd-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sd-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  .sd-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sd-btn { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px 12px; min-height: 36px; display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; }
+  .sd-btn.on { background: var(--now); border-color: var(--now); color: #fff; }
+  .sd-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .sd-grid { display: grid; grid-template-columns: 56px repeat(var(--cols), minmax(150px, 1fr)); min-width: min-content; }
+  .sd-head { position: sticky; top: 0; background: var(--soft); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px; font-weight: 600; font-size: .85rem; }
+  .sd-head small { display: block; color: var(--muted); font-weight: 400; }
+  .sd-hours, .sd-col { position: relative; height: {{ rows_px }}px;
+        background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% calc(100% / {{ hour_count }}); }
+  .sd-col { border-left: 1px solid var(--line); }
+  .sd-hour { position: absolute; left: 6px; font-size: .7rem; color: var(--muted); transform: translateY(-50%); background: var(--bg); padding: 0 2px; }
+  .sd-block { position: absolute; left: 3px; right: 3px; overflow: hidden; border-radius: 6px; padding: 3px 6px; font-size: .75rem; line-height: 1.25;
+              background: color-mix(in srgb, var(--k) 18%, var(--bg)); border-left: 4px solid var(--k); color: var(--text); text-decoration: none; }
+  .sd-block b { display: block; }
+  .sd-block span { color: var(--muted); }
+  .sd-block.off { opacity: .55; text-decoration: line-through; }
+  .sd-empty { padding: 28px; text-align: center; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="sd">
+  <div class="sd-top">
+    <h1 class="sd-title">{{ day|date:"l, F j, Y" }}</h1>
+    <div class="sd-controls">
+      <a class="sd-btn" href="{{ nav.prev }}">&#8249; Prev</a>
+      <a class="sd-btn" href="{{ nav.today }}">Today</a>
+      <a class="sd-btn" href="{{ nav.next }}">Next &#8250;</a>
+      <form method="get" style="display:inline-flex;gap:6px;margin:0;">
+        <input type="hidden" name="mode" value="{{ mode }}">
+        <input class="sd-btn" type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="Jump to date">
+        <button class="sd-btn" type="submit">Go</button>
+      </form>
+      <a class="sd-btn{% if mode == 'people' %} on{% endif %}" href="{{ nav.people }}">People</a>
+      <a class="sd-btn{% if mode == 'crews' %} on{% endif %}" href="{{ nav.crews }}">Crews</a>
+      <a class="sd-btn" href="{{ nav.week }}">Week view</a>
+    </div>
+  </div>
+  {% if columns %}
+  <div class="sd-scroll">
+    <div class="sd-grid" style="--cols: {{ columns|length }};">
+      <div class="sd-head"></div>
+      {% for c in columns %}<div class="sd-head">{{ c.label }}{% if c.sublabel %}<small>{{ c.sublabel }}</small>{% endif %}</div>{% endfor %}
+      <div class="sd-hours">{% for h in hours %}<span class="sd-hour" style="top: {{ h.top }}%;">{{ h.label }}</span>{% endfor %}</div>
+      {% for c in columns %}
+      <div class="sd-col">
+        {% for b in c.blocks %}
+        <a class="sd-block{% if b.bar.entry.status == 'rained_out' %} off{% endif %}" style="--k: var(--k-{{ b.bar.entry.kind }}); top: {{ b.top }}%; height: {{ b.height }}%;" href="{{ b.url }}" title="{{ b.bar.tooltip }}">
+          <b>{{ b.bar.entry.get_kind_display }}</b>
+          {{ b.bar.entry.job.site }}<br><span>{{ b.bar.time_label }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="sd-scroll"><p class="sd-empty">Nothing scheduled this day.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

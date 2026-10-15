@@ -227,6 +227,12 @@ class PayRateInline(TabularInline):
     extra = 0
 
 
+class BuildingInline(TabularInline):
+    model = m.Building
+    extra = 1
+    fields = ("name", "notes")
+
+
 class PropertyInline(TabularInline):
     model = m.Property
     form = PropertyForm
@@ -315,7 +321,7 @@ class JobAdmin(ModelAdmin):
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
     list_filter = (ActiveJobsFilter, "job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
-    autocomplete_fields = ("site", "primary_contact")
+    autocomplete_fields = ("site", "building", "primary_contact")
     readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
 
     @admin.display(description="Customer", ordering="primary_contact__name")
@@ -339,6 +345,7 @@ class JobAdmin(ModelAdmin):
                     ("job_number", "job_type", "stage"),
                     "photos_link",
                     ("site", "primary_contact"),
+                    "building",
                     ("sales_rep", "project_manager"),
                     ("lead_source", "hcp_id"),
                 ),
@@ -491,6 +498,14 @@ def _geocode_and_report(request, prop, changed_fields):
         )
 
 
+@admin.register(m.Building)
+class BuildingAdmin(ModelAdmin):
+    """Reached from a property's page or the job form's building box; not in the sidebar."""
+    list_display = ("name", "property")
+    search_fields = ("name", "property__address", "property__city")
+    autocomplete_fields = ("property",)
+
+
 @admin.register(m.Contact)
 class ContactAdmin(ModelAdmin):
     list_before_template = "core/_contact_list_top.html"
@@ -543,6 +558,7 @@ class PropertyAdmin(ModelAdmin):
     form = PropertyForm
     list_display = ("address", "city", "contact")
     search_fields = ("address", "city", "contact__name")
+    inlines = [BuildingInline]
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)

@@ -24,7 +24,7 @@ OPS = {"v": "view", "a": "add", "c": "change", "d": "delete"}
 
 # Related records edited inside their parent's page must travel with it.
 FAMILIES = {
-    "customers": ["contact", "property"],
+    "customers": ["contact", "property", "building"],
     "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection"],
     "money": ["invoice", "invoiceline", "payment", "contract"],
     "claims": ["insuranceclaim", "claimamount"],
@@ -36,7 +36,7 @@ FAMILIES = {
 }
 
 ALL_CORE = [
-    "stagedefinition", "contact", "property", "employee", "employeepayrate", "crew", "subcontractor", "job", "jobstagehistory",
+    "stagedefinition", "contact", "property", "building", "employee", "employeepayrate", "crew", "subcontractor", "job", "jobstagehistory",
     "inspection", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
@@ -63,7 +63,7 @@ ROLE_TABLE = {
         "stagedefinition": "v", "checklists": "vacd",
     },
     "dispatcher": {
-        "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
+        "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "building": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
         "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
         "materialorder": "v", "materialorderline": "v", "stagedefinition": "v",
     },
@@ -72,7 +72,7 @@ ROLE_TABLE = {
         "scheduleentry": "v", "visitline": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v",
     },
     "pm": {
-        "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "visitline": "vac", "contact": "v", "property": "v", "estimate": "v",
+        "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "visitline": "vac", "contact": "v", "property": "v", "building": "v", "estimate": "v",
         "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
         "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "checklists": "vac",
     },

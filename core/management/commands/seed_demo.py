@@ -166,7 +166,7 @@ class Command(BaseCommand):
             S(job=jobs["Montgomery"], kind="tearoff", starts_at=at(D(8), 7), ends_at=at(D(8), 15)),  # no crew yet: Needs assignment
             S(job=jobs["Sullivan"], kind="delivery", starts_at=at(D(9), 6), ends_at=at(D(9), 8)),
             S(job=jobs["Anderson"], kind="punch_list", starts_at=at(D(2), 9), ends_at=at(D(2), 11), assigned_crew=crew_a),  # overlaps Tran's install: a double-booking to see
-            S(job=jobs["Okafor"], kind="inspection", starts_at=at(D(1), 10), ends_at=at(D(1), 11, 30)),
+            S(job=jobs["Okafor"], kind="estimate", starts_at=at(D(1), 10), ends_at=at(D(1), 11, 30)),
             S(job=jobs["Delgado"], kind="inspection", starts_at=at(D(4), 13), ends_at=at(D(4), 14, 30)),
             S(job=jobs["Hayes"], kind="walkthrough", starts_at=at(D(3), 15), ends_at=at(D(3), 16)),
             S(job=jobs["Greer"], kind="install", starts_at=at(D(0), 7), ends_at=at(D(0), 15), assigned_crew=crew_b, status="rained_out"),

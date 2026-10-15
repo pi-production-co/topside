@@ -7,7 +7,7 @@
     --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827;
     --bg: #ffffff; --bg-soft: #f9fafb; --weekend: #f6f7f9; --today: var(--color-primary-50, #f5f0ff); --today-line: var(--color-primary-600, #7c3aed);
     --label-w: 200px; --day-min: 112px; --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
-    --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669;
+    --k-estimate: #e11d48; --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669;
     --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777;
     color: var(--text);
   }
@@ -75,7 +75,7 @@
   .sb-bar:hover { background: color-mix(in srgb, var(--k) 26%, var(--bg)); }
   .sb-bar .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sb-bar .a, .sb-bar .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-  .sb-bar.k-inspection { --k: var(--k-inspection); } .sb-bar.k-delivery { --k: var(--k-delivery); }
+  .sb-bar.k-estimate { --k: var(--k-estimate); } .sb-bar.k-inspection { --k: var(--k-inspection); } .sb-bar.k-delivery { --k: var(--k-delivery); }
   .sb-bar.k-tearoff { --k: var(--k-tearoff); } .sb-bar.k-install { --k: var(--k-install); }
   .sb-bar.k-cleanup { --k: var(--k-cleanup); } .sb-bar.k-walkthrough { --k: var(--k-walkthrough); }
   .sb-bar.k-punch_list { --k: var(--k-punch_list); }
@@ -182,6 +182,7 @@
         {% for l in board.shown %}<input type="hidden" name="lane" value="{{ l }}">{% endfor %}
         <button class="sb-btn" type="submit">Go</button>
       </form>
+      <a class="sb-btn" href="{% url 'schedule_day' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="One day, hour by hour">&#128337; By the hour</a>
       <span class="sb-seg" role="group" aria-label="Range">
         <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}">1 week</a>
         <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}">2 weeks</a>

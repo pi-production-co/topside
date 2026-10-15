@@ -124,6 +124,21 @@ class Property(Timestamped):
         return f"{self.address}, {self.city}".strip(", ")
 
 
+class Building(Timestamped):
+    """One building at an address (Building C at an apartment complex, the gym at a college). Jobs can optionally point at one."""
+
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="buildings")
+    name = models.CharField(max_length=120, help_text="How the office says it: Building C, Clubhouse, Gym, Unit 4-6.")
+    notes = models.TextField(blank=True, help_text="Roof type, access, anything worth knowing about this building.")
+
+    class Meta:
+        ordering = ["property_id", "name"]
+        constraints = [models.UniqueConstraint(fields=["property", "name"], name="uniq_building_name_per_property")]
+
+    def __str__(self):
+        return f"{self.name} ({self.property})"
+
+
 class Employee(Timestamped):
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
@@ -200,6 +215,8 @@ class Job(Timestamped):
 
     job_number = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
     site = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="jobs")
+    building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs",
+                                 help_text="Optional. Which building at this address. Add buildings from the property's page.")
     primary_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="jobs")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
@@ -229,6 +246,8 @@ class Job(Timestamped):
         return "insurance" if self.job_type == self.JobType.INSURANCE else "retail"
 
     def clean(self):
+        if self.building_id and self.site_id and self.building.property_id != self.site_id:
+            raise ValidationError({"building": "That building belongs to a different address. Pick one at this job's address, or leave it empty."})
         if self.stage_id and self.stage.applies_to not in ("both", self.track):
             raise ValidationError({"stage": f"'{self.stage}' does not apply to {self.get_job_type_display()} jobs."})
         if self.pk and self.stage_id:
@@ -707,6 +726,7 @@ class ScheduleEntry(Timestamped):
     """One visit. A job produces many entries; a multi-day install is several."""
 
     class Kind(models.TextChoices):
+        ESTIMATE = "estimate", "Estimate appointment"
         INSPECTION = "inspection", "Inspection"
         DELIVERY = "delivery", "Material delivery"
         TEAROFF = "tearoff", "Tear-off"

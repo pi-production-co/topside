@@ -41,15 +41,18 @@
           {% if c.next_visit %}<span class="cd-chip next" title="Next visit">&#128197; {{ c.next_visit }}</span>{% else %}<span></span>{% endif %}
         </summary>
         <div class="cd-kids">
-          {% for j in c.jobs %}
-          <div class="cd-job{% if j.hit %} hit{% endif %}{% if not j.is_open %} closed{% endif %}">
-            <span><a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span></span>
-            <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}<br><span class="cd-sub">{{ j.stage }}</span></span>
-            <span class="rep cd-sub">{{ j.rep }}</span>
-            <span class="val">{% if j.money %}${{ j.money }}{% endif %}</span>
-            {% if j.visits %}<div class="cd-visits">{% for v in j.visits %}<a href="{{ v.url }}" title="Open the schedule for that week"><b>{{ v.kind }}</b> {{ v.when }}{% if v.status != "Planned" %} ({{ v.status }}){% endif %}</a>{% endfor %}</div>{% endif %}
-          </div>
+          {% if c.groups %}
+          {% for g in c.groups %}
+          <div class="cd-addr">{{ g.address }}</div>
+          {% for name, kids in g.buildings %}
+          <div class="cd-bldg">{{ name }}</div>
+          {% for j in kids %}{% include "core/_cd_job.html" %}{% endfor %}
           {% endfor %}
+          {% for j in g.loose %}{% include "core/_cd_job.html" %}{% endfor %}
+          {% endfor %}
+          {% else %}
+          {% for j in c.jobs %}{% include "core/_cd_job.html" %}{% endfor %}
+          {% endif %}
           {% for a in c.empty_properties %}<div class="cd-none">{{ a }} &middot; no jobs yet</div>{% endfor %}
           {% if not c.jobs and not c.empty_properties %}<div class="cd-none">No jobs or properties yet.</div>{% endif %}
         </div>

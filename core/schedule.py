@@ -33,6 +33,7 @@ NON_BLOCKING = {ScheduleEntry.Status.RAINED_OUT, ScheduleEntry.Status.CANCELLED}
 
 # Weather-sensitive work: these are what a rain day affects.
 WEATHER_KINDS = {
+    ScheduleEntry.Kind.ESTIMATE,
     ScheduleEntry.Kind.INSPECTION,
     ScheduleEntry.Kind.TEAROFF,
     ScheduleEntry.Kind.INSTALL,

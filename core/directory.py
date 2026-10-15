@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 
-from .models import Contact, InsuranceClaim, Job, Property, ScheduleEntry
+from .models import Building, Contact, InsuranceClaim, Job, Property, ScheduleEntry
 
 CLOSED_STAGE_KEYS = {"paid", "warranty", "lost"}
 SKIP_VISIT_STATUSES = ("cancelled", "rained_out", "done")
@@ -54,6 +54,15 @@ class JobRow:
     visits: list = field(default_factory=list)
     hit: bool = False
     is_open: bool = True
+    building: str = ""
+    site_id: int = 0
+
+
+@dataclass
+class AddressGroup:
+    address: str
+    buildings: list = field(default_factory=list)          # [(building name, [JobRow])]
+    loose: list = field(default_factory=list)              # jobs at this address with no building picked
 
 
 @dataclass
@@ -64,6 +73,7 @@ class CustomerRow:
     email: str
     jobs: list = field(default_factory=list)
     empty_properties: list = field(default_factory=list)   # addresses with no job yet
+    groups: list = field(default_factory=list)             # address > building > jobs; filled only when a job has a building
     open_count: int = 0
     next_visit: str = ""
     child_hit: bool = False      # the search matched a job/address/claim, not just the name
@@ -90,6 +100,29 @@ def _address(p):
     return ", ".join(x for x in [p["address"], p["city"]] if x)
 
 
+def _group_by_building(job_rows, prop_by_id):
+    """Jobs grouped under their address, then their building. Jobs with no building sit directly under the address."""
+    order, by_site = [], {}
+    for r in job_rows:
+        if r.site_id not in by_site:
+            p = prop_by_id.get(r.site_id)
+            by_site[r.site_id] = AddressGroup(address=_address(p) if p else "No address")
+            order.append(r.site_id)
+        g = by_site[r.site_id]
+        if not r.building:
+            g.loose.append(r)
+            continue
+        for name, kids in g.buildings:
+            if name == r.building:
+                kids.append(r)
+                break
+        else:
+            g.buildings.append((r.building, [r]))
+    for g in by_site.values():
+        g.buildings.sort(key=lambda b: b[0].lower())
+    return [by_site[k] for k in order]
+
+
 def _when(dt):
     local = timezone.localtime(dt)
     t = local.strftime("%I:%M %p").lstrip("0")   # no %-I: Windows
@@ -105,6 +138,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
     props = {}
     for p in Property.objects.values("id", "contact_id", "address", "city", "zip_code"):
         props.setdefault(p["contact_id"], []).append(p)
+    buildings = {b["id"]: b["name"] for b in Building.objects.values("id", "name")}
     claims = {c["job_id"]: c for c in InsuranceClaim.objects.values("job_id", "claim_number", "carrier")}
     visits = {}
     upcoming = ScheduleEntry.objects.filter(ends_at__gte=now).exclude(status__in=SKIP_VISIT_STATUSES).order_by("starts_at")
@@ -115,7 +149,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
 
     jobs_by_contact = {}
     job_qs = Job.objects.values(
-        "id", "job_number", "primary_contact_id", "site_id", "job_type", "stage__label", "stage__key",
+        "id", "job_number", "primary_contact_id", "site_id", "building_id", "job_type", "stage__label", "stage__key",
         "sales_rep__name", "contract_total_cents", "created_at",
     ).order_by("-created_at")
     prop_by_id = {p["id"]: p for plist in props.values() for p in plist}
@@ -143,7 +177,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
                 cl = claims.get(j["id"], {})
                 job_hay[j["id"]] = " ".join([
                     j["job_number"] or "", site.get("address", ""), site.get("city", ""), site.get("zip_code", ""),
-                    cl.get("claim_number", ""), cl.get("carrier", ""),
+                    cl.get("claim_number", ""), cl.get("carrier", ""), buildings.get(j["building_id"], ""),
                 ]).lower()
                 hay_parts.append(job_hay[j["id"]])
             hay = " | ".join(hay_parts)
@@ -182,6 +216,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
                 type_label=type_labels.get(j["job_type"], j["job_type"]), stage=j["stage__label"], stage_key=j["stage__key"],
                 address=_address(site) if site else "", rep=j["sales_rep__name"] or "", value_cents=j["contract_total_cents"] or 0,
                 hit=j["id"] in job_hits, is_open=j["stage__key"] not in CLOSED_STAGE_KEYS,
+                building=buildings.get(j["building_id"], ""), site_id=j["site_id"],
             )
             for v in visits.get(j["id"], [])[:MAX_VISITS_PER_JOB]:
                 row.visits.append(VisitRow(
@@ -202,8 +237,9 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
             continue
         used_sites = {j["site_id"] for j in cj}
         empty = [_address(p) for p in cp if p["id"] not in used_sites]
+        groups = _group_by_building(job_rows, prop_by_id) if any(r.building for r in job_rows) else []
         rows.append(CustomerRow(
-            id=c["id"], name=c["name"], phone=c["phone"], email=c["email"], jobs=job_rows, empty_properties=empty,
+            groups=groups, id=c["id"], name=c["name"], phone=c["phone"], email=c["email"], jobs=job_rows, empty_properties=empty,
             open_count=open_count, next_visit=_when(next_dt) if next_dt else "", child_hit=child_hit,
             _activity=activity, _score=score, _has_upcoming=has_upcoming,
         ))

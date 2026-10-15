@@ -945,3 +945,17 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - A checklist with optional items shows "All required items finished" once the required ones are done, and "Finished" only when every item is.
 - **Checklist photos in the photo report.** Pictures taken for a checklist item (they were already in the job's photos and the report) now carry a **Checklist** label and the checklist and item name in bold, instead of a plain caption. The report has a new **Leave out checklist photos / Include checklist photos** button (shown when the job has any); the choice is kept when you open the report for a hand-picked set of photos.
 - Not built (could be next): emailing the link from the checklist page; a "viewed by the customer" count; letting the customer sign off.
+
+## r139 - Estimate appointments (migration 0047)
+
+- New appointment type **Estimate appointment** for estimator and inspection visits. Choose it when you add a schedule entry, and put the estimator in **employees**. It shows in that person's lane on the Schedule, on My day and in the Visit list, in its own rose color. With nobody assigned it lands in **Needs assignment**. Like inspections it counts as weather-sensitive, so "rained out" can move it. The demo now shows one.
+
+## r140 - Schedule by the hour
+
+- A new **By the hour** button on the Schedule opens one day with hours down the side (6am to 8pm, wider if a visit runs outside that) and a column per person or crew that has something that day. Blocks are placed and sized by time, long visits show on every day they cover, and tapping a block opens the visit. **Prev / Today / Next**, a date box, **People / Crews** and **Week view** are along the top. Read-only for now; moving visits is still done on the week view. No database change.
+
+## r141 - Buildings (migration 0048)
+
+- A new optional level under an address: **Customer, address, building, jobs.** A property's page now has a **Buildings** table (name and notes) for adding Building C, Clubhouse, Gym and so on. A job has an optional **Building** box (type to search) next to its address; a building from a different address is refused. Existing jobs are untouched and need no building.
+- On **Customers**, a customer with at least one job in a building shows jobs grouped by address, then building (repeat repairs on the same building sit together), with jobs that have no building directly under the address. Customers with no buildings look exactly as before. Searching a building name highlights its jobs. Deleting a building keeps its jobs. Backups include buildings automatically.
+- Not built (could be next): showing the building on the schedule bars, the job list and the customer page; bulk-adding buildings; an import column for building names.

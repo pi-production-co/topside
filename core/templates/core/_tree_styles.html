@@ -51,6 +51,10 @@
   .cd-visits { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; color: var(--muted); }
   .cd-visits a { color: var(--muted); }
   .cd-visits b { color: var(--text); font-weight: 600; }
+  .cd-addr { font-weight: 700; font-size: .85rem; margin: 10px 0 2px; }
+  .cd-bldg { font-weight: 600; font-size: .82rem; color: var(--muted); margin: 6px 0 0 14px; }
+  .cd-bldg::before { content: "\1F3E2  "; }
+  .cd-bldg ~ .cd-job { margin-left: 14px; }
   .cd-none { color: var(--muted); font-size: .85rem; padding: 6px 8px; }
   .cd-empty { padding: 28px 16px; text-align: center; color: var(--muted); }
   .cd-pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 14px; font-size: .88rem; color: var(--muted); }
