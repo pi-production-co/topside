@@ -9,6 +9,7 @@ urlpatterns = [
     path("", views.landing, name="landing"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
+    path("texts/", views.texts_signup, name="texts_signup"),
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("i/<str:token>/", invoice_share_views.invoice_public, name="invoice_public"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),

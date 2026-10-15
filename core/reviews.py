@@ -22,7 +22,7 @@ from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
-from . import branding, estimate_share, estimates, sms
+from . import branding, estimate_share, estimates, sms, text_consent
 from .models import REVIEW_DEFAULT, Communication, Invoice, Job, Note, ReviewRequest
 
 log = logging.getLogger(__name__)
@@ -87,7 +87,7 @@ def _row(job, req, request, brand):
     return {
         "job": job, "req": req, "number": job.job_number or f"#{job.pk}", "customer": contact.name, "address": job.site.address,
         "phone": contact.phone, "email": email, "completed": job.completed_at, "days_ago": (timezone.localdate() - job.completed_at).days if job.completed_at else None,
-        "balance": _balance(job), "opted_out": contact.sms_opt_out, "can_text": bool(number) and not contact.sms_opt_out, "can_email": bool(email),
+        "balance": _balance(job), "opted_out": contact.sms_opt_out, "can_text": bool(number) and not contact.sms_opt_out, "needs_consent": bool(number) and not contact.sms_opt_out and bool(text_consent.consent_block(contact, brand)), "can_email": bool(email),
         "message": message, "sms_link": f"sms:{number}?&body={quote(message)}" if number else "",
         "mail_link": f"mailto:{email}?subject={quote(default_subject(brand))}&body={quote(message)}" if email else "",
         "asked_ago": asked_ago, "too_soon": asked_ago is not None and asked_ago < REASK_DAYS,
@@ -170,6 +170,8 @@ def text(job_id, user, send=False, request=None):
     contact = job.primary_contact
     if contact.sms_opt_out:
         raise ReviewError(f"{contact.name} asked not to get texts.")
+    if send and text_consent.consent_block(contact, brand):
+        raise ReviewError(text_consent.consent_block(contact, brand))
     body = render_message(job, public_url(req, request), brand)
     if send:
         failure = None

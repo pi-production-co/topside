@@ -20,14 +20,17 @@
 </head>
 <body>
 <main id="{{ page }}-page">
-  <nav><a href="{% url 'landing' %}">{{ name }}</a> &middot; <a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a></nav>
+  <nav><a href="{% url 'landing' %}">{{ name }}</a> &middot; <a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a> &middot; <a href="{% url 'texts_signup' %}">Text sign-up</a></nav>
   <h1>{{ heading }}</h1>
   <p class="when">{{ name }} &middot; last updated {{ updated }}</p>
   {% if page == "privacy" %}
-  <p>Topside is the private business system {{ name }} uses to run its roofing work: customers, jobs, schedules, estimates, invoices, photos and reports. It is for {{ name }}'s own staff. It is not a public service, and nobody can sign up on their own.</p>
+  <p>Topside is the private business system {{ name }} uses to run its roofing work: customers, jobs, schedules, estimates, invoices, photos and reports. It is for {{ name }}'s own staff. It is not a public service, and nobody can sign up for a login on their own. The one public page is the <a href="{% url 'texts_signup' %}">text message sign-up</a>, described below.</p>
 
   <h2>What is kept</h2>
   <p>Information {{ name }} enters or imports about its customers and work: names, phone numbers, email and property addresses, job and scheduling details, notes, photos and video, estimates, invoices and payments, and staff names, hours and sign-ins. Passwords are stored in scrambled form and cannot be read, even by administrators.</p>
+
+  <h2>Text messages</h2>
+  <p>If you give {{ name }} your mobile number and agree to get texts, for example on our text sign-up page, we use it to send appointment reminders and job-related messages. We record when and how you agreed. Message frequency varies, and message and data rates may apply. Reply STOP at any time to opt out, or HELP for help. Agreeing is not a condition of any purchase. We do not sell or share your phone number or your text-message opt-in with third parties or affiliates for their marketing or promotional purposes. Text messages are sent through Twilio, which handles them only to deliver them for us.</p>
 
   <h2>Who can see it</h2>
   <p>Only people {{ name }} has given a sign-in. Each person sees only what their role allows (for example, crew members do not see money). Topside's change history records who changed jobs and money records.</p>
@@ -63,6 +66,9 @@
 
   <h2>No guarantee</h2>
   <p>Topside is provided as it is, without a promise that it will always be available or free of errors. To the extent the law allows, {{ name }} and the people who maintain Topside are not liable for losses from its use or from its being unavailable.</p>
+
+  <h2>Text messages</h2>
+  <p>Customers who sign up for texts from {{ name }} get appointment reminders and job-related messages. Message frequency varies; message and data rates may apply. Reply STOP to opt out or HELP for help. Agreeing is not a condition of any purchase. See the privacy policy for how numbers are handled.</p>
 
   <h2>Ending access</h2>
   <p>{{ name }} may suspend or end anyone's access at any time.</p>

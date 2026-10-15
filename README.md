@@ -896,3 +896,12 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r129 - Contacts and Properties hidden from the menu
 
 - The Customers group no longer lists **Contacts** and **Properties** (the Customers page and its search cover both). The pages themselves are untouched and still open from links inside the app, and the lists can be put back in the menu later. No database change.
+
+## r130 - Text sign-up page and consent records
+
+- New public page **`/texts/`** (for example `app.topsidecrm.com/texts/`): name, mobile number, and an unticked box with the consent wording (message frequency varies, rates may apply, STOP/HELP, not a condition of purchase), plus privacy and terms links. It shows nothing private. Use its address as the opt-in page in the Twilio registration.
+- Signing up matches the person to a contact by phone number (any number format) and records the agreement, or creates a new contact (source "Text sign-up page"). Either way the contact is set to prefer Text. The same screen is shown whether or not they were already a customer. Each sign-up (name, number, connection address, the exact wording shown, and whether the confirmation went out) is also saved.
+- A **confirmation text** goes out when Twilio is set up, at most one per number per day. If Twilio accepts it, an earlier STOP on that contact is cleared; if the number is still blocked by Twilio, it stays "Do not text". Spam protection: a hidden box robots fill in, and 6 sign-ups per hour per connection.
+- Each **contact** has "Agreed to texts on" and "How they agreed" (text sign-up page / said yes out loud / signed or ticked a form). Staff record verbal or written yes on the contact; the date fills in when they save. The customer page shows the status with a **Copy sign-up link** button.
+- **Setup > Branding > Appointment reminder texts > "Only text customers who agreed"**: when on, visit reminders and review texts sent from the app go only to customers who agreed (the Reminder texts page shows "Has not agreed to get texts yet" for the others). Turned ON for existing installs by migration 0044. Texting from your own phone is not affected.
+- The privacy policy and terms now cover text messages (Twilio's registration checks for this). Migrations 0043 and 0044.

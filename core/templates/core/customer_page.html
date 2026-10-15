@@ -75,6 +75,7 @@
         {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}
         {% if contact.email %}<span>&#9993; {% if contact.email|mail_href %}<a href="{{ contact.email|mail_href }}">{{ contact.email }}</a>{% else %}{{ contact.email }}{% endif %}</span>{% endif %}
         <span>Prefers: <b>{{ contact.get_preferred_contact_display }}</b></span>
+        <span id="cp-consent">Texts: {% if contact.sms_opt_out %}<b>asked not to get texts</b>{% elif contact.sms_consent_at %}<b>agreed {{ contact.sms_consent_at|date:"M j, Y" }}</b>{% if contact.sms_consent_how %} ({{ contact.get_sms_consent_how_display|lower }}){% endif %}{% else %}<b>no agreement recorded</b> <a href="{{ signup_url }}" id="cp-copy-signup" data-url="{{ signup_url }}">Copy sign-up link</a>{% endif %}</span>
         {% if contact.source %}<span>Source: <b>{{ contact.source }}</b></span>{% endif %}
       </div>
     </div>
@@ -224,6 +225,12 @@
 (function () {
   var root = document.getElementById('cp-root'), Kit = window.BoardKit, box = document.getElementById('cp-logform');
   Kit.setCsrf(root.dataset.csrf);
+  var copy = document.getElementById('cp-copy-signup');
+  if (copy) copy.addEventListener('click', function (ev) {
+    if (!(navigator.clipboard && navigator.clipboard.writeText)) return;      // no clipboard: the link just opens the page
+    ev.preventDefault();
+    navigator.clipboard.writeText(copy.dataset.url).then(function () { copy.textContent = 'Copied - send it to them'; }, function () { window.open(copy.dataset.url, '_blank'); });
+  });
   if (!box || !Kit.canLog) return;
   var jobs = JSON.parse(document.getElementById('cp-jobs').textContent);
   box.innerHTML = Kit.logForm({ contact: {{ contact.pk }}, jobs: jobs.length ? jobs : null });

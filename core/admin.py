@@ -498,6 +498,18 @@ class ContactAdmin(ModelAdmin):
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
+    fieldsets = (
+        (None, {"fields": ("name", "phone", "email", "preferred_contact", "source", "hcp_id")}),
+        ("Text messages", {
+            "description": "Customers can agree to texts on your text sign-up page, which fills this in for them. If someone says yes out loud or on a form, pick how below and the date is filled in when you save. Reminder and review texts go only to customers who agreed (Setup > Branding).",
+            "fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out"),
+        }),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if obj.sms_consent_how and not obj.sms_consent_at:
+            obj.sms_consent_at = timezone.now()
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):
@@ -1183,7 +1195,7 @@ class BrandSettingsAdmin(ModelAdmin):
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
-            "fields": ("reminders_on", "reminder_send_hour", "reminder_message"),
+            "fields": ("texts_need_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
         }),
         ("Sign-in page and phone app name", {
             "description": "What people see before they sign in, and what the icon is called when they add this to their phone's home screen. To preview the sign-in page, open it in a private window.",

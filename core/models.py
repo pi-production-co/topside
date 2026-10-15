@@ -81,12 +81,30 @@ class Contact(Timestamped):
     email = models.EmailField(blank=True)
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
+    sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
+    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")], help_text="Verbal and written agreements are recorded here by your staff.")
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This customer's id in QuickBooks, once Topside has found or made them there.")
 
     def __str__(self):
         return self.name
+
+
+class TextSignup(Timestamped):
+    """One use of the public text sign-up page: who, from where, what they agreed to, and whether the confirmation text went out. Kept as proof of consent and to limit abuse."""
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="text_signups")
+    name = models.CharField(max_length=200)
+    phone = models.CharField(max_length=20)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    consent_text = models.TextField()
+    confirmation = models.CharField(max_length=20, blank=True, help_text="sent, failed, blocked, already_sent or not_set_up")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} {self.phone}"
 
 
 class Property(Timestamped):
@@ -1264,6 +1282,7 @@ class BrandSettings(models.Model):
     estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
     invoice_terms = models.TextField("Invoice payment details", blank=True, help_text="Printed at the bottom of every invoice: how to pay (checks payable to..., where to mail them), late fees, thank-you note. Have your own paperwork or a lawyer confirm the wording.")
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
+    texts_need_consent = models.BooleanField("Only text customers who agreed", default=False, help_text="When on, reminder and review texts sent from here go only to customers whose contact shows they agreed to texts (the sign-up page fills this in; staff can record a verbal or written yes on the contact). Strongly recommended.")
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")

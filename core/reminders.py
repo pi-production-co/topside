@@ -23,7 +23,7 @@ from datetime import datetime, time, timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import branding, sms
+from . import branding, sms, text_consent
 from .models import REMINDER_DEFAULT, REMINDER_FIELDS, Communication, ReminderSent, ScheduleEntry
 
 MAX_TRIES = 3
@@ -87,6 +87,8 @@ def _row(entry, brand):
         row.update(state="skip", why="Customer asked not to get texts")
     elif not number:
         row.update(state="skip", why="No usable phone number")
+    elif text_consent.consent_block(contact, brand):
+        row.update(state="skip", why="Has not agreed to get texts yet")
     elif contact.preferred_contact != contact.Channel.SMS:
         row.update(auto=False, why=f"Prefers a {contact.get_preferred_contact_display().lower()}, so it is not sent automatically")
     if row["state"] == "ready" and tries >= MAX_TRIES:
@@ -119,6 +121,9 @@ def send_one(entry_id, *, manual=False, now=None):
             raise sms.SmsError("That visit is not coming up any more.")
         if contact.sms_opt_out:
             raise sms.SmsError(f"{contact.name} asked not to get texts.")
+        held = text_consent.consent_block(contact, brand)
+        if held:
+            raise sms.SmsError(held)
         if ReminderSent.objects.filter(schedule_entry=entry, starts_at=entry.starts_at, status="sent").exists():
             raise sms.SmsError("A reminder for this visit was already sent.")
         number = sms.normalize(contact.phone)

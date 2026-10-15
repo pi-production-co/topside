@@ -16,10 +16,10 @@
       {% if r.too_soon %}<span class="rv-why">Asked recently. You can ask again after {{ reask_days }} days.</span>
       {% else %}
         {% if r.can_text and r.sms_link %}<a class="rv-btn{% if not p.review_url %} plain{% endif %}" href="{{ r.sms_link }}" data-act="mark_text" {% if not p.review_url %}disabled{% endif %}>Text from my phone</a>{% endif %}
-        {% if texting and r.can_text %}<button type="button" class="rv-btn plain" data-act="send_text" {% if not p.review_url %}disabled{% endif %}>Send text now</button>{% endif %}
+        {% if texting and r.can_text and not r.needs_consent %}<button type="button" class="rv-btn plain" data-act="send_text" {% if not p.review_url %}disabled{% endif %}>Send text now</button>{% endif %}
         {% if r.can_email %}<a class="rv-btn plain" href="{{ r.mail_link }}" data-act="mark_email" {% if not p.review_url %}disabled{% endif %}>Open in my email</a>
         {% if mailing %}<button type="button" class="rv-btn plain" data-act="send_email" {% if not p.review_url %}disabled{% endif %}>Send email now</button>{% endif %}{% endif %}
-        {% if r.opted_out %}<span class="rv-why">Asked not to get texts.</span>{% endif %}
+        {% if r.opted_out %}<span class="rv-why">Asked not to get texts.</span>{% endif %}{% if texting and r.needs_consent %}<span class="rv-why">Has not agreed to texts yet, so Send text now is off.</span>{% endif %}
         {% if not r.can_text and not r.can_email and not r.opted_out %}<span class="rv-why">No phone or email on file.</span>{% endif %}
       {% endif %}
       {% if mode == "ready" %}<button type="button" class="rv-btn plain" data-act="skip" data-confirm="Don't ask this customer for a review?">Don't ask</button>{% endif %}

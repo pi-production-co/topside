@@ -530,6 +530,7 @@ def customer_page(request, pk):
         "can_edit": request.user.has_perm("core.change_contact"),
         "can_add_job": request.user.has_perm("core.add_job"),
         "can_add_invoice": request.user.has_perm("core.add_invoice"),
+        "signup_url": request.build_absolute_uri(reverse("texts_signup")),
         "new_invoice_url": _customer_invoice_url(contact, data["jobs"]),
         "log_cfg": log_cfg_for(request.user),
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
@@ -1399,7 +1400,33 @@ def legacy_admin_redirect(request, rest=""):
     return resp
 
 
-LEGAL_UPDATED = "October 12, 2026"
+def texts_signup(request):
+    """Public page where a customer opts in to appointment and job texts (and proof of that for the Twilio registration). Shows nothing private."""
+    from django.conf import settings
+    from django.shortcuts import render
+
+    from . import branding, estimate_share, text_consent
+    b = branding.current(request)
+    company = branding.site_title(request)
+    ctx = {"name": company, "color": b.primary_color or branding.STOCK_COLOR, "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
+           "wording": text_consent.wording(company), "email": b.company_email, "phone": b.company_phone,
+           "form": {"name": "", "phone": ""}, "error": "", "done": False}
+    if request.method == "POST":
+        ctx["form"] = {"name": request.POST.get("name", ""), "phone": request.POST.get("phone", "")}
+        if request.POST.get("website"):                      # a hidden box only robots fill in
+            ctx["done"] = True
+        elif not request.POST.get("consent"):
+            ctx["error"] = "Please tick the box to agree to get texts."
+        else:
+            try:
+                text_consent.signup(request.POST.get("name"), request.POST.get("phone"), estimate_share.client_ip(request), company)
+                ctx["done"] = True
+            except text_consent.SignupError as exc:
+                ctx["error"] = str(exc)
+    return render(request, "core/texts_signup.html", ctx)
+
+
+LEGAL_UPDATED = "October 15, 2026"
 
 
 def _legal(request, page, heading):
