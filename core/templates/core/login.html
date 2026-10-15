@@ -6,6 +6,34 @@
 {% block extrastyle %}
     {{ block.super }}
     {{ form.media }}
+    <style>
+        /* Unfold's sign-in boxes have almost no border or fill, so they nearly vanish. Give them clear edges. */
+        #login-form input:not([type=hidden]):not([type=checkbox]) {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 2.5rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            background-color: #ffffff;
+            border: 1px solid #9ca3af;
+            color: #111827;
+        }
+        .dark #login-form input:not([type=hidden]):not([type=checkbox]) {
+            background-color: #1f2937;
+            border: 1px solid #6b7280;
+            color: #f3f4f6;
+        }
+        #login-form input:not([type=hidden]):not([type=checkbox]):focus {
+            border-color: #7c3aed;
+            outline: 2px solid #7c3aed;
+            outline-offset: 0;
+        }
+        .dark #login-form input:not([type=hidden]):not([type=checkbox]):focus {
+            border-color: #a78bfa;
+            outline-color: #a78bfa;
+        }
+    </style>
 {% endblock %}
 
 {% block title %}

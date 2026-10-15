@@ -911,3 +911,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - New Branding setting **Text sender name** (Setup > Branding > Appointment reminder texts), "Topside CRM" by default: the name the text-message service is registered under. Leave it empty to use just the company name.
 - The **text sign-up page** now says "Texts are sent by Topside CRM on behalf of <company>", the tick-box agreement says the same (and that exact wording is what is saved with each sign-up), the **confirmation text** opens "Topside CRM for <company>:", and the **privacy policy** names the sender.
 - Reminder and review texts are unchanged: edit the reminder wording under Branding if you want it to open the same way. Migration 0045.
+
+## r132 - Sign-in page: easier-to-see boxes
+
+- The Username, Password and Two-step code boxes on the sign-in page had almost no border or fill, so in dark mode (and faintly in light mode) they disappeared into the page. They now have a clear outline, a slightly lighter fill in dark mode, rounded corners, and a coloured outline when you click into one. No database change.
