@@ -6,7 +6,7 @@ services:
     plan: 0.5c-512mb
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     preDeployCommand: python manage.py migrate --noinput
-    startCommand: gunicorn config.wsgi:application --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
+    startCommand: gunicorn config.wsgi:application --workers 1 --threads 4 --timeout 180 --bind 0.0.0.0:$PORT
     disk:                       # photos, logos and backups live here so they survive restarts and updates
       name: crm-data
       mountPath: /var/data

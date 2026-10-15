@@ -133,21 +133,118 @@ def check_db_file(path):
 JSON_EXCLUDE = ["contenttypes", "auth.permission", "sessions", "admin.logentry"]
 
 
+def _iter_json(path, block=1 << 20):
+    """
+    Yield the objects of a JSON array file one at a time, without ever holding the whole file in memory.
+    A backup can be large and a small server has little memory; reading it whole (as json.load does) needs many times its size.
+    Raises ValueError if the file is not a JSON array of objects.
+    """
+    dec = json.JSONDecoder()
+    with open(path, encoding="utf-8") as f:
+        buf = ""
+        eof = False
+
+        def more():
+            nonlocal buf, eof
+            piece = f.read(block)
+            if piece:
+                buf += piece
+            else:
+                eof = True
+
+        def skip(i, chars):
+            nonlocal buf
+            while True:
+                while i < len(buf) and buf[i] in chars:
+                    i += 1
+                if i < len(buf) or eof:
+                    return i
+                buf = buf[i:]
+                i = 0
+                more()
+
+        i = skip(0, " \t\r\n\ufeff")
+        if i >= len(buf) or buf[i] != "[":
+            raise ValueError("not a JSON array")
+        i += 1
+        while True:
+            i = skip(i, " \t\r\n,")
+            if i >= len(buf):
+                raise ValueError("the file ends early")
+            if buf[i] == "]":
+                return
+            while True:
+                try:
+                    obj, end = dec.raw_decode(buf, i)
+                    break
+                except ValueError:
+                    if eof:
+                        raise
+                    buf = buf[i:]
+                    i = 0
+                    more()
+            if not isinstance(obj, dict) or "model" not in obj:
+                raise ValueError("an entry is not a record")
+            yield obj
+            i = end
+
+
+def _scan_json(path):
+    """({model: how many}, total records) read in a streaming way. Raises ValueError if unreadable or empty."""
+    counts = {}
+    total = 0
+    for d in _iter_json(path):
+        counts[d["model"]] = counts.get(d["model"], 0) + 1
+        total += 1
+    if not total:
+        raise ValueError("no records")
+    return counts, total
+
+
 def _dump_json(path):
     with open(path, "w", encoding="utf-8") as f:
         call_command("dumpdata", exclude=JSON_EXCLUDE, use_natural_foreign_keys=True, stdout=f, verbosity=0)
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)                          # prove it reads back
-    return len({d["model"] for d in data}), len(data)
+    counts, total = _scan_json(path)                 # prove it reads back
+    return len(counts), total
+
+
+LOAD_CHUNK = 1500   # records per small file when loading
 
 
 def _load_json(path):
-    """Replace everything with the contents of the JSON file. All or nothing."""
+    """
+    Replace everything with the contents of the JSON file. All or nothing.
+    The file is cut into small pieces first and Django loads the pieces in one go (so the usual
+    "check links at the end" still works), which keeps memory low even for a big backup.
+    """
     from django.contrib.auth.models import Group
-    with transaction.atomic():
-        call_command("flush", interactive=False, verbosity=0)
-        Group.objects.all().delete()                 # the fresh role groups; the backup carries the real ones
-        call_command("loaddata", str(path), verbosity=0)
+    path = Path(path)
+    pieces = []
+    try:
+        batch = []
+
+        def flush_batch():
+            if batch:
+                piece = path.with_name(f"{path.stem}-part{len(pieces):05d}.json")
+                piece.write_text(json.dumps(batch), encoding="utf-8")
+                pieces.append(str(piece))
+                batch.clear()
+
+        for obj in _iter_json(path):
+            batch.append(obj)
+            if len(batch) >= LOAD_CHUNK:
+                flush_batch()
+        flush_batch()
+        with transaction.atomic():
+            call_command("flush", interactive=False, verbosity=0)
+            Group.objects.all().delete()                 # the fresh role groups; the backup carries the real ones
+            call_command("loaddata", *pieces, verbosity=0)
+    finally:
+        for piece in pieces:
+            try:
+                Path(piece).unlink()
+            except OSError:
+                pass
 
 
 class _RollBack(Exception):
@@ -181,13 +278,9 @@ def test_restore(path):
             z.extract("data.json", tmp)
         snap = Path(tmp) / "data.json"
         try:
-            data = json.loads(snap.read_text(encoding="utf-8"))
-            assert isinstance(data, list) and data and all("model" in d for d in data)
-        except (ValueError, AssertionError):
+            expected, total_records = _scan_json(snap)
+        except ValueError:
             raise BackupError("The data inside that backup is not readable.")
-        expected = {}
-        for d in data:
-            expected[d["model"]] = expected.get(d["model"], 0) + 1
         problem = ""
         try:
             with transaction.atomic():
@@ -206,7 +299,7 @@ def test_restore(path):
             raise BackupError(f"The backup could not be loaded (nothing was changed): {e}")
         if problem:
             raise BackupError("The backup loaded but the numbers did not match (nothing was changed). " + problem)
-        return {"records": len(data), "models": len(expected), "kind": "portable"}
+        return {"records": total_records, "models": len(expected), "kind": "portable"}
 
 
 # ---- making a backup --------------------------------------------------------
@@ -378,9 +471,8 @@ def restore_backup(path, now=None):
         snap = Path(tmp) / ("data.json" if portable else "db.sqlite3")
         if portable:
             try:
-                data = json.loads(snap.read_text(encoding="utf-8"))
-                assert isinstance(data, list) and data and all("model" in d for d in data)
-            except (ValueError, AssertionError):
+                _scan_json(snap)
+            except ValueError:
                 raise BackupError("The data inside that backup is not readable.")
         else:
             tables, rows = check_db_file(snap)
