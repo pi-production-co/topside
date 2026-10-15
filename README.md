@@ -892,3 +892,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r128 - Dark mode: the checklist picker
 
 - The "add a checklist" dropdown on a job's overview used the browser's default colours, which left it white on white in dark mode. It now follows the page's light and dark colours.
+
+## r129 - Contacts and Properties hidden from the menu
+
+- The Customers group no longer lists **Contacts** and **Properties** (the Customers page and its search cover both). The pages themselves are untouched and still open from links inside the app, and the lists can be put back in the menu later. No database change.

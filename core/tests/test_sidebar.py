@@ -23,7 +23,13 @@ class MenuLayoutTests(EstimateBase):
     def test_no_link_is_listed_twice(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
         self.assertEqual(len(titles), len(set(titles)))
-        self.assertEqual(len(titles), 51)
+        self.assertEqual(len(titles), 49)
+
+    def test_contacts_and_properties_are_not_in_the_menu(self):
+        titles = [i["title"] for g in nav() for i in g["items"]]
+        self.assertNotIn("Contacts", titles)
+        self.assertNotIn("Properties", titles)
+        self.assertIn("Customers", titles)
 
     def test_every_link_has_a_destination_and_gated_ones_keep_their_permission(self):
         gated = {"Review requests": "core.roles.sees_reviews", "Reminder texts": "core.roles.sees_reminders", "Sort employees and subs": "core.roles.sees_people_sort",

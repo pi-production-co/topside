@@ -299,8 +299,6 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Customers", "icon": "people", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
-                    {"title": "Contacts", "icon": "contacts", "link": reverse_lazy("admin:core_contact_changelist"), "permission": "core.roles.sees_contact"},
-                    {"title": "Properties", "icon": "home", "link": reverse_lazy("admin:core_property_changelist"), "permission": "core.roles.sees_property"},
                     {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
                     {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                 ],
