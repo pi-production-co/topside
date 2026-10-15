@@ -933,3 +933,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r136 - Search button on the Customers page
 
 - A **Search** button now sits next to the search box on Customers. Typing still searches as you go; the button (or pressing Enter) searches right away. No database change.
+
+## r137 - Customers search: easier-to-read highlighted jobs in dark mode
+
+- Jobs that match your search were shown in dark brown with blue text, which was hard to read. In dark mode they now sit on a soft navy band with a purple edge and light text; light mode keeps its pale yellow, with the same purple edge. A matched job that is closed or paid is no longer faded, so it stays as readable as the rest. The Visit list uses the same style. No database change.
