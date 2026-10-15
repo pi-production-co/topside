@@ -1195,7 +1195,7 @@ class BrandSettingsAdmin(ModelAdmin):
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
-            "fields": ("texts_need_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
+            "fields": ("text_sender_name", "texts_need_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
         }),
         ("Sign-in page and phone app name", {
             "description": "What people see before they sign in, and what the icon is called when they add this to their phone's home screen. To preview the sign-in page, open it in a private window.",

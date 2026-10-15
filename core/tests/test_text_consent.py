@@ -123,3 +123,22 @@ class ReviewRuleTests(ReviewBase):
         d = self.act("send_text")
         self.assertFalse(d["ok"])
         self.assertIn("has not agreed", d["error"])
+
+
+class SenderNameTests(TestCase):
+    def test_page_wording_and_confirmation_name_the_sender_on_behalf_of_the_company(self):
+        BrandSettings.objects.update_or_create(pk=1, defaults={"company_name": "Summit Roofing", "text_sender_name": "Topside CRM"})
+        r = self.client.get("/texts/")
+        self.assertContains(r, "Topside CRM on behalf of Summit Roofing")
+        self.assertContains(r, "Texts are sent by Topside CRM on behalf of Summit Roofing")
+        with mock.patch.object(sms, "configured", return_value=True), mock.patch.object(sms, "send", return_value="SM1") as send:
+            self.client.post("/texts/", {"name": "Pat", "phone": "(501) 555-0150", "consent": "1"}, REMOTE_ADDR="10.1.1.1")
+        self.assertTrue(send.call_args[0][1].startswith("Topside CRM for Summit Roofing: You're signed up"))
+        self.assertIn("Topside CRM on behalf of Summit Roofing", TextSignup.objects.get().consent_text)
+        self.assertContains(self.client.get("/privacy/"), "by Topside CRM on behalf of Summit Roofing")
+
+    def test_no_sender_name_means_just_the_company(self):
+        BrandSettings.objects.update_or_create(pk=1, defaults={"company_name": "Summit Roofing", "text_sender_name": ""})
+        r = self.client.get("/texts/")
+        self.assertNotContains(r, "on behalf of")
+        self.assertEqual(text_consent.confirmation_text("Summit Roofing", "").split(":")[0], "Summit Roofing")

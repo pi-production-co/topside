@@ -1409,7 +1409,7 @@ def texts_signup(request):
     b = branding.current(request)
     company = branding.site_title(request)
     ctx = {"name": company, "color": b.primary_color or branding.STOCK_COLOR, "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
-           "wording": text_consent.wording(company), "email": b.company_email, "phone": b.company_phone,
+           "wording": text_consent.wording(company, b.text_sender_name), "sender": (b.text_sender_name or "").strip() if (b.text_sender_name or "").strip().lower() != company.lower() else "", "email": b.company_email, "phone": b.company_phone,
            "form": {"name": "", "phone": ""}, "error": "", "done": False}
     if request.method == "POST":
         ctx["form"] = {"name": request.POST.get("name", ""), "phone": request.POST.get("phone", "")}
@@ -1419,7 +1419,7 @@ def texts_signup(request):
             ctx["error"] = "Please tick the box to agree to get texts."
         else:
             try:
-                text_consent.signup(request.POST.get("name"), request.POST.get("phone"), estimate_share.client_ip(request), company)
+                text_consent.signup(request.POST.get("name"), request.POST.get("phone"), estimate_share.client_ip(request), company, sender=b.text_sender_name)
                 ctx["done"] = True
             except text_consent.SignupError as exc:
                 ctx["error"] = str(exc)
@@ -1435,7 +1435,8 @@ def _legal(request, page, heading):
     from . import branding
     b = branding.current(request)
     return render(request, "core/legal.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR, "page": page, "heading": heading,
-                                               "updated": LEGAL_UPDATED, "email": b.company_email, "phone": b.company_phone})
+                                               "updated": LEGAL_UPDATED, "email": b.company_email, "phone": b.company_phone,
+                                               "sender": (b.text_sender_name or "").strip() if (b.text_sender_name or "").strip().lower() != branding.site_title(request).lower() else ""})
 
 
 def privacy(request):

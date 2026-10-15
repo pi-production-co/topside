@@ -34,7 +34,7 @@
   {% if done %}
   <div class="ok" id="texts-done"><p style="margin:0 0 6px"><b>Thank you, you're signed up.</b></p><p style="margin:0">You'll get appointment reminders and job updates by text. You can reply STOP at any time to opt out.</p></div>
   {% else %}
-  <p class="lead">Appointment reminders and job updates, straight to your phone.</p>
+  <p class="lead">Appointment reminders and job updates, straight to your phone.{% if sender %}<br>Texts are sent by {{ sender }} on behalf of {{ name }}.{% endif %}</p>
   {% if error %}<p class="err" id="texts-error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="{% url 'texts_signup' %}">{% csrf_token %}
     <label class="f">Your name<input type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="120" required></label>

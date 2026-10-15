@@ -905,3 +905,9 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Each **contact** has "Agreed to texts on" and "How they agreed" (text sign-up page / said yes out loud / signed or ticked a form). Staff record verbal or written yes on the contact; the date fills in when they save. The customer page shows the status with a **Copy sign-up link** button.
 - **Setup > Branding > Appointment reminder texts > "Only text customers who agreed"**: when on, visit reminders and review texts sent from the app go only to customers who agreed (the Reminder texts page shows "Has not agreed to get texts yet" for the others). Turned ON for existing installs by migration 0044. Texting from your own phone is not affected.
 - The privacy policy and terms now cover text messages (Twilio's registration checks for this). Migrations 0043 and 0044.
+
+## r131 - "Text sender name": the sign-up page matches the text registration
+
+- New Branding setting **Text sender name** (Setup > Branding > Appointment reminder texts), "Topside CRM" by default: the name the text-message service is registered under. Leave it empty to use just the company name.
+- The **text sign-up page** now says "Texts are sent by Topside CRM on behalf of <company>", the tick-box agreement says the same (and that exact wording is what is saved with each sign-up), the **confirmation text** opens "Topside CRM for <company>:", and the **privacy policy** names the sender.
+- Reminder and review texts are unchanged: edit the reminder wording under Branding if you want it to open the same way. Migration 0045.

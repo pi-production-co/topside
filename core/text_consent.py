@@ -21,14 +21,21 @@ class SignupError(Exception):
     """Something the person on the page can fix. The message is shown as-is."""
 
 
-def wording(company):
-    return (f"I agree to receive appointment reminders and job-related text messages from {company} at this number. "
+def sender_label(company, sender=""):
+    """'Topside CRM for Summit Roofing' (or just the company when there is no separate sender name)."""
+    sender = (sender or "").strip()
+    return f"{sender} for {company}" if sender and sender.lower() != company.lower() else company
+
+
+def wording(company, sender=""):
+    who = f"{sender} on behalf of {company}" if (sender or "").strip() and sender.strip().lower() != company.lower() else company
+    return (f"I agree to receive appointment reminders and job-related text messages from {who} at this number. "
             "Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. "
             "Consent is not a condition of any purchase.")
 
 
-def confirmation_text(company):
-    return f"{company}: You're signed up for appointment and job texts. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help."
+def confirmation_text(company, sender=""):
+    return f"{sender_label(company, sender)}: You're signed up for appointment and job texts. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help."
 
 
 def agreed(contact):
@@ -47,7 +54,7 @@ def _matches(number):
     return [c for c in Contact.objects.filter(phone__contains=tail) if sms.normalize(c.phone) == number]
 
 
-def signup(name, phone, ip, company, now=None):
+def signup(name, phone, ip, company, now=None, sender=""):
     """Record one sign-up and send the confirmation. Returns {'created': bool, 'confirmation': str}. Raises SignupError."""
     now = now or timezone.now()
     name = " ".join(str(name or "").split())[:120]
@@ -74,7 +81,7 @@ def signup(name, phone, ip, company, now=None):
         status = "already_sent" if recent else "not_set_up"
         if not recent and sms.configured():
             try:
-                sms.send(number, confirmation_text(company))
+                sms.send(number, confirmation_text(company, sender))
                 status = "sent"
                 for c in found:                              # Twilio let this message through, so any earlier STOP no longer blocks us
                     if c.sms_opt_out:
@@ -82,5 +89,5 @@ def signup(name, phone, ip, company, now=None):
                         c.save(update_fields=["sms_opt_out", "updated_at"])
             except sms.SmsError as exc:
                 status = "blocked" if exc.code == sms.OPTED_OUT_CODE else "failed"
-        TextSignup.objects.create(contact=found[0], name=name, phone=number, ip_address=ip or None, consent_text=wording(company), confirmation=status)
+        TextSignup.objects.create(contact=found[0], name=name, phone=number, ip_address=ip or None, consent_text=wording(company, sender), confirmation=status)
     return {"created": created, "confirmation": status}
