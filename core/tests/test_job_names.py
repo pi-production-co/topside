@@ -86,3 +86,20 @@ class JobNameTests(TestCase):
         r = self.client.get(reverse("customer_directory"), {"q": "2025.02.14"})
         self.assertContains(r, "Dana Okafor")
         self.assertContains(r, "Repair 2025.02.14")
+
+
+class PickerOrderTests(TestCase):
+    """A customer or address you just added is the first thing in the job form's pickers (they used to have no order)."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
+
+    def ids(self, field, model="job"):
+        r = self.client.get(reverse("admin:autocomplete"), {"term": "", "app_label": "core", "model_name": model, "field_name": field})
+        return [int(x["id"]) for x in r.json()["results"]]
+
+    def test_newest_contact_and_property_first(self):
+        made = [Contact.objects.create(name=f"Person {n}") for n in range(30)]
+        self.assertEqual(self.ids("primary_contact")[0], made[-1].pk)
+        props = [Property.objects.create(contact=made[0], address=f"{n} Test St") for n in range(30)]
+        self.assertEqual(self.ids("site")[0], props[-1].pk)

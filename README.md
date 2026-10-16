@@ -997,3 +997,7 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Searching finds jobs by name (Jobs list, every job picker, the Customers page). Job pickers now read `number · customer · name · address`, so customer names still show.
 - The name appears on the Jobs list, the Customers page job rows, and is what QuickBooks invoices file the job under (blank names fall back to the old "Label date" form).
 - Migration 0051 adds the field (and a search index on PostgreSQL). Code: `core/job_names.py`, `core/static/core/job_name.js`.
+
+## r149 - Newest-first customer and address pickers
+
+- The customer (Primary contact) and address (Site) pickers on the job form had no sort order, so with thousands of records a customer or address you had just added could be anywhere in the list. Contacts and Properties now sort newest first (`ordering = ("-pk",)` on `ContactAdmin` and `PropertyAdmin`), so a new one is the first entry when you open a picker. Typing a name still finds it, as before.

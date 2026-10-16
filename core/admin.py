@@ -537,6 +537,7 @@ class BuildingAdmin(ModelAdmin):
 class ContactAdmin(ModelAdmin):
     list_before_template = "core/_contact_list_top.html"
     list_display = ("name", "call_link", "email_link", "source", "page_link")
+    ordering = ("-pk",)                  # newest first: a contact you just added is the first one in every customer picker (it had no order at all, so a new one could sit anywhere in the list)
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
     search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
@@ -584,6 +585,7 @@ class PropertyAdmin(ModelAdmin):
     list_before_template = "core/_property_list_top.html"
     form = PropertyForm
     list_display = ("address", "city", "contact")
+    ordering = ("-pk",)                  # newest first, same reason as contacts
     search_fields = ("address", "city", "contact__name")
     inlines = [BuildingInline]
 
