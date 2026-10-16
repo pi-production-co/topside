@@ -129,84 +129,154 @@ def _when(dt):
     return f"{local:%a} {local.month}/{local.day}, {t}"
 
 
+def _chunks(ids, size=5000):
+    ids = list(ids)
+    for k in range(0, len(ids), size):
+        yield ids[k:k + size]
+
+
+def _matching_contacts(toks):
+    """Ids of customers where every search word is found somewhere: in their own details, an address of theirs, or a job
+    (number, the job's address, claim number or carrier, building). Done in the database, so it never reads the whole list."""
+    from django.db.models import Q
+
+    result = None
+    phones = None
+    for t in toks:
+        found = set()
+        found.update(Contact.objects.filter(
+            Q(name__icontains=t) | Q(email__icontains=t) | Q(hcp_id__icontains=t) | Q(phone__icontains=t)).values_list("id", flat=True))
+        found.update(Property.objects.filter(
+            Q(address__icontains=t) | Q(city__icontains=t) | Q(zip_code__icontains=t)).values_list("contact_id", flat=True))
+        sites = Property.objects.filter(Q(address__icontains=t) | Q(city__icontains=t) | Q(zip_code__icontains=t)).values("pk")
+        found.update(Job.objects.filter(
+            Q(job_number__icontains=t) | Q(building__name__icontains=t) | Q(site_id__in=sites)).values_list("primary_contact_id", flat=True))
+        found.update(InsuranceClaim.objects.filter(
+            Q(claim_number__icontains=t) | Q(carrier__icontains=t)).values_list("job__primary_contact_id", flat=True))
+        d = digits(t)
+        if len(d) >= 3:                       # phone numbers match in any formatting, so compare digits only
+            if phones is None:
+                phones = [(pk, digits(ph)) for pk, ph in Contact.objects.exclude(phone="").values_list("id", "phone")]
+            found.update(pk for pk, ph in phones if d in ph)
+        result = found if result is None else result & found
+        if not result:
+            break
+    return result or set()
+
+
 def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, page=1, per_page=PER_PAGE):
     sort = sort if sort in dict(SORTS) else "recent"
     toks = tokens_of(q)
     now = timezone.now()
 
-    contacts = list(Contact.objects.values("id", "name", "phone", "email", "hcp_id", "created_at"))
+    # ---- step 1: light pass over every matching customer (names, job numbers, dates) to filter, rank and count ----------
+    wanted = _matching_contacts(toks) if toks else None
+    contacts = []
+    if wanted is None:
+        contacts = list(Contact.objects.order_by("id").values_list("id", "name", "created_at"))
+    else:
+        for part in _chunks(sorted(wanted)):
+            contacts.extend(Contact.objects.filter(id__in=part).order_by("id").values_list("id", "name", "created_at"))
+    jobs_light = {}
+    job_rows_light = []
+    if wanted is None:
+        job_rows_light = list(Job.objects.values_list("id", "primary_contact_id", "job_number", "created_at", "stage__key"))
+    else:
+        for part in _chunks(sorted(wanted)):
+            job_rows_light.extend(Job.objects.filter(primary_contact_id__in=part).values_list("id", "primary_contact_id", "job_number", "created_at", "stage__key"))
+    for jid, cid, number, created, stage_key in job_rows_light:
+        jobs_light.setdefault(cid, []).append((jid, number, created, stage_key))
+    upcoming_jobs = set()
+    if upcoming_only:
+        upcoming_jobs = set(ScheduleEntry.objects.filter(ends_at__gte=now).exclude(status__in=SKIP_VISIT_STATUSES).values_list("job_id", flat=True))
+
+    ranked = []
+    joined = " ".join(toks)
+    for cid, name, created in contacts:
+        cj = jobs_light.get(cid, [])
+        if open_only and not any(sk not in CLOSED_STAGE_KEYS for _, _, _, sk in cj):
+            continue
+        if upcoming_only and not any(jid in upcoming_jobs for jid, _, _, _ in cj):
+            continue
+        score = 0
+        if toks:
+            lname = name.lower()
+            if any((number or "").lower() == t for _, number, _, _ in cj for t in toks):
+                score = 3
+            elif lname == joined:
+                score = 3
+            elif lname.startswith(toks[0]):
+                score = 2
+            elif any(t in lname for t in toks):
+                score = 1
+        activity = max([created] + [c for _, _, c, _ in cj])
+        ranked.append((cid, name, activity, score))
+
+    if sort == "name" and not toks:
+        ranked.sort(key=lambda r: r[1].lower())
+    else:
+        ranked.sort(key=lambda r: r[2], reverse=True)
+        if toks:
+            ranked.sort(key=lambda r: r[3], reverse=True)   # stable: best matches first, recent first within a tier
+
+    total = len(ranked)
+    pages = max((total + per_page - 1) // per_page, 1)
+    page = min(max(int(page or 1), 1), pages)
+    shown_ids = [r[0] for r in ranked[(page - 1) * per_page: page * per_page]]
+    meta = {r[0]: r for r in ranked}
+
+    # ---- step 2: full details, only for the customers on this page -----------------------------------------------------
+    contacts_full = {c["id"]: c for c in Contact.objects.filter(id__in=shown_ids).values("id", "name", "phone", "email", "hcp_id", "created_at")}
     props = {}
-    for p in Property.objects.values("id", "contact_id", "address", "city", "zip_code"):
+    for p in Property.objects.filter(contact_id__in=shown_ids).values("id", "contact_id", "address", "city", "zip_code"):
         props.setdefault(p["contact_id"], []).append(p)
-    buildings = {b["id"]: b["name"] for b in Building.objects.values("id", "name")}
-    claims = {c["job_id"]: c for c in InsuranceClaim.objects.values("job_id", "claim_number", "carrier")}
+    job_qs = Job.objects.filter(primary_contact_id__in=shown_ids).values(
+        "id", "job_number", "primary_contact_id", "site_id", "building_id", "job_type", "stage__label", "stage__key",
+        "sales_rep__name", "contract_total_cents", "created_at",
+    ).order_by("-created_at")
+    jobs_by_contact = {}
+    job_ids = []
+    site_ids = set()
+    for j in job_qs:
+        jobs_by_contact.setdefault(j["primary_contact_id"], []).append(j)
+        job_ids.append(j["id"])
+        site_ids.add(j["site_id"])
+    prop_by_id = {p["id"]: p for plist in props.values() for p in plist}
+    missing = site_ids - set(prop_by_id)                    # a job can sit at an address filed under another customer
+    if missing:
+        for p in Property.objects.filter(id__in=missing).values("id", "contact_id", "address", "city", "zip_code"):
+            prop_by_id[p["id"]] = p
+    claims = {c["job_id"]: c for c in InsuranceClaim.objects.filter(job_id__in=job_ids).values("job_id", "claim_number", "carrier")}
+    building_ids = {j["building_id"] for js in jobs_by_contact.values() for j in js if j["building_id"]}
+    buildings = {b["id"]: b["name"] for b in Building.objects.filter(id__in=building_ids).values("id", "name")}
     visits = {}
-    upcoming = ScheduleEntry.objects.filter(ends_at__gte=now).exclude(status__in=SKIP_VISIT_STATUSES).order_by("starts_at")
+    upcoming = ScheduleEntry.objects.filter(job_id__in=job_ids, ends_at__gte=now).exclude(status__in=SKIP_VISIT_STATUSES).order_by("starts_at")
     for v in upcoming.values("job_id", "kind", "starts_at", "status"):
         visits.setdefault(v["job_id"], []).append(v)
     kind_labels = dict(ScheduleEntry._meta.get_field("kind").choices)
     status_labels = dict(ScheduleEntry._meta.get_field("status").choices)
-
-    jobs_by_contact = {}
-    job_qs = Job.objects.values(
-        "id", "job_number", "primary_contact_id", "site_id", "building_id", "job_type", "stage__label", "stage__key",
-        "sales_rep__name", "contract_total_cents", "created_at",
-    ).order_by("-created_at")
-    prop_by_id = {p["id"]: p for plist in props.values() for p in plist}
     type_labels = dict(Job.JobType.choices)
-    for j in job_qs:
-        jobs_by_contact.setdefault(j["primary_contact_id"], []).append(j)
 
-    rows = []
-    for c in contacts:
-        cj = jobs_by_contact.get(c["id"], [])
-        cp = props.get(c["id"], [])
-        # --- search -------------------------------------------------------
-        child_hit = False
+    shown = []
+    for cid in shown_ids:
+        c = contacts_full[cid]
+        cj = jobs_by_contact.get(cid, [])
+        cp = props.get(cid, [])
         job_hits = {}
-        score = 0
+        child_hit = False
         if toks:
-            top = " ".join([c["name"], c["email"], c["hcp_id"], c["phone"]]).lower()
-            phone_digits = digits(c["phone"])
-            hay_parts = [top]
-            for p in cp:
-                hay_parts.append(" ".join([p["address"], p["city"], p["zip_code"]]).lower())
-            job_hay = {}
             for j in cj:
                 site = prop_by_id.get(j["site_id"], {})
                 cl = claims.get(j["id"], {})
-                job_hay[j["id"]] = " ".join([
+                hay = " ".join([
                     j["job_number"] or "", site.get("address", ""), site.get("city", ""), site.get("zip_code", ""),
                     cl.get("claim_number", ""), cl.get("carrier", ""), buildings.get(j["building_id"], ""),
                 ]).lower()
-                hay_parts.append(job_hay[j["id"]])
-            hay = " | ".join(hay_parts)
-
-            def found(token):
-                if token in hay:
-                    return True
-                d = digits(token)
-                return len(d) >= 3 and d in phone_digits
-
-            if not all(found(t) for t in toks):
-                continue
-            for j in cj:
-                if any(t in job_hay[j["id"]] for t in toks):
+                if any(t in hay for t in toks):
                     job_hits[j["id"]] = True
             addr_hit = any(any(t in " ".join([p["address"], p["city"], p["zip_code"]]).lower() for t in toks) for p in cp)
             child_hit = bool(job_hits) or addr_hit
-            name = c["name"].lower()
-            if any((j["job_number"] or "").lower() == t for j in cj for t in toks):
-                score = 3
-            elif name == " ".join(toks):
-                score = 3
-            elif name.startswith(toks[0]):
-                score = 2
-            elif any(t in name for t in toks):
-                score = 1
-        # --- children -----------------------------------------------------
         job_rows = []
-        activity = c["created_at"]
         has_upcoming = False
         next_dt = None
         for j in cj:
@@ -228,33 +298,16 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
                 first = visits[j["id"]][0]["starts_at"]
                 next_dt = first if next_dt is None or first < next_dt else next_dt
             job_rows.append(row)
-            if j["created_at"] > activity:
-                activity = j["created_at"]
         open_count = sum(1 for r in job_rows if r.is_open)
-        if open_only and not open_count:
-            continue
-        if upcoming_only and not has_upcoming:
-            continue
         used_sites = {j["site_id"] for j in cj}
         empty = [_address(p) for p in cp if p["id"] not in used_sites]
         groups = _group_by_building(job_rows, prop_by_id) if any(r.building for r in job_rows) else []
-        rows.append(CustomerRow(
-            groups=groups, id=c["id"], name=c["name"], phone=c["phone"], email=c["email"], jobs=job_rows, empty_properties=empty,
+        shown.append(CustomerRow(
+            groups=groups, id=cid, name=c["name"], phone=c["phone"], email=c["email"], jobs=job_rows, empty_properties=empty,
             open_count=open_count, next_visit=_when(next_dt) if next_dt else "", child_hit=child_hit,
-            _activity=activity, _score=score, _has_upcoming=has_upcoming,
+            _activity=meta[cid][2], _score=meta[cid][3], _has_upcoming=has_upcoming,
         ))
 
-    if sort == "name" and not toks:
-        rows.sort(key=lambda r: r.name.lower())
-    else:
-        rows.sort(key=lambda r: r._activity, reverse=True)
-        if toks:
-            rows.sort(key=lambda r: r._score, reverse=True)   # stable: best matches first, recent first within a tier
-
-    total = len(rows)
-    pages = max((total + per_page - 1) // per_page, 1)
-    page = min(max(int(page or 1), 1), pages)
-    shown = rows[(page - 1) * per_page: page * per_page]
     all_open = bool(toks) and total <= AUTO_OPEN_AT
     for r in shown:
         r.expanded = all_open or (bool(toks) and r.child_hit)

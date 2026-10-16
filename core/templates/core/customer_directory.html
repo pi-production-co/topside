@@ -92,7 +92,7 @@
       history.replaceState(null, '', u);
     }).catch(function () { /* keep what is on screen */ });
   }
-  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 220); });
+  input.addEventListener('input', function () { clearTimeout(timer); if (input.value.trim().length === 1) return; timer = setTimeout(load, 220); });   // one letter matches nearly everyone: wait for a second letter (the Search button still works)
   form.addEventListener('change', load);
   form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(); });
   root.addEventListener('click', function (e) {
