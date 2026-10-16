@@ -1010,3 +1010,9 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - In the "show all" view each address is labelled with its customer, e.g. `9 Beta Rd, Conway (Bo Beta)`.
 - Fixed in the same release: the Job name's prefix swap when changing job type (r148) did not run, because the script loaded before the form existed. It now waits for the page.
 - Code: `core/static/core/job_site.js`, `core/static/core/job_name.js`, `JobAwareAutocompleteView` in `core/admin.py` (the picker asks for `contact=<id>`).
+
+## r151 - A fuller time picker
+
+- Every time box (schedule visits, time entries, estimates and so on) now opens a list of times **every 15 minutes, 12:00 AM to 11:45 PM** from its clock icon, or by clicking the box. Django's built-in popup only offered Now, Midnight, 6 a.m., Noon and 6 p.m.
+- Typing still works and is tidied up when you leave the box: `7`, `7a`, `7:30 pm`, `1530`, `noon`, `midnight`. With no AM/PM typed, 1 to 5 means the afternoon (`445` becomes 4:45 PM); 6 to 11 stay morning. Anything not understood is left alone for the form to report.
+- The box keeps its usual 24-hour value, so saving and everything downstream is unchanged. Code: `core/static/core/time_choices.js`, loaded on every page through Unfold's `SCRIPTS` setting in `config/settings.py`.

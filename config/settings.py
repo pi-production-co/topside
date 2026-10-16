@@ -242,6 +242,7 @@ CRM_AUTO_BACKUP = os.environ.get('CRM_AUTO_BACKUP', '0') == '1'   # on the web h
 
 
 # --- Admin theme (django-unfold) ---------------------------------------------
+from django.templatetags.static import static  # noqa: E402
 from django.urls import reverse_lazy  # noqa: E402
 
 # The search box asks for fresh results every time (a customer added a minute ago must be findable),
@@ -267,6 +268,7 @@ UNFOLD = {
     "COLORS": {"primary": "core.branding.primary_palette"},
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
     "COMMAND": {"search_callback": "core.search.command_results"},
+    "SCRIPTS": [lambda request: static("core/time_choices.js")],        # a fuller time picker on every time box (see the file)
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": False,
