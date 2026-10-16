@@ -1001,3 +1001,12 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r149 - Newest-first customer and address pickers
 
 - The customer (Primary contact) and address (Site) pickers on the job form had no sort order, so with thousands of records a customer or address you had just added could be anywhere in the list. Contacts and Properties now sort newest first (`ordering = ("-pk",)` on `ContactAdmin` and `PropertyAdmin`), so a new one is the first entry when you open a picker. Typing a name still finds it, as before.
+
+## r150 - The job form's Site box follows the customer
+
+- On a new or edited job, **Primary contact now comes before Site**. Once a customer is picked, the Site list shows only that customer's addresses, with a "Show all addresses" link under the box (and a link back).
+- If the Site is empty and the customer has exactly one address, it is picked for you (including a brand-new customer you just added with an address in the new-contact window).
+- "Add another site" (the three-dot menu beside Site) opens with the customer already filled in.
+- In the "show all" view each address is labelled with its customer, e.g. `9 Beta Rd, Conway (Bo Beta)`.
+- Fixed in the same release: the Job name's prefix swap when changing job type (r148) did not run, because the script loaded before the form existed. It now waits for the page.
+- Code: `core/static/core/job_site.js`, `core/static/core/job_name.js`, `JobAwareAutocompleteView` in `core/admin.py` (the picker asks for `contact=<id>`).

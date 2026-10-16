@@ -325,7 +325,7 @@ class JobAdmin(ModelAdmin):
     autocomplete_fields = ("site", "building", "primary_contact")
 
     class Media:
-        js = ("core/job_name.js",)          # keeps the suggested job name in step with the job type until someone types their own
+        js = ("core/job_name.js", "core/job_site.js")          # job_name: keeps the suggested name in step with the job type; job_site: the Site box follows the chosen customer
 
     def get_changeform_initial_data(self, request):
         from . import job_names
@@ -371,7 +371,7 @@ class JobAdmin(ModelAdmin):
                     ("job_number", "job_type", "stage"),
                     "name",
                     "photos_link",
-                    ("site", "primary_contact"),
+                    ("primary_contact", "site"),          # customer first: the Site box then follows it (job_site.js)
                     "building",
                     ("sales_rep", "project_manager"),
                     ("lead_source", "hcp_id"),
@@ -1439,8 +1439,19 @@ from django.contrib.admin.views.autocomplete import AutocompleteJsonView
 
 
 class JobAwareAutocompleteView(AutocompleteJsonView):
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if issubclass(qs.model, m.Property):
+            qs = qs.select_related("contact")
+            contact = self.request.GET.get("contact", "")
+            if contact.isdigit():                       # the job form asks for just the chosen customer's addresses
+                qs = qs.filter(contact_id=int(contact))
+        return qs
+
     def serialize_result(self, obj, to_field_name):
         data = super().serialize_result(obj, to_field_name)
+        if isinstance(obj, m.Property) and obj.contact_id:
+            data["text"] = f"{obj} ({obj.contact.name})"            # who the address belongs to, for the "show all addresses" view
         if isinstance(obj, m.Job):
             bits = [obj.job_number or "new", obj.primary_contact.name if obj.primary_contact_id else "", obj.name, str(obj.site) if obj.site_id else ""]
             data["text"] = " · ".join(b for b in bits if b)

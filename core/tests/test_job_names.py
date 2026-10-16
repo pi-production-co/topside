@@ -103,3 +103,42 @@ class PickerOrderTests(TestCase):
         self.assertEqual(self.ids("primary_contact")[0], made[-1].pk)
         props = [Property.objects.create(contact=made[0], address=f"{n} Test St") for n in range(30)]
         self.assertEqual(self.ids("site")[0], props[-1].pk)
+
+
+class SiteFollowsCustomerTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
+        self.a = Contact.objects.create(name="Ann Alpha")
+        self.b = Contact.objects.create(name="Bo Beta")
+        self.pa1 = Property.objects.create(contact=self.a, address="1 Alpha Way", city="Conway")
+        self.pa2 = Property.objects.create(contact=self.a, address="2 Alpha Way", city="Conway")
+        self.pb = Property.objects.create(contact=self.b, address="9 Beta Rd", city="Conway")
+
+    def sites(self, **extra):
+        r = self.client.get(reverse("admin:autocomplete"), {"term": "", "app_label": "core", "model_name": "job", "field_name": "site", **extra})
+        self.assertEqual(r.status_code, 200)
+        return r.json()["results"]
+
+    def test_all_addresses_without_a_customer(self):
+        self.assertEqual({int(x["id"]) for x in self.sites()}, {self.pa1.pk, self.pa2.pk, self.pb.pk})
+
+    def test_only_the_chosen_customers_addresses(self):
+        self.assertEqual({int(x["id"]) for x in self.sites(contact=self.a.pk)}, {self.pa1.pk, self.pa2.pk})
+        self.assertEqual({int(x["id"]) for x in self.sites(contact=self.b.pk)}, {self.pb.pk})
+        self.assertEqual(self.sites(contact="999999"), [])
+
+    def test_a_junk_customer_value_is_ignored(self):
+        self.assertEqual(len(self.sites(contact="abc")), 3)
+
+    def test_address_label_names_the_customer(self):
+        self.assertEqual([x["text"] for x in self.sites(contact=self.b.pk)], ["9 Beta Rd, Conway (Bo Beta)"])
+
+    def test_form_loads_the_script_with_customer_before_site(self):
+        r = self.client.get(reverse("admin:core_job_add"))
+        self.assertContains(r, "core/job_site.js")
+        html = r.content.decode()
+        self.assertLess(html.index('id="id_primary_contact"'), html.index('id="id_site"'))
+
+    def test_add_address_form_starts_with_the_customer(self):
+        r = self.client.get(reverse("admin:core_property_add"), {"contact": self.a.pk, "_popup": 1})
+        self.assertContains(r, f'<option value="{self.a.pk}" selected')
