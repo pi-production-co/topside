@@ -13,7 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
 from core import demo_hcp, demo_payroll, demo_qbo, demo_seed, hcp_import as hcp
-from core.models import Contact, Employee, HcpImport, Job, Subcontractor
+from core.models import Contact, Employee, HcpImport, Job, Subcontractor, TimeEntry
 
 
 class Command(BaseCommand):
@@ -26,6 +26,7 @@ class Command(BaseCommand):
         if not getattr(settings, "DEMO_MODE", False):
             raise CommandError("This is not a demo copy (CRM_DEMO is not 1), so nothing was removed.")
         Job.objects.all().delete()
+        TimeEntry.objects.all().delete()          # shop, travel and training time has no job, so deleting jobs does not clear it
         Contact.objects.all().delete()
         Employee.objects.all().delete()
         Subcontractor.objects.all().delete()

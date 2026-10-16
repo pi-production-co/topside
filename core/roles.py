@@ -172,6 +172,12 @@ sees_schedule = _sees("scheduleentry")
 sees_contact = _sees("contact")
 sees_property = _sees("property")
 sees_estimate = _sees("estimate")
+
+
+def sees_sales_report(request):
+    u = request.user
+    can = lambda m: u.has_perm(f"core.view_{m}") or u.has_perm(f"core.change_{m}")
+    return can("job") and can("estimate")
 sees_invoice = _sees("invoice")
 sees_claim = _sees("insuranceclaim")
 sees_measurement = _sees("measurementreport")

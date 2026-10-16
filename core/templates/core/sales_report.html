@@ -1,0 +1,72 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sr { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --bad:#b91c1c; color:var(--text); }
+  .dark .sr { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --bad:#f87171; }
+  .sr h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .sr h2 { margin:22px 0 8px; font-size:1.1rem; font-weight:750; }
+  .sr .lead { color:var(--muted); font-size:.92rem; margin:0 0 12px; max-width:820px; }
+  .sr-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:14px; }
+  .sr-filters label { display:flex; flex-direction:column; font-size:.75rem; font-weight:700; color:var(--muted); gap:3px; }
+  .sr-filters select { min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font-size:.92rem; }
+  .sr-btn { min-height:40px; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff !important; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; text-decoration:none !important; }
+  .sr-btn.alt { background:var(--bg); color:var(--text) !important; border-color:var(--line); }
+  .sr-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .sr-card { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--bg); }
+  .sr-card .k { font-size:.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .sr-card .v { font-size:1.5rem; font-weight:800; margin:2px 0; } .sr-card .p { font-size:.82rem; color:var(--muted); }
+  .sr-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  .sr table { width:100%; border-collapse:collapse; font-size:.92rem; white-space:nowrap; }
+  .sr th, .sr td { padding:8px 10px; border-top:1px solid var(--line); text-align:right; }
+  .sr th:first-child, .sr td:first-child { text-align:left; position:sticky; left:0; background:var(--bg); }
+  .sr thead th { border-top:0; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .sr tfoot td { font-weight:750; background:var(--soft); }
+  .sr .up { color:var(--good); font-weight:650; } .sr .down { color:var(--bad); font-weight:650; }
+  .sr .note { margin-top:12px; color:var(--muted); font-size:.85rem; max-width:860px; line-height:1.5; }
+  .sr details { margin-top:14px; } .sr summary { cursor:pointer; font-weight:700; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="sr">
+  <h1>Sales report</h1>
+  <p class="lead">Leads, estimates, jobs sold and closing ratios, {{ years.2 }} to {{ years.0 }}. Group them by sales rep, lead source, job type or month.</p>
+  <form method="get" class="sr-filters">
+    <label>Group by<select name="group" onchange="this.form.submit()">{% for k, v in groups %}<option value="{{ k }}"{% if rep.group == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Latest year<select name="year" onchange="this.form.submit()">{% for y in year_options %}<option value="{{ y }}"{% if y == cur %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+    <label>Compare<select name="ytd" onchange="this.form.submit()"><option value="0"{% if not ytd %} selected{% endif %}>Full years</option><option value="1"{% if ytd %} selected{% endif %}>Year to date</option></select></label>
+    <label>Job type<select name="type" onchange="this.form.submit()"><option value="">All types</option>{% for k, v in job_types %}<option value="{{ k }}"{% if sel.type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Sales rep<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for pk, n in reps %}<option value="{{ pk }}"{% if sel.rep == pk %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <noscript><button class="sr-btn" type="submit">Show</button></noscript>
+    <a class="sr-btn alt" href="{{ csv_url }}">Download CSV</a>
+  </form>
+  {% if ytd %}<p class="lead">Year to date: each year is counted from January 1 {{ ytd_note }}, so the years compare fairly.</p>{% endif %}
+
+  <h2>{{ cur }} compared with {{ prev }}</h2>
+  <div class="sr-cards">{% for c in cards %}<div class="sr-card"><div class="k">{{ c.label }}</div><div class="v">{{ c.value }}</div><div class="p">{{ prev }}: {{ c.prev }}{% if c.change %} &middot; <b class="{% if c.change|slice:':1' == '+' %}up{% elif c.change|slice:':1' == '-' %}down{% endif %}">{{ c.change }}</b>{% endif %}</div></div>{% endfor %}</div>
+
+  <h2>{{ cur }} by {{ rep.group_label|lower }}</h2>
+  <div class="sr-wrap"><table>
+    <thead><tr><th>{{ rep.group_label }}</th><th>Leads</th><th>Estimates sent</th><th>Jobs sold</th><th>Sold $</th><th>vs {{ prev }}</th><th>Leads to sold</th><th>Estimates to sold</th><th>Average job</th><th>Days to sell</th></tr></thead>
+    <tbody>{% for r in full %}<tr><td>{{ r.label }}</td><td>{{ r.cells.leads }}</td><td>{{ r.cells.est_sent }}</td><td>{{ r.cells.sold }}</td><td>{{ r.cells.revenue }}</td><td class="{% if r.sold_vs|slice:':1' == '+' %}up{% elif r.sold_vs|slice:':1' == '-' %}down{% endif %}">{{ r.sold_vs }}</td><td>{{ r.cells.lead_rate }}</td><td>{{ r.cells.est_rate }}</td><td>{{ r.cells.avg_size }}</td><td>{{ r.cells.days }}</td></tr>
+    {% empty %}<tr><td colspan="10" style="text-align:center;color:var(--muted)">Nothing in these years yet.</td></tr>{% endfor %}</tbody>
+    {% if full %}<tfoot><tr><td>All</td><td>{{ total_cells.leads }}</td><td>{{ total_cells.est_sent }}</td><td>{{ total_cells.sold }}</td><td>{{ total_cells.revenue }}</td><td></td><td>{{ total_cells.lead_rate }}</td><td>{{ total_cells.est_rate }}</td><td>{{ total_cells.avg_size }}</td><td>{{ total_cells.days }}</td></tr></tfoot>{% endif %}
+  </table></div>
+
+  <h2>Three years side by side</h2>
+  <form method="get" class="sr-filters">
+    {% for k, v in request.GET.items %}{% if k != "metric" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label>Show<select name="metric" onchange="this.form.submit()">{% for k, v in metrics %}<option value="{{ k }}"{% if metric == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  </form>
+  <div class="sr-wrap"><table>
+    <thead><tr><th>{{ rep.group_label }}</th>{% for y in years %}<th>{{ y }}</th>{% endfor %}<th>{{ cur }} vs {{ prev }}</th></tr></thead>
+    <tbody>{% for r in compare %}<tr><td>{{ r.label }}</td>{% for v in r.vals %}<td>{{ v }}</td>{% endfor %}<td class="{% if r.vs|slice:':1' == '+' %}up{% elif r.vs|slice:':1' == '-' %}down{% endif %}">{{ r.vs }}</td></tr>{% endfor %}</tbody>
+    {% if compare %}<tfoot><tr><td>All</td>{% for v in total_compare %}<td>{{ v }}</td>{% endfor %}<td>{{ total_vs }}</td></tr></tfoot>{% endif %}
+  </table></div>
+
+  <details><summary>How these are counted</summary>
+    <p class="note"><b>Lead</b> is a job, counted in the year it was created (jobs from Housecall Pro count on their Housecall Pro date). <b>Jobs sold</b> have a sold date in the period and are not in Lost; <b>Sold $</b> is their contract total. <b>Estimates</b> count one proposal per job and version (Good / Better / Best options count once), in the year it was sent. <b>Leads to sold</b> is how many of that year's leads are sold now; <b>Estimates to sold</b> is how many of that year's proposals were accepted. <b>Days to sell</b> is from the job being created to its sold date. Lead sources are the free-text source on the job, so "referral" and "Referral" count together. Leads that never became a job in Housecall Pro are not in Topside, so older years can show a higher leads-to-sold rate than the real one.</p>
+  </details>
+</div>
+{% endblock %}

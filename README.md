@@ -1052,3 +1052,12 @@ Every job can now have a material list (what to order and load for the job).
 
 ### Demo payroll hours (r156)
 - `python manage.py demo_add_payroll` (also run by `demo_reset --load`; if there is no field crew yet it first adds five fictional people with pay rates) adds about three and a half weeks of fictional clocked hours for the demo's field crew: regular days on open jobs, shop and travel time, a training morning, one person over 40 hours, and the most recent weeks left unapproved. Safe to run twice; refuses unless `CRM_DEMO=1`. On an existing demo copy, run it in the Render Shell after deploying; no reset is needed.
+
+## r158 - Sales report
+
+**Sales & money > Sales report** (anyone who can see jobs and estimates). Pick how to group (sales rep, lead source, job type, or month), the latest year, full years or year to date, and optionally one job type or one rep.
+- **Headline cards:** the latest year against the year before for leads, estimates sent, jobs sold, sold dollars, leads-to-sold % and estimates-to-sold %.
+- **Table for the latest year:** per group: leads, estimates sent, jobs sold, sold $ (and change vs last year), leads to sold %, estimates to sold %, average job and days to sell.
+- **Three years side by side:** pick any figure and see it for the three years with the change.
+- **Download CSV** of every group and year.
+- How things are counted is under "How these are counted" on the page. Older years only know about leads that became jobs in Housecall Pro, so their leads-to-sold % can look higher than the real one. Lead sources are the free text on the job (upper and lower case are merged). No migration.
