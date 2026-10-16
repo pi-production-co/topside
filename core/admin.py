@@ -154,6 +154,7 @@ class JobTimeEntryInline(TabularInline):
     tab = True
     extra = 0
     fields = ("employee", "clock_in", "clock_out", "break_minutes", "hourly_rate_cents", "approved_at")
+    # only job time hangs off a job, so shop, travel and training time never shows here
 
 
 class JobMaterialOrderInline(TabularInline):
@@ -857,8 +858,8 @@ class ScheduleEntryAdmin(ModelAdmin):
 @admin.register(m.TimeEntry)
 class TimeEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
-    list_display = ("employee", "job", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
-    list_filter = ("source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
+    list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
+    list_filter = ("activity", "source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
     date_hierarchy = "clock_in"
     autocomplete_fields = ("job",)
     actions = ["approve_selected"]

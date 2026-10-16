@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ph { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --accent:var(--color-primary-600,#7c3aed); --warn:#b45309; color:var(--text); }
+  .dark .ph { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --accent:var(--color-primary-400,#a78bfa); --warn:#fbbf24; }
+  .ph h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .ph .lead { color:var(--muted); font-size:.92rem; margin:0 0 12px; max-width:760px; }
+  .ph a { color:var(--accent); text-decoration:none; }
+  .ph-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  .ph-bar input[type=date] { min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .ph-btn { min-height:40px; padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text) !important; font-weight:650; cursor:pointer; display:inline-flex; align-items:center; text-decoration:none !important; }
+  .ph-btn.primary { background:var(--accent); border-color:var(--accent); color:#fff !important; }
+  .ph-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  .ph table { width:100%; border-collapse:collapse; font-size:.92rem; white-space:nowrap; }
+  .ph th, .ph td { padding:8px 10px; border-top:1px solid var(--line); text-align:right; }
+  .ph th:first-child, .ph td:first-child { text-align:left; position:sticky; left:0; background:var(--bg); }
+  .ph thead th { border-top:0; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .ph tfoot td { font-weight:750; }
+  .ph .tot { font-weight:700; } .ph .ot { color:var(--warn); font-weight:700; } .ph .dim { color:var(--muted); }
+  .ph .note { margin-top:10px; color:var(--muted); font-size:.85rem; max-width:760px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="ph">
+  <h1>Payroll hours</h1>
+  <p class="lead">Everyone's clocked time for a Monday-to-Sunday week. Time on the clock counts whether or not it is on a job: <b>Job</b> is time on jobs, the rest is shop / yard, travel and training. Unpaid breaks are already taken off.</p>
+  <form method="get" class="ph-bar">
+    <a class="ph-btn" href="?week={{ rep.prev.isoformat }}">&larr; Previous week</a>
+    <label>Week of <input type="date" name="week" value="{{ week_value }}" onchange="this.form.submit()"></label>
+    <a class="ph-btn" href="?week={{ rep.next.isoformat }}">Next week &rarr;</a>
+    <a class="ph-btn primary" href="{{ csv_url }}">Download CSV</a>
+  </form>
+  <p class="lead" style="margin-bottom:8px"><b>{{ rep.monday|date:"M j" }} to {{ rep.sunday|date:"M j, Y" }}</b>
+    {% if rep.totals.unapproved %} &middot; <a href="{{ unapproved_url }}" style="color:var(--warn)">{{ rep.totals.unapproved }} entr{{ rep.totals.unapproved|pluralize:"y,ies" }} not approved yet</a>{% endif %}
+    {% if rep.totals.open %} &middot; <a href="{{ open_url }}" style="color:var(--warn)">{{ rep.totals.open }} still clocked in (not counted)</a>{% endif %}</p>
+  <div class="ph-wrap"><table>
+    <thead><tr><th>Person</th>{% for d in days %}<th>{{ d|date:"D n/j" }}</th>{% endfor %}<th>Job</th><th>Shop</th><th>Travel</th><th>Training</th><th>Total</th><th>Over 40</th><th>Not approved</th></tr></thead>
+    <tbody>
+    {% for r in rep.rows %}<tr><td>{{ r.name }}{% if r.open %} <span class="dim">(clocked in)</span>{% endif %}</td>
+      {% for h in r.days %}<td class="{% if not h %}dim{% endif %}">{{ h|floatformat:2 }}</td>{% endfor %}
+      <td>{{ r.kinds.job|floatformat:2 }}</td><td>{{ r.kinds.shop|floatformat:2 }}</td><td>{{ r.kinds.travel|floatformat:2 }}</td><td>{{ r.kinds.training|floatformat:2 }}</td>
+      <td class="tot">{{ r.total|floatformat:2 }}</td><td class="{% if r.overtime %}ot{% else %}dim{% endif %}">{{ r.overtime|floatformat:2 }}</td><td class="{% if r.unapproved %}ot{% else %}dim{% endif %}">{{ r.unapproved }}</td></tr>
+    {% empty %}<tr><td colspan="15" style="text-align:center" class="dim">Nobody clocked in that week.</td></tr>{% endfor %}
+    </tbody>
+    {% if rep.rows %}<tfoot><tr><td>All</td>{% for h in rep.totals.days %}<td>{{ h|floatformat:2 }}</td>{% endfor %}
+      <td>{{ rep.totals.kinds.job|floatformat:2 }}</td><td>{{ rep.totals.kinds.shop|floatformat:2 }}</td><td>{{ rep.totals.kinds.travel|floatformat:2 }}</td><td>{{ rep.totals.kinds.training|floatformat:2 }}</td>
+      <td>{{ rep.totals.total|floatformat:2 }}</td><td>{{ rep.totals.overtime|floatformat:2 }}</td><td>{{ rep.totals.unapproved }}</td></tr></tfoot>{% endif %}
+  </table></div>
+  <p class="note">An entry counts on the day it was clocked in. "Over 40" is simply total hours above 40 in the week, a helper for whoever runs payroll. Fix wrong hours under Time entries or Time corrections, then approve them before paying.</p>
+</div>
+{% endblock %}

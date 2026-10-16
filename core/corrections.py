@@ -76,7 +76,7 @@ def _check_overlap(emp, cin, cout, ignore_entry_id=None):
     other = clash.select_related("job").order_by("clock_in").first()
     if other:
         end = _clock(other.clock_out) if other.clock_out else "now"
-        raise CorrectionError(f"That overlaps your time on {other.job.job_number} ({label(other.clock_in)} to {end}).")
+        raise CorrectionError(f"That overlaps your time on {other.where} ({label(other.clock_in)} to {end}).")
 
 
 def _check_request(emp, cin, cout, brk, now, ignore_entry_id=None):
@@ -197,7 +197,7 @@ def _hours(h):
 def _card(c):
     delta = float(c.hours - c.old_hours) if c.time_entry_id or c.old_clock_in else float(c.hours)
     return {
-        "id": c.pk, "who": c.employee.name, "job": f"{c.job.job_number} - {c.job.primary_contact.name}", "reason": c.reason,
+        "id": c.pk, "who": c.employee.name, "job": f"{c.job.job_number} - {c.job.primary_contact.name}" if c.job_id else (c.time_entry.get_activity_display() if c.time_entry_id else "Other time"), "reason": c.reason,
         "kind": "fix" if c.old_clock_in else "add", "status": c.status, "status_label": c.get_status_display(),
         "old": f"{label(c.old_clock_in)} to {_clock(c.old_clock_out)}, break {c.old_break_minutes}m ({_hours(c.old_hours)})" if c.old_clock_in else "",
         "new": f"{label(c.clock_in)} to {_clock(c.clock_out)}, break {c.break_minutes}m ({_hours(c.hours)})",
@@ -224,12 +224,12 @@ def for_my_day(emp, now=None):
     def iso(dt):
         return timezone.localtime(dt).strftime("%Y-%m-%dT%H:%M")
     fixable = [{
-        "id": e.pk, "label": f"{label(e.clock_in)} - {_clock(e.clock_out)} · {e.job.job_number} {e.job.primary_contact.name}",
+        "id": e.pk, "label": f"{label(e.clock_in)} - {_clock(e.clock_out)} · {e.where}{' ' + e.job.primary_contact.name if e.job_id else ''}",
         "in": iso(e.clock_in), "out": iso(e.clock_out), "brk": e.break_minutes, "pending": e.pk in pending,
     } for e in entries]
     mine = TimeCorrection.objects.filter(employee=emp, created_at__gte=lo).exclude(status=TimeCorrection.Status.WITHDRAWN).select_related("job", "time_entry").order_by("-created_at")[:8]
     requests = [{
         "id": c.pk, "status": c.status, "status_label": c.get_status_display(), "note": c.decision_note, "reason": c.reason,
-        "text": f"{label(c.clock_in)} to {_clock(c.clock_out)} on {c.job.job_number}", "kind": "fix" if c.old_clock_in else "add",
+        "text": f"{label(c.clock_in)} to {_clock(c.clock_out)} on {c.job.job_number if c.job_id else (c.time_entry.get_activity_display() if c.time_entry_id else 'other time')}", "kind": "fix" if c.old_clock_in else "add",
     } for c in mine]
     return {"fixable": fixable, "requests": requests, "now_iso": iso(now), "window": WINDOW_DAYS}

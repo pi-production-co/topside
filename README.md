@@ -1043,3 +1043,9 @@ Every job can now have a material list (what to order and load for the job).
 - **Subcontractor purchase orders:** on a sub work order, "Make and print PO" (also a column in the list). The first print takes the next PO number from the same counter as supplier POs (Setup > Job numbers), so the numbers never repeat. Fill in the work order's job description and breakdown, install dates, special instructions and (if different from squares times rate) the PO total. The project manager comes from the job.
 - **Contract terms:** paste your standard subcontractor agreement once under Branding > Subcontractor purchase orders; it prints on every sub PO. Nothing is built in.
 - Migration 0054.
+
+## r155 - Shop, travel and training time, and the Payroll hours report
+
+- **Non-job time on the clock:** My day (under the job picker) and Field mode have "Shop / yard", "Travel" and "Training" buttons. They use the same clock as jobs, so a person is still only clocked in once at a time, and the same break, undo and "Fix a time" tools work. This time is paid time on the clock but is never counted as job cost. Office staff can also add such an entry under Time entries by choosing the kind and leaving the job empty. A missed shift on a non-job activity is added by the office (the crew "Fix a time > add a shift" still asks for a job).
+- **Payroll hours** (Crews & labor): one row per person for a Monday-to-Sunday week with each day's hours, job / shop / travel / training hours, total, hours over 40, and entries not yet approved. Entries still clocked in are flagged and not counted. Pick any week; "Download CSV" gives the same table for payroll. Anyone who can see Time entries can open it. It shows hours only, never pay rates.
+- Migration 0055 (a time entry may have no job; a database rule keeps "on a job" entries tied to a job and other kinds job-free).

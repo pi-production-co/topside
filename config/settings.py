@@ -323,6 +323,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Time entries", "icon": "schedule", "link": reverse_lazy("admin:core_timeentry_changelist"), "permission": "core.roles.sees_timeentry"},
+                    {"title": "Payroll hours", "icon": "date_range", "link": reverse_lazy("payroll_hours"), "permission": "core.roles.sees_timeentry"},
                     {"title": "Time corrections", "icon": "edit_calendar", "link": reverse_lazy("time_corrections"), "permission": "core.roles.sees_corrections"},
                     {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist"), "permission": "core.roles.sees_employee"},
                     {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist"), "permission": "core.roles.sees_crew"},

@@ -890,8 +890,15 @@ class TimeEntry(Timestamped):
         HCP_IMPORT = "hcp_import", "Housecall Pro import"
         CLOCK = "clock", "Time clock"
 
+    class Activity(models.TextChoices):
+        JOB = "job", "On a job"
+        SHOP = "shop", "Shop / yard"
+        TRAVEL = "travel", "Travel"
+        TRAINING = "training", "Training / meeting"
+
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="time_entries")
-    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="time_entries")
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.CASCADE, related_name="time_entries", help_text="Leave empty for shop, travel or training time.")
+    activity = models.CharField(max_length=10, choices=Activity.choices, default=Activity.JOB, help_text="Time that is not on a job still counts as paid time on the clock.")
     schedule_entry = models.ForeignKey(ScheduleEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="time_entries")
     clock_in = models.DateTimeField()
     clock_out = models.DateTimeField(null=True, blank=True)
@@ -917,10 +924,27 @@ class TimeEntry(Timestamped):
                 condition=Q(clock_out__isnull=True),
                 name="one_open_time_entry_per_employee",
             ),
+            # A job entry has a job; shop, travel and training time has none.
+            models.CheckConstraint(
+                condition=(Q(activity="job", job__isnull=False) | (~Q(activity="job") & Q(job__isnull=True))),
+                name="time_entry_job_matches_activity",
+            ),
         ]
 
     def __str__(self):
         return f"{self.employee} {self.clock_in:%b %d}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.activity == self.Activity.JOB and not self.job_id:
+            raise ValidationError({"job": "Pick the job, or choose shop, travel or training as the kind of time."})
+        if self.activity != self.Activity.JOB and self.job_id:
+            raise ValidationError({"activity": "Shop, travel and training time has no job. Clear the job, or set the kind to 'On a job'."})
+
+    @property
+    def where(self):
+        """The job number, or the kind of non-job time."""
+        return self.job.job_number if self.job_id else self.get_activity_display()
 
     def save(self, *args, **kwargs):
         if not self.hourly_rate_cents:
@@ -953,7 +977,7 @@ class TimeCorrection(Timestamped):
 
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="time_corrections")
     time_entry = models.ForeignKey(TimeEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="corrections", help_text="The entry to fix. Empty means a shift that was never clocked.")
-    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="time_corrections")
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.CASCADE, related_name="time_corrections", help_text="Empty when the entry being fixed is shop, travel or training time.")
     clock_in = models.DateTimeField(help_text="The times the person says are right.")
     clock_out = models.DateTimeField()
     break_minutes = models.PositiveSmallIntegerField(default=0)

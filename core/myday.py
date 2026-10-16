@@ -237,29 +237,36 @@ def _elapsed(entry, now):
     return max((now - entry.clock_in).total_seconds(), 0)
 
 
-def clock_in(emp, job_id, visit_id=None, now=None):
+OTHER_ACTIVITIES = ("shop", "travel", "training")
+
+
+def clock_in(emp, job_id, visit_id=None, now=None, activity="job"):
     now = now or timezone.now()
-    job = Job.objects.select_related("primary_contact", "site").filter(pk=job_id).first() if isinstance(job_id, int) and not isinstance(job_id, bool) else None
-    if not job:
-        raise ClockError("Pick the job you are working on first.")
+    if activity not in ("job",) + OTHER_ACTIVITIES:
+        raise ClockError("The request was not understood. Refresh the page and try again.")
+    job = None
+    if activity == "job":
+        job = Job.objects.select_related("primary_contact", "site").filter(pk=job_id).first() if isinstance(job_id, int) and not isinstance(job_id, bool) else None
+        if not job:
+            raise ClockError("Pick the job you are working on first.")
     current = open_entry(emp)
     if current:
-        raise ClockError(f"You are already clocked in on {current.job.job_number} since {_clock_label(current.clock_in)}. Clock out first.")
+        raise ClockError(f"You are already clocked in on {current.where} since {_clock_label(current.clock_in)}. Clock out first.")
     visit = None
-    if visit_id not in (None, ""):
+    if job is not None and visit_id not in (None, ""):
         visit = ScheduleEntry.objects.select_related("assigned_crew").filter(pk=visit_id).first() if isinstance(visit_id, int) and not isinstance(visit_id, bool) else None
         if not visit or visit.job_id != job.pk or not is_mine(emp, visit):
             raise ClockError("That visit isn't on your schedule. Refresh the page.")
     try:
         with transaction.atomic():
-            entry = TimeEntry.objects.create(employee=emp, job=job, schedule_entry=visit, clock_in=now, source=SOURCE)
+            entry = TimeEntry.objects.create(employee=emp, job=job, activity=activity, schedule_entry=visit, clock_in=now, source=SOURCE)
     except IntegrityError:
         raise ClockError("You are already clocked in. Refresh the page.")
     started = False
     if visit and visit.status in ("planned", "confirmed") and timezone.localtime(visit.starts_at).date() <= timezone.localtime(now).date():
         moves.set_status(visit, "in_progress")
         started = True
-    return {"entry": entry, "visit": visit, "started_visit": started, "summary": f"Clocked in at {_clock_label(now)} on {job.job_number}."}
+    return {"entry": entry, "visit": visit, "started_visit": started, "summary": f"Clocked in at {_clock_label(now)} on {entry.where}."}
 
 
 def clock_out(emp, break_minutes=0, now=None):
@@ -273,7 +280,7 @@ def clock_out(emp, break_minutes=0, now=None):
         raise ClockError("That break is longer than the time you have been clocked in.")
     entry.clock_out, entry.break_minutes = now, break_minutes
     entry.save()
-    return {"entry": entry, "summary": f"Clocked out at {_clock_label(now)}: {fmt_hours(entry.hours)} on {entry.job.job_number}."}
+    return {"entry": entry, "summary": f"Clocked out at {_clock_label(now)}: {fmt_hours(entry.hours)} on {entry.where}."}
 
 
 def undo_clock(emp, kind, entry_id, now=None):
@@ -317,7 +324,7 @@ def clocked_in_now():
     """Everyone clocked in right now, for the dashboard."""
     now = timezone.now()
     rows = TimeEntry.objects.filter(clock_out__isnull=True).select_related("employee", "job__primary_contact").order_by("clock_in")
-    return [{"name": r.employee.name, "job_id": r.job_id, "job": r.job.job_number, "customer": r.job.primary_contact.name,
+    return [{"name": r.employee.name, "job_id": r.job_id, "job": r.where, "customer": r.job.primary_contact.name if r.job_id else "",
              "since": _clock_label(r.clock_in), "running": fmt_hours(_elapsed(r, now) / 3600)} for r in rows]
 
 
@@ -334,7 +341,7 @@ def build_my_day(emp, today=None, now=None):
     if current:
         local = timezone.localtime(current.clock_in)
         clock = {
-            "open": True, "entry_id": current.pk, "job_id": current.job_id, "job": job_label(current.job),
+            "open": True, "entry_id": current.pk, "job_id": current.job_id, "job": job_label(current.job) if current.job_id else current.where, "activity": current.activity,
             "since": _clock_label(current.clock_in), "since_iso": current.clock_in.isoformat(),
             "running": fmt_hours(_elapsed(current, now) / 3600), "from_before_today": local.date() < today,
         }
@@ -360,7 +367,7 @@ def build_my_day(emp, today=None, now=None):
         per_day[d] = per_day.get(d, 0.0) + hrs
         if d == today:
             span = f"{_clock_label(t.clock_in)} - {_clock_label(t.clock_out) if t.clock_out else 'now'}"
-            today_rows.append({"job": t.job.job_number, "span": span, "hours": fmt_hours(hrs), "open": t.clock_out is None, "when": t.clock_in})
+            today_rows.append({"job": t.where, "span": span, "hours": fmt_hours(hrs), "open": t.clock_out is None, "when": t.clock_in})
     today_rows.sort(key=lambda r: r["when"])
     top = max(per_day.values() or [0]) or 1
     week = [{"label": f"{d:%a}", "hours": fmt_hours(h), "pct": max(round(h / top * 100), 3) if h else 0, "today": d == today} for d, h in sorted(per_day.items())]
@@ -412,7 +419,7 @@ def crew_overview(today=None, now=None, scope=None):
             "id": e.pk, "name": e.name, "role": e.get_role_display(), "linked": e.user_id is not None,
             "visit_count": len(mine),
             "next": (f"{_clock_label(first.starts_at)} {first.get_kind_display()} - {first.job.primary_contact.name}" if first else ""),
-            "clocked_in": bool(t), "since": _clock_label(t.clock_in) if t else "", "on_job": t.job.job_number if t else "",
+            "clocked_in": bool(t), "since": _clock_label(t.clock_in) if t else "", "on_job": t.where if t else "",
             "running": fmt_hours(_elapsed(t, now) / 3600) if t else "",
         })
     rows.sort(key=lambda r: (not r["visit_count"] and not r["clocked_in"], r["name"].lower()))

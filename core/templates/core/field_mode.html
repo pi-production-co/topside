@@ -88,6 +88,14 @@
   </div>
 
   {% if not read_only %}
+  {% if not day.clock.open %}
+  <div class="fm-visit">
+    <h2>Not on a job?</h2>
+    <button type="button" class="fm-big" data-clock="in" data-activity="shop">Shop / yard</button>
+    <button type="button" class="fm-big" data-clock="in" data-activity="travel">Travel</button>
+    <button type="button" class="fm-big" data-clock="in" data-activity="training">Training / meeting</button>
+  </div>
+  {% endif %}
   <div class="fm-visit fm-search">
     <h2>Find a job</h2>
     <div class="sub">{% if day.clock.open %}To clock in somewhere else, clock out first.{% else %}Not on today&rsquo;s list? Search by job number, name or street.{% endif %}</div>
@@ -122,6 +130,7 @@
     var b = e.target.closest('button[data-clock]'); if (!b) return;
     if (b.dataset.clock === 'in') {
       var body = { action: 'in', job: +b.dataset.job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
+      if (b.dataset.activity) body = { action: 'in', activity: b.dataset.activity };
       return send(body, b).then(function (r) { if (r) done(r); });
     }
     if (!b.classList.contains('armed')) { disarm(); b.classList.add('armed'); b.textContent = 'Tap again to clock out'; setTimeout(disarm, 5000); return; }

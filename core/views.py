@@ -796,7 +796,7 @@ def _clocked_with_links(u):
         return None
     rows = myday.clocked_in_now()
     for c in rows:
-        c["job_url"] = reverse("admin:core_job_change", args=[c["job_id"]]) if _may(u, "job") else ""
+        c["job_url"] = reverse("admin:core_job_change", args=[c["job_id"]]) if (c["job_id"] and _may(u, "job")) else ""
     return rows
 
 
@@ -985,7 +985,7 @@ def my_day_clock(request):
     action = data.get("action")
     try:
         if action == "in":
-            res = myday.clock_in(emp, data.get("job"), data.get("visit"))
+            res = myday.clock_in(emp, data.get("job"), data.get("visit"), activity=data.get("activity") or "job")
             return JsonResponse({"ok": True, "summary": res["summary"] + (" Visit started." if res["started_visit"] else ""), "undo": {"action": "undo", "kind": "in", "entry": res["entry"].pk}})
         if action == "out":
             res = myday.clock_out(emp, data.get("break_minutes", 0))

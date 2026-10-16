@@ -143,6 +143,11 @@
         </select>
         <button type="button" class="md-btn primary" data-clock="in"{% if not day.job_groups %} disabled{% endif %}>Clock in</button>
       </div>
+      <div class="md-row" style="margin-top:8px"><span class="md-small" style="align-self:center">Not on a job?</span>
+        <button type="button" class="md-btn sm" data-clock="in" data-activity="shop">Shop / yard</button>
+        <button type="button" class="md-btn sm" data-clock="in" data-activity="travel">Travel</button>
+        <button type="button" class="md-btn sm" data-clock="in" data-activity="training">Training</button>
+      </div>
       {% endif %}
       {% endif %}
       <div class="sub" style="margin-top:10px">Today: <b>{{ day.today_total }}</b> &middot; This week: <b>{{ day.week_total }}</b></div>
@@ -280,6 +285,7 @@
     if (b.dataset.clock === 'in') {
       var job = b.dataset.job ? +b.dataset.job : +(document.getElementById('md-job') || {}).value;
       var body = { action: 'in', job: job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
+      if (b.dataset.activity) body = { action: 'in', activity: b.dataset.activity };
       return send(root.dataset.clockUrl, body, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
     }
     if (b.dataset.clock === 'out') {

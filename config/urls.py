@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import material_views, order_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -109,6 +109,8 @@ urlpatterns = [
     path("app/materials/orders/<int:pk>/status/", admin.site.admin_view(order_views.order_status), name="order_status"),
     path("app/materials/orders/<int:pk>/print/", admin.site.admin_view(order_views.order_print), name="order_print"),
     path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
+    path("app/payroll/hours/", admin.site.admin_view(payroll_views.payroll_page), name="payroll_hours"),
+    path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
     path("app/materials/tick/", admin.site.admin_view(material_views.material_tick), name="material_tick"),
     path("app/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),
     path("app/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),
