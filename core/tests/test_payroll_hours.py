@@ -116,3 +116,21 @@ class ReportTests(HoursBase):
     def test_bad_week_text_falls_back_to_this_week(self):
         self.assertEqual(payroll_hours.week_start(text="nonsense"), payroll_hours.week_start())
         self.assertEqual(payroll_hours.week_start(text="2026-10-14").weekday(), 0)
+
+
+class DemoPayrollTests(HoursBase):
+    def test_demo_hours_fill_the_report_once_and_include_every_kind(self):
+        from .. import demo_payroll
+        from ..models import Employee
+        for e in (self.al, self.bo):
+            Employee.objects.filter(pk=e.pk).update(active=True)
+        n = demo_payroll.add_payroll()
+        self.assertGreater(n, 20)
+        self.assertEqual(demo_payroll.add_payroll(), 0)                  # safe to run twice
+        kinds = set(TimeEntry.objects.values_list("activity", flat=True))
+        self.assertEqual(kinds, {"job", "shop", "travel", "training"})
+        self.assertFalse(TimeEntry.objects.filter(clock_out__isnull=True).exists())
+        last = payroll_hours.build(payroll_hours.week_start(timezone.localdate() - timedelta(days=21)))
+        self.assertTrue(last["rows"])
+        self.assertTrue(any(r["overtime"] > 0 for r in last["rows"]))
+        self.assertTrue(payroll_hours.build(payroll_hours.week_start(timezone.localdate() - timedelta(days=7)))["totals"]["unapproved"] > 0)

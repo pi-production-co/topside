@@ -36,17 +36,18 @@
     {% if rep.totals.unapproved %} &middot; <a href="{{ unapproved_url }}" style="color:var(--warn)">{{ rep.totals.unapproved }} entr{{ rep.totals.unapproved|pluralize:"y,ies" }} not approved yet</a>{% endif %}
     {% if rep.totals.open %} &middot; <a href="{{ open_url }}" style="color:var(--warn)">{{ rep.totals.open }} still clocked in (not counted)</a>{% endif %}</p>
   <div class="ph-wrap"><table>
-    <thead><tr><th>Person</th>{% for d in days %}<th>{{ d|date:"D n/j" }}</th>{% endfor %}<th>Job</th><th>Shop</th><th>Travel</th><th>Training</th><th>Total</th><th>Over 40</th><th>Not approved</th></tr></thead>
+    <thead><tr><th>Person</th><th>Total</th><th>Over 40</th><th>Not approved</th><th>Job</th><th>Shop</th><th>Travel</th><th>Training</th>{% for d in days %}<th>{{ d|date:"D n/j" }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for r in rep.rows %}<tr><td>{{ r.name }}{% if r.open %} <span class="dim">(clocked in)</span>{% endif %}</td>
-      {% for h in r.days %}<td class="{% if not h %}dim{% endif %}">{{ h|floatformat:2 }}</td>{% endfor %}
+      <td class="tot">{{ r.total|floatformat:2 }}</td><td class="{% if r.overtime %}ot{% else %}dim{% endif %}">{{ r.overtime|floatformat:2 }}</td><td class="{% if r.unapproved %}ot{% else %}dim{% endif %}">{{ r.unapproved }}</td>
       <td>{{ r.kinds.job|floatformat:2 }}</td><td>{{ r.kinds.shop|floatformat:2 }}</td><td>{{ r.kinds.travel|floatformat:2 }}</td><td>{{ r.kinds.training|floatformat:2 }}</td>
-      <td class="tot">{{ r.total|floatformat:2 }}</td><td class="{% if r.overtime %}ot{% else %}dim{% endif %}">{{ r.overtime|floatformat:2 }}</td><td class="{% if r.unapproved %}ot{% else %}dim{% endif %}">{{ r.unapproved }}</td></tr>
+      {% for h in r.days %}<td class="{% if not h %}dim{% endif %}">{{ h|floatformat:2 }}</td>{% endfor %}</tr>
     {% empty %}<tr><td colspan="15" style="text-align:center" class="dim">Nobody clocked in that week.</td></tr>{% endfor %}
     </tbody>
-    {% if rep.rows %}<tfoot><tr><td>All</td>{% for h in rep.totals.days %}<td>{{ h|floatformat:2 }}</td>{% endfor %}
+    {% if rep.rows %}<tfoot><tr><td>All</td>
+      <td>{{ rep.totals.total|floatformat:2 }}</td><td>{{ rep.totals.overtime|floatformat:2 }}</td><td>{{ rep.totals.unapproved }}</td>
       <td>{{ rep.totals.kinds.job|floatformat:2 }}</td><td>{{ rep.totals.kinds.shop|floatformat:2 }}</td><td>{{ rep.totals.kinds.travel|floatformat:2 }}</td><td>{{ rep.totals.kinds.training|floatformat:2 }}</td>
-      <td>{{ rep.totals.total|floatformat:2 }}</td><td>{{ rep.totals.overtime|floatformat:2 }}</td><td>{{ rep.totals.unapproved }}</td></tr></tfoot>{% endif %}
+      {% for h in rep.totals.days %}<td>{{ h|floatformat:2 }}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table></div>
   <p class="note">An entry counts on the day it was clocked in. "Over 40" is simply total hours above 40 in the week, a helper for whoever runs payroll. Fix wrong hours under Time entries or Time corrections, then approve them before paying.</p>
 </div>

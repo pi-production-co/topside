@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
-from core import demo_hcp, demo_qbo, demo_seed, hcp_import as hcp
+from core import demo_hcp, demo_payroll, demo_qbo, demo_seed, hcp_import as hcp
 from core.models import Contact, Employee, HcpImport, Job, Subcontractor
 
 
@@ -44,5 +44,6 @@ class Command(BaseCommand):
             demo_seed.add_work_items()
             demo_seed.add_estimates()
             demo_qbo.add_quickbooks()
+            demo_payroll.add_payroll()
             self.stdout.write(f"Added {made} demo invoices with payments.")
             self.stdout.write(self.style.SUCCESS(f"Loaded the fictional data ({imp.message}). Open Setup > Import from Housecall Pro to see the result page."))
