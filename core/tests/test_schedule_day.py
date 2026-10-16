@@ -56,3 +56,18 @@ class ByTheHourTests(BoardTestBase):
         self.assertContains(r, 'value="23:00:00"')
         r = self.client.get(reverse("admin:core_scheduleentry_add") + "?day=2026-10-19&at=20:00")
         self.assertContains(r, 'value="23:59:00"')
+
+    def test_who_to_show_filter_limits_the_columns_and_is_remembered_in_links(self):
+        a = self.visit(MONDAY, kind="estimate"); a.employees.set([self.rep])
+        r = self.client.get(self.url())
+        self.assertContains(r, "Show: everyone")
+        r = self.client.get(self.url() + "&lane=emp:%d" % self.rep.pk)
+        self.assertContains(r, "Show: 1 of")
+        self.assertContains(r, "Show everyone")
+        self.assertContains(r, "lane=emp%%3A%d" % self.rep.pk)          # prev/next keep the choice
+        self.assertNotContains(r, "Lee Lead</div>")
+
+    def test_week_view_link_keeps_the_choice(self):
+        r = self.client.get(self.url() + "&lane=emp:%d" % self.rep.pk)
+        self.assertContains(r, "start=")
+        self.assertContains(r, "lane=emp%%3A%d" % self.rep.pk)

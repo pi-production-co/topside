@@ -322,6 +322,9 @@ class JobAdmin(ModelAdmin):
     list_filter = (ActiveJobsFilter, "job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "building", "primary_contact")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("site")          # a job's label names its address; the job search boxes list 20 at a time
     readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
 
     @admin.display(description="Customer", ordering="primary_contact__name")
@@ -744,7 +747,11 @@ class ScheduleEntryAdmin(ModelAdmin):
     date_hierarchy = "starts_at"
     filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
+    readonly_fields = ("rescheduled_from",)    # set by the rain-out move, never by hand; as a dropdown it listed every visit ever booked and made this form crawl
     inlines = [VisitLineInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("job__site")      # each visit's label names its job and address
 
     DEFAULT_START = time(7, 0)
     DEFAULT_END = time(15, 0)

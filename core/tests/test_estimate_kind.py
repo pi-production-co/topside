@@ -50,3 +50,36 @@ class QuickAddTests(BoardTestBase):
         r = self.client.get(reverse("schedule_board"))
         self.assertContains(r, "sb-addmenu")
         self.assertContains(r, "Estimate appointment")
+
+
+class AddFormSpeedTests(BoardTestBase):
+    """The Add visit form once listed every visit ever booked (and looked each one up), which crawled on a real history."""
+
+    def test_add_form_does_not_grow_with_the_number_of_visits(self):
+        from django.contrib.auth import get_user_model
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.urls import reverse
+        self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
+        url = reverse("admin:core_scheduleentry_add")
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        for i in range(25):
+            self.visit(MONDAY)
+        with CaptureQueriesContext(connection) as many:
+            r = self.client.get(url)
+        self.assertEqual(len(few), len(many))
+        self.assertNotContains(r, 'name="rescheduled_from"')
+
+    def test_job_search_box_does_not_look_up_each_address_separately(self):
+        from django.contrib.auth import get_user_model
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.urls import reverse
+        self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
+        for i in range(10):
+            self.visit(MONDAY)
+        with CaptureQueriesContext(connection) as q:
+            r = self.client.get(reverse("admin:autocomplete"), {"term": "", "app_label": "core", "model_name": "scheduleentry", "field_name": "job"})
+        self.assertEqual(r.status_code, 200)
+        self.assertLess(len(q), 12)
