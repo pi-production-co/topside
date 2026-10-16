@@ -1,6 +1,6 @@
 """DEMO COPY ONLY: fictional clocked hours for the last few weeks, so Crews & labor > Payroll hours has something to show.
 
-Every field crew member gets a regular Monday-to-Friday week on open jobs, a bit of shop and travel time, a training morning,
+If there is no field crew yet (a fresh demo_reset --load has none), five fictional people are added first. Every field crew member gets a regular Monday-to-Friday week on open jobs, a bit of shop and travel time, a training morning,
 one person works long enough to go over 40, and the most recent week is left unapproved. Safe to run twice (entries carry a fixed
 external id). Never run on real data: the commands that call this refuse unless CRM_DEMO=1.
 """
@@ -8,9 +8,10 @@ from datetime import datetime, time, timedelta
 
 from django.utils import timezone
 
-from .models import Employee, Job, TimeEntry
+from .models import Employee, EmployeePayRate, Job, TimeEntry
 from .pipeline import CLOSED_KEYS
 
+CREW = [("Jo Whitaker", "crew_lead", 32), ("Dee Ortiz", "laborer", 22), ("Marcus Bell", "laborer", 21), ("Ray Castillo", "crew_lead", 31), ("Tina Park", "laborer", 22)]
 WEEKS_BACK = 3                      # full weeks before this one
 FIELD_ROLES = ("crew_lead", "laborer")
 
@@ -23,6 +24,11 @@ def add_payroll(today=None):
     """Returns how many time entries were added."""
     today = today or timezone.localdate()
     people = list(Employee.objects.filter(active=True, role__in=FIELD_ROLES).order_by("name"))
+    if not people:                      # after demo_reset --load nobody has been added yet, so make a small fictional crew
+        for i, (name, role, rate) in enumerate(CREW):
+            emp = Employee.objects.create(name=name, role=role, hcp_id=f"demo-{i}")
+            EmployeePayRate.objects.create(employee=emp, hourly_rate_cents=rate * 100, effective_from=today - timedelta(days=400))
+        people = list(Employee.objects.filter(active=True, role__in=FIELD_ROLES).order_by("name"))
     jobs = list(Job.objects.exclude(stage__key__in=CLOSED_KEYS).filter(schedule_entries__isnull=False).distinct().order_by("pk")[:12]) \
         or list(Job.objects.exclude(stage__key__in=CLOSED_KEYS).order_by("pk")[:12])
     if not people or not jobs:

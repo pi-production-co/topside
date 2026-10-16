@@ -134,3 +134,11 @@ class DemoPayrollTests(HoursBase):
         self.assertTrue(last["rows"])
         self.assertTrue(any(r["overtime"] > 0 for r in last["rows"]))
         self.assertTrue(payroll_hours.build(payroll_hours.week_start(timezone.localdate() - timedelta(days=7)))["totals"]["unapproved"] > 0)
+
+    def test_with_no_field_crew_a_fictional_crew_is_made(self):
+        from .. import demo_payroll
+        from ..models import Employee
+        Employee.objects.filter(role__in=("crew_lead", "laborer")).update(active=False)
+        n = demo_payroll.add_payroll()
+        self.assertGreater(n, 20)
+        self.assertEqual(Employee.objects.filter(hcp_id__startswith="demo-", active=True).count(), 5)
