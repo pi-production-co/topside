@@ -146,6 +146,7 @@ class Employee(Timestamped):
         DISPATCHER = "dispatcher", "Dispatcher"
         SALES = "sales", "Sales"
         PROJECT_MANAGER = "pm", "Project manager"
+        WAREHOUSE = "warehouse", "Warehouse"
         CREW_LEAD = "crew_lead", "Crew lead"
         LABORER = "laborer", "Laborer"
 
@@ -997,6 +998,11 @@ class SubWorkOrder(Timestamped):
     scope = models.CharField(max_length=100, help_text="Tear-off, install, gutters...")
     agreed_squares = models.DecimalField(max_digits=7, decimal_places=2)
     rate_per_square_cents = cents()
+    po_number = models.CharField("PO number", max_length=20, blank=True, db_index=True, help_text="Filled in the first time you print the purchase order (from the counter on Setup > Job numbers).")
+    po_breakdown = models.TextField("Job description and breakdown", blank=True, help_text="Printed on the purchase order, one line per item, for example: Tear off and replace 51 squares...  - 26 squares 7 pitch or less ($1,820).")
+    po_total_cents = models.PositiveBigIntegerField("PO total", null=True, blank=True, help_text="The total printed on the purchase order. Leave empty to print squares times rate.")
+    po_schedule = models.CharField("Install dates", max_length=200, blank=True, help_text="For example: Monday 10/19 and Tuesday 10/20.")
+    po_notes = models.TextField("Special instructions", blank=True, help_text="Printed in capitals under the project manager, for example: ice and water shield in valleys.")
     final_squares = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, help_text="As-built. Payout follows this, not the report.")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.OFFERED)
 
@@ -1412,6 +1418,7 @@ class BrandSettings(models.Model):
     card_fee_pct = models.DecimalField("Card fee percent", max_digits=4, decimal_places=2, default=0, validators=[MinValueValidator(0), MaxValueValidator(10)], help_text="Added on top when a customer pays an invoice by card over the phone (Record a payment > Card). It is kept on the payment, not the invoice, so invoice totals and job margin do not change. 0 means no fee. Check the rules for card surcharges where you work before turning this on.")
     auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
+    sub_po_terms = models.TextField("Subcontractor purchase order terms", blank=True, help_text="The contract terms printed after the job description on every subcontractor purchase order. Paste your standard agreement here.")
     next_po_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)    # set on Setup > Job numbers (purchase orders)
     updated_at = models.DateTimeField(auto_now=True)
 

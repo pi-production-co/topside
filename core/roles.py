@@ -77,6 +77,12 @@ ROLE_TABLE = {
         "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
         "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "checklists": "vac",
     },
+    "warehouse": {
+        # Tracks materials: material lists, checking items off, purchase orders and suppliers. Sees jobs and where they are, nothing about money.
+        "materiallist": "vac", "materiallistitem": "vacd", "materialorder": "vac", "materialorderline": "vacd", "supplier": "vac",
+        "pricebookitem": "v", "materialtemplate": "v", "materialtemplateitem": "v",
+        "job": "v", "contact": "v", "property": "v", "building": "v", "scheduleentry": "v", "stagedefinition": "v",
+    },
     "crew_lead": {},      # My day only
     "laborer": {},        # My day only
 }

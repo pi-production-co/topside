@@ -1036,3 +1036,10 @@ Every job can now have a material list (what to order and load for the job).
 - **Print** a PO: company, date, P.O. No., vendor, ship-to (job address), lines with qty and unit, delivery date/note and the shingle and fixture colors.
 - **Mark placed / delivered** from the same card. Orders start as drafts.
 - Migration 0053 adds the counter, `po_number` and `delivery_note` on orders, a unit on order lines, and the link from list lines to their PO.
+
+## r154 - Warehouse role and subcontractor purchase orders
+
+- **Warehouse role** (Employee role "Warehouse"): can view jobs, customers and the schedule, make and check off material lists, make and print supplier purchase orders, and manage suppliers. No access to money (estimates, invoices, payments, time). Set it on the person's employee record like any other role. The group is created automatically on deploy.
+- **Subcontractor purchase orders:** on a sub work order, "Make and print PO" (also a column in the list). The first print takes the next PO number from the same counter as supplier POs (Setup > Job numbers), so the numbers never repeat. Fill in the work order's job description and breakdown, install dates, special instructions and (if different from squares times rate) the PO total. The project manager comes from the job.
+- **Contract terms:** paste your standard subcontractor agreement once under Branding > Subcontractor purchase orders; it prints on every sub PO. Nothing is built in.
+- Migration 0054.

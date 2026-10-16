@@ -69,6 +69,7 @@ class SubWorkOrderInline(TabularInline):
     tab = True
     model = m.SubWorkOrder
     extra = 0
+    fields = ("subcontractor", "scope", "agreed_squares", "rate_per_square_cents", "final_squares", "status")
 
 
 class NoteInline(TabularInline):
@@ -879,9 +880,17 @@ class TimeEntryAdmin(ModelAdmin):
 
 @admin.register(m.SubWorkOrder)
 class SubWorkOrderAdmin(ModelAdmin):
-    list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "rate_sq", "agreed_total", "final_total", "status")
+    list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "rate_sq", "agreed_total", "final_total", "status", "purchase_order")
     list_filter = ("status", "subcontractor")
     inlines = [SubPaymentInline]
+    readonly_fields = ("purchase_order",)
+
+    @admin.display(description="Purchase order")
+    def purchase_order(self, obj):
+        if obj is None or not obj.pk:
+            return "Save the work order first."
+        label = f"Print PO {obj.po_number}" if obj.po_number else "Make and print PO"
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', reverse("sub_po", args=[obj.pk]), label)
 
     @admin.display(description="$/sq")
     def rate_sq(self, obj):
@@ -1274,6 +1283,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("On printed estimates and invoices", {
             "description": "Your contact details and terms, printed on every estimate and invoice you give or email to a customer.",
             "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms", "invoice_terms"),
+        }),
+        ("Subcontractor purchase orders", {
+            "description": "The agreement printed on every subcontractor purchase order, after the job description.",
+            "fields": ("sub_po_terms",),
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",

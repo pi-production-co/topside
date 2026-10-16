@@ -78,3 +78,32 @@ def order_print(request, pk):
         "deliver_line": (f"{d:%A, %B} {d.day}, {d.year}" + (f", {order.delivery_window}" if order.delivery_window else "")) if d else order.delivery_window,
         "back_url": reverse("material_page", args=[job.pk]),
     })
+
+
+# ---- subcontractor purchase orders -----------------------------------------------
+def sub_po(request, pk):
+    """The printed purchase order for a subcontractor's work on a job. The first time it is opened it takes the next PO number."""
+    from .models import SubWorkOrder
+    from . import po_numbers
+    wo = get_object_or_404(SubWorkOrder.objects.select_related("job__primary_contact", "job__project_manager", "subcontractor"), pk=pk)
+    u = request.user
+    if not (u.has_perm("core.view_subworkorder") or u.has_perm("core.change_subworkorder")):
+        raise PermissionDenied
+    if not wo.po_number:
+        if not u.has_perm("core.change_subworkorder"):
+            raise PermissionDenied
+        wo.po_number = po_numbers.claim()
+        wo.save(update_fields=["po_number", "updated_at"])
+        _log(request, wo.job, f"Made subcontractor purchase order {wo.po_number} to {wo.subcontractor.company}.")
+    job = wo.job
+    today = timezone.localdate()
+    total = wo.po_total_cents if wo.po_total_cents is not None else wo.agreed_total_cents
+    brand = branding.current()
+    return render(request, "core/sub_po_print.html", {
+        "company": branding.site_title(request), "brand": brand, "wo": wo, "job": job, "customer": job.primary_contact.name,
+        "ship_to": _address(job), "date_line": f"{today.month}/{today.day}/{today.year}", "total": f"{total / 100:,.2f}",
+        "breakdown": [ln for ln in wo.po_breakdown.splitlines() if ln.strip()], "notes": wo.po_notes.strip(),
+        "pm": job.project_manager.name if job.project_manager_id else "",
+        "terms": [ln for ln in brand.sub_po_terms.splitlines() if ln.strip()],
+        "back_url": reverse("admin:core_subworkorder_change", args=[wo.pk]),
+    })

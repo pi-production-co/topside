@@ -108,6 +108,7 @@ urlpatterns = [
     path("app/jobs/<int:job_pk>/materials/order/", admin.site.admin_view(order_views.order_new), name="order_new"),
     path("app/materials/orders/<int:pk>/status/", admin.site.admin_view(order_views.order_status), name="order_status"),
     path("app/materials/orders/<int:pk>/print/", admin.site.admin_view(order_views.order_print), name="order_print"),
+    path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
     path("app/materials/tick/", admin.site.admin_view(material_views.material_tick), name="material_tick"),
     path("app/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),
     path("app/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),

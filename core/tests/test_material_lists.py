@@ -194,3 +194,90 @@ class OrderTests(MaterialBase):
         self.client.post(reverse("job_numbers"), {"next_po": "abc"})
         self.assertEqual(BrandSettings.objects.get(pk=1).next_po_number, 13670)
         self.assertContains(self.client.get(reverse("job_numbers")), "13670")
+
+
+class WarehouseRoleTests(MaterialBase):
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth import get_user_model
+        from ..models import Employee
+        self.wh = get_user_model().objects.create_user("wh_mgr", password="pw")
+        Employee.objects.create(name="Wanda Warehouse", role="warehouse", user=self.wh)
+        roles.ensure_groups()
+        roles.sync_user(self.wh, "warehouse")
+        self.sup = Supplier.objects.create(name="ABC Supply")
+        self.lst = self.make_list()
+
+    def test_warehouse_checks_off_orders_and_prints_but_cannot_edit_money_or_jobs(self):
+        self.client.force_login(self.wh)
+        item = self.lst.items.first()
+        r = self.client.post(reverse("material_tick"), json.dumps({"item": item.pk, "checked": True}), content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(reverse("order_new", args=[self.job1.pk]), {"supplier": self.sup.pk, "item": [str(i.pk) for i in self.lst.items.all()]})
+        self.assertEqual(r.status_code, 302)
+        order = MaterialOrder.objects.get()
+        self.assertEqual(self.client.get(reverse("order_print", args=[order.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("material_page", args=[self.job1.pk])).status_code, 200)
+        u = self.wh
+        for perm in ("core.change_job", "core.view_invoice", "core.view_estimate", "core.add_payment", "core.view_timeentry"):
+            self.assertFalse(u.has_perm(perm), perm)
+        self.assertTrue(u.has_perm("core.view_job"))
+        self.assertTrue(u.has_perm("core.change_materiallistitem"))
+
+    def test_role_exists_in_the_employee_choices(self):
+        from ..models import Employee
+        self.assertIn("warehouse", dict(Employee.Role.choices))
+        self.assertIn("Role - Warehouse", roles.MANAGED)
+
+
+class SubPoTests(MaterialBase):
+    def setUp(self):
+        super().setUp()
+        from ..models import Subcontractor, SubWorkOrder
+        self.sub = Subcontractor.objects.create(company="DC Roofing and Repairs", contact_name="Dee", phone="501-555-0100")
+        self.wo = SubWorkOrder.objects.create(job=self.job1, subcontractor=self.sub, scope="Tear off and install", agreed_squares=Decimal("51"),
+                                              rate_per_square_cents=10000, po_breakdown="Tear off 51 squares\nInstall 3 turbines ($60)",
+                                              po_schedule="Monday 10/19", po_notes="Ice and water in valleys")
+        b, _ = BrandSettings.objects.get_or_create(pk=1)
+        b.sub_po_terms = "THIS AGREEMENT is a CONTRACT.\nThe Subcontractor must follow OSHA."
+        b.save()
+
+    def test_printing_claims_one_shared_number_and_shows_everything(self):
+        po_numbers.set_next("13670")
+        MaterialOrder.objects.create(job=self.job1, supplier=Supplier.objects.create(name="ABC"), po_number="13670")
+        self.client.force_login(self.office)
+        page = self.client.get(reverse("sub_po", args=[self.wo.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.po_number, "13671")                 # 13670 was already a supplier order
+        for text in ("13671", "DC Roofing and Repairs", "Tear off 51 squares", "Monday 10/19", "ICE AND WATER".title() if False else "Ice and water in valleys", "OSHA", "5,100.00"):
+            self.assertContains(page, text)
+        self.client.get(reverse("sub_po", args=[self.wo.pk]))
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.po_number, "13671")                 # opening it again keeps the number
+
+    def test_total_override_and_view_only_cannot_claim_a_number(self):
+        self.wo.po_total_cents = 512700
+        self.wo.save()
+        self.client.force_login(self.office)
+        self.assertContains(self.client.get(reverse("sub_po", args=[self.wo.pk])), "5,127.00")
+        from ..models import SubWorkOrder
+        other = SubWorkOrder.objects.create(job=self.job1, subcontractor=self.sub, scope="Gutters", agreed_squares=Decimal("1"), rate_per_square_cents=100)
+        from django.contrib.auth import get_user_model
+        from ..models import Employee
+        d = get_user_model().objects.create_user("disp_po", password="pw")
+        Employee.objects.create(name="Dee Dispatch", role="dispatcher", user=d)
+        roles.sync_user(d, "dispatcher")
+        self.client.force_login(d)
+        self.assertEqual(self.client.get(reverse("sub_po", args=[other.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("sub_po", args=[self.wo.pk])).status_code, 200)
+
+    def test_crew_cannot_open_it(self):
+        self.client.force_login(self.al_user)
+        self.assertEqual(self.client.get(reverse("sub_po", args=[self.wo.pk])).status_code, 403)
+
+    def test_admin_pages_show_the_print_link(self):
+        self.client.force_login(self.office)
+        page = self.client.get(reverse("admin:core_subworkorder_change", args=[self.wo.pk]))
+        self.assertContains(page, "Make and print PO")
+        self.assertContains(self.client.get(reverse("admin:core_subworkorder_changelist")), reverse("sub_po", args=[self.wo.pk]))
