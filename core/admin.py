@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from django import forms
 from django.contrib import admin, messages
+from django.db.models import Q
 from django.contrib.admin import DateFieldListFilter
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -325,6 +326,19 @@ class JobAdmin(ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("site")          # a job's label names its address; the job search boxes list 20 at a time
+
+    def get_search_results(self, request, queryset, search_term):
+        """Same matching as search_fields (job number, Housecall Pro number, address, customer name; every word must match somewhere),
+        written as three small look-ups instead of one big join, so the database can use its search indexes (migration 0049).
+        Every job picker and the Jobs list search go through here."""
+        words = (search_term or "").split()
+        for word in words:
+            queryset = queryset.filter(
+                Q(pk__in=m.Job.objects.filter(Q(job_number__icontains=word) | Q(hcp_id__icontains=word)).values("pk"))
+                | Q(site_id__in=m.Property.objects.filter(address__icontains=word).values("pk"))
+                | Q(primary_contact_id__in=m.Contact.objects.filter(name__icontains=word).values("pk"))
+            )
+        return queryset, False
     readonly_fields = ("job_number", "cost_summary_display", "photos_link", "days_display")
 
     @admin.display(description="Customer", ordering="primary_contact__name")
