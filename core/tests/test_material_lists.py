@@ -122,3 +122,75 @@ class PageTests(MaterialBase):
         self.client.force_login(self.office_user)
         r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
         self.assertContains(r, "0 of 2 checked off")
+
+
+from .. import po_numbers
+from ..models import BrandSettings, MaterialOrder, Supplier
+
+
+class OrderTests(MaterialBase):
+    def setUp(self):
+        super().setUp()
+        self.sup = Supplier.objects.create(name="ABC Supply", account_number="A1")
+        self.lst = self.make_list()
+        self.lst.shingle_color = "Silverwood"
+        self.lst.delivery_note = "Driveway"
+        self.lst.save()
+
+    def test_po_numbers_use_the_counter_then_carry_on(self):
+        self.assertEqual(po_numbers.claim(), "1")                       # nothing set, nothing used
+        po_numbers.set_next("13670")
+        self.assertEqual(po_numbers.claim(), "13670")
+        self.assertEqual(po_numbers.claim(), "13671")
+        MaterialOrder.objects.create(job=self.job1, supplier=self.sup, po_number="13672")
+        self.assertEqual(po_numbers.claim(), "13673")                   # a used number is skipped
+        po_numbers.set_next("")
+        self.assertEqual(BrandSettings.objects.get(pk=1).next_po_number, None)
+
+    def test_order_copies_lines_with_colors_and_marks_them(self):
+        ids = [i.pk for i in self.lst.items.all()][:1]
+        order = ml.create_order(self.job1, self.sup, ids)
+        self.assertEqual(order.lines.get().description, "Shingles, Silverwood")
+        self.assertEqual(order.delivery_note, "Driveway")
+        self.assertEqual(self.lst.items.filter(order=order).count(), 1)
+        with self.assertRaises(ml.MaterialListError):
+            ml.create_order(self.job1, self.sup, ids)                   # already ordered
+        self.assertEqual(len(ml.unordered(self.lst)), 1)
+
+    def test_pages_make_print_and_move_an_order(self):
+        po_numbers.set_next("13670")
+        self.client.force_login(self.office_user)
+        ids = [str(i.pk) for i in self.lst.items.all()]
+        self.assertContains(self.client.get(reverse("order_new", args=[self.job1.pk])), "Pipe boots")
+        r = self.client.post(reverse("order_new", args=[self.job1.pk]), {"supplier": self.sup.pk, "item": ids, "delivery_date": "2026-09-25", "delivery_window": "7-10am"})
+        self.assertEqual(r.status_code, 302)
+        order = MaterialOrder.objects.get()
+        self.assertEqual(order.po_number, "13670")
+        page = self.client.get(reverse("material_page", args=[self.job1.pk]))
+        self.assertContains(page, "PO 13670")
+        self.assertContains(page, "On PO 13670")
+        printed = self.client.get(reverse("order_print", args=[order.pk]))
+        for text in ("13670", "ABC Supply", "Pipe boots", "Silverwood", "7-10am"):
+            self.assertContains(printed, text)
+        self.client.post(reverse("order_status", args=[order.pk]), {"status": "placed"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, "placed")
+        self.assertIsNotNone(order.placed_at)
+
+    def test_crew_cannot_order_or_see_orders(self):
+        order = ml.create_order(self.job1, self.sup, [i.pk for i in self.lst.items.all()])
+        self.client.force_login(self.al_user)
+        self.assertEqual(self.client.get(reverse("order_new", args=[self.job1.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("order_print", args=[order.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("order_status", args=[order.pk]), {"status": "placed"}).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("material_page", args=[self.job1.pk])), "Purchase orders")
+
+    def test_setup_page_saves_the_po_number(self):
+        from django.contrib.auth import get_user_model
+        su = get_user_model().objects.create_superuser("boss_po", password="pw")
+        self.client.force_login(su)
+        self.client.post(reverse("job_numbers"), {"next_po": "13,670"})
+        self.assertEqual(BrandSettings.objects.get(pk=1).next_po_number, 13670)
+        self.client.post(reverse("job_numbers"), {"next_po": "abc"})
+        self.assertEqual(BrandSettings.objects.get(pk=1).next_po_number, 13670)
+        self.assertContains(self.client.get(reverse("job_numbers")), "13670")

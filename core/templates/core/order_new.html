@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .on { --line:#e5e7eb; --line-strong:#d1d5db; --muted:#6b7280; --text:#111827; --bg:#fff; --accent:var(--color-primary-600,#7c3aed); --bad:#b91c1c; color:var(--text); max-width:760px; margin:0 auto; }
+  .dark .on { --line:#2a2f3a; --line-strong:#3a4150; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --accent:var(--color-primary-400,#a78bfa); --bad:#f87171; }
+  .on a { color:var(--accent); text-decoration:none; } .on h1 { margin:0; font-size:1.4rem; font-weight:750; }
+  .on-meta { color:var(--muted); font-size:.9rem; margin:2px 0 12px; }
+  .on-card { border:1px solid var(--line-strong); border-radius:14px; padding:12px 14px; margin-bottom:12px; background:var(--bg); }
+  .on-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .on label.f { display:block; font-size:.78rem; font-weight:700; color:var(--muted); margin-top:8px; }
+  .on select, .on input[type=text], .on input[type=date] { width:100%; min-height:42px; padding:6px 10px; border:1px solid var(--line-strong); border-radius:10px; background:var(--bg); color:var(--text); font-size:.95rem; margin-top:3px; }
+  .on-line { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--line); }
+  .on-line:first-of-type { border-top:0; } .on-line input { width:22px; height:22px; margin-top:2px; flex:none; }
+  .on-btn { min-height:42px; padding:6px 18px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .on-msgs { list-style:none; margin:0 0 12px; padding:0; } .on-msgs li { padding:8px 12px; border:1px solid var(--bad); color:var(--bad); border-radius:10px; margin-bottom:6px; }
+  .on-q { color:var(--muted); font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="on">
+  <a href="{{ back_url }}">&larr; Back to the material list</a>
+  <h1>New purchase order</h1>
+  <div class="on-meta">{{ job_label }} &middot; {{ address }}</div>
+  {% if messages %}<ul class="on-msgs">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" action="{{ action }}">{% csrf_token %}
+    <div class="on-card">
+      <h2>Who and when</h2>
+      <label class="f">Supplier<select name="supplier" required><option value="">Pick a supplier</option>{% for s in suppliers %}<option value="{{ s.pk }}"{% if post.supplier == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      <div class="on-q" style="margin-top:4px">Not listed? <a href="{{ add_supplier_url }}" target="_blank" rel="noopener">Add a supplier</a>, then reload this page.</div>
+      <label class="f">Delivery date (optional)<input type="date" name="delivery_date" value="{{ post.delivery_date }}"></label>
+      <label class="f">Delivery window (optional)<input type="text" name="delivery_window" maxlength="50" value="{{ post.delivery_window }}" placeholder="7-10am"></label>
+    </div>
+    <div class="on-card">
+      <h2>Lines to order</h2>
+      {% for r in rows %}<label class="on-line"><input type="checkbox" name="item" value="{{ r.id }}" checked><span><b>{{ r.text }}</b><br><span class="on-q">{{ r.qty }} {{ r.unit }}{% if r.note %} &middot; {{ r.note }}{% endif %}</span></span></label>{% endfor %}
+    </div>
+    <p class="on-q">The PO number is filled in for you (Setup &gt; Job numbers sets where it starts). The order stays a draft until you mark it placed.</p>
+    <button class="on-btn" type="submit">Make the purchase order</button>
+  </form>
+</div>
+{% endblock %}

@@ -56,6 +56,9 @@ def material_page(request, job_pk):
         "back_url": _back(request, job), "templates": list(MaterialTemplate.objects.filter(active=True)) if can_edit else [],
         "price_items": list(PriceBookItem.objects.filter(active=True, category__in=ml_rules.MATERIAL_CATEGORIES).order_by("category", "name")) if can_edit else [],
         "has_estimate": bool(est), "save_url": reverse("material_save", args=[job.pk]), "template_url": reverse("material_from_template", args=[job.pk]),
+        "orders": list(job.material_orders.select_related("supplier").order_by("-pk")) if ml_rules.can_see_orders(u) else [],
+        "can_order": ml_rules.can_order(u) and bool(ml and ml_rules.unordered(ml)), "can_change_orders": ml_rules.can_change_orders(u),
+        "order_new_url": reverse("order_new", args=[job.pk]),
         "estimate_url": reverse("material_from_estimate", args=[job.pk]), "tick_url": reverse("material_tick"), "print_url": reverse("material_print", args=[job.pk]),
     }
     return render(request, "core/materials.html", ctx)

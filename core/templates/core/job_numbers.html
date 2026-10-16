@@ -28,6 +28,11 @@
   <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px">{% csrf_token %}
     <input name="next_number" value="{{ next_number|default:suggest }}" inputmode="numeric" placeholder="for example 29000123" aria-label="Next job number" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--text);min-width:200px">
     <button class="jn-btn" type="submit">Save</button></form>
+  <h2 style="font-size:1.05rem;margin:18px 0 6px">Purchase order numbers</h2>
+  <p class="lead">{% if next_po %}The next purchase order will be <b>{{ next_po }}</b>, counting up by one.{% else %}Purchase orders carry on from the highest number already made in Topside{% if po_top %} (<b>{{ po_top }}</b>){% endif %}, or start at 1. Type the number your next PO should have to carry on from your paper POs.{% endif %}</p>
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px">{% csrf_token %}
+    <input name="next_po" value="{{ next_po }}" inputmode="numeric" placeholder="for example 13670" aria-label="Next purchase order number" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--text);min-width:200px">
+    <button class="jn-btn" type="submit">Save</button></form>
   {% if count %}
   <p class="lead"><b>{{ count }}</b> job{{ count|pluralize }} would change. A few examples:</p>
   <table><tr><th>Now</th><th>Would become</th><th>Customer</th></tr>

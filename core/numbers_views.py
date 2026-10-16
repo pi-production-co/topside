@@ -5,7 +5,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 
-from . import branding, job_numbers
+from . import branding, job_numbers, po_numbers
 from .roles import may_hcp_import
 
 SAMPLE = 12
@@ -14,6 +14,14 @@ SAMPLE = 12
 def job_numbers_page(request):
     if not may_hcp_import(request.user):
         raise PermissionDenied
+    if request.method == "POST" and "next_po" in request.POST:
+        raw = request.POST["next_po"].strip().replace(",", "")
+        if raw and not (raw.isdigit() and 0 < int(raw) < 10 ** 15):
+            messages.error(request, "Type the next PO number as digits only, for example 13670. Leave it empty to carry on from the highest number in use.")
+        else:
+            value = po_numbers.set_next(raw)
+            messages.success(request, f"New purchase orders will be numbered from {value}." if value else "New purchase orders will carry on from the highest number in use.")
+        return HttpResponseRedirect(reverse("job_numbers"))
     if request.method == "POST" and "next_number" in request.POST:
         raw = request.POST["next_number"].strip().replace(",", "")
         if raw and not (raw.isdigit() and 0 < int(raw) < 10 ** 15):
@@ -30,6 +38,7 @@ def job_numbers_page(request):
     top = job_numbers.highest()
     context = {**admin.site.each_context(request), "title": "Job numbers", "count": len(changes), "top": top, "suggest": top + 1 if top else "",
                "next_number": branding.current().next_job_number or "",
+               "next_po": branding.current().next_po_number or "", "po_top": po_numbers.highest(),
                "sample": [(j.job_number, number, j.primary_contact.name) for j, number in changes[:SAMPLE]]}
     return render(request, "core/job_numbers.html", context)
 

@@ -1028,3 +1028,11 @@ Every job can now have a material list (what to order and load for the job).
 - **Print** gives a clean sheet with check boxes.
 - Office, Project manager and Dispatcher roles get access automatically (migration 0052). No new settings.
 - Next release (r153): turn ticked lines into a supplier purchase order with a PO number, plus ordered/delivered tracking.
+
+## r153 - Purchase orders from the material list
+
+- **Make a purchase order** (job > Materials > Purchase orders): pick the supplier, an optional delivery date and window, and which unordered lines go on it. Lines show "On PO 13670" afterwards and cannot be ordered twice. Colors are filled into the line text.
+- **PO numbers** come from a counter you set at **Setup > Job numbers > Purchase order numbers** (type the number the next PO should have, for example 13670). Numbers already used are skipped. With no counter set it carries on from the highest number in use, or starts at 1.
+- **Print** a PO: company, date, P.O. No., vendor, ship-to (job address), lines with qty and unit, delivery date/note and the shingle and fixture colors.
+- **Mark placed / delivered** from the same card. Orders start as drafts.
+- Migration 0053 adds the counter, `po_number` and `delivery_note` on orders, a unit on order lines, and the link from list lines to their PO.

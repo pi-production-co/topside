@@ -152,12 +152,12 @@ def summary(job):
 
 def rows(ml):
     out = []
-    for i in ml.items.select_related("checked_by"):
+    for i in ml.items.select_related("checked_by", "order"):
         who = ""
         if i.checked_by_id:
             who = i.checked_by.get_full_name() or i.checked_by.get_username()
         out.append({"id": i.pk, "raw": i.description, "text": fill(i.description, ml), "qty": qty_text(i.quantity), "unit": i.unit, "note": i.note,
-                    "checked": i.checked, "who": who, "when": timezone.localtime(i.checked_at) if i.checked_at else None})
+                    "checked": i.checked, "po": i.order.po_number if i.order_id else "", "who": who, "when": timezone.localtime(i.checked_at) if i.checked_at else None})
     return out
 
 
@@ -169,3 +169,57 @@ def check(item, checked, user, now=None):
         item.checked_by = user if (checked and getattr(user, "pk", None)) else None
         item.save(update_fields=["checked_at", "checked_by"])
     return progress(item.material_list)
+
+
+# ---- purchase orders ------------------------------------------------------------
+def can_order(user):
+    return user.has_perm("core.add_materialorder") and user.has_perm("core.add_materialorderline")
+
+
+def can_see_orders(user):
+    return user.has_perm("core.view_materialorder") or user.has_perm("core.change_materialorder")
+
+
+def can_change_orders(user):
+    return user.has_perm("core.change_materialorder")
+
+
+def unordered(ml):
+    return [i for i in ml.items.all() if not i.order_id]
+
+
+@transaction.atomic
+def create_order(job, supplier, item_ids, delivery_date=None, delivery_window="", user=None):
+    """Put the chosen list lines on a new draft purchase order with the next PO number."""
+    from . import po_numbers
+    from .models import MaterialOrder, MaterialOrderLine
+    ml = get_list(job)
+    if ml is None:
+        raise MaterialListError("This job has no material list yet.")
+    items = [i for i in ml.items.select_for_update() if i.pk in set(item_ids) and not i.order_id]
+    if not items:
+        raise MaterialListError("Tick at least one line that is not already on a purchase order.")
+    if supplier is None:
+        raise MaterialListError("Pick the supplier.")
+    order = MaterialOrder.objects.create(
+        job=job, supplier=supplier, po_number=po_numbers.claim(), delivery_date=delivery_date, delivery_window=(delivery_window or "")[:50],
+        delivery_note=ml.delivery_note)
+    for i in items:
+        MaterialOrderLine.objects.create(order=order, price_book_item=i.price_book_item, description=fill(i.description, ml)[:300],
+                                         quantity=i.quantity, unit=i.unit, unit_cost_cents=i.price_book_item.cost_cents if i.price_book_item_id else 0)
+        i.order = order
+        i.save(update_fields=["order"])
+    return order
+
+
+STATUS_STEPS = {"placed": "Placed", "confirmed": "Confirmed", "delivered": "Delivered", "draft": "Draft"}
+
+
+def set_status(order, status):
+    if status not in STATUS_STEPS:
+        raise MaterialListError("That is not a status.")
+    order.status = status
+    if status == "placed" and not order.placed_at:
+        order.placed_at = timezone.now()
+    order.save(update_fields=["status", "placed_at", "updated_at"])
+    return order

@@ -44,6 +44,10 @@
   .mt-msgs { list-style: none; margin: 0 0 12px; padding: 0; }
   .mt-msgs li { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); margin-bottom: 6px; font-size: .92rem; }
   .mt-msgs li.error { border-color: var(--bad); color: var(--bad); } .mt-msgs li.success { border-color: var(--good); }
+  .mt-po { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); margin-top: 3px; }
+  .mt-ord { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .mt-ord:first-of-type { border-top: 0; }
+  .mt-ord form { margin: 0; }
   .mt-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
   @media (max-width: 560px) { .mt-grid { grid-template-columns: 1fr; } .mt-sub { grid-template-columns: 1fr 1fr; } .mt-sub .nt { grid-column: 1 / -1; } .mt-tools select { min-width: 0; flex: 1; } }
 </style>
@@ -67,6 +71,18 @@
   <div class="mt-count"><span id="mt-done">{{ progress.checked }}</span> of {{ progress.total }} checked off</div>
   <div class="mt-bar"><i id="mt-fill" style="width: {% widthratio progress.checked progress.total 100 %}%"></i></div>
 
+  {% if orders or can_order %}
+  <div class="mt-card">
+    <h2>Purchase orders</h2>
+    {% for o in orders %}<div class="mt-ord"><b>PO {{ o.po_number|default:"(none)" }}</b> <span>{{ o.supplier.name }} &middot; {{ o.get_status_display }}</span>
+      <a class="mt-btn" href="{% url 'order_print' o.pk %}">Print</a>
+      {% if can_change_orders %}{% if o.status == 'draft' %}<form method="post" action="{% url 'order_status' o.pk %}">{% csrf_token %}<input type="hidden" name="status" value="placed"><button class="mt-btn" type="submit">Mark placed</button></form>
+      {% elif o.status != 'delivered' %}<form method="post" action="{% url 'order_status' o.pk %}">{% csrf_token %}<input type="hidden" name="status" value="delivered"><button class="mt-btn" type="submit">Mark delivered</button></form>{% endif %}{% endif %}
+    </div>{% empty %}<div class="mt-empty">No purchase orders from this list yet.</div>{% endfor %}
+    {% if can_order %}<a class="mt-btn primary" href="{{ order_new_url }}">Make a purchase order</a>{% endif %}
+  </div>
+  {% endif %}
+
   {% if can_edit %}
   <form method="post" action="{{ save_url }}" id="mt-form">{% csrf_token %}
     <div class="mt-card">
@@ -87,6 +103,7 @@
           <input type="hidden" name="item_{{ r.id }}" value="1">
           <input type="text" name="desc_{{ r.id }}" value="{{ r.raw }}" maxlength="300" aria-label="Item">
           {% if '{' in r.raw %}<div class="mt-qty">Shows as: {{ r.text }}</div>{% endif %}
+          {% if r.po %}<span class="mt-po">On PO {{ r.po }}</span>{% endif %}
           <div class="mt-who">{% if r.checked %}Checked off{% if r.who %} by {{ r.who }}{% endif %}{% if r.when %}, {{ r.when|date:"M j, g:i A" }}{% endif %}{% endif %}</div>
           <div class="mt-err" hidden></div>
         </div>
@@ -134,6 +151,7 @@
         <div class="mt-main">
           <div class="mt-txt">{{ r.text }}</div>
           <div class="mt-qty">{{ r.qty }} {{ r.unit }}{% if r.note %} &middot; {{ r.note }}{% endif %}</div>
+          {% if r.po %}<span class="mt-po">On PO {{ r.po }}</span>{% endif %}
           {% if r.checked %}<div class="mt-who">Ready{% if r.when %} {{ r.when|date:"M j" }}{% endif %}</div>{% endif %}
         </div>
       </div>

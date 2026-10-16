@@ -699,6 +699,8 @@ class MaterialOrder(Timestamped):
     delivery_window = models.CharField(max_length=50, blank=True, help_text="e.g. 7-10am")
     delivery_address_override = models.CharField(max_length=300, blank=True)
     source_ref = models.CharField(max_length=40, blank=True, db_index=True, editable=False, help_text="PO or bill number in QuickBooks, when imported from there.")
+    po_number = models.CharField("PO number", max_length=20, blank=True, db_index=True, help_text="The purchase order number printed on the order. Filled in automatically from the counter on Setup > Job numbers.")
+    delivery_note = models.CharField(max_length=300, blank=True)
 
     def __str__(self):
         return f"{self.supplier} order for {self.job}"
@@ -711,6 +713,7 @@ class MaterialOrderLine(models.Model):
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
     unit_cost_cents = cents()
     color = models.CharField(max_length=100, blank=True, help_text="Color / spec selection. Wrong color = expensive mistake.")
+    unit = models.CharField(max_length=20, blank=True)
 
     def __str__(self):
         return self.description or str(self.price_book_item)
@@ -788,6 +791,7 @@ class MaterialListItem(models.Model):
     sort_order = models.PositiveSmallIntegerField(default=0)
     checked_at = models.DateTimeField(null=True, blank=True)
     checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    order = models.ForeignKey("MaterialOrder", null=True, blank=True, on_delete=models.SET_NULL, related_name="list_items", editable=False)   # the purchase order this line went on
 
     class Meta:
         ordering = ["sort_order", "id"]
@@ -1408,6 +1412,7 @@ class BrandSettings(models.Model):
     card_fee_pct = models.DecimalField("Card fee percent", max_digits=4, decimal_places=2, default=0, validators=[MinValueValidator(0), MaxValueValidator(10)], help_text="Added on top when a customer pays an invoice by card over the phone (Record a payment > Card). It is kept on the payment, not the invoice, so invoice totals and job margin do not change. 0 means no fee. Check the rules for card surcharges where you work before turning this on.")
     auto_crew_match = models.BooleanField("Show new visits under a crew automatically", default=True, help_text="When you add a visit and name two or more people who are all in one crew, show the visit under that crew. If you named the whole crew, the names are replaced by the crew; if only some of them, the names stay. Only new visits are touched, never ones you edit. Schedule -> Match visits to crews does the same for visits that already exist.")
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
+    next_po_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)    # set on Setup > Job numbers (purchase orders)
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon", "login_image")
