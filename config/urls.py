@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import material_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -100,6 +100,12 @@ urlpatterns = [
     path("app/checklist/<int:pk>/report/", admin.site.admin_view(checklist_views.checklist_report), name="checklist_report"),
     path("app/checklist/<int:pk>/share/", admin.site.admin_view(checklist_share_views.checklist_share), name="checklist_share"),
     path("app/checklist/<int:pk>/delete/", admin.site.admin_view(checklist_views.checklist_delete), name="checklist_delete"),
+    path("app/jobs/<int:job_pk>/materials/", admin.site.admin_view(material_views.material_page), name="material_page"),
+    path("app/jobs/<int:job_pk>/materials/save/", admin.site.admin_view(material_views.material_save), name="material_save"),
+    path("app/jobs/<int:job_pk>/materials/template/", admin.site.admin_view(material_views.material_from_template), name="material_from_template"),
+    path("app/jobs/<int:job_pk>/materials/estimate/", admin.site.admin_view(material_views.material_from_estimate), name="material_from_estimate"),
+    path("app/jobs/<int:job_pk>/materials/print/", admin.site.admin_view(material_views.material_print), name="material_print"),
+    path("app/materials/tick/", admin.site.admin_view(material_views.material_tick), name="material_tick"),
     path("app/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),
     path("app/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),
     path("app/visit-item/", admin.site.admin_view(views.visit_item), name="visit_item"),

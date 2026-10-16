@@ -1,0 +1,171 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mt {
+    --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
+    --accent: var(--color-primary-600, #7c3aed); --good: #047857; --warn: #b45309; --bad: #b91c1c;
+    color: var(--text); max-width: 860px; margin: 0 auto;
+  }
+  .dark .mt { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+  .mt * { box-sizing: border-box; }
+  .mt a { color: var(--accent); text-decoration: none; }
+  .mt h1 { margin: 0; font-size: 1.4rem; font-weight: 750; }
+  .mt-meta { color: var(--muted); font-size: .9rem; margin: 2px 0 12px; overflow-wrap: anywhere; }
+  .mt-count { font-weight: 700; }
+  .mt-bar { height: 10px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line); overflow: hidden; margin: 6px 0 12px; }
+  .mt-bar > i { display: block; height: 100%; background: var(--good); width: 0; transition: width .2s; }
+  .mt-card { border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg); padding: 12px 14px; margin-bottom: 12px; }
+  .mt-card h2 { margin: 0 0 8px; font-size: 1rem; font-weight: 750; }
+  .mt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mt-grid .wide { grid-column: 1 / -1; }
+  .mt label.f { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); }
+  .mt input[type=text], .mt input[type=number], .mt select { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--text); font-size: .95rem; margin-top: 3px; }
+  .mt-row { border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg); padding: 10px 12px; margin-bottom: 10px; }
+  .mt-row.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--bg)); }
+  .mt-top { display: flex; gap: 10px; align-items: flex-start; }
+  .mt-tick { flex: 0 0 34px; height: 34px; margin-top: 3px; border: 2px solid var(--line-strong); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: none; cursor: pointer; padding: 0; }
+  .mt-tick[disabled] { cursor: default; }
+  .mt-row.done .mt-tick { background: var(--good); border-color: var(--good); }
+  .mt-main { flex: 1; min-width: 0; }
+  .mt-txt { font-weight: 650; font-size: 1.02rem; overflow-wrap: anywhere; }
+  .mt-row.done .mt-txt { text-decoration: line-through; color: var(--muted); }
+  .mt-qty { color: var(--muted); font-size: .92rem; margin-top: 2px; }
+  .mt-who { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .mt-sub { display: grid; grid-template-columns: 90px 90px 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
+  .mt-rm { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--bad); font-weight: 650; padding-bottom: 10px; white-space: nowrap; }
+  .mt-btn { min-height: 42px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 700; font-size: .9rem; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none !important; }
+  .mt-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
+  .mt-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .mt-tools form { display: flex; gap: 8px; align-items: center; margin: 0; }
+  .mt-tools select { width: auto; margin: 0; min-width: 180px; }
+  .mt-empty { color: var(--muted); padding: 6px 0 10px; }
+  .mt-err { color: var(--bad); font-weight: 650; font-size: .88rem; margin-top: 4px; }
+  .mt-msgs { list-style: none; margin: 0 0 12px; padding: 0; }
+  .mt-msgs li { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); margin-bottom: 6px; font-size: .92rem; }
+  .mt-msgs li.error { border-color: var(--bad); color: var(--bad); } .mt-msgs li.success { border-color: var(--good); }
+  .mt-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  @media (max-width: 560px) { .mt-grid { grid-template-columns: 1fr; } .mt-sub { grid-template-columns: 1fr 1fr; } .mt-sub .nt { grid-column: 1 / -1; } .mt-tools select { min-width: 0; flex: 1; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mt" id="mt-root" data-csrf="{{ csrf_token }}" data-tick-url="{{ tick_url }}">
+  <a href="{{ back_url }}">&larr; Back</a>
+  <h1>Materials</h1>
+  <div class="mt-meta">{{ job_label }} &middot; {{ address }}</div>
+
+  {% if messages %}<ul class="mt-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if can_edit %}
+  <div class="mt-tools">
+    {% if templates %}<form method="post" action="{{ template_url }}">{% csrf_token %}<select name="template" aria-label="Template to start from">{% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="mt-btn">Add from template</button></form>{% endif %}
+    {% if has_estimate %}<form method="post" action="{{ estimate_url }}">{% csrf_token %}<button type="submit" class="mt-btn">Copy from estimate</button></form>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="mt-count"><span id="mt-done">{{ progress.checked }}</span> of {{ progress.total }} checked off</div>
+  <div class="mt-bar"><i id="mt-fill" style="width: {% widthratio progress.checked progress.total 100 %}%"></i></div>
+
+  {% if can_edit %}
+  <form method="post" action="{{ save_url }}" id="mt-form">{% csrf_token %}
+    <div class="mt-card">
+      <h2>Colors and delivery</h2>
+      <div class="mt-grid">
+        <label class="f">Shingle color<input type="text" name="shingle_color" value="{{ ml.shingle_color|default:'' }}" maxlength="100" placeholder="Silverwood"></label>
+        <label class="f">Fixture color<input type="text" name="fixture_color" value="{{ ml.fixture_color|default:'' }}" maxlength="100" placeholder="Black"></label>
+        <label class="f wide">Delivery note<input type="text" name="delivery_note" value="{{ ml.delivery_note|default:'' }}" maxlength="300" placeholder="Driveway, not blocking cars, Friday 9/25"></label>
+      </div>
+      <div class="mt-meta" style="margin:8px 0 0">Tip: write <b>{shingle}</b> or <b>{fixture}</b> in an item (like "Ridge cap, {shingle}") and the color is filled in.</div>
+    </div>
+
+    {% for r in rows %}
+    <div class="mt-row{% if r.checked %} done{% endif %}" data-item="{{ r.id }}">
+      <div class="mt-top">
+        <button type="button" class="mt-tick" aria-label="Check off" {% if not can_check %}disabled{% endif %}>{% if r.checked %}&#10003;{% endif %}</button>
+        <div class="mt-main">
+          <input type="hidden" name="item_{{ r.id }}" value="1">
+          <input type="text" name="desc_{{ r.id }}" value="{{ r.raw }}" maxlength="300" aria-label="Item">
+          {% if '{' in r.raw %}<div class="mt-qty">Shows as: {{ r.text }}</div>{% endif %}
+          <div class="mt-who">{% if r.checked %}Checked off{% if r.who %} by {{ r.who }}{% endif %}{% if r.when %}, {{ r.when|date:"M j, g:i A" }}{% endif %}{% endif %}</div>
+          <div class="mt-err" hidden></div>
+        </div>
+      </div>
+      <div class="mt-sub">
+        <label class="f">Qty<input type="text" inputmode="decimal" name="qty_{{ r.id }}" value="{{ r.qty }}"></label>
+        <label class="f">Unit<input type="text" name="unit_{{ r.id }}" value="{{ r.unit }}" list="mt-units" maxlength="20"></label>
+        <label class="f nt">Note<input type="text" name="note_{{ r.id }}" value="{{ r.note }}" maxlength="200"></label>
+        <label class="mt-rm"><input type="checkbox" name="del_{{ r.id }}" value="1"> Remove</label>
+      </div>
+    </div>
+    {% empty %}
+    <div class="mt-empty">No items yet. Add one below, or start from a template or the estimate.</div>
+    {% endfor %}
+
+    <div class="mt-card">
+      <h2>Add an item</h2>
+      <div class="mt-grid">
+        {% if price_items %}<label class="f wide">From the price book<select name="new_pb"><option value="">(none, type it below)</option>{% for p in price_items %}<option value="{{ p.pk }}">{{ p.name }} ({{ p.get_unit_display }})</option>{% endfor %}</select></label>{% endif %}
+        <label class="f wide">Or type it<input type="text" name="new_desc" maxlength="300" placeholder="Malarkey Highlander Architectural Shingles, {shingle}"></label>
+        <label class="f">Qty<input type="text" inputmode="decimal" name="new_qty" value="1"></label>
+        <label class="f">Unit<input type="text" name="new_unit" list="mt-units" maxlength="20" placeholder="sq, bnd, ea, roll..."></label>
+        <label class="f wide">Note<input type="text" name="new_note" maxlength="200"></label>
+      </div>
+    </div>
+    <datalist id="mt-units"><option value="sq"><option value="bnd"><option value="ea"><option value="roll"><option value="can"><option value="pc"><option value="10' pc"><option value="lf"><option value="box"><option value="gal"></datalist>
+
+    <div class="mt-foot">
+      <button type="submit" class="mt-btn primary">Save</button>
+      {% if rows %}<a class="mt-btn" href="{{ print_url }}">Print</a>{% endif %}
+    </div>
+  </form>
+  {% else %}
+    {% if ml and ml.shingle_color or ml and ml.fixture_color or ml and ml.delivery_note %}
+    <div class="mt-card">
+      {% if ml.shingle_color %}<div><b>Shingle color:</b> {{ ml.shingle_color }}</div>{% endif %}
+      {% if ml.fixture_color %}<div><b>Fixture color:</b> {{ ml.fixture_color }}</div>{% endif %}
+      {% if ml.delivery_note %}<div><b>Delivery:</b> {{ ml.delivery_note }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% for r in rows %}
+    <div class="mt-row{% if r.checked %} done{% endif %}">
+      <div class="mt-top">
+        <span class="mt-tick" aria-hidden="true">{% if r.checked %}&#10003;{% endif %}</span>
+        <div class="mt-main">
+          <div class="mt-txt">{{ r.text }}</div>
+          <div class="mt-qty">{{ r.qty }} {{ r.unit }}{% if r.note %} &middot; {{ r.note }}{% endif %}</div>
+          {% if r.checked %}<div class="mt-who">Ready{% if r.when %} {{ r.when|date:"M j" }}{% endif %}</div>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="mt-empty">There is no material list for this job yet.</div>
+    {% endfor %}
+    {% if rows %}<div class="mt-foot"><a class="mt-btn" href="{{ print_url }}">Print</a></div>{% endif %}
+  {% endif %}
+</div>
+
+{% if can_edit %}
+<script>
+(function () {
+  var root = document.getElementById('mt-root'), csrf = root.dataset.csrf;
+  function $(s, c) { return (c || document).querySelector(s); }
+  root.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.mt-tick'); if (!btn || btn.disabled) return;
+    var row = btn.closest('.mt-row'), want = !row.classList.contains('done'), err = $('.mt-err', row);
+    btn.disabled = true; err.hidden = true;
+    fetch(root.dataset.tickUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ item: +row.dataset.item, checked: want }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Something went wrong. Try again.' }; }); })
+      .then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { err.textContent = d.error; err.hidden = false; return; }
+        row.classList.toggle('done', d.checked); btn.innerHTML = d.checked ? '&#10003;' : '';
+        $('.mt-who', row).textContent = d.checked ? ('Checked off' + (d.who ? ' by ' + d.who : '') + (d.when ? ', ' + d.when : '')) : '';
+        $('#mt-done').textContent = d.progress.checked;
+        $('#mt-fill').style.width = (d.progress.total ? Math.round(d.progress.checked * 100 / d.progress.total) : 0) + '%';
+      }).catch(function () { btn.disabled = false; err.textContent = 'No connection. Try again in a moment.'; err.hidden = false; });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

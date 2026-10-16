@@ -159,6 +159,13 @@
       {% if checklist_templates %}<form method="post" action="{% url 'checklist_add' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%">{% csrf_token %}<select name="template" aria-label="Checklist to add" class="jo-sel">{% for t in checklist_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="jo-btn">+ Add checklist</button></form>{% endif %}
     </section>
 
+    {% if materials %}<section class="jo-card" id="jo-materials">
+      <h2>Materials</h2>
+      {% if materials.exists and materials.total %}<p style="margin:0 0 6px"><a href="{{ materials_url }}"><b>Material list</b></a> &middot; {% if materials.complete %}<span style="color:#047857;font-weight:650">all checked off &#10003;</span>{% else %}{{ materials.checked }} of {{ materials.total }} checked off{% endif %}</p>
+      {% else %}<p class="sm" style="margin:0 0 6px">No material list on this job yet.</p>{% endif %}
+      <p style="margin:6px 0 0"><a href="{{ materials_url }}">{% if materials.total %}Open the list{% else %}Start a material list{% endif %}</a></p>
+    </section>{% endif %}
+
     <section class="jo-card">
       <h2>Recent activity</h2>
       {% if info.thumbs %}<div class="jo-thumbs">{% for f in info.thumbs %}<a href="{{ photos_url }}"><img src="{{ f.thumb.url }}" alt="{{ f.caption|default:'Job photo' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}

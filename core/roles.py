@@ -28,7 +28,7 @@ FAMILIES = {
     "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection"],
     "money": ["invoice", "invoiceline", "payment", "contract"],
     "claims": ["insuranceclaim", "claimamount"],
-    "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem"],
+    "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem", "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem"],
     "subs": ["subcontractor", "subworkorder", "subpayment"],
     "paperwork": ["permit", "warranty"],
     "jobfiles": ["jobfile", "note", "communication"],
@@ -41,6 +41,7 @@ ALL_CORE = [
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
+    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem",
 ]
 
 
@@ -65,7 +66,7 @@ ROLE_TABLE = {
     "dispatcher": {
         "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "building": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
         "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
-        "materialorder": "v", "materialorderline": "v", "stagedefinition": "v",
+        "materialorder": "v", "materialorderline": "v", "materiallist": "v", "materiallistitem": "v", "stagedefinition": "v",
     },
     "sales": {
         "customers": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "claims": "vac",
@@ -230,6 +231,7 @@ sees_supplier = _sees("supplier")
 sees_pricebook = _sees("pricebookitem")
 sees_stage = _sees("stagedefinition")
 sees_checklist_template = _sees("checklisttemplate")
+sees_material_template = _sees("materialtemplate")
 sees_user = _sees("user", app="auth")
 sees_group = _sees("group", app="auth")
 

@@ -764,6 +764,29 @@ class ChecklistTemplateAdmin(ModelAdmin):
         return obj.items.count()
 
 
+class MaterialTemplateItemInline(TabularInline):
+    model = m.MaterialTemplateItem
+    extra = 3
+    fields = ("sort_order", "price_book_item", "description", "quantity", "unit", "note")
+
+
+@admin.register(m.MaterialTemplate)
+class MaterialTemplateAdmin(ModelAdmin):
+    """Starter material lists (Setup > Material list templates). Copying one onto a job never changes the template."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("name", "item_count", "active", "sort_order")
+    list_display_links = ("name",)
+    list_editable = ("active", "sort_order")
+    inlines = [MaterialTemplateItemInline]
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}
+
+    @admin.display(description="Items")
+    def item_count(self, obj):
+        return obj.items.count()
+
+
 @admin.register(m.ScheduleEntry)
 class ScheduleEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"

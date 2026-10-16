@@ -725,6 +725,90 @@ class MaterialOrderLine(models.Model):
 
 
 # --------------------------------------------------------------------------
+# Material lists: what a job needs, before (and alongside) the orders to suppliers
+# --------------------------------------------------------------------------
+class MaterialTemplate(Timestamped):
+    """A standard list the office writes once ("Standard re-roof"). Starting a job's list from it copies it, so editing it later never changes jobs already started."""
+    name = models.CharField(max_length=120, unique=True)
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it on jobs without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class MaterialTemplateItem(models.Model):
+    template = models.ForeignKey(MaterialTemplate, on_delete=models.CASCADE, related_name="items")
+    price_book_item = models.ForeignKey(PriceBookItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    description = models.CharField(max_length=300, blank=True, help_text="Use {shingle} or {fixture} where the color goes, like \"Ridge cap, {shingle}\"; the job's colors fill them in.")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit = models.CharField(max_length=20, blank=True, help_text="sq, bnd, ea, roll, can, pc ...")
+    note = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.description or str(self.price_book_item or "")
+
+    def save(self, *args, **kwargs):
+        if self.price_book_item_id:
+            if not self.description:
+                self.description = self.price_book_item.name
+            if not self.unit:
+                self.unit = UNIT_SHORT.get(self.price_book_item.unit, self.price_book_item.unit)
+        super().save(*args, **kwargs)
+
+
+UNIT_SHORT = {"sq": "sq", "lf": "lf", "ea": "ea", "hr": "hr", "bundle": "bnd"}      # price book unit -> the short form used on purchase orders
+
+
+class MaterialList(Timestamped):
+    """The materials one job needs. Office edits it and checks items off; crews see it read-only."""
+    job = models.OneToOneField(Job, on_delete=models.CASCADE, related_name="material_list")
+    shingle_color = models.CharField(max_length=100, blank=True)
+    fixture_color = models.CharField(max_length=100, blank=True, help_text="Pipe boots, vents, drip edge and the like.")
+    delivery_note = models.CharField(max_length=300, blank=True, help_text="Where and when to deliver, like \"driveway, not blocking cars, Friday 9/25\".")
+
+    def __str__(self):
+        return f"Materials for {self.job}"
+
+
+class MaterialListItem(models.Model):
+    material_list = models.ForeignKey(MaterialList, on_delete=models.CASCADE, related_name="items")
+    price_book_item = models.ForeignKey(PriceBookItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    description = models.CharField(max_length=300, blank=True, help_text="{shingle} and {fixture} are replaced by the list's colors.")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.description or str(self.price_book_item or "")
+
+    @property
+    def checked(self):
+        return self.checked_at is not None
+
+    def save(self, *args, **kwargs):
+        if self.price_book_item_id:
+            if not self.description:
+                self.description = self.price_book_item.name
+            if not self.unit:
+                self.unit = UNIT_SHORT.get(self.price_book_item.unit, self.price_book_item.unit)
+        super().save(*args, **kwargs)
+
+
+# --------------------------------------------------------------------------
 # Scheduling and labor
 # --------------------------------------------------------------------------
 class ScheduleEntry(Timestamped):

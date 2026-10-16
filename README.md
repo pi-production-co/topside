@@ -1016,3 +1016,15 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 - Every time box (schedule visits, time entries, estimates and so on) now opens a list of times **every 15 minutes, 12:00 AM to 11:45 PM** from its clock icon, or by clicking the box. Django's built-in popup only offered Now, Midnight, 6 a.m., Noon and 6 p.m.
 - Typing still works and is tidied up when you leave the box: `7`, `7a`, `7:30 pm`, `1530`, `noon`, `midnight`. With no AM/PM typed, 1 to 5 means the afternoon (`445` becomes 4:45 PM); 6 to 11 stay morning. Anything not understood is left alone for the form to report.
 - The box keeps its usual 24-hour value, so saving and everything downstream is unchanged. Code: `core/static/core/time_choices.js`, loaded on every page through Unfold's `SCRIPTS` setting in `config/settings.py`.
+
+## r152 - Job material lists
+
+Every job can now have a material list (what to order and load for the job).
+
+- **Where:** a Materials card on the job overview, and a "Material list" row on a crew member's visit in My day.
+- **Fill it three ways:** type items (or pick from the price book), "Add from template" (Setup > Material list templates), or "Copy from estimate" (material lines only; labor is skipped and nothing is added twice).
+- **Colors:** set Shingle color and Fixture color once; write `{shingle}` or `{fixture}` in an item and the color is filled in.
+- **Office checks things off** (the warehouse manager's tracking); each check records who and when. **Crews on the job see the list read-only** on their phones.
+- **Print** gives a clean sheet with check boxes.
+- Office, Project manager and Dispatcher roles get access automatically (migration 0052). No new settings.
+- Next release (r153): turn ticked lines into a supplier purchase order with a PO number, plus ordered/delivered tracking.

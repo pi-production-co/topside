@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materials - {{ job_label }}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: #7c3aed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; }
+  .sheet { max-width: 820px; margin: 0 auto; background: #fff; padding: 28px 32px 40px; }
+  .bar { max-width: 820px; margin: 0 auto; padding: 12px 32px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .bar button, .bar a { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 650; font-size: .9rem; cursor: pointer; color: var(--text); text-decoration: none; }
+  .bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.5rem; } .co { font-weight: 800; font-size: 1.1rem; }
+  .meta { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .facts { margin: 0 0 14px; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 2px solid var(--line); padding: 6px 8px; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; break-inside: avoid; }
+  td.q { white-space: nowrap; text-align: right; } td.u { white-space: nowrap; }
+  .box { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 4px; text-align: center; line-height: 14px; font-weight: 800; }
+  .nt { color: var(--muted); font-size: .88rem; }
+  footer { margin-top: 20px; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 8px; }
+  @media (max-width: 600px) { .sheet { padding: 18px; } .bar { padding: 12px 18px; } }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { padding: 0; max-width: none; } @page { margin: 14mm; } }
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" class="primary" onclick="window.print()">Print / save as PDF</button><a href="{{ back_url }}">Back</a></div>
+<div class="sheet">
+  <header>
+    <div><div class="co">{{ company }}</div><h1>Material list</h1></div>
+    <div class="meta" style="text-align:right">{{ job_label }}<br>{{ address }}<br>Customer: {{ customer }}<br>Printed {{ date_line }}</div>
+  </header>
+  {% if ml %}<div class="facts">
+    {% if ml.shingle_color %}<div><b>Shingle color:</b> {{ ml.shingle_color }}</div>{% endif %}
+    {% if ml.fixture_color %}<div><b>Fixture color:</b> {{ ml.fixture_color }}</div>{% endif %}
+    {% if ml.delivery_note %}<div><b>Delivery:</b> {{ ml.delivery_note }}</div>{% endif %}
+  </div>{% endif %}
+  <table>
+    <thead><tr><th style="width:28px"></th><th>Item</th><th style="text-align:right">Qty</th><th>Unit</th></tr></thead>
+    <tbody>
+    {% for r in rows %}<tr><td><span class="box">{% if r.checked %}&#10003;{% endif %}</span></td><td>{{ r.text }}{% if r.note %}<div class="nt">{{ r.note }}</div>{% endif %}</td><td class="q">{{ r.qty }}</td><td class="u">{{ r.unit }}</td></tr>
+    {% empty %}<tr><td colspan="4">No items on this list.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <footer>{{ progress.checked }} of {{ progress.total }} checked off.</footer>
+</div>
+</body>
+</html>

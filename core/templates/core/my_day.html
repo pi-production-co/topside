@@ -163,6 +163,7 @@
         {% for c in v.checklists %}<a class="md-item{% if c.complete %} done{% endif %}" href="{% url 'checklist_page' c.id %}" style="text-decoration:none"><span class="box">{% if c.complete %}&#10003;{% endif %}</span><span class="tx">{{ c.name }} <span class="md-meta">{{ c.done }} of {{ c.total }}</span></span></a>{% endfor %}
         {% if checklist_templates and v.live %}<form method="post" action="{% url 'checklist_add' v.job_id %}" class="md-row" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="visit" value="{{ v.id }}"><input type="hidden" name="next" value="{% url 'myday' %}"><select name="template" class="md-in" aria-label="Checklist to add">{% for t in checklist_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="md-btn sm">+ Add checklist</button></form>{% endif %}
       </div>{% endif %}
+      {% if v.materials %}<div class="md-work"><b>Materials</b><a class="md-item{% if v.materials.complete %} done{% endif %}" href="{% url 'material_page' v.job_id %}" style="text-decoration:none"><span class="box">{% if v.materials.complete %}&#10003;{% endif %}</span><span class="tx">Material list <span class="md-meta">{{ v.materials.checked }} of {{ v.materials.total }} ready</span></span></a></div>{% endif %}
       {% if v.visit_notes %}<div class="md-note"><b>Visit notes</b>{{ v.visit_notes }}</div>{% endif %}
       {% if v.site_notes %}<div class="md-note"><b>Property notes</b>{{ v.site_notes }}</div>{% endif %}
       {% if not read_only and v.live %}
