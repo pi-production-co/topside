@@ -1,6 +1,6 @@
 {% load links %}
 <div class="cd-job{% if j.hit %} hit{% endif %}{% if not j.is_open %} closed{% endif %}">
-  <span><a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span></span>
+  <span><a class="num" href="{{ j.url }}">{{ j.number }}</a><span class="cd-typ {{ j.type_key }}">{{ j.type_label }}</span>{% if j.name %}<br><span class="cd-sub">{{ j.name }}</span>{% endif %}</span>
   <span>{% if j.address|maps_href %}<a href="{{ j.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.address }}</a>{% else %}{{ j.address }}{% endif %}<br><span class="cd-sub">{{ j.stage }}</span></span>
   <span class="rep cd-sub">{{ j.rep }}</span>
   <span class="val">{% if j.money %}${{ j.money }}{% endif %}</span>

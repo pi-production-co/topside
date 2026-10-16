@@ -53,6 +53,7 @@ class JobRow:
     value_cents: int
     visits: list = field(default_factory=list)
     hit: bool = False
+    name: str = ""
     is_open: bool = True
     building: str = ""
     site_id: int = 0
@@ -149,7 +150,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
 
     jobs_by_contact = {}
     job_qs = Job.objects.values(
-        "id", "job_number", "primary_contact_id", "site_id", "building_id", "job_type", "stage__label", "stage__key",
+        "id", "job_number", "name", "primary_contact_id", "site_id", "building_id", "job_type", "stage__label", "stage__key",
         "sales_rep__name", "contract_total_cents", "created_at",
     ).order_by("-created_at")
     prop_by_id = {p["id"]: p for plist in props.values() for p in plist}
@@ -176,7 +177,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
                 site = prop_by_id.get(j["site_id"], {})
                 cl = claims.get(j["id"], {})
                 job_hay[j["id"]] = " ".join([
-                    j["job_number"] or "", site.get("address", ""), site.get("city", ""), site.get("zip_code", ""),
+                    j["job_number"] or "", j["name"] or "", site.get("address", ""), site.get("city", ""), site.get("zip_code", ""),
                     cl.get("claim_number", ""), cl.get("carrier", ""), buildings.get(j["building_id"], ""),
                 ]).lower()
                 hay_parts.append(job_hay[j["id"]])
@@ -216,7 +217,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
                 type_label=type_labels.get(j["job_type"], j["job_type"]), stage=j["stage__label"], stage_key=j["stage__key"],
                 address=_address(site) if site else "", rep=j["sales_rep__name"] or "", value_cents=j["contract_total_cents"] or 0,
                 hit=j["id"] in job_hits, is_open=j["stage__key"] not in CLOSED_STAGE_KEYS,
-                building=buildings.get(j["building_id"], ""), site_id=j["site_id"],
+                building=buildings.get(j["building_id"], ""), site_id=j["site_id"], name=j["name"] or "",
             )
             for v in visits.get(j["id"], [])[:MAX_VISITS_PER_JOB]:
                 row.visits.append(VisitRow(

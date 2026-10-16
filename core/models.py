@@ -218,6 +218,8 @@ class Job(Timestamped):
     building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs",
                                  help_text="Optional. Which building at this address. Add buildings from the property's page.")
     primary_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="jobs")
+    name = models.CharField("Job name", max_length=100, blank=True,
+                            help_text="What this job is called, like \"Re-roof 2026.10.02\" or \"Repair 2025.02.14\" (what it is, then the day it started). Filled in for you on a new job; type over it if you like. QuickBooks files this job's invoices under the same name.")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
@@ -238,7 +240,7 @@ class Job(Timestamped):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.job_number or 'new'} {self.site}"
+        return f"{self.job_number or 'new'} {self.name + ' ' if self.name else ''}{self.site}"
 
     @property
     def track(self):
@@ -259,6 +261,9 @@ class Job(Timestamped):
                     raise ValidationError({"stage": held})
 
     def save(self, *args, **kwargs):
+        if not self.pk and not (self.name or "").strip():
+            from . import job_names
+            self.name = job_names.suggest(self.job_type)            # a new job starts with the usual name; existing jobs are never renamed
         super().save(*args, **kwargs)
         if not self.job_number:
             from . import job_numbers

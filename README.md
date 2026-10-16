@@ -989,3 +989,11 @@ Crew (and the office) can now tick off a list of things on a job, for example a 
 ## r147 - Cancel button on every "new ..." form
 
 - Every add form (new customer, job, estimate, visit, property, and the rest) now has a **Cancel** button at the left of the save bar, next to Save, Save and continue editing and Save and add another. It saves nothing and takes you back to the page you came from (the dashboard, a customer, the schedule), or to that list if you opened the form directly. Edit forms and the small pop-up add windows are unchanged. This is our own copy of Unfold's save bar, `templates/admin/submit_line.html` (compare it with Unfold's if Unfold is upgraded). No database change.
+
+## r148 - Job names ("Re-roof 2026.10.02")
+
+- Every job has a **Job name**. A new job is filled in for you from its type and today's date: Re-roof (retail or insurance), Repair, or Commercial, then `YYYY.MM.DD`. Type over it with anything you like; changing the job type on the new-job form swaps the prefix while the name is still the suggestion.
+- Jobs already in the system keep a blank name (their original start dates aren't known), and saving them never renames them. Type a name on any job's Edit page.
+- Searching finds jobs by name (Jobs list, every job picker, the Customers page). Job pickers now read `number · customer · name · address`, so customer names still show.
+- The name appears on the Jobs list, the Customers page job rows, and is what QuickBooks invoices file the job under (blank names fall back to the old "Label date" form).
+- Migration 0051 adds the field (and a search index on PostgreSQL). Code: `core/job_names.py`, `core/static/core/job_name.js`.

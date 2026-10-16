@@ -122,6 +122,7 @@ class QbInvoiceBase(EstimateBase):
         self.contact.name = "Pat and Sam Hayes"
         self.contact.save()
         self.job.sold_at = date(2026, 7, 16)
+        self.job.name = ""            # an older job with no name of its own
         self.job.save()
         self.qb = QB()
         p = mock.patch.object(qbo_api, "_http", self.qb)
@@ -156,6 +157,11 @@ class NamingTests(QbInvoiceBase):
         self.assertEqual(qi.job_name(self.job, "Roofing"), "Roofing 2026.07.16")
         self.job.sold_at = None
         self.assertEqual(qi.job_name(self.job, "Re-roof"), f"Re-roof {timezone.localdate(self.job.created_at):%Y.%m.%d}")
+
+
+    def test_a_named_job_is_filed_under_its_own_name(self):
+        self.job.name = "Re-roof 2026.10.02"
+        self.assertEqual(qi.job_name(self.job, "Roofing"), "Re-roof 2026.10.02")
 
 
 class PushTests(QbInvoiceBase):

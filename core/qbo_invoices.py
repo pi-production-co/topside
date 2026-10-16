@@ -68,6 +68,8 @@ def _name_options(contact):
 
 
 def job_name(job, label):
+    if (job.name or "").strip():
+        return " ".join(job.name.split())[:100]            # the job's own name ("Re-roof 2026.10.02"), the same one people see in Topside
     day = job.sold_at or timezone.localdate(job.created_at)
     return f"{(label or 'Roofing').strip()} {day:%Y.%m.%d}"[:100]
 

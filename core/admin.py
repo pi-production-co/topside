@@ -317,15 +317,24 @@ class ActiveEstimatesFilter(ActiveOnlyFilter):
 class JobAdmin(ModelAdmin):
     form = JobAdminForm
     list_before_template = "core/_job_list_top.html"
-    list_display = ("job_number", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
+    list_display = ("job_number", "name", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
     list_filter = (ActiveJobsFilter, "job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
-    search_fields = ("job_number", "site__address", "primary_contact__name", "hcp_id")
+    search_fields = ("job_number", "name", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "building", "primary_contact")
 
+    class Media:
+        js = ("core/job_name.js",)          # keeps the suggested job name in step with the job type until someone types their own
+
+    def get_changeform_initial_data(self, request):
+        from . import job_names
+        initial = super().get_changeform_initial_data(request)
+        initial.setdefault("name", job_names.suggest(initial.get("job_type") or m.Job.JobType.RETAIL))
+        return initial
+
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("site")          # a job's label names its address; the job search boxes list 20 at a time
+        return super().get_queryset(request).select_related("site", "primary_contact")          # a job's label names its address; the job search boxes list 20 at a time
 
     def get_search_results(self, request, queryset, search_term):
         """Same matching as search_fields (job number, Housecall Pro number, address, customer name; every word must match somewhere),
@@ -334,7 +343,7 @@ class JobAdmin(ModelAdmin):
         words = (search_term or "").split()
         for word in words:
             queryset = queryset.filter(
-                Q(pk__in=m.Job.objects.filter(Q(job_number__icontains=word) | Q(hcp_id__icontains=word)).values("pk"))
+                Q(pk__in=m.Job.objects.filter(Q(job_number__icontains=word) | Q(hcp_id__icontains=word) | Q(name__icontains=word)).values("pk"))
                 | Q(site_id__in=m.Property.objects.filter(address__icontains=word).values("pk"))
                 | Q(primary_contact_id__in=m.Contact.objects.filter(name__icontains=word).values("pk"))
             )
@@ -360,6 +369,7 @@ class JobAdmin(ModelAdmin):
                 "fields": (
                     "heads_up",
                     ("job_number", "job_type", "stage"),
+                    "name",
                     "photos_link",
                     ("site", "primary_contact"),
                     "building",
@@ -1420,3 +1430,23 @@ class ChangeLogAdmin(ModelAdmin):
                                 ((c["f"], c["o"] if obj.action != "created" else "", c["n"] if obj.action != "deleted" else "") for c in obj.changes))
         head = {"changed": ("Was", "Now"), "created": ("", "Value"), "deleted": ("Value", "")}[obj.action]
         return format_html("<table><tr><th></th><th style='text-align:left;padding-right:14px'>{}</th><th style='text-align:left'>{}</th></tr>{}</table>", head[0], head[1], rows)
+
+
+# --- job pickers: "1042 · Okafor, Dana · Re-roof 2026.10.02 · 12 Elm St" so a job can be found by its customer's name as well as its job name ---
+from django.contrib.admin.views.autocomplete import AutocompleteJsonView
+
+
+class JobAwareAutocompleteView(AutocompleteJsonView):
+    def serialize_result(self, obj, to_field_name):
+        data = super().serialize_result(obj, to_field_name)
+        if isinstance(obj, m.Job):
+            bits = [obj.job_number or "new", obj.primary_contact.name if obj.primary_contact_id else "", obj.name, str(obj.site) if obj.site_id else ""]
+            data["text"] = " · ".join(b for b in bits if b)
+        return data
+
+
+def _autocomplete_view(request):
+    return JobAwareAutocompleteView.as_view(admin_site=admin.site)(request)
+
+
+admin.site.autocomplete_view = _autocomplete_view
