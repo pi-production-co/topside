@@ -4,12 +4,30 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from . import checklists, job_overview, links, material_lists, pay_apps, roles
+from . import checklists, job_overview, links, material_lists, pay_apps, qbo_notes, roles
 from .models import Job
 
 
 # The edit form's tabs (Unfold names a tab after its inline's prefix); a #name on the address opens that tab.
 TABS = ("schedule_entries", "estimates", "invoices", "material_orders", "time_entries", "sub_work_orders", "notes")
+
+
+def note_quickbooks_toggle(request, pk):
+    """Mark or unmark one note as 'Send to QuickBooks', then go back to the job (core/qbo_notes.py sends it from there)."""
+    from django.http import HttpResponseRedirect
+    from django.views.decorators.http import require_POST
+
+    from .models import Note
+
+    @require_POST
+    def inner(request, pk):
+        if not request.user.has_perm("core.change_note"):
+            raise PermissionDenied
+        note = get_object_or_404(Note, pk=pk)
+        note.for_quickbooks = not note.for_quickbooks
+        note.save(update_fields=["for_quickbooks", "updated_at"])
+        return HttpResponseRedirect(reverse("job_overview", args=[note.job_id]) + "#notes")
+    return inner(request, pk)
 
 
 def job_overview_page(request, pk):
@@ -41,6 +59,7 @@ def job_overview_page(request, pk):
         "may_open_estimates": u.has_perm("core.change_estimate") or u.has_perm("core.view_estimate"),
         "may_print_estimates": u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate"),
         "history_url": reverse("admin:core_changelog_changelist") + f"?job={job.pk}" if (u.is_superuser or u.has_perm("auth.add_user")) else "",
+        "qbo_notes_on": qbo_notes.ready() and u.has_perm("core.change_note"),
         "can_see_money": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"), "can_see_costs": roles.may_profit(u),
         "checklist_rows": checklists.summaries(job), "checklist_templates": checklists.templates_for_picker() if checklists.can_add(u, job) else [],
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,

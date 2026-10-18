@@ -30,7 +30,7 @@ class LogError(Exception):
     """Something the person can fix; the message is shown to them."""
 
 
-def add_entry(user, entry_type, body, job_id=None, contact_id=None):
+def add_entry(user, entry_type, body, job_id=None, contact_id=None, for_quickbooks=False):
     """
     Create a Note or Communication. Returns {"kind", "id", "summary", "obj"}.
 
@@ -54,7 +54,7 @@ def add_entry(user, entry_type, body, job_id=None, contact_id=None):
             raise LogError("Notes belong to a job. Pick which job this is about.")
         if not body:
             raise LogError("Write something first.")
-        obj = Note.objects.create(job=job, author=user if getattr(user, "pk", None) else None, body=body)
+        obj = Note.objects.create(job=job, author=user if getattr(user, "pk", None) else None, body=body, for_quickbooks=bool(for_quickbooks))
         return {"kind": "note", "id": obj.pk, "summary": f"Note added to {job.job_number}.", "obj": obj}
 
     channel, direction = entry_type.split(":")

@@ -1371,6 +1371,7 @@ class Note(Timestamped):
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     body = models.TextField()
     pinned = models.BooleanField(default=False)
+    for_quickbooks = models.BooleanField("Send to QuickBooks", default=False, help_text="Tick to put this note in the Notes box of the job's customer in QuickBooks (when sending notes is turned on).")
     visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="day_notes", editable=False,
                               help_text="The day (visit) this note belongs to, so the job page can show notes day by day.")
 

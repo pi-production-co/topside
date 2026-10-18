@@ -4,7 +4,7 @@ Job notes to QuickBooks / Intuit Enterprise Suite.
 When turned on (QboConnection.push_notes), saving, editing or deleting a note on a job updates the Notes box of that job's
 sub-customer in QuickBooks. Topside keeps one labeled block there ([Topside notes] ... [/Topside notes]); anything else typed in
 that box (by your accountant, say) is left alone. Only jobs already in QuickBooks (a first invoice has gone over) are touched, so
-a note on a lead never creates a customer there. The send runs in the background so saving a note is never slowed or blocked by
+a note on a lead never creates a customer there. Only notes ticked "Send to QuickBooks" go over. The send runs in the background so saving a note is never slowed or blocked by
 QuickBooks; a failure is kept on the job and in the QuickBooks log. Never runs on the demo site.
 """
 import hashlib
@@ -36,8 +36,8 @@ def ready():
 
 
 def block_for(job, budget=LIMIT):
-    """The Topside block for this job, newest first and cut to fit `budget` characters. '' when the job has no notes."""
-    notes = list(Note.objects.filter(job=job).select_related("author").order_by("-pinned", "-created_at"))
+    """The Topside block for this job (only notes marked Send to QuickBooks), newest first and cut to fit `budget` characters. '' when the job has no notes."""
+    notes = list(Note.objects.filter(job=job, for_quickbooks=True).select_related("author").order_by("-pinned", "-created_at"))
     if not notes:
         return ""
     lines, used = [], len(START) + len(END) + 2
@@ -65,31 +65,34 @@ def _lock(job_id):
         return _locks.setdefault(job_id, threading.Lock())
 
 
-def sync(job_id):
+def sync(job_id, force=False):
     """Bring the job's Notes box in QuickBooks up to date. Returns {ok, action, message}; never raises."""
     with _lock(job_id):
         try:
-            return _sync(job_id)
+            return _sync(job_id, force)
         except Exception:
             log.exception("QuickBooks notes sync failed")
             return {"ok": False, "action": "failed", "message": "Unexpected problem."}
 
 
-def _sync(job_id):
+def _sync(job_id, force=False):
     job = Job.objects.filter(pk=job_id).first()
     if not job or not ready():
         return {"ok": False, "action": "skipped", "message": "Sending notes to QuickBooks is turned off."}
     if not job.qbo_id:
         return {"ok": True, "action": "skipped", "message": "This job is not in QuickBooks yet. Its notes go over after its first invoice does."}
+    first = block_for(job)
+    digest = hashlib.sha1(first.encode()).hexdigest()
+    if not force and (digest == job.qbo_notes_hash and not job.qbo_notes_error) or (not force and not first and not job.qbo_notes_hash and not job.qbo_notes_error):
+        return {"ok": True, "action": "unchanged", "message": "Nothing new to send."}          # no call to QuickBooks at all
     try:
         with changelog.actor("QuickBooks"):
             cust = qbo_api.get(f"customer/{job.qbo_id}").get("Customer") or {}
             others_len = len(_BLOCK.sub("", cust.get("Notes", "") or "").strip())
             budget = LIMIT - others_len - (2 if others_len else 0)
-            block = block_for(job, budget) if budget >= 200 or not Note.objects.filter(job=job).exists() else None
+            block = block_for(job, budget) if budget >= 200 or not first else None
             if block is None:
                 return _failed(job, "The Notes box for this job in QuickBooks is nearly full of other text, so Topside's notes were not added.")
-            digest = hashlib.sha1(block.encode()).hexdigest()
             text = merge(cust.get("Notes", ""), block)
             if text == (cust.get("Notes") or "").strip() and not job.qbo_notes_error:
                 Job.objects.filter(pk=job.pk).update(qbo_notes_hash=digest, qbo_notes_synced_at=timezone.now())
@@ -131,8 +134,8 @@ def _background(job_id):
 def send_all():
     """Send every job that is in QuickBooks and has notes (the button on the QuickBooks page). Returns (sent, failed)."""
     sent = failed = 0
-    for job_id in Job.objects.exclude(qbo_id="").filter(notes__isnull=False).distinct().values_list("pk", flat=True):
-        r = sync(job_id)
+    for job_id in Job.objects.exclude(qbo_id="").filter(notes__for_quickbooks=True).distinct().values_list("pk", flat=True):
+        r = sync(job_id, force=True)
         if r["ok"]:
             sent += r["action"] == "updated"
         else:

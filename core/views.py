@@ -515,7 +515,8 @@ def log_types_for(user):
 
 def log_cfg_for(user):
     """Settings the shared log form needs on the page (rendered with json_script)."""
-    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo")}
+    from . import qbo_notes
+    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"), "qbo": qbo_notes.ready()}
 
 
 def log_add(request):
@@ -527,7 +528,7 @@ def log_add(request):
         allowed = {v for v, _ in log_types_for(request.user)}
         if entry_type in {v for v, _ in logs.ENTRY_TYPES} and entry_type not in allowed:
             return _fail("You don't have permission to add that.", 403)
-        result = logs.add_entry(request.user, entry_type, data.get("body"), data.get("job"), data.get("contact"))
+        result = logs.add_entry(request.user, entry_type, data.get("body"), data.get("job"), data.get("contact"), data.get("qb") is True)
     except (moves.MoveError, logs.LogError) as exc:
         return _fail(str(exc))
     from .models import Communication, Note

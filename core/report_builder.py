@@ -10,11 +10,11 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 from urllib.parse import urlencode
 
-from django.db.models import DecimalField, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import Count, DecimalField, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
-from .models import Employee, Estimate, EstimateLine, Job, Prospect, StageDefinition
+from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, Payment, Property, Prospect, StageDefinition
 
 MAX_SCREEN = 500
 MAX_CSV = 50000
@@ -97,6 +97,54 @@ def _estimates_qs():
         cost_c=Coalesce(Subquery(line.annotate(t=cost).values("t"), output_field=dec), Value(Decimal(0)), output_field=dec))
 
 
+def _invoice_fields():
+    return {
+        "number": _f("Invoice no.", "num", "pk", fmt=lambda v: f"INV-{int(v):04d}"),
+        "job": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"),
+        "address": _f("Address", "text", "job__site__address"),
+        "jtype": _f("Job type", "choice", "job__job_type", choices=lambda: list(Job.JobType.choices)),
+        "rep": _f("Sales rep", "choice", "job__sales_rep_id", show="job__sales_rep__name", choices=_rep_choices),
+        "kind": _f("Kind", "choice", "kind", choices=lambda: list(Invoice.Kind.choices)),
+        "status": _f("Status", "choice", "status", choices=lambda: list(Invoice.Status.choices)),
+        "sent": _f("Sent", "date", "sent_at", dt=True), "due": _f("Due", "date", "due_date"), "created": _f("Created", "date", "created_at", dt=True),
+        "subtotal": _f("Subtotal", "money", "subtotal_c"), "total": _f("Total with tax", "money", "total_c"),
+        "paid": _f("Paid", "money", "paid_c"), "balance": _f("Balance due", "money", "balance_c"),
+        "qbo": _f("QuickBooks id", "text", "qbo_id"),
+    }
+
+
+def _contact_fields():
+    return {
+        "name": _f("Name", "text", "name"), "phone": _f("Phone", "text", "phone"), "email": _f("Email", "text", "email"),
+        "source": _f("Source", "text", "source"), "created": _f("Added", "date", "created_at", dt=True),
+        "address": _f("First address", "text", "first_address"), "city": _f("City", "text", "first_city"), "zip": _f("ZIP", "text", "first_zip"),
+        "properties": _f("Properties", "num", "properties_n"), "jobs": _f("Jobs", "num", "jobs_n"), "contract": _f("Contract total, all jobs", "money", "jobs_total"),
+        "notext": _f("Do not text", "bool", "sms_opt_out"), "qbo": _f("QuickBooks id", "text", "qbo_id"),
+    }
+
+
+def _invoices_qs():
+    dec = DecimalField(max_digits=20, decimal_places=2)
+    lines = InvoiceLine.objects.filter(invoice=OuterRef("pk")).order_by().values("invoice").annotate(
+        t=Sum(ExpressionWrapper(F("quantity") * F("unit_price_cents"), output_field=dec))).values("t")
+    pays = Payment.objects.filter(invoice=OuterRef("pk")).order_by().values("invoice").annotate(t=Sum("amount_cents")).values("t")
+    zero = Value(Decimal(0), output_field=dec)
+    return (Invoice.objects.annotate(subtotal_c=Coalesce(Subquery(lines, output_field=dec), zero, output_field=dec),
+                                     paid_c=Coalesce(Subquery(pays, output_field=dec), zero, output_field=dec))
+            .annotate(total_c=Round(ExpressionWrapper(F("subtotal_c") * (1 + F("tax_rate")), output_field=dec), 0))
+            .annotate(balance_c=ExpressionWrapper(F("total_c") - F("paid_c"), output_field=dec)))
+
+
+def _contacts_qs():
+    dec = DecimalField(max_digits=20, decimal_places=2)
+    first = Property.objects.filter(contact=OuterRef("pk")).order_by("id")
+    total = Job.objects.filter(primary_contact=OuterRef("pk")).order_by().values("primary_contact").annotate(t=Sum("contract_total_cents")).values("t")
+    return Contact.objects.annotate(
+        jobs_n=Count("jobs", distinct=True), properties_n=Count("properties", distinct=True),
+        jobs_total=Coalesce(Subquery(total, output_field=dec), Value(Decimal(0), output_field=dec), output_field=dec),
+        first_address=Subquery(first.values("address")[:1]), first_city=Subquery(first.values("city")[:1]), first_zip=Subquery(first.values("zip_code")[:1]))
+
+
 def _prospects_qs():
     return Prospect.objects.annotate(days_to_convert=ExpressionWrapper(F("converted_at") - F("created_at"), output_field=DurationField()))
 
@@ -108,6 +156,12 @@ SUBJECTS = {
     "estimates": {"label": "Estimates", "perm": "estimate", "fields": _estimate_fields, "qs": _estimates_qs, "sum": ["amount", "cost"],
                   "default_cols": ["number", "customer", "version", "tier", "status", "amount", "sent", "accepted", "rep"], "default_sort": "sent",
                   "groups": ["status", "jtype", "rep", "tier"]},
+    "invoices": {"label": "Invoices", "perm": "invoice", "fields": _invoice_fields, "qs": _invoices_qs, "sum": ["total", "paid", "balance"],
+                 "default_cols": ["number", "job", "customer", "kind", "status", "sent", "due", "total", "paid", "balance"], "default_sort": "created",
+                 "groups": ["status", "kind", "jtype", "rep"]},
+    "customers": {"label": "Customers", "perm": "contact", "fields": _contact_fields, "qs": _contacts_qs, "sum": ["contract"],
+                  "default_cols": ["name", "phone", "email", "city", "source", "jobs", "contract", "created"], "default_sort": "created",
+                  "groups": ["source", "city"]},
     "prospects": {"label": "Prospects", "perm": "prospect", "fields": _prospect_fields, "qs": _prospects_qs, "sum": [],
                   "default_cols": ["name", "phone", "source", "status", "rep", "created", "followup", "converted"], "default_sort": "created",
                   "groups": ["source", "status", "rep", "interest"]},
@@ -119,6 +173,10 @@ PRESETS = [
     ("Prospects to customers, by sales rep", "prospects", {"group": "rep"}),
     ("Prospects still being worked", "prospects", {"ff": ["status"], "fo": ["isnot"], "fv": ["converted"], "sort": "followup", "dir": "asc"}),
     ("Jobs by stage", "jobs", {"group": "stage"}),
+    ("Unpaid invoices (balance due)", "invoices", {"ff": ["status", "balance"], "fo": ["is", "gte"], "fv": ["sent", "0.01"], "sort": "due", "dir": "asc"}),
+    ("Invoices by status", "invoices", {"group": "status"}),
+    ("Customers by source", "customers", {"group": "source"}),
+    ("Customers who asked not to be texted", "customers", {"ff": ["notext"], "fo": ["yes"], "fv": [""]}),
     ("Lost jobs", "jobs", {"ff": ["stage"], "fo": ["is"], "fv": ["lost"]}),
     ("Open estimates (sent, no answer yet)", "estimates", {"ff": ["status"], "fo": ["is"], "fv": ["sent"], "sort": "sent", "dir": "asc"}),
     ("Estimates by status", "estimates", {"group": "status"}),
@@ -249,6 +307,8 @@ def _show(spec, v, labels):
     if v is None or v == "":
         return ""
     k = spec["kind"]
+    if spec.get("fmt"):
+        return spec["fmt"](v)
     if k == "money":
         n = int(v)
         return f"-${abs(n) / 100:,.2f}" if n < 0 else f"${n / 100:,.2f}"

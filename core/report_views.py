@@ -27,6 +27,10 @@ def may_view(user):
 def _row_link(subject, pk):
     if subject == "jobs":
         return reverse("job_overview", args=[pk])
+    if subject == "customers":
+        return reverse("customer_page", args=[pk])
+    if subject == "invoices":
+        return reverse("admin:core_invoice_change", args=[pk])
     return reverse(f"admin:core_{'estimate' if subject == 'estimates' else 'prospect'}_change", args=[pk])
 
 

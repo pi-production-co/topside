@@ -62,8 +62,9 @@ window.BoardKit = (function () {
     var h = '<form class="lg" data-lg data-job="' + (ctx.job || '') + '" data-contact="' + (ctx.contact || '') + '">' +
       '<select name="type" aria-label="What are you logging?">' + logCfg.types.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('') + '</select>';
     if (ctx.jobs) h += '<select name="job" aria-label="Which job?">' + ctx.jobs.map(function (j) { return '<option value="' + j[0] + '">' + esc(j[1]) + '</option>'; }).join('') + '<option value="">No specific job</option></select>';
-    h += '<textarea name="body" placeholder="What happened?" aria-label="Details" maxlength="5000"></textarea>' +
-         '<div class="lg-row"><small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
+    h += '<textarea name="body" placeholder="What happened?" aria-label="Details" maxlength="5000"></textarea>';
+    if (logCfg.qbo) h += '<label class="lg-qb" style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" name="qb" value="1"> Send this note to QuickBooks</label>';
+    h += '<div class="lg-row"><small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
     return h;
   }
   /* Wire submit handling for any .lg form inside container. afterSave(res) runs on success. */
@@ -74,7 +75,7 @@ window.BoardKit = (function () {
       var contact = form.dataset.contact ? +form.dataset.contact : null;
       if (type === 'note' && !body) { show('Write something first.', 'error'); return; }
       btn.disabled = true;
-      post(logCfg.url, { type: type, body: body, job: job, contact: contact }).then(function (res) {
+      post(logCfg.url, { type: type, body: body, job: job, contact: contact, qb: !!(form.elements.qb && form.elements.qb.checked && type === 'note') }).then(function (res) {
         btn.disabled = false;
         if (!res.ok) return show(res.error || 'That did not save.', 'error');
         afterSave(res);

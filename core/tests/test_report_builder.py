@@ -120,3 +120,42 @@ class PagesAndSaved(ReportBase):
         roles.sync_user(self.al_user, "office")
         self.client.force_login(self.al_user)
         self.assertEqual(self.client.get(reverse("report_open", args=[s.pk])).status_code, 403)
+
+
+class InvoiceAndCustomerReports(ReportBase):
+    def test_invoices_totals_paid_balance_and_filters(self):
+        from ..models import Invoice, InvoiceLine, Payment
+        j = self.make("invoiced", "A", 0, self.ann)
+        inv = Invoice.objects.create(job=j, kind="final", status="sent", tax_rate=Decimal("0.0825"), due_date=date.today() - timedelta(days=5))
+        InvoiceLine.objects.create(invoice=inv, description="Roof", quantity=Decimal(1), unit_price_cents=1000000)
+        Payment.objects.create(invoice=inv, method="check", amount_cents=300000, received_at=date.today())
+        paid = Invoice.objects.create(job=j, kind="deposit", status="sent")
+        InvoiceLine.objects.create(invoice=paid, description="Dep", quantity=Decimal(1), unit_price_cents=50000)
+        Payment.objects.create(invoice=paid, method="cash", amount_cents=50000, received_at=date.today())
+        self.assertEqual((inv.total_cents, inv.balance_cents), (1082500, 782500))
+        cols = ["number", "total", "paid", "balance"]
+        r = rb.build(rb.clean(q(subject="invoices", ff=["balance"], fo=["gte"], fv=["0.01"], c=cols)))
+        self.assertEqual(r["total"], 1)
+        self.assertEqual(r["rows"][0]["cells"], [f"INV-{inv.pk:04d}", "$10,825.00", "$3,000.00", "$7,825.00"])
+        r = rb.build(rb.clean(q(subject="invoices", group="status", c=cols)))
+        g = {x["name"]: x for x in r["groups"]}
+        self.assertEqual((g["Sent"]["count"], g["Sent"]["total"], g["Sent"]["balance"]), (2, 1132500, 782500))
+        self.assertEqual(r["sums"]["balance"], 782500)
+
+    def test_customers_with_jobs_and_source(self):
+        a = self.make("lead", "A", 100000)
+        self.make("lead", "B", 250000)
+        c = a.primary_contact
+        Contact.objects.filter(pk=c.pk).update(source="Referral", sms_opt_out=True)
+        r = rb.build(rb.clean(q(subject="customers", ff=["jobs"], fo=["gte"], fv=["1"], c=["name", "jobs", "contract", "city"])))
+        self.assertGreaterEqual(r["total"], 1)
+        r = rb.build(rb.clean(q(subject="customers", ff=["notext"], fo=["yes"], fv=[""], c=["name", "source", "contract"])))
+        self.assertEqual((r["total"], r["rows"][0]["cells"][1]), (1, "Referral"))
+        r = rb.build(rb.clean(q(subject="customers", group="source")))
+        self.assertTrue(any(g["name"] == "Referral" for g in r["groups"]))
+
+    def test_pages_open_for_new_subjects(self):
+        self.client.force_login(self.office)
+        for s in ("invoices", "customers"):
+            self.assertEqual(self.client.get(reverse("report_builder"), {"subject": s}).status_code, 200)
+            self.assertEqual(self.client.get(reverse("report_builder"), {"subject": s, "format": "csv"}).status_code, 200)
