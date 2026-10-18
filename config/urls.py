@@ -72,6 +72,7 @@ urlpatterns = [
     path("app/quickbooks/callback/", admin.site.admin_view(qbo_connect_views.qbo_callback), name="qbo_callback"),
     path("app/quickbooks/disconnect/", admin.site.admin_view(qbo_connect_views.qbo_disconnect), name="qbo_disconnect"),
     path("app/quickbooks/invoice-settings/", admin.site.admin_view(qbo_connect_views.qbo_invoice_settings), name="qbo_invoice_settings"),
+    path("app/quickbooks/send-notes/", admin.site.admin_view(qbo_connect_views.qbo_send_notes), name="qbo_send_notes"),
     path("app/quickbooks/payments/", admin.site.admin_view(qbo_payment_views.qbo_payments_page), name="qbo_payments"),
     path("app/quickbooks/log/", admin.site.admin_view(qbo_connect_views.qbo_log), name="qbo_log"),
     path("app/import/quickbooks/sample/<str:name>.csv", admin.site.admin_view(qbo_views.qbo_sample), name="qbo_sample"),

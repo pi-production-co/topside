@@ -42,6 +42,7 @@
   <div class="hi-card" id="qbo-invoice-settings"><h2>Invoices to QuickBooks</h2>
     <form method="post" action="{% url 'qbo_invoice_settings' %}" style="display:grid;gap:10px;max-width:520px">{% csrf_token %}
       <label><input type="checkbox" name="push_invoices" value="1"{% if conn.push_invoices %} checked{% endif %}> Send invoices to QuickBooks when they are sent to the customer</label>
+      <label><input type="checkbox" name="push_notes" value="1"{% if conn.push_notes %} checked{% endif %}> Send job notes to QuickBooks whenever a note is saved (goes in the Notes box of the job's customer, only once the job has an invoice there)</label>
       <label><input type="checkbox" name="online_pay" value="1"{% if conn.online_pay %} checked{% endif %}> Let customers pay online (QuickBooks Payments) from their invoice page</label>
       <label>QuickBooks item used on every invoice line<br><input type="text" name="item_name" value="{{ conn.item_name }}" maxlength="100"></label>
       <label>QuickBooks item used for the sales tax line<br><input type="text" name="tax_item_name" value="{{ conn.tax_item_name }}" maxlength="100"></label>
@@ -52,6 +53,11 @@
   </div>
   {% endif %}
 
+  {% if conn.push_notes %}<div class="hi-card"><h2>Job notes</h2>
+    <form method="post" action="{% url 'qbo_send_notes' %}" style="max-width:520px">{% csrf_token %}
+      <p class="lead" style="margin:0 0 8px">Notes go over as they are saved. To catch up the jobs that already have notes, send them all now. Topside only edits its own <b>[Topside notes]</b> block in each Notes box.</p>
+      <button class="hi-btn" type="submit">Send all job notes now</button>
+    </form></div>{% endif %}
   <div class="hi-card" id="qbo-support"><h2>Questions or trouble with this connection?</h2>
     <p class="lead" style="margin:0">Contact {{ contact_name }}{% if contact_email %}: <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}{% if contact_phone %}, {{ contact_phone }}{% endif %}{% if not contact_email and not contact_phone %} (add an email or phone in Branding so it shows here){% endif %}. When you write, include the time and, from the QuickBooks log, the <i>intuit_tid</i> code of the failed line.</p>
   </div>

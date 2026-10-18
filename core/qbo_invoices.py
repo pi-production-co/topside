@@ -275,6 +275,11 @@ def push(invoice, force=False):
     except Exception as exc:                                       # the customer must never see a crash because of QuickBooks
         log.exception("Invoice push failed")
         return _failed(invoice, f"Unexpected problem ({type(exc).__name__}).")
+    try:
+        from . import qbo_notes
+        qbo_notes.auto(invoice.job_id)               # the job now exists in QuickBooks: send its notes too, if that is turned on
+    except Exception:
+        log.exception("Could not start the QuickBooks notes send")
     return {"ok": True, "action": action, "message": f"Invoice {invoices.number(invoice)} {action} in QuickBooks."}
 
 

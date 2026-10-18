@@ -76,11 +76,26 @@ def qbo_invoice_settings(request):
     clean = lambda key, default: " ".join(request.POST.get(key, "").split())[:100] or default
     conn.push_invoices = request.POST.get("push_invoices") == "1"
     conn.online_pay = request.POST.get("online_pay") == "1"
+    conn.push_notes = request.POST.get("push_notes") == "1"
     conn.item_name = clean("item_name", "Services")
     conn.tax_item_name = clean("tax_item_name", "Sales tax")
     conn.job_label = clean("job_label", "Roofing")[:60]
-    conn.save(update_fields=["push_invoices", "online_pay", "item_name", "tax_item_name", "job_label"])
+    conn.save(update_fields=["push_invoices", "push_notes", "online_pay", "item_name", "tax_item_name", "job_label"])
     messages.success(request, "Saved. Invoices " + ("will now be sent to QuickBooks when they go to the customer." if conn.push_invoices else "are not being sent to QuickBooks."))
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@require_POST
+def qbo_send_notes(request):
+    """Send the notes of every job that is already in QuickBooks (to catch up after turning notes on)."""
+    from . import qbo_notes
+
+    _check(request)
+    if not qbo_notes.ready():
+        messages.error(request, "Turn on 'Send job notes to QuickBooks' and save first.")
+    else:
+        sent, failed = qbo_notes.send_all()
+        messages.success(request, f"Notes sent for {sent} job{'s' if sent != 1 else ''}." + (f" {failed} could not be sent; see the QuickBooks log." if failed else ""))
     return HttpResponseRedirect(reverse("qbo_connection"))
 
 

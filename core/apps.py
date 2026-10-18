@@ -22,6 +22,10 @@ class CoreConfig(AppConfig):
         post_save.connect(_sync_login, sender=Employee, dispatch_uid="core_employee_post")
         from .models import ScheduleEntry
         post_save.connect(_mark_new_visit, sender=ScheduleEntry, dispatch_uid="core_visit_new")
+        from django.db.models.signals import post_delete
+        from .models import Note
+        post_save.connect(_note_changed, sender=Note, dispatch_uid="core_note_saved")
+        post_delete.connect(_note_changed, sender=Note, dispatch_uid="core_note_deleted")
         m2m_changed.connect(_match_new_visit, sender=ScheduleEntry.employees.through, dispatch_uid="core_visit_match")
 
 
@@ -85,3 +89,11 @@ def _sign_in_failed(sender, credentials, request=None, **kwargs):
 def _sign_in_ok(sender, request, user, **kwargs):
     from . import lockout
     lockout.clear(user.get_username())
+
+
+def _note_changed(sender, instance, **kwargs):
+    """A job note was saved or deleted: update the job's Notes box in QuickBooks when that is turned on (core/qbo_notes.py)."""
+    if kwargs.get("raw"):
+        return
+    from . import qbo_notes
+    qbo_notes.auto(instance.job_id)

@@ -235,6 +235,9 @@ class Job(Timestamped):
     completed_at = models.DateField(null=True, blank=True)
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This job's sub-customer id in QuickBooks (invoices are filed under it).")
+    qbo_notes_hash = models.CharField(max_length=40, blank=True, editable=False)
+    qbo_notes_error = models.CharField(max_length=300, blank=True, editable=False)
+    qbo_notes_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     retainage_pct = models.DecimalField("Retainage %", max_digits=4, decimal_places=1, default=10, editable=False, help_text="Held back from each progress-billing application until released (core/pay_apps.py).")
 
     class Meta:
@@ -1693,6 +1696,7 @@ class QboConnection(models.Model):
     tax_item_name = models.CharField("QuickBooks item for sales tax", max_length=100, default="Sales tax")
     job_label = models.CharField("Job name in QuickBooks", max_length=60, default="Roofing", help_text="Each job becomes a sub-customer named like \"Roofing 2026.07.16\".")
     online_pay = models.BooleanField("Let customers pay online", default=True)
+    push_notes = models.BooleanField("Send job notes to QuickBooks", default=False, help_text="Keeps a block of each job's notes in the Notes box of the job's customer in QuickBooks (core/qbo_notes.py).")
 
     def __str__(self):
         return f"QuickBooks ({self.get_status_display()})"
