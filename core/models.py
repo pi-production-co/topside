@@ -334,6 +334,76 @@ class Job(Timestamped):
         }
 
 
+class Prospect(Timestamped):
+    """A possible customer who has not been vetted yet: a lighter record than a customer. Once qualified it is converted into a
+    customer (contact and property), and only then does it get jobs and estimates."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        CONTACTED = "contacted", "Contacted"
+        VETTING = "vetting", "Being vetted"
+        QUALIFIED = "qualified", "Qualified (ready for a customer record)"
+        NOT_A_FIT = "not_a_fit", "Not a fit"
+        CONVERTED = "converted", "Became a customer"
+
+    name = models.CharField(max_length=200)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    address = models.CharField(max_length=200, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=2, blank=True)
+    zip_code = models.CharField(max_length=10, blank=True)
+    source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
+    interest = models.CharField("Looking for", max_length=20, blank=True, choices=[("", "Not sure yet"), *Job.JobType.choices])
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW)
+    assigned_to = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="prospects", limit_choices_to={"active": True})
+    follow_up_on = models.DateField(null=True, blank=True, help_text="When to reach out next.")
+    contact_verified = models.BooleanField("Reached them", default=False, help_text="We have spoken with this person and the phone or email works.")
+    address_verified = models.BooleanField("Property confirmed", default=False, help_text="The address is a real property we can roof.")
+    decision_maker = models.BooleanField("Decision maker", default=False, help_text="This person owns the property or can approve the work.")
+    notes = models.TextField(blank=True, help_text="What they asked for, what you learned when vetting, why they are not a fit.")
+    converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
+    converted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def vetted(self):
+        return self.contact_verified and self.address_verified and self.decision_maker
+
+    @property
+    def is_open(self):
+        return self.status not in (self.Status.NOT_A_FIT, self.Status.CONVERTED)
+
+    def convert(self):
+        """Make (or find) the customer record. Returns (contact, created). Needs to be qualified first."""
+        from django.db import transaction
+        from django.utils import timezone
+
+        if self.status == self.Status.CONVERTED and self.converted_contact_id:
+            return self.converted_contact, False
+        if self.status != self.Status.QUALIFIED:
+            raise ValueError("Mark the prospect Qualified before making them a customer.")
+        with transaction.atomic():
+            contact = None
+            if self.phone:
+                contact = Contact.objects.filter(phone=self.phone).first()
+            if not contact and self.email:
+                contact = Contact.objects.filter(email__iexact=self.email).first()
+            created = contact is None
+            if created:
+                contact = Contact.objects.create(name=self.name, phone=self.phone, email=self.email, source=self.source)
+            if self.address and not contact.properties.filter(address__iexact=self.address).exists():
+                Property.objects.create(contact=contact, address=self.address, city=self.city, state=self.state, zip_code=self.zip_code)
+            self.converted_contact, self.converted_at, self.status = contact, timezone.now(), self.Status.CONVERTED
+            self.save(update_fields=["converted_contact", "converted_at", "status", "updated_at"])
+        return contact, created
+
+
 class JobStageHistory(models.Model):
     """Append-only log of stage changes (pipeline analytics for free)."""
 

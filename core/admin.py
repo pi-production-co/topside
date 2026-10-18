@@ -582,6 +582,51 @@ class ContactAdmin(ModelAdmin):
         return HttpResponseRedirect(reverse("customer_page", args=[object_id]))
 
 
+@admin.register(m.Prospect)
+class ProspectAdmin(ModelAdmin):
+    """A lighter record than a customer: someone who might become one. Vet them, then convert."""
+    list_display = ("name", "call_link", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
+    list_filter = ("status", "assigned_to", "source", "interest", ("created_at", DateFieldListFilter))
+    search_fields = ("name", "phone", "email", "address", "source", "notes")
+    autocomplete_fields = ("assigned_to",)
+    ordering = ("-pk",)
+    actions_detail = ["convert_to_customer"]
+    fieldsets = (
+        (None, {"fields": ("name", "phone", "email", "source", "interest")}),
+        ("Property", {"fields": ("address", ("city", "state", "zip_code"))}),
+        ("Following up", {"fields": ("status", "assigned_to", "follow_up_on", "notes")}),
+        ("Vetting", {
+            "description": "Tick these as you confirm them. When they are all ticked, set the status to Qualified and use Make customer to create the customer record.",
+            "fields": ("contact_verified", "address_verified", "decision_maker"),
+        }),
+    )
+
+    @admin.display(description="Phone", ordering="phone")
+    def call_link(self, obj):
+        return links.phone_html(obj.phone) or "-"
+
+    @admin.display(description="Vetted", boolean=True)
+    def vetted_mark(self, obj):
+        return obj.vetted
+
+    @action(description="Make customer", url_path="make-customer", icon="person_add",
+            permissions=["convert"])
+    def convert_to_customer(self, request, object_id):
+        prospect = m.Prospect.objects.get(pk=object_id)
+        back = reverse("admin:core_prospect_change", args=[object_id])
+        try:
+            contact, created = prospect.convert()
+        except ValueError as e:
+            messages.error(request, str(e))
+            return HttpResponseRedirect(back)
+        messages.success(request, f"{prospect.name} is now a customer." if created else f"{prospect.name} matched an existing customer (same phone or email), so no duplicate was made.")
+        return HttpResponseRedirect(reverse("customer_page", args=[contact.pk]))
+
+    def has_convert_permission(self, request, obj=None):
+        u = request.user
+        return u.has_perm("core.change_prospect") and u.has_perm("core.add_contact") and u.has_perm("core.add_property")
+
+
 @admin.register(m.Property)
 class PropertyAdmin(ModelAdmin):
     list_before_template = "core/_property_list_top.html"
