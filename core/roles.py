@@ -234,6 +234,10 @@ def sees_profit(request):
     return may_profit(request.user)
 
 
+def sees_margin_report(request):
+    return may_profit(request.user)
+
+
 sees_employee = _sees("employee")
 sees_crew = _sees("crew")
 sees_sub = _sees("subcontractor")

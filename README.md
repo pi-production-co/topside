@@ -1061,3 +1061,7 @@ Every job can now have a material list (what to order and load for the job).
 - **Three years side by side:** pick any figure and see it for the three years with the change.
 - **Download CSV** of every group and year.
 - How things are counted is under "How these are counted" on the page. Older years only know about leads that became jobs in Housecall Pro, so their leads-to-sold % can look higher than the real one. Lead sources are the free text on the job (upper and lower case are merged). No migration.
+
+## r159 - Quoted vs actual margin
+
+New page **Sales & money > Quoted vs actual margin** (same access as Job profit). For each sold job it shows the margin quoted on the accepted estimate (price less the costs saved on its lines, before tax) next to the job's real margin (the Job profit figures, QuickBooks cost included), and the slip in points and dollars. Totals, plus a breakdown by sales rep and by job type, show where jobs come in under the quote. Filters: when sold, finished jobs only or all, job type, rep, search; sorts by biggest slip. CSV download. Jobs with no accepted estimate, an estimate with no costs, or no job costs yet are listed with a note and left out of the totals; a changed contract (change order) is noted. No database changes.

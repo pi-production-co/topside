@@ -1,0 +1,7 @@
+{% load margin_tags %}
+<div class="mr-wrap"><table>
+  <thead><tr><th>{{ label }}</th><th>Jobs compared</th><th>Quoted %</th><th>Actual %</th><th>Slip (pts)</th><th>Slip ($)</th><th>Below quote</th><th>Met or beat</th></tr></thead>
+  <tbody>{% for g in groups %}<tr><td>{{ g.name }}</td><td>{{ g.compared }} of {{ g.jobs }}</td><td>{{ g.sold_pct|pct }}</td><td>{{ g.final_pct|pct }}</td>
+    <td class="{% if g.gap_pts is not None and g.gap_pts < 0 %}down{% elif g.gap_pts is not None %}up{% endif %}">{{ g.gap_pts|pts }}</td><td>{{ g.gap_money|money }}</td><td>{{ g.slipped }}</td><td>{{ g.beat }}</td></tr>
+  {% empty %}<tr><td colspan="8" style="text-align:center;color:var(--muted)">Nothing to show.</td></tr>{% endfor %}</tbody>
+</table></div>

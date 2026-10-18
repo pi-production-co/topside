@@ -1,0 +1,78 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mr { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --bad:#b91c1c; color:var(--text); }
+  .dark .mr { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --bad:#f87171; }
+  .mr h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .mr h2 { margin:22px 0 8px; font-size:1.1rem; font-weight:750; }
+  .mr .lead { color:var(--muted); font-size:.92rem; margin:0 0 12px; max-width:820px; }
+  .mr-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:14px; }
+  .mr-filters label { display:flex; flex-direction:column; font-size:.75rem; font-weight:700; color:var(--muted); gap:3px; }
+  .mr-filters select, .mr-filters input { min-height:40px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font-size:.92rem; }
+  .mr-btn { min-height:40px; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff !important; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; text-decoration:none !important; }
+  .mr-btn.alt { background:var(--bg); color:var(--text) !important; border-color:var(--line); }
+  .mr-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+  .mr-card { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--bg); }
+  .mr-card .k { font-size:.75rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .mr-card .v { font-size:1.5rem; font-weight:800; margin:2px 0; } .mr-card .p { font-size:.82rem; color:var(--muted); }
+  .mr-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  .mr table { width:100%; border-collapse:collapse; font-size:.92rem; white-space:nowrap; }
+  .mr th, .mr td { padding:8px 10px; border-top:1px solid var(--line); text-align:right; }
+  .mr th:first-child, .mr td:first-child { text-align:left; }
+  .mr td.l, .mr th.l { text-align:left; }
+  .mr thead th { border-top:0; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .mr tfoot td { font-weight:750; background:var(--soft); }
+  .mr .up { color:var(--good); font-weight:650; } .mr .down { color:var(--bad); font-weight:650; } .mr .dim { color:var(--muted); }
+  .mr .note { margin-top:12px; color:var(--muted); font-size:.85rem; max-width:860px; line-height:1.5; }
+  .mr details { margin-top:14px; } .mr summary { cursor:pointer; font-weight:700; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+{% load margin_tags %}
+<div class="mr">
+  <h1>Quoted vs actual margin</h1>
+  <p class="lead">What each job was expected to make when the customer accepted the estimate, against what it really made. Slip is the difference in margin points; negative means the job came in below the quote.</p>
+  <form method="get" class="mr-filters">
+    <label>Sold<select name="period" onchange="this.form.submit()">{% for k, v in periods %}<option value="{{ k }}"{% if f.period == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Jobs<select name="scope" onchange="this.form.submit()">{% for k, v in scopes %}<option value="{{ k }}"{% if f.scope == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Job type<select name="type" onchange="this.form.submit()"><option value="">All types</option>{% for k, v in types %}<option value="{{ k }}"{% if f.type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Sales rep<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for x in reps %}<option value="{{ x.id }}"{% if f.rep == x.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <label>Sort<select name="sort" onchange="this.form.submit()">{% for k, v in sorts %}<option value="{{ k }}"{% if f.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Search<input name="q" value="{{ f.q }}" placeholder="Job, customer, address"></label>
+    <button class="mr-btn" type="submit">Show</button>
+    <a class="mr-btn alt" href="{{ csv_url }}">Download CSV</a>
+  </form>
+  <p class="lead">{{ label }}. {{ r.total.compared }} of {{ r.total.jobs }} job{{ r.total.jobs|pluralize }} can be compared.</p>
+
+  <div class="mr-cards">
+    <div class="mr-card"><div class="k">Quoted margin</div><div class="v">{{ r.total.sold_pct|pct }}</div><div class="p">{{ r.total.sold_margin|money }} on {{ r.total.sold_price|money }}</div></div>
+    <div class="mr-card"><div class="k">Actual margin</div><div class="v">{{ r.total.final_pct|pct }}</div><div class="p">{{ r.total.final_margin|money }} on {{ r.total.final_price|money }}</div></div>
+    <div class="mr-card"><div class="k">Slip</div><div class="v {% if r.total.gap_pts is not None and r.total.gap_pts < 0 %}down{% elif r.total.gap_pts %}up{% endif %}">{{ r.total.gap_pts|pts }}</div><div class="p">{{ r.total.gap_money|money }}</div></div>
+    <div class="mr-card"><div class="k">Came in below quote</div><div class="v">{{ r.total.slipped }}</div><div class="p">{{ r.total.beat }} met or beat it</div></div>
+  </div>
+
+  <h2>By sales rep</h2>
+  {% include "core/margin_group.html" with groups=r.by_rep label="Sales rep" %}
+  <h2>By job type</h2>
+  {% include "core/margin_group.html" with groups=r.by_type label="Job type" %}
+
+  <h2>Jobs</h2>
+  <div class="mr-wrap"><table>
+    <thead><tr><th>Job</th><th class="l">Customer</th><th class="l">Rep</th><th>Quoted price</th><th>Quoted margin</th><th>Quoted %</th><th>Contract now</th><th>Actual margin</th><th>Actual %</th><th>Slip (pts)</th><th>Slip ($)</th><th class="l">Notes</th></tr></thead>
+    <tbody>{% for x in r.rows %}<tr>
+      <td><a href="{% url 'job_overview' x.id %}">{{ x.number }}</a></td><td class="l">{{ x.customer }}</td><td class="l">{{ x.rep }}</td>
+      <td>{{ x.sold_price|money }}</td><td>{{ x.sold_margin|money }}</td><td>{{ x.sold_pct|pct }}</td>
+      <td>{{ x.contract|money }}</td><td>{{ x.margin|money }}</td><td>{{ x.pct|pct }}</td>
+      <td class="{% if x.gap_pts is not None and x.gap_pts < 0 %}down{% elif x.gap_pts is not None %}up{% endif %}">{{ x.gap_pts|pts }}</td>
+      <td class="{% if x.gap_money is not None and x.gap_money < 0 %}down{% elif x.gap_money is not None %}up{% endif %}">{{ x.gap_money|money }}</td>
+      <td class="l dim">{% if "no_estimate" in x.flags %}No accepted estimate. {% endif %}{% if "no_est_cost" in x.flags %}Estimate has no costs. {% endif %}{% if "no_costs" in x.flags %}No job costs yet. {% endif %}{% if not x.finished %}In progress. {% endif %}{% if x.drift %}Contract changed {{ x.drift|money }}. {% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="12" style="text-align:center;color:var(--muted)">No sold jobs match these filters.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <details><summary>How this is worked out</summary>
+    <p class="note"><b>Quoted</b> is the accepted estimate (the latest version; the biggest option if several were accepted): its price before tax, less the costs saved on its lines when it was written. <b>Actual</b> is the job's contract total less real costs: ordered materials, crew wages, subcontractor payments, or the QuickBooks cost when one is saved. Only jobs with an accepted estimate that has costs, and with real costs recorded, are compared and added into the totals. A job whose contract changed after the sale (a change order) shows the change under Notes. Jobs still in progress can show a better actual margin than they will finish with, so the default is finished jobs only.</p>
+  </details>
+</div>
+{% endblock %}
