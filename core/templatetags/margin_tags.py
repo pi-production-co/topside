@@ -20,3 +20,17 @@ def pct(v):
 @register.filter
 def pts(v):
     return "-" if v is None else f"{v:+.1f}"
+
+
+@register.filter
+def get_item(d, key):
+    try:
+        return d.get(key)
+    except AttributeError:
+        return None
+
+
+@register.filter
+def money_cents(cents):
+    """Exact dollars and cents from cents."""
+    return money(cents) if cents is None else (f"-${abs(int(cents)) / 100:,.2f}" if int(cents) < 0 else f"${int(cents) / 100:,.2f}")

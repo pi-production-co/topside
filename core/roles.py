@@ -235,6 +235,11 @@ def sees_profit(request):
     return may_profit(request.user)
 
 
+def sees_report_builder(request):
+    from .report_views import may_view
+    return may_view(request.user)
+
+
 def sees_margin_report(request):
     return may_profit(request.user)
 

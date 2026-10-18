@@ -1,0 +1,322 @@
+"""
+Report builder: pick what to report on (jobs in any stage, estimates, prospects), add filters, choose columns, sort, group, save, download.
+
+Each subject lists its fields once (label, kind, database path). Filters are checked against that list, so only known fields and
+operators ever reach the database. A saved report is just its cleaned query string. Pure data layer (no HTML) so it can be tested.
+"""
+import csv
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+from io import StringIO
+from urllib.parse import urlencode
+
+from django.db.models import DecimalField, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from .models import Employee, Estimate, EstimateLine, Job, Prospect, StageDefinition
+
+MAX_SCREEN = 500
+MAX_CSV = 50000
+
+OPS = {
+    "text": [("contains", "contains"), ("eq", "is exactly"), ("ne", "is not"), ("blank", "is blank"), ("filled", "is filled in")],
+    "num": [("eq", "="), ("gte", "at least"), ("lte", "at most"), ("blank", "is blank"), ("filled", "is filled in")],
+    "money": [("eq", "="), ("gte", "at least"), ("lte", "at most"), ("blank", "is blank"), ("filled", "is filled in")],
+    "date": [("on", "on"), ("after", "on or after"), ("before", "on or before"), ("last", "in the last (days)"), ("blank", "is blank"), ("filled", "is filled in")],
+    "choice": [("is", "is"), ("isnot", "is not")],
+    "bool": [("yes", "is yes"), ("no", "is no")],
+}
+NO_VALUE = {"blank", "filled", "yes", "no"}
+
+
+def _f(label, kind, orm, **kw):
+    return {"label": label, "kind": kind, "orm": orm, **kw}
+
+
+def _stage_choices():
+    return [(s.key, s.label) for s in StageDefinition.objects.all()]
+
+
+def _rep_choices():
+    return [(str(e.pk), e.name) for e in Employee.objects.order_by("name")]
+
+
+def _job_fields():
+    return {
+        "number": _f("Job number", "text", "job_number"), "name": _f("Job name", "text", "name"),
+        "customer": _f("Customer", "text", "primary_contact__name"), "phone": _f("Customer phone", "text", "primary_contact__phone"),
+        "address": _f("Address", "text", "site__address"), "city": _f("City", "text", "site__city"), "zip": _f("ZIP", "text", "site__zip_code"),
+        "type": _f("Job type", "choice", "job_type", choices=lambda: list(Job.JobType.choices)),
+        "stage": _f("Stage", "choice", "stage__key", show="stage__label", choices=_stage_choices),
+        "rep": _f("Sales rep", "choice", "sales_rep_id", show="sales_rep__name", choices=_rep_choices),
+        "pm": _f("Project manager", "choice", "project_manager_id", show="project_manager__name", choices=_rep_choices),
+        "source": _f("Lead source", "text", "lead_source"),
+        "contract": _f("Contract total", "money", "contract_total_cents"), "qbo_cost": _f("QuickBooks cost", "money", "qbo_cost_cents"),
+        "created": _f("Created", "date", "created_at", dt=True), "sold": _f("Sold on", "date", "sold_at"), "completed": _f("Completed on", "date", "completed_at"),
+    }
+
+
+def _estimate_fields():
+    return {
+        "number": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"),
+        "address": _f("Address", "text", "job__site__address"),
+        "jtype": _f("Job type", "choice", "job__job_type", choices=lambda: list(Job.JobType.choices)),
+        "rep": _f("Sales rep", "choice", "job__sales_rep_id", show="job__sales_rep__name", choices=_rep_choices),
+        "version": _f("Version", "num", "version"),
+        "tier": _f("Option", "choice", "tier", choices=lambda: list(Estimate.Tier.choices)),
+        "status": _f("Status", "choice", "status", choices=lambda: list(Estimate.Status.choices)),
+        "amount": _f("Amount before tax", "money", "subtotal_c"), "cost": _f("Estimated cost", "money", "cost_c"),
+        "sent": _f("Sent", "date", "sent_at", dt=True), "accepted": _f("Accepted", "date", "accepted_at", dt=True),
+        "declined": _f("Declined", "date", "declined_at", dt=True), "created": _f("Created", "date", "created_at", dt=True),
+    }
+
+
+def _prospect_fields():
+    return {
+        "name": _f("Name", "text", "name"), "phone": _f("Phone", "text", "phone"), "email": _f("Email", "text", "email"),
+        "city": _f("City", "text", "city"), "source": _f("Source", "text", "source"),
+        "interest": _f("Looking for", "choice", "interest", choices=lambda: list(Job.JobType.choices)),
+        "status": _f("Status", "choice", "status", choices=lambda: list(Prospect.Status.choices)),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "reached": _f("Reached them", "bool", "contact_verified"), "property": _f("Property confirmed", "bool", "address_verified"),
+        "decider": _f("Decision maker", "bool", "decision_maker"),
+        "created": _f("Added", "date", "created_at", dt=True), "followup": _f("Follow up on", "date", "follow_up_on"),
+        "converted": _f("Became a customer", "date", "converted_at", dt=True),
+        "days": _f("Days to convert", "num", "days_to_convert", nofilter=True),
+    }
+
+
+def _estimates_qs():
+    line = EstimateLine.objects.filter(estimate=OuterRef("pk")).order_by().values("estimate")
+    dec = DecimalField(max_digits=20, decimal_places=2)
+    amount = Sum(ExpressionWrapper(F("quantity") * F("unit_price_cents"), output_field=dec))
+    cost = Sum(ExpressionWrapper(F("quantity") * F("unit_cost_cents"), output_field=dec))
+    return Estimate.objects.annotate(
+        subtotal_c=Coalesce(Subquery(line.annotate(t=amount).values("t"), output_field=dec), Value(Decimal(0)), output_field=dec),
+        cost_c=Coalesce(Subquery(line.annotate(t=cost).values("t"), output_field=dec), Value(Decimal(0)), output_field=dec))
+
+
+def _prospects_qs():
+    return Prospect.objects.annotate(days_to_convert=ExpressionWrapper(F("converted_at") - F("created_at"), output_field=DurationField()))
+
+
+SUBJECTS = {
+    "jobs": {"label": "Jobs (any stage)", "perm": "job", "fields": _job_fields, "qs": lambda: Job.objects.all(), "sum": ["contract"],
+             "default_cols": ["number", "customer", "address", "type", "stage", "rep", "contract", "sold"], "default_sort": "created", "numberfield": "number",
+             "groups": ["stage", "type", "rep", "pm", "source", "city"]},
+    "estimates": {"label": "Estimates", "perm": "estimate", "fields": _estimate_fields, "qs": _estimates_qs, "sum": ["amount", "cost"],
+                  "default_cols": ["number", "customer", "version", "tier", "status", "amount", "sent", "accepted", "rep"], "default_sort": "sent",
+                  "groups": ["status", "jtype", "rep", "tier"]},
+    "prospects": {"label": "Prospects", "perm": "prospect", "fields": _prospect_fields, "qs": _prospects_qs, "sum": [],
+                  "default_cols": ["name", "phone", "source", "status", "rep", "created", "followup", "converted"], "default_sort": "created",
+                  "groups": ["source", "status", "rep", "interest"]},
+}
+
+# Ready-made reports (shown as links). Each is just a query string.
+PRESETS = [
+    ("Prospects to customers, by source", "prospects", {"group": "source"}),
+    ("Prospects to customers, by sales rep", "prospects", {"group": "rep"}),
+    ("Prospects still being worked", "prospects", {"ff": ["status"], "fo": ["isnot"], "fv": ["converted"], "sort": "followup", "dir": "asc"}),
+    ("Jobs by stage", "jobs", {"group": "stage"}),
+    ("Lost jobs", "jobs", {"ff": ["stage"], "fo": ["is"], "fv": ["lost"]}),
+    ("Open estimates (sent, no answer yet)", "estimates", {"ff": ["status"], "fo": ["is"], "fv": ["sent"], "sort": "sent", "dir": "asc"}),
+    ("Estimates by status", "estimates", {"group": "status"}),
+]
+
+
+def preset_query(params, subject):
+    out = [("subject", subject)]
+    for k, v in params.items():
+        out.extend((k, x) for x in (v if isinstance(v, list) else [v]))
+    return urlencode(out)
+
+
+def fields_for(subject):
+    return SUBJECTS[subject]["fields"]()
+
+
+def clean(get):
+    """Turn what came in the address into safe choices. `get` is a QueryDict or a dict of lists."""
+    getone = (lambda k, d="": get.get(k, d)) if not hasattr(get, "getlist") else (lambda k, d="": get.get(k, d))
+    many = (lambda k: get.getlist(k)) if hasattr(get, "getlist") else (lambda k: list(get.get(k, [])) if isinstance(get.get(k, []), list) else [get.get(k)])
+    subject = getone("subject") if getone("subject") in SUBJECTS else "jobs"
+    spec = SUBJECTS[subject]
+    fields = fields_for(subject)
+    filters = []
+    ff, fo, fv = many("ff"), many("fo"), many("fv")
+    for i, key in enumerate(ff):
+        if key not in fields or fields[key].get("nofilter"):
+            continue
+        ops = dict(OPS[fields[key]["kind"]])
+        op = fo[i] if i < len(fo) and fo[i] in ops else next(iter(ops))
+        val = (fv[i] if i < len(fv) else "").strip()[:100]
+        if op not in NO_VALUE and not val:
+            continue
+        filters.append({"field": key, "op": op, "value": "" if op in NO_VALUE else val})
+    cols = [c for c in many("c") if c in fields] or list(spec["default_cols"])
+    sort = getone("sort") if getone("sort") in fields else spec["default_sort"]
+    direction = "asc" if getone("dir") == "asc" else "desc"
+    group = getone("group") if getone("group") in spec["groups"] else ""
+    return {"subject": subject, "filters": filters, "cols": cols, "sort": sort, "dir": direction, "group": group}
+
+
+def to_query(c):
+    out = [("subject", c["subject"])]
+    for f in c["filters"]:
+        out += [("ff", f["field"]), ("fo", f["op"]), ("fv", f["value"])]
+    out += [("c", x) for x in c["cols"]] + [("sort", c["sort"]), ("dir", c["dir"])]
+    if c["group"]:
+        out.append(("group", c["group"]))
+    return urlencode(out)
+
+
+def _condition(spec, op, raw, today):
+    """-> Q for one filter, or raise ValueError for a value that does not fit the field."""
+    path, kind = spec["orm"], spec["kind"]
+    if op == "blank":
+        return Q(**{f"{path}__isnull": True}) | (Q(**{path: ""}) if kind == "text" else Q())
+    if op == "filled":
+        q = Q(**{f"{path}__isnull": False})
+        return q & ~Q(**{path: ""}) if kind == "text" else q
+    if kind == "bool":
+        return Q(**{path: op == "yes"})
+    if kind == "text":
+        return {"contains": Q(**{f"{path}__icontains": raw}), "eq": Q(**{f"{path}__iexact": raw}), "ne": ~Q(**{f"{path}__iexact": raw})}[op]
+    if kind == "choice":
+        q = Q(**{path: raw})
+        return q if op == "is" else ~q
+    if kind in ("num", "money"):
+        try:
+            n = Decimal(raw.replace("$", "").replace(",", ""))
+        except InvalidOperation:
+            raise ValueError("not a number")
+        if kind == "money":
+            n = n * 100
+        return Q(**{{"eq": path, "gte": f"{path}__gte", "lte": f"{path}__lte"}[op]: n})
+    # dates
+    p = f"{path}__date" if spec.get("dt") else path
+    if op == "last":
+        try:
+            days = int(raw)
+        except ValueError:
+            raise ValueError("not a number of days")
+        return Q(**{f"{p}__gte": today - timedelta(days=days), f"{p}__lte": today})
+    from datetime import date
+    try:
+        d = date.fromisoformat(raw)
+    except ValueError:
+        raise ValueError("not a date (use year-month-day)")
+    return Q(**{{"on": p, "after": f"{p}__gte", "before": f"{p}__lte"}[op]: d})
+
+
+def build(c, today=None):
+    today = today or timezone.localdate()
+    spec = SUBJECTS[c["subject"]]
+    fields = fields_for(c["subject"])
+    qs = spec["qs"]()
+    problems = []
+    for f in c["filters"]:
+        try:
+            qs = qs.filter(_condition(fields[f["field"]], f["op"], f["value"], today))
+        except ValueError as e:
+            problems.append(f"{fields[f['field']]['label']}: \"{f['value']}\" is {e}, so that filter was skipped.")
+    paths = {}
+    for key in c["cols"]:
+        s = fields[key]
+        paths[key] = s.get("show") or s["orm"]
+    order = fields[c["sort"]].get("show") or fields[c["sort"]]["orm"]
+    qs = qs.order_by(("" if c["dir"] == "asc" else "-") + order, "-pk" if c["dir"] != "asc" else "pk")
+    total = qs.count()
+    labels = {k: dict(fields[k]["choices"]()) for k in c["cols"] if fields[k]["kind"] == "choice" and fields[k].get("choices") and not fields[k].get("show")}
+    rows = []
+    for obj in qs.values("pk", *set(paths.values()))[:MAX_CSV]:
+        row = {"pk": obj["pk"], "cells": []}
+        for key in c["cols"]:
+            row["cells"].append(_show(fields[key], obj[paths[key]], labels.get(key)))
+            row.setdefault("raw", {})[key] = obj[paths[key]]
+        rows.append(row)
+    out = {"conf": c, "rows": rows, "total": total, "problems": problems, "fields": fields, "spec": spec, "sums": {}, "today": today}
+    for key in spec["sum"]:
+        if key in c["cols"]:
+            out["sums"][key] = sum(int(r["raw"][key] or 0) for r in rows)
+    if c["group"]:
+        out["groups"] = _groups(c, rows, qs, fields, spec)
+    return out
+
+
+def _show(spec, v, labels):
+    if v is None or v == "":
+        return ""
+    k = spec["kind"]
+    if k == "money":
+        n = int(v)
+        return f"-${abs(n) / 100:,.2f}" if n < 0 else f"${n / 100:,.2f}"
+    if k == "bool":
+        return "Yes" if v else "No"
+    if k == "date":
+        return v.date().isoformat() if hasattr(v, "date") else v.isoformat()
+    if k == "num" and hasattr(v, "days"):
+        return str(round(v.total_seconds() / 86400))
+    if labels:
+        return labels.get(v, str(v))
+    return str(v)
+
+
+def _groups(c, rows, qs, fields, spec):
+    """One line per value of the grouping field: how many, sums, and for prospects how many became customers."""
+    gspec = fields[c["group"]]
+    path = gspec.get("show") or gspec["orm"]
+    names = dict(gspec["choices"]()) if gspec.get("choices") and not gspec.get("show") else {}
+    groups = {}
+    for obj in qs.values("pk", path, *( [fields[k]["orm"] for k in spec["sum"]] ))[:MAX_CSV]:
+        name = _show(gspec, obj[path], names) or "(none)"
+        g = groups.setdefault(name, {"name": name, "count": 0, "ids": [], **{k: 0 for k in spec["sum"]}})
+        g["count"] += 1
+        g["ids"].append(obj["pk"])
+        for k in spec["sum"]:
+            g[k] += int(obj[fields[k]["orm"]] or 0)
+    if c["subject"] == "prospects":
+        extra = _conversion(groups)
+        for g in groups.values():
+            g.update(extra[g["name"]])
+    return sorted(groups.values(), key=lambda g: -g["count"])
+
+
+def _conversion(groups):
+    """Prospect conversion numbers for each group: converted, not a fit, still open, the rate, days to convert, and what the new customers bought."""
+    allids = [i for g in groups.values() for i in g["ids"]]
+    info = {p["pk"]: p for p in Prospect.objects.filter(pk__in=allids).values("pk", "status", "created_at", "converted_at", "converted_contact_id")}
+    contacts = {p["converted_contact_id"] for p in info.values() if p["converted_contact_id"]}
+    sold = {}
+    for j in Job.objects.filter(primary_contact_id__in=contacts, sold_at__isnull=False).exclude(stage__key="lost").values("primary_contact_id", "contract_total_cents"):
+        s = sold.setdefault(j["primary_contact_id"], [0, 0])
+        s[0] += 1
+        s[1] += j["contract_total_cents"] or 0
+    out = {}
+    for name, g in groups.items():
+        ps = [info[i] for i in g["ids"] if i in info]
+        conv = [p for p in ps if p["status"] == "converted"]
+        days = [round((p["converted_at"] - p["created_at"]).total_seconds() / 86400) for p in conv if p["converted_at"]]
+        decided = len(conv) + sum(1 for p in ps if p["status"] == "not_a_fit")
+        cust = {p["converted_contact_id"] for p in conv if p["converted_contact_id"]}
+        out[name] = {
+            "converted": len(conv), "not_a_fit": sum(1 for p in ps if p["status"] == "not_a_fit"),
+            "open": sum(1 for p in ps if p["status"] not in ("converted", "not_a_fit")),
+            "rate": round(len(conv) / len(ps) * 100, 1) if ps else None, "decided_rate": round(len(conv) / decided * 100, 1) if decided else None,
+            "avg_days": round(sum(days) / len(days), 1) if days else None,
+            "jobs_sold": sum(sold.get(x, [0, 0])[0] for x in cust), "revenue": sum(sold.get(x, [0, 0])[1] for x in cust),
+        }
+    return out
+
+
+def to_csv(report):
+    c, fields = report["conf"], report["fields"]
+    out = StringIO()
+    w = csv.writer(out)
+    w.writerow([fields[k]["label"] for k in c["cols"]])
+    def safe(t):          # stop a name like '=SUM(...)' from running as a formula in Excel
+        return "'" + t if t[:1] in ("=", "+", "@", "\t", "\r") or (t[:1] == "-" and t[1:2] not in "$.0123456789") else t
+    for r in report["rows"]:
+        w.writerow([safe(x) if isinstance(x, str) else x for x in r["cells"]])
+    return out.getvalue()

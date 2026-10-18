@@ -1,0 +1,143 @@
+{% extends "admin/base_site.html" %}
+{% load margin_tags %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rb { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --bad:#b91c1c; color:var(--text); }
+  .dark .rb { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --bad:#f87171; }
+  .rb h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .rb h2 { margin:22px 0 8px; font-size:1.1rem; font-weight:750; }
+  .rb .lead { color:var(--muted); font-size:.92rem; margin:0 0 12px; max-width:860px; }
+  .rb-box { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--bg); margin-bottom:12px; }
+  .rb label.k { display:block; font-size:.75rem; font-weight:700; color:var(--muted); margin-bottom:3px; }
+  .rb select, .rb input[type=text], .rb input[type=search] { min-height:38px; padding:5px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font-size:.92rem; max-width:100%; }
+  .rb-frow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; align-items:center; }
+  .rb-cols { display:flex; flex-wrap:wrap; gap:6px 16px; }
+  .rb-cols label { display:flex; gap:6px; align-items:center; font-size:.9rem; }
+  .rb-line { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+  .rb-btn { min-height:40px; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff !important; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; text-decoration:none !important; }
+  .rb-btn.alt { background:var(--bg); color:var(--text) !important; border-color:var(--line); }
+  .rb-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  .rb table { width:100%; border-collapse:collapse; font-size:.9rem; white-space:nowrap; }
+  .rb th, .rb td { padding:7px 10px; border-top:1px solid var(--line); text-align:left; }
+  .rb td.n, .rb th.n { text-align:right; }
+  .rb thead th { border-top:0; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .rb tfoot td { font-weight:750; background:var(--soft); }
+  .rb .warn { color:var(--bad); font-size:.9rem; margin:4px 0; } .rb .dim { color:var(--muted); font-size:.88rem; }
+  .rb ul.pre { margin:0; padding-left:18px; columns:2; } .rb a { color:var(--accent); }
+  @media (max-width:700px) { .rb ul.pre { columns:1; } }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="rb">
+  <h1>Report builder</h1>
+  <p class="lead">Pick what to report on, add filters, choose the columns, and sort or group. Download the result as a spreadsheet, or save the report to open again later. Jobs are included in every stage.</p>
+
+  <div class="rb-box">
+    <b>Ready-made reports</b>
+    <ul class="pre">{% for n, u in presets %}<li><a href="{{ u }}">{{ n }}</a></li>{% endfor %}</ul>
+    {% if saved %}<p style="margin:10px 0 4px"><b>Saved reports</b></p>
+      <ul class="pre">{% for s in saved %}<li><a href="{% url 'report_open' s.pk %}">{{ s.name }}</a>{% if s.shared %} <span class="dim">(shared)</span>{% endif %}
+        <form method="post" action="{% url 'report_delete' s.pk %}" style="display:inline" onsubmit="return confirm('Delete this saved report?')">{% csrf_token %}<button class="dim" style="background:none;border:0;cursor:pointer;text-decoration:underline" type="submit">delete</button></form></li>{% endfor %}</ul>{% endif %}
+  </div>
+
+  <form method="get" id="rbform" class="rb-box">
+    <div class="rb-line" style="margin-bottom:12px">
+      <div><label class="k">Report on</label>
+        <select name="subject" id="subject">{% for k, v in subjects %}<option value="{{ k }}"{% if conf.subject == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div><label class="k">Sort by</label>
+        <select name="sort">{% for k, label, nf in field_list %}<option value="{{ k }}"{% if conf.sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="dir"><option value="desc"{% if conf.dir == "desc" %} selected{% endif %}>High to low / newest</option><option value="asc"{% if conf.dir == "asc" %} selected{% endif %}>Low to high / oldest</option></select></div>
+      <div><label class="k">Summarize by</label>
+        <select name="group"><option value="">No summary</option>{% for k, label in group_options %}<option value="{{ k }}"{% if conf.group == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    </div>
+    <label class="k">Only show rows where</label>
+    <div id="filters">{% for f in filter_rows %}
+      <div class="rb-frow" data-field="{{ f.field }}" data-op="{{ f.op }}" data-value="{{ f.value }}">
+        <select name="ff" class="ff"><option value="">(no filter)</option>{% for k, label, nf in field_list %}{% if not nf %}<option value="{{ k }}"{% if f.field == k %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+        <select name="fo" class="fo"></select>
+        <span class="fvbox"><input type="text" name="fv" class="fv" value="{{ f.value }}"></span>
+      </div>{% endfor %}
+    </div>
+    <button type="button" class="rb-btn alt" id="addfilter" style="min-height:34px;padding:4px 12px">+ Another filter</button>
+    <div style="margin-top:14px"><label class="k">Columns to show</label>
+      <div class="rb-cols">{% for k, label, nf in field_list %}<label><input type="checkbox" name="c" value="{{ k }}"{% if k in conf.cols %} checked{% endif %}> {{ label }}</label>{% endfor %}</div></div>
+    <div class="rb-line" style="margin-top:14px"><button class="rb-btn" type="submit">Run report</button><a class="rb-btn alt" href="{{ csv_url }}">Download CSV</a></div>
+  </form>
+  {{ ops|json_script:"ops-json" }}{{ choices|json_script:"choices-json" }}{{ kinds|json_script:"kinds-json" }}
+
+  {% for p in r.problems %}<p class="warn">{{ p }}</p>{% endfor %}
+
+  {% if r.groups %}
+  <h2>Summary by {{ group_label|lower }}</h2>
+  <div class="rb-wrap"><table>
+    <thead><tr><th>Group</th><th class="n">Rows</th>{% if "contract" in r.spec.sum %}<th class="n">Contract total</th>{% endif %}{% if "amount" in r.spec.sum %}<th class="n">Amount</th><th class="n">Est. cost</th>{% endif %}
+      {% if is_prospects %}<th class="n">Became customers</th><th class="n">Not a fit</th><th class="n">Still open</th><th class="n">Conversion rate</th><th class="n">Rate of decided</th><th class="n">Avg days to convert</th><th class="n">Jobs sold</th><th class="n">Sold $</th>{% endif %}</tr></thead>
+    <tbody>{% for g in r.groups %}<tr><td>{{ g.name }}</td><td class="n">{{ g.count }}</td>
+      {% if "contract" in r.spec.sum %}<td class="n">{{ g.contract|money }}</td>{% endif %}{% if "amount" in r.spec.sum %}<td class="n">{{ g.amount|money }}</td><td class="n">{{ g.cost|money }}</td>{% endif %}
+      {% if is_prospects %}<td class="n">{{ g.converted }}</td><td class="n">{{ g.not_a_fit }}</td><td class="n">{{ g.open }}</td><td class="n">{{ g.rate|pct }}</td><td class="n">{{ g.decided_rate|pct }}</td><td class="n">{{ g.avg_days|default_if_none:"-" }}</td><td class="n">{{ g.jobs_sold }}</td><td class="n">{{ g.revenue|money }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% if is_prospects %}<p class="dim">Conversion rate is converted prospects out of all in the group. Rate of decided leaves out prospects still open. Jobs sold and Sold $ are the jobs (not lost, with a sold date) belonging to the customers these prospects became.</p>{% endif %}
+  {% endif %}
+
+  <h2>{{ r.total }} row{{ r.total|pluralize }}</h2>
+  <div class="rb-wrap"><table>
+    <thead><tr>{% for k, label in cols %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in shown %}<tr>{% for cell in row.cells %}<td>{% if forloop.first %}<a href="{{ links|get_item:row.pk }}">{{ cell|default:"open" }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+    {% empty %}<tr><td colspan="{{ cols|length }}" class="dim" style="text-align:center">Nothing matches these filters.</td></tr>{% endfor %}</tbody>
+    {% if r.sums %}<tfoot><tr>{% for k, label in cols %}<td>{% if forloop.first %}Total{% elif k in r.sums %}{{ r.sums|get_item:k|money_cents }}{% endif %}</td>{% endfor %}</tr></tfoot>{% endif %}
+  </table></div>
+  {% if can_more %}<p class="dim">Showing the first {{ shown|length }} rows. Download the CSV for all of them.</p>{% endif %}
+
+  <form method="post" action="{% url 'report_save' %}" class="rb-box rb-line" style="margin-top:16px">{% csrf_token %}
+    <input type="hidden" name="subject" value="{{ conf.subject }}">
+    {% for f in conf.filters %}<input type="hidden" name="ff" value="{{ f.field }}"><input type="hidden" name="fo" value="{{ f.op }}"><input type="hidden" name="fv" value="{{ f.value }}">{% endfor %}
+    {% for c in conf.cols %}<input type="hidden" name="c" value="{{ c }}">{% endfor %}
+    <input type="hidden" name="sort" value="{{ conf.sort }}"><input type="hidden" name="dir" value="{{ conf.dir }}"><input type="hidden" name="group" value="{{ conf.group }}">
+    <div><label class="k">Save this report as</label><input type="text" name="name" maxlength="120" placeholder="e.g. Open estimates by rep"></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:.9rem"><input type="checkbox" name="shared" value="1"> Share with everyone who can see these reports</label>
+    <button class="rb-btn" type="submit">Save report</button>
+  </form>
+</div>
+
+<script>
+(function () {
+  var ops = JSON.parse(document.getElementById("ops-json").textContent);
+  var choices = JSON.parse(document.getElementById("choices-json").textContent);
+  var kinds = JSON.parse(document.getElementById("kinds-json").textContent);
+  var form = document.getElementById("rbform");
+  document.getElementById("subject").addEventListener("change", function () { window.location = "?subject=" + this.value; });
+  function setup(row) {
+    var ff = row.querySelector(".ff"), fo = row.querySelector(".fo"), box = row.querySelector(".fvbox");
+    function ops_for(key) { return ops[key] || []; }
+    function render(keepOp, keepVal) {
+      var key = ff.value, o = ops_for(key);
+      fo.innerHTML = ""; o.forEach(function (x) { var e = document.createElement("option"); e.value = x.key; e.textContent = x.label; fo.appendChild(e); });
+      if (keepOp) fo.value = keepOp;
+      fo.style.display = key ? "" : "none";
+      var needs = key && ["blank", "filled", "yes", "no"].indexOf(fo.value) < 0;
+      var kind = kinds[key], cur = keepVal || "";
+      box.innerHTML = "";
+      if (!needs) { var h = document.createElement("input"); h.type = "hidden"; h.name = "fv"; h.value = ""; box.appendChild(h); return; }
+      if (kind === "choice") {
+        var s = document.createElement("select"); s.name = "fv";
+        (choices[key] || []).forEach(function (c) { var e = document.createElement("option"); e.value = c.key; e.textContent = c.label; s.appendChild(e); });
+        s.value = cur; box.appendChild(s);
+      } else {
+        var i = document.createElement("input"); i.type = (kind === "date" && fo.value !== "last") ? "date" : "text"; i.name = "fv"; i.value = cur;
+        if (kind === "money") i.placeholder = "dollars"; box.appendChild(i);
+      }
+    }
+    ff.addEventListener("change", function () { render("", ""); });
+    fo.addEventListener("change", function () { var v = (box.querySelector("[name=fv]") || {}).value; render(fo.value, v); });
+    render(row.dataset.op, row.dataset.value);
+  }
+  var rows = form.querySelectorAll(".rb-frow"); rows.forEach(setup);
+  document.getElementById("addfilter").addEventListener("click", function () {
+    var last = form.querySelector(".rb-frow:last-child"), c = last.cloneNode(true);
+    c.dataset.op = ""; c.dataset.value = ""; c.querySelector(".ff").value = ""; last.parentNode.appendChild(c); setup(c);
+  });
+})();
+</script>
+{% endblock %}

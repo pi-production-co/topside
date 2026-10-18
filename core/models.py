@@ -334,6 +334,21 @@ class Job(Timestamped):
         }
 
 
+class SavedReport(Timestamped):
+    """A report from the report builder, kept by name: just the settings (the cleaned query string), run fresh every time it is opened."""
+    name = models.CharField(max_length=120)
+    subject = models.CharField(max_length=20)
+    query = models.TextField()
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="saved_reports")
+    shared = models.BooleanField(default=False, help_text="Everyone who can see this kind of report can open it.")
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Prospect(Timestamped):
     """A possible customer who has not been vetted yet: a lighter record than a customer. Once qualified it is converted into a
     customer (contact and property), and only then does it get jobs and estimates."""

@@ -1069,3 +1069,11 @@ New page **Sales & money > Quoted vs actual margin** (same access as Job profit)
 ## r160 - Prospects
 
 New **Customers > Prospects** list: a lighter record for someone who might become a customer (name, phone, email, address, source, what they are looking for, owner, follow-up date, notes). A prospect moves through New, Contacted, Being vetted, Qualified, Not a fit. Three vetting boxes (reached them, property confirmed, decision maker) show a Vetted tick in the list. Once a prospect is Qualified, **Make customer** creates the customer and property (or reuses an existing customer with the same phone or email, so no duplicates) and takes you to the customer page; the prospect keeps a link to it and is marked Became a customer. Prospects cannot get jobs or estimates until converted. Owner and Office have full access, Sales can add and change; existing roles are updated by migration 0056.
+
+## r161 - Report builder (with prospect conversions)
+
+New **Sales & money > Report builder**. Pick what to report on: **Jobs** (every stage, including lost), **Estimates** or **Prospects**. Add as many filters as you like (text contains/is/blank, numbers and dollars at least/at most, dates on/after/before/in the last N days, stage, rep, type, status and so on), choose the columns, sort, and optionally **summarize by** a field (stage, type, rep, source, status...). **Download CSV** gives every row; the screen shows the first 500. **Save report** keeps the settings under a name (optionally shared with everyone who can see that kind of report); saved reports run fresh each time they are opened. Ready-made reports are listed at the top.
+
+**Prospects to conversions:** summarizing prospects by source, sales rep, status or what they were looking for shows, for each group, how many prospects there are, how many became customers, were not a fit or are still open, the conversion rate (and the rate among decided prospects), the average days to convert, and the jobs sold and dollars sold to the customers they became. Ready-made: by source and by sales rep.
+
+Access follows the data: you see the report types you can already view (jobs, estimates, prospects). Migration 0057 adds the saved-reports table.

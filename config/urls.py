@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -111,6 +111,10 @@ urlpatterns = [
     path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
     path("app/payroll/hours/", admin.site.admin_view(payroll_views.payroll_page), name="payroll_hours"),
     path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
+    path("app/reports/", admin.site.admin_view(report_views.report_page), name="report_builder"),
+    path("app/reports/save/", admin.site.admin_view(report_views.report_save), name="report_save"),
+    path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),
+    path("app/reports/<int:pk>/delete/", admin.site.admin_view(report_views.report_delete), name="report_delete"),
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),
     path("app/sales-report.csv", admin.site.admin_view(sales_report_views.sales_report_csv), name="sales_report_csv"),
