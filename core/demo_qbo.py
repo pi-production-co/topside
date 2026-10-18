@@ -34,7 +34,7 @@ def _customer(job):
 
 
 def _finished():
-    return list(Job.objects.filter(stage__key="paid", contract_total_cents__gt=0).select_related("primary_contact", "stage").order_by("pk"))
+    return list(Job.objects.filter(stage__key="paid", contract_total_cents__gt=0).select_related("primary_contact", "stage").order_by("completed_at", "pk"))     # newest finished last, so the ones held back are the newest
 
 
 def _held_back():

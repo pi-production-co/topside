@@ -196,8 +196,16 @@ def fields_for(subject):
 
 def clean(get):
     """Turn what came in the address into safe choices. `get` is a QueryDict or a dict of lists."""
-    getone = (lambda k, d="": get.get(k, d)) if not hasattr(get, "getlist") else (lambda k, d="": get.get(k, d))
-    many = (lambda k: get.getlist(k)) if hasattr(get, "getlist") else (lambda k: list(get.get(k, [])) if isinstance(get.get(k, []), list) else [get.get(k)])
+    def many(k):
+        if hasattr(get, "getlist"):
+            return get.getlist(k)
+        v = get.get(k, [])
+        return list(v) if isinstance(v, (list, tuple)) else ([v] if v not in (None, "") else [])
+
+    def getone(k, d=""):
+        v = many(k)
+        return v[0] if v else d
+
     subject = getone("subject") if getone("subject") in SUBJECTS else "jobs"
     spec = SUBJECTS[subject]
     fields = fields_for(subject)

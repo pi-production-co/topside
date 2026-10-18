@@ -1,0 +1,130 @@
+"""
+Sales history, prospects and saved reports for the DEMO copy only (fictional people, fictional numbers).
+
+The Housecall Pro demo files only cover about a year, so the Sales report's three-year comparison and the prospect conversion report would be thin.
+This adds:
+  * earlier jobs (the two years before this one, sold and finished) and, for every year, leads that never sold, each with a rep, a lead source and an accepted or declined estimate;
+  * about two dozen prospects across the last months: some converted into the customers the demo already has (so conversion, days to convert and
+    dollars sold show up), some not a fit, some still being vetted, a few with follow-ups due;
+  * a few shared saved reports in the Report builder.
+Never run on real data: the demo_reset / demo_add_pipeline commands are the only callers and they refuse unless CRM_DEMO=1. Safe to run twice.
+"""
+import random
+from datetime import date, datetime, timedelta
+
+from django.utils import timezone
+
+from . import report_builder as rb
+from .models import Contact, Employee, Estimate, Job, Property, Prospect, SavedReport, StageDefinition
+
+SOURCES = ("Website", "Canvass", "Referral", "Yard sign", "Google", "Facebook")
+TYPES = ("retail", "retail", "retail", "repair", "insurance", "commercial")
+FIRST = ("Alex", "Blair", "Casey", "Drew", "Emery", "Finley", "Gray", "Harper", "Jules", "Kendall", "Logan", "Morgan", "Noel", "Parker", "Quinn", "Reese", "Sage", "Tatum")
+LAST = ("Archer", "Bishop", "Calloway", "Dalton", "Ellison", "Fairchild", "Granger", "Holloway", "Ingram", "Jennings", "Kearney", "Lockhart", "Mercer", "Nolan")
+
+
+def _stage(key):
+    return StageDefinition.objects.filter(key=key).first() or StageDefinition.objects.order_by("pk").first()
+
+
+def _aware(d, hour=10):
+    return timezone.make_aware(datetime(d.year, d.month, d.day, hour))
+
+
+def add_history(today=None, seed=7):
+    """Earlier-year jobs. Returns how many were made (0 when already there)."""
+    from . import demo_seed
+
+    today = today or timezone.localdate()
+    if Job.objects.filter(hcp_id__startswith="demo-hist-").exists():
+        return 0
+    rnd = random.Random(seed)
+    reps = list(Employee.objects.filter(role="sales").order_by("name")) or [Employee.objects.create(name="Dana Whitfield", role="sales")]
+    contacts = list(Contact.objects.prefetch_related("properties").filter(properties__isnull=False).distinct().order_by("pk"))
+    if not contacts:
+        return 0
+    made = 0
+    for year, sold_n, lost_n in ((today.year - 2, 24, 13), (today.year - 1, 18, 8), (today.year, 0, 20)):
+        for k in range(sold_n + lost_n):
+            sold = k < sold_n
+            c = contacts[rnd.randrange(len(contacts))]
+            prop = c.properties.first()
+            created = date(year, 1, 1) + timedelta(days=rnd.randrange(0, max(1, min(350, (today - date(year, 1, 1)).days - 12))))
+            jtype = rnd.choice(TYPES)
+            source = rnd.choices(SOURCES, weights=[3, 2, 3, 2, 2, 1])[0]
+            rep = reps[rnd.randrange(len(reps))]
+            price = rnd.randrange(65, 210) * 100 * 100 if sold else 0
+            sold_at = created + timedelta(days=rnd.randrange(3, 28)) if sold else None
+            done = sold_at + timedelta(days=rnd.randrange(14, 50)) if sold else None
+            job = Job.objects.create(site=prop, primary_contact=c, job_type=jtype, stage=_stage("paid" if sold else "lost"), sales_rep=rep, lead_source=source,
+                                     contract_total_cents=price, sold_at=sold_at, completed_at=done, hcp_id=f"demo-hist-{year}-{k}",
+                                     name=f"{'Re-roof' if jtype == 'retail' else jtype.title()} {created:%Y.%m.%d}")
+            Job.objects.filter(pk=job.pk).update(created_at=_aware(created))
+            sent = created + timedelta(days=rnd.randrange(1, 6))
+            e = Estimate.objects.create(job=job, version=1, status="accepted" if sold else "declined", sent_at=_aware(sent),
+                                        accepted_at=_aware(sold_at) if sold else None, declined_at=None if sold else _aware(sent + timedelta(days=9)))
+            demo_seed._lines(e, price or rnd.randrange(65, 210) * 10000)
+            made += 1
+    demo_seed.add_invoices(today)                       # paid invoices for the finished earlier jobs (only jobs without invoices get one)
+    return made
+
+
+def add_prospects(today=None, seed=11):
+    """About two dozen prospects. Returns how many were made (0 when already there)."""
+    today = today or timezone.localdate()
+    if Prospect.objects.exists():
+        return 0
+    rnd = random.Random(seed)
+    sold = list(Job.objects.filter(sold_at__isnull=False, sold_at__gte=today - timedelta(days=200), sales_rep__isnull=False).exclude(stage__key="lost")
+                .select_related("primary_contact", "site").order_by("sold_at"))
+    made = 0
+    seen = set()
+    for job in sold:                                    # converted: the customer the job already belongs to
+        c = job.primary_contact
+        if c.pk in seen or len(seen) >= 12:
+            continue
+        seen.add(c.pk)
+        lead = max(2, rnd.randrange(3, 38))
+        created = job.sold_at - timedelta(days=lead + rnd.randrange(1, 6))
+        conv = _aware(min(job.sold_at - timedelta(days=1), created + timedelta(days=rnd.randrange(2, 12))))
+        p = Prospect.objects.create(name=c.name, phone=c.phone, email=c.email, address=job.site.address, city=job.site.city, state=job.site.state, zip_code=job.site.zip_code,
+                                    source=job.lead_source or rnd.choice(SOURCES), interest=job.job_type, status="converted", assigned_to=job.sales_rep,
+                                    contact_verified=True, address_verified=True, decision_maker=True, converted_contact=c, converted_at=conv)
+        Prospect.objects.filter(pk=p.pk).update(created_at=_aware(created))
+        made += 1
+    reps = list(Employee.objects.filter(role="sales").order_by("name"))
+    plan = [("not_a_fit", 6, "Outside our service area."), ("not_a_fit", 4, "Wanted a price over the phone and went with someone cheaper."), ("not_a_fit", 3, "Renter, owner not reachable."),
+            ("not_a_fit", 5, "Only wanted a repair under our minimum."), ("not_a_fit", 2, "Not the decision maker; spouse not interested."),
+            ("qualified", 9, "Owner confirmed, roof is 18 years old. Ready for an estimate appointment."), ("qualified", 6, "Storm damage, adjuster visit next week."),
+            ("qualified", 4, "Referred by a past customer; wants Good / Better / Best."), ("qualified", 2, "HOA approval needed, owner is working on it."),
+            ("vetting", 8, "Left a voicemail twice. Confirming the address is theirs."), ("vetting", 5, "Property is a rental; asking for the owner's number."),
+            ("vetting", 3, "Asked for photos of the leak."), ("contacted", 7, "Spoke briefly; call back Thursday."), ("contacted", 4, "Texted, waiting on a reply."),
+            ("contacted", 2, "Wants an inspection first."), ("new", 1, ""), ("new", 1, ""), ("new", 0, "")]
+    for i, (status, days_ago, note) in enumerate(plan):
+        name = f"{rnd.choice(FIRST)} {rnd.choice(LAST)}"
+        ok = status in ("qualified",)
+        p = Prospect.objects.create(
+            name=name, phone=f"501-555-{1200 + i:04d}", email=name.lower().replace(" ", ".") + "@example.com", address=f"{100 + i * 37} {rnd.choice(('Oak', 'Maple', 'Cedar', 'Pine'))} Ln",
+            city=rnd.choice(("Conway", "Little Rock", "Benton", "Cabot")), state="AR", source=rnd.choice(SOURCES), interest=rnd.choice(TYPES), status=status,
+            assigned_to=reps[i % len(reps)] if reps else None, notes=note,
+            follow_up_on=today + timedelta(days=(i % 5) - 1) if status in ("qualified", "vetting", "contacted", "new") else None,
+            contact_verified=ok or status == "vetting", address_verified=ok, decision_maker=ok)
+        Prospect.objects.filter(pk=p.pk).update(created_at=_aware(today - timedelta(days=days_ago + 1)))
+        made += 1
+    return made
+
+
+def add_saved_reports():
+    """Shared saved reports in the Report builder. Returns how many were made."""
+    plans = [("Prospects to customers by source", {"subject": ["prospects"], "group": ["source"]}),
+             ("Prospects to customers by sales rep", {"subject": ["prospects"], "group": ["rep"]}),
+             ("Unpaid invoices", {"subject": ["invoices"], "ff": ["status", "balance"], "fo": ["is", "gte"], "fv": ["sent", "0.01"], "sort": ["due"], "dir": ["asc"]}),
+             ("Lost jobs, newest first", {"subject": ["jobs"], "ff": ["stage"], "fo": ["is"], "fv": ["lost"]})]
+    made = 0
+    for name, params in plans:
+        if SavedReport.objects.filter(name=name, owner__isnull=True).exists():
+            continue
+        conf = rb.clean(params)
+        SavedReport.objects.create(name=name, subject=conf["subject"], query=rb.to_query(conf), shared=True)
+        made += 1
+    return made

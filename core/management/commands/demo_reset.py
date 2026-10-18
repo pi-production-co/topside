@@ -12,8 +12,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
-from core import demo_hcp, demo_payroll, demo_qbo, demo_seed, hcp_import as hcp
-from core.models import Contact, Employee, HcpImport, Job, Subcontractor, TimeEntry
+from core import demo_hcp, demo_payroll, demo_pipeline, demo_qbo, demo_seed, hcp_import as hcp
+from core.models import Contact, Employee, HcpImport, Job, Prospect, SavedReport, Subcontractor, TimeEntry
 
 
 class Command(BaseCommand):
@@ -28,6 +28,8 @@ class Command(BaseCommand):
         Job.objects.all().delete()
         TimeEntry.objects.all().delete()          # shop, travel and training time has no job, so deleting jobs does not clear it
         Contact.objects.all().delete()
+        Prospect.objects.all().delete()
+        SavedReport.objects.all().delete()
         Employee.objects.all().delete()
         Subcontractor.objects.all().delete()
         HcpImport.objects.all().delete()
@@ -44,6 +46,9 @@ class Command(BaseCommand):
             made = demo_seed.add_invoices()
             demo_seed.add_work_items()
             demo_seed.add_estimates()
+            demo_pipeline.add_history()
+            demo_pipeline.add_prospects()
+            demo_pipeline.add_saved_reports()
             demo_qbo.add_quickbooks()
             demo_payroll.add_payroll()
             self.stdout.write(f"Added {made} demo invoices with payments.")
