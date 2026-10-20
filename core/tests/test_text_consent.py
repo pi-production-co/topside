@@ -83,6 +83,13 @@ class SignupTests(TestCase):
         r = self.client.get("/privacy/")
         self.assertContains(r, "Reply STOP")
         self.assertContains(r, "third parties")
+        self.assertContains(r, "No mobile information will be shared with third parties or affiliates for marketing or promotional purposes")
+        self.assertContains(r, "will not be shared with any third parties")
+
+    def test_terms_have_text_program_terms(self):
+        r = self.client.get("/terms/")
+        for bit in ("Text message program terms", "Message frequency varies", "Message and data rates may apply", "reply STOP", "reply HELP", "not a condition of any purchase", 'href="/privacy/"'):
+            self.assertContains(r, bit)
 
 
 class RuleTests(ReminderBase):

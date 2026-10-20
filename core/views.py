@@ -1499,7 +1499,7 @@ def texts_signup(request):
     return render(request, "core/texts_signup.html", ctx)
 
 
-LEGAL_UPDATED = "October 15, 2026"
+LEGAL_UPDATED = "October 20, 2026"
 
 
 def _legal(request, page, heading):

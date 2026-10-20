@@ -24,13 +24,15 @@
   <h1>{{ heading }}</h1>
   <p class="when">{{ name }} &middot; last updated {{ updated }}</p>
   {% if page == "privacy" %}
-  <p>Topside is the private business system {{ name }} uses to run its roofing work: customers, jobs, schedules, estimates, invoices, photos and reports. It is for {{ name }}'s own staff. It is not a public service, and nobody can sign up for a login on their own. The one public page is the <a href="{% url 'texts_signup' %}">text message sign-up</a>, described below.</p>
+  <p>This policy explains how {{ name }} handles information about its customers, including the mobile phone numbers customers give us for text messages. {{ name }} is a roofing contractor. We use Topside, a private business system for our own staff, to run our work: customers, jobs, schedules, estimates, invoices, photos and reports. It is not a public service, and nobody can sign up for a login on their own. The one public page is the <a href="{% url 'texts_signup' %}">text message sign-up</a>.</p>
+
+  <h2>Text messaging (SMS) privacy</h2>
+  <p>If you give {{ name }} your mobile number and agree to get texts, for example on our <a href="{% url 'texts_signup' %}">text sign-up page</a>, we use it only to send appointment reminders and job-related messages about your roofing work{% if sender %}, sent by {{ sender }} on behalf of {{ name }}{% endif %}. We record when and how you agreed.</p>
+  <p><b>No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Information sharing to subcontractors in support of the services (for example, the messaging provider that delivers our texts) is permitted. All other categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties.</b></p>
+  <p>We do not sell, rent or share your phone number or your text-message opt-in or consent with anyone for their marketing. Our messaging provider, Twilio, handles texts only to deliver them for us. Message frequency varies. Message and data rates may apply. Reply STOP at any time to opt out, or HELP for help. Agreeing to receive texts is not a condition of any purchase.</p>
 
   <h2>What is kept</h2>
   <p>Information {{ name }} enters or imports about its customers and work: names, phone numbers, email and property addresses, job and scheduling details, notes, photos and video, estimates, invoices and payments, and staff names, hours and sign-ins. Passwords are stored in scrambled form and cannot be read, even by administrators.</p>
-
-  <h2>Text messages</h2>
-  <p>If you give {{ name }} your mobile number and agree to get texts, for example on our text sign-up page, we use it to send appointment reminders and job-related messages. We record when and how you agreed. Message frequency varies, and message and data rates may apply. Reply STOP at any time to opt out, or HELP for help. Agreeing is not a condition of any purchase. We do not sell or share your phone number or your text-message opt-in with third parties or affiliates for their marketing or promotional purposes. Text messages are sent{% if sender %} by {{ sender }} on behalf of {{ name }}{% endif %} through Twilio, which handles them only to deliver them for us.</p>
 
   <h2>Who can see it</h2>
   <p>Only people {{ name }} has given a sign-in. Each person sees only what their role allows (for example, crew members do not see money). Topside's change history records who changed jobs and money records.</p>
@@ -50,7 +52,16 @@
   <h2>Changes</h2>
   <p>If this policy changes, this page will show the new date.</p>
   {% else %}
-  <p>These terms apply to anyone who signs in to Topside, the private business system {{ name }} uses to run its work. By signing in you agree to them.</p>
+  <p>These terms cover two things: the text message program {{ name }} offers to its customers, and the use of Topside, the private business system {{ name }} uses to run its work.</p>
+
+  <h2>Text message program terms</h2>
+  <p><b>Program:</b> {{ name }} appointment and job text messages{% if sender %}, sent by {{ sender }} on behalf of {{ name }}{% endif %}. <b>What you get:</b> appointment reminders and job-related messages about your roofing work, such as scheduling, crew arrival and project updates. We do not send marketing or promotional messages from this program.</p>
+  <p><b>How to join:</b> sign up on our <a href="{% url 'texts_signup' %}">text sign-up page</a> by entering your name and mobile number and ticking the consent box, or tell our office that you agree to get texts. Agreeing is not a condition of any purchase.</p>
+  <p><b>Message frequency varies.</b> <b>Message and data rates may apply.</b> <b>To opt out,</b> reply STOP to any message at any time and you will get no more texts. <b>For help,</b> reply HELP, or contact us{% if phone %} at {{ phone }}{% endif %}{% if email %} or <a href="mailto:{{ email }}">{{ email }}</a>{% endif %}. Carriers and Twilio are not liable for delayed or undelivered messages.</p>
+  <p>Your mobile number and consent are not shared with third parties or affiliates for marketing or promotional purposes. See our <a href="{% url 'privacy' %}">privacy policy</a>.</p>
+
+  <h2>Using Topside (staff)</h2>
+  <p>These terms apply to anyone who signs in to Topside. By signing in you agree to them.</p>
 
   <h2>Who may use it</h2>
   <p>Topside is for {{ name }}'s own staff and the people it authorizes. Your sign-in is personal: do not share it, and tell an owner right away if you think someone else has used it.</p>
@@ -66,9 +77,6 @@
 
   <h2>No guarantee</h2>
   <p>Topside is provided as it is, without a promise that it will always be available or free of errors. To the extent the law allows, {{ name }} and the people who maintain Topside are not liable for losses from its use or from its being unavailable.</p>
-
-  <h2>Text messages</h2>
-  <p>Customers who sign up for texts from {{ name }} get appointment reminders and job-related messages. Message frequency varies; message and data rates may apply. Reply STOP to opt out or HELP for help. Agreeing is not a condition of any purchase. See the privacy policy for how numbers are handled.</p>
 
   <h2>Ending access</h2>
   <p>{{ name }} may suspend or end anyone's access at any time.</p>
