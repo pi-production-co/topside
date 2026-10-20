@@ -1,0 +1,21 @@
+{# One task. Needs: t, today, finish_ids, can_delete, can_change, next; optional: hide_job #}
+<div class="tk-row{% if t.done_at %} done{% endif %}" id="task-{{ t.pk }}">
+  {% if t.pk in finish_ids %}
+  <form method="post" action="{% url 'task_done' t.pk %}" class="tk-check">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="done" value="{% if t.done_at %}0{% else %}1{% endif %}">
+    <button type="submit" class="tk-box" aria-label="{% if t.done_at %}Reopen{% else %}Mark done{% endif %}: {{ t.title }}" title="{% if t.done_at %}Reopen{% else %}Mark done{% endif %}">{% if t.done_at %}&#10003;{% endif %}</button></form>
+  {% else %}<span class="tk-check"><span class="tk-box locked" aria-hidden="true">{% if t.done_at %}&#10003;{% endif %}</span></span>{% endif %}
+  <div class="tk-main">
+    <b class="tk-title">{{ t.title }}</b>
+    <div class="tk-meta">
+      {% if t.due_on %}<span class="{% if not t.done_at and t.due_on < today %}tk-late{% endif %}">{% if not t.done_at and t.due_on < today %}Overdue &middot; {% endif %}Due {{ t.due_on|date:"D M j" }}</span>{% else %}<span>No due date</span>{% endif %}
+      &middot; {% if t.assigned_to %}{{ t.assigned_to.name }}{% else %}<i>Nobody yet</i>{% endif %}
+      {% if not hide_job and t.job %}&middot; <a href="{% url 'job_overview' t.job.pk %}">{{ t.job.job_number }}{% if t.job.primary_contact %} {{ t.job.primary_contact.name }}{% endif %}</a>{% endif %}
+      {% if t.done_at %}&middot; done {{ t.done_at|date:"M j" }}{% endif %}
+    </div>
+    {% if t.notes %}<div class="tk-notes">{{ t.notes }}</div>{% endif %}
+  </div>
+  <div class="tk-actions">
+    {% if can_change %}<a href="{% url 'admin:core_task_change' t.pk %}">Edit</a>{% endif %}
+    {% if can_delete %}<form method="post" action="{% url 'task_delete' t.pk %}" onsubmit="return confirm('Delete this task?')">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button type="submit" class="tk-link">Delete</button></form>{% endif %}
+  </div>
+</div>

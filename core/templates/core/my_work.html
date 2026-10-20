@@ -36,6 +36,7 @@
     <p class="muted">{{ emp.name }} · the jobs where you are the sales rep or the project manager.</p>
 
     <div class="mw-tiles">
+      {% if task_counts %}<div class="mw-tile" id="mw-t-tasks"><div class="lbl">Tasks due or late</div><div class="val">{{ task_counts.today|add:task_counts.overdue }}</div><div class="muted"><a href="{% url 'tasks' %}">{{ task_counts.overdue }} overdue &middot; open my tasks</a></div></div>{% endif %}
       {% if d.jobs %}<div class="mw-tile" id="mw-t-jobs"><div class="lbl">Open jobs</div><div class="val">{{ d.jobs.n }}</div></div>{% endif %}
       {% if d.visits is not None %}<div class="mw-tile" id="mw-t-visits"><div class="lbl">Visits this week</div><div class="val">{{ d.visits|length }}</div></div>{% endif %}
       {% if d.waiting is not None %}<div class="mw-tile" id="mw-t-waiting"><div class="lbl">Estimates waiting</div><div class="val">{{ d.waiting|length }}</div></div>

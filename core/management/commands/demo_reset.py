@@ -49,6 +49,7 @@ class Command(BaseCommand):
             demo_pipeline.add_history()
             demo_pipeline.add_prospects()
             demo_pipeline.add_saved_reports()
+            demo_pipeline.add_tasks()
             demo_qbo.add_quickbooks()
             demo_payroll.add_payroll()
             self.stdout.write(f"Added {made} demo invoices with payments.")

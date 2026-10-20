@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from django.utils import timezone
 
 from . import report_builder as rb
-from .models import Contact, Employee, Estimate, Job, Property, Prospect, SavedReport, StageDefinition
+from .models import Contact, Employee, Estimate, Job, Property, Prospect, SavedReport, StageDefinition, Task, TaskTemplate, TaskTemplateItem
 
 SOURCES = ("Website", "Canvass", "Referral", "Yard sign", "Google", "Facebook")
 TYPES = ("retail", "retail", "retail", "repair", "insurance", "commercial")
@@ -128,3 +128,52 @@ def add_saved_reports():
         SavedReport.objects.create(name=name, subject=conf["subject"], query=rb.to_query(conf), shared=True)
         made += 1
     return made
+
+
+TASK_TEMPLATES = [
+    ("Contracted: kickoff", "contracted", [("Call the customer with the schedule", 1, "sales_rep"), ("Order materials", 2, "project_manager"), ("Pull the permit", 3, "project_manager")]),
+    ("Complete: wrap-up", "complete", [("Final walkthrough photos", 0, "project_manager"), ("Send the review request", 1, "sales_rep"), ("Send the final invoice", 2, "")]),
+]
+LOOSE_TASKS = ["Call the adjuster about the supplement", "Confirm the dumpster drop", "Check the supplier's delivery window", "Follow up on the estimate", "Walk the roof before tear-off",
+               "Text the customer a photo update", "Re-measure the back slope", "Get the HOA approval letter"]
+
+
+def add_tasks(today=None, seed=13):
+    """DEMO: two task templates (when a job is Contracted or Complete) plus tasks on open jobs: some overdue, some due today, some done. Safe to run twice. Returns how many tasks exist."""
+    today = today or timezone.localdate()
+    rng = random.Random(seed)
+    from . import tasks as tk
+    for name, key, items in TASK_TEMPLATES:
+        stage = StageDefinition.objects.filter(key=key).first()
+        if not stage:
+            continue
+        tpl, created = TaskTemplate.objects.get_or_create(name=name, defaults={"stage": stage})
+        if created:
+            for i, (title, days, who) in enumerate(items):
+                TaskTemplateItem.objects.create(template=tpl, title=title, days_after=days, assign_to=who, sort_order=i)
+    if Task.objects.filter(from_item__isnull=True).exists():
+        return Task.objects.count()
+
+    def finish(t, days_ago):
+        t.done_at = timezone.now() - timedelta(days=days_ago)
+        t.save(update_fields=["done_at", "updated_at"])
+
+    jobs = list(Job.objects.exclude(stage__key__in=("lost", "paid", "invoiced", "complete")).select_related("sales_rep", "project_manager").order_by("-pk")[:30])
+    people = list(Employee.objects.filter(active=True).exclude(role__in=("crew_lead", "laborer")).order_by("pk")) or list(Employee.objects.filter(active=True))
+    for job in jobs:
+        for t in tk.create_from_templates(job, job.stage, today=today):
+            t.due_on = today + timedelta(days=rng.choice([-5, -3, -1, 0, 0, 2, 4]))
+            if t.assigned_to_id is None and people and rng.random() < 0.8:      # demo jobs often have no project manager
+                t.assigned_to = rng.choice(people)
+            t.save(update_fields=["due_on", "assigned_to", "updated_at"])
+            if rng.random() < 0.3:
+                finish(t, rng.randint(0, 5))
+    crew = list(Employee.objects.filter(active=True, role__in=("crew_lead", "laborer")).order_by("pk")[:2])
+    for i, job in enumerate(jobs[:16]):
+        who = job.project_manager or job.sales_rep or (rng.choice(people) if people else None)
+        t = Task.objects.create(title=LOOSE_TASKS[i % len(LOOSE_TASKS)], job=job, assigned_to=None if i % 7 == 6 else who, due_on=today + timedelta(days=rng.randint(-4, 9)))
+        if rng.random() < 0.25:
+            finish(t, rng.randint(0, 4))
+    for e in crew:
+        Task.objects.create(title="Check the ladders and tarps on the truck", assigned_to=e, due_on=today)
+    return Task.objects.count()

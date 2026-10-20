@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -43,6 +43,10 @@ urlpatterns = [
     path("app/field/", admin.site.admin_view(views.field_mode), name="field_mode"),
     path("app/field/jobs/", admin.site.admin_view(views.field_job_search), name="field_job_search"),
     path("app/my-work/", admin.site.admin_view(views.my_work), name="my_work"),
+    path("app/tasks/", admin.site.admin_view(task_views.tasks_page), name="tasks"),
+    path("app/tasks/add/", admin.site.admin_view(task_views.task_add), name="task_add"),
+    path("app/tasks/<int:pk>/done/", admin.site.admin_view(task_views.task_done), name="task_done"),
+    path("app/tasks/<int:pk>/delete/", admin.site.admin_view(task_views.task_delete), name="task_delete"),
     path("app/myday/", admin.site.admin_view(views.my_day), name="myday"),
     path("app/myday/clock/", admin.site.admin_view(views.my_day_clock), name="myday_clock"),
     path("app/myday/correction/", admin.site.admin_view(views.my_day_correction), name="myday_correction"),

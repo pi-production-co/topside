@@ -1,5 +1,5 @@
 """
-Report builder: pick what to report on (jobs in any stage, estimates, prospects), add filters, choose columns, sort, group, save, download.
+Report builder: pick what to report on (jobs in any stage, estimates, invoices, customers, prospects, tasks), add filters, choose columns, sort, group, save, download.
 
 Each subject lists its fields once (label, kind, database path). Filters are checked against that list, so only known fields and
 operators ever reach the database. A saved report is just its cleaned query string. Pure data layer (no HTML) so it can be tested.
@@ -10,11 +10,11 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 from urllib.parse import urlencode
 
-from django.db.models import Count, DecimalField, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import BooleanField, Count, DecimalField, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
-from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, Payment, Property, Prospect, StageDefinition
+from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, Payment, Property, Prospect, StageDefinition, Task
 
 MAX_SCREEN = 500
 MAX_CSV = 50000
@@ -85,6 +85,24 @@ def _prospect_fields():
         "converted": _f("Became a customer", "date", "converted_at", dt=True),
         "days": _f("Days to convert", "num", "days_to_convert", nofilter=True),
     }
+
+
+def _task_fields():
+    return {
+        "title": _f("Task", "text", "title"), "notes": _f("Notes", "text", "notes"),
+        "job": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"), "address": _f("Address", "text", "job__site__address"),
+        "stage": _f("Job stage", "choice", "job__stage__key", choices=_stage_choices),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "due": _f("Due", "date", "due_on"), "done": _f("Finished", "bool", "is_done"), "late": _f("Overdue", "bool", "is_late"),
+        "finished": _f("Finished on", "date", "done_at", dt=True), "created": _f("Added", "date", "created_at", dt=True),
+        "template": _f("From template", "text", "from_item__template__name"),
+    }
+
+
+def _tasks_qs():
+    return Task.objects.annotate(
+        is_done=ExpressionWrapper(Q(done_at__isnull=False), output_field=BooleanField()),
+        is_late=ExpressionWrapper(Q(done_at__isnull=True, due_on__lt=timezone.localdate()), output_field=BooleanField()))
 
 
 def _estimates_qs():
@@ -165,12 +183,17 @@ SUBJECTS = {
     "prospects": {"label": "Prospects", "perm": "prospect", "fields": _prospect_fields, "qs": _prospects_qs, "sum": [],
                   "default_cols": ["name", "phone", "source", "status", "rep", "created", "followup", "converted"], "default_sort": "created",
                   "groups": ["source", "status", "rep", "interest"]},
+    "tasks": {"label": "Tasks", "perm": "task", "fields": _task_fields, "qs": _tasks_qs, "sum": [],
+              "default_cols": ["title", "job", "customer", "rep", "due", "done"], "default_sort": "due",
+              "groups": ["rep", "done", "stage", "template"]},
 }
 
 # Ready-made reports (shown as links). Each is just a query string.
 PRESETS = [
     ("Prospects to customers, by source", "prospects", {"group": "source"}),
     ("Prospects to customers, by sales rep", "prospects", {"group": "rep"}),
+    ("Overdue tasks", "tasks", {"ff": ["late"], "fo": ["yes"], "fv": [""], "sort": "due", "dir": "asc"}),
+    ("Open tasks by person", "tasks", {"ff": ["done"], "fo": ["no"], "fv": [""], "group": "rep"}),
     ("Prospects still being worked", "prospects", {"ff": ["status"], "fo": ["isnot"], "fv": ["converted"], "sort": "followup", "dir": "asc"}),
     ("Jobs by stage", "jobs", {"group": "stage"}),
     ("Unpaid invoices (balance due)", "invoices", {"ff": ["status", "balance"], "fo": ["is", "gte"], "fv": ["sent", "0.01"], "sort": "due", "dir": "asc"}),

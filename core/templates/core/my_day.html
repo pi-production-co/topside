@@ -119,6 +119,7 @@
   {% if not read_only %}{% include "core/_photo_queue_banner.html" %}{% endif %}
   {% include "core/_offline_shell.html" %}
   {% if weather_note %}<div class="md-banner">&#9729; {{ weather_note }}</div>{% endif %}
+  {% if task_banner %}<div class="md-banner" id="md-tasks">&#9745; Tasks: <a href="{{ task_banner.url }}">{{ task_banner.text }}</a></div>{% endif %}
   <div id="md-live">
     <div class="md-card md-clock{% if day.clock.open %} on{% endif %}" id="md-clock">
       {% if day.clock.open %}

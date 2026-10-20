@@ -811,6 +811,53 @@ class ChecklistTemplateAdmin(ModelAdmin):
         return obj.items.count()
 
 
+class TaskTemplateItemInline(TabularInline):
+    model = m.TaskTemplateItem
+    extra = 3
+    fields = ("sort_order", "title", "days_after", "assign_to", "employee")
+
+
+@admin.register(m.TaskTemplate)
+class TaskTemplateAdmin(ModelAdmin):
+    """"When a job enters this stage, add these tasks" (Setup > Task templates). Editing one never changes tasks already created."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("name", "stage", "item_count", "active", "sort_order")
+    list_display_links = ("name",)
+    list_editable = ("active", "sort_order")
+    inlines = [TaskTemplateItemInline]
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}
+
+    @admin.display(description="Tasks")
+    def item_count(self, obj):
+        return obj.items.count()
+
+
+@admin.register(m.Task)
+class TaskAdmin(ModelAdmin):
+    """Every task in a list you can filter and edit. Most people use My tasks (sidebar) and the Tasks card on a job instead."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("title", "job", "assigned_to", "due_on", "status")
+    list_display_links = ("title",)
+    list_filter = ("assigned_to", ("due_on", admin.DateFieldListFilter))
+    search_fields = ("title", "job__job_number", "job__primary_contact__name")
+    autocomplete_fields = ("job",)
+    fields = ("title", "notes", "job", "assigned_to", "due_on")
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}
+
+    @admin.display(description="Status")
+    def status(self, obj):
+        return f"Done {obj.done_at:%b} {obj.done_at.day}" if obj.done_at else "Open"
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+
 class MaterialTemplateItemInline(TabularInline):
     model = m.MaterialTemplateItem
     extra = 3

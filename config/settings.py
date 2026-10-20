@@ -279,6 +279,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("dashboard")},
                     {"title": "My work", "icon": "work", "link": reverse_lazy("my_work"), "permission": "core.my_work.sees_my_work"},
+                    {"title": "My tasks", "icon": "task_alt", "link": reverse_lazy("tasks"), "permission": "core.tasks.sees_my_tasks"},
                     {"title": "My day", "icon": "today", "link": reverse_lazy("myday"), "permission": "core.myday.has_employee"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
                     {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
@@ -359,6 +360,7 @@ UNFOLD = {
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Checklist templates", "icon": "checklist", "link": reverse_lazy("admin:core_checklisttemplate_changelist"), "permission": "core.roles.sees_checklist_template"},
+                    {"title": "Task templates", "icon": "playlist_add_check", "link": reverse_lazy("admin:core_tasktemplate_changelist"), "permission": "core.roles.sees_task_template"},
                     {"title": "Material list templates", "icon": "inventory_2", "link": reverse_lazy("admin:core_materialtemplate_changelist"), "permission": "core.roles.sees_material_template"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},

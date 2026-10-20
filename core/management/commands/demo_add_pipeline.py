@@ -11,10 +11,11 @@ from core import demo_pipeline
 
 
 class Command(BaseCommand):
-    help = "DEMO COPY ONLY: add sales history, prospects and saved reports."
+    help = "DEMO COPY ONLY: add sales history, prospects, saved reports and tasks."
 
     def handle(self, *args, **opts):
         if not getattr(settings, "DEMO_MODE", False):
             raise CommandError("This is not a demo copy (CRM_DEMO is not 1), so nothing was added.")
         jobs, prospects, reports = demo_pipeline.add_history(), demo_pipeline.add_prospects(), demo_pipeline.add_saved_reports()
-        self.stdout.write(self.style.SUCCESS(f"Added {jobs} earlier jobs, {prospects} prospects and {reports} saved reports."))
+        tasks = demo_pipeline.add_tasks()
+        self.stdout.write(self.style.SUCCESS(f"Added {jobs} earlier jobs, {prospects} prospects, {reports} saved reports and task templates ({tasks} tasks in all)."))

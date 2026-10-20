@@ -3,8 +3,9 @@ from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 
-from . import checklists, job_overview, links, material_lists, pay_apps, qbo_notes, roles
+from . import checklists, job_overview, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job
 
 
@@ -64,5 +65,20 @@ def job_overview_page(request, pk):
         "checklist_rows": checklists.summaries(job), "checklist_templates": checklists.templates_for_picker() if checklists.can_add(u, job) else [],
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,
         "materials_url": reverse("material_page", args=[job.pk]),
+        **_task_card(request, job),
         "title": job.job_number or "Job",
     })
+
+
+def _task_card(request, job):
+    """The Tasks card: this job's open tasks and the ones finished lately. Shown to anyone who may see or add tasks."""
+    u = request.user
+    on = tasks.may_see_all(u) or tasks.may_add(u)
+    if not on:
+        return {"tasks_on": False}
+    today = timezone.localdate()
+    b = tasks.buckets(tasks.open_and_recent(job.tasks.all()), today)
+    rows = [t for k in ("overdue", "today", "soon", "later", "nodate", "done") for t in b[k]]
+    return {"tasks_on": True, "task_rows": rows, "today": today, "task_can_add": tasks.may_add(u), "task_employees": tasks.employee_choices(),
+            "finish_ids": {t.pk for t in rows if tasks.may_finish(u, t)}, "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"),
+            "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id}

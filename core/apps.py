@@ -26,6 +26,10 @@ class CoreConfig(AppConfig):
         from .models import Note
         post_save.connect(_note_changed, sender=Note, dispatch_uid="core_note_saved")
         post_delete.connect(_note_changed, sender=Note, dispatch_uid="core_note_deleted")
+        from django.db.models.signals import pre_delete
+        from .models import JobStageHistory
+        post_save.connect(_stage_entered, sender=JobStageHistory, dispatch_uid="core_stage_entered")
+        pre_delete.connect(_stage_undone, sender=JobStageHistory, dispatch_uid="core_stage_undone")
         m2m_changed.connect(_match_new_visit, sender=ScheduleEntry.employees.through, dispatch_uid="core_visit_match")
 
 
@@ -97,3 +101,17 @@ def _note_changed(sender, instance, **kwargs):
         return
     from . import qbo_notes
     qbo_notes.auto(instance.job_id)
+
+
+def _stage_entered(sender, instance, created, **kwargs):
+    """A job entered a stage: add the tasks of any task template for that stage (core/tasks.py)."""
+    if kwargs.get("raw") or not created:
+        return
+    from . import tasks
+    tasks.create_from_templates(instance.job, instance.to_stage, history=instance)
+
+
+def _stage_undone(sender, instance, **kwargs):
+    """A stage move was undone (its history row deleted): remove the tasks it added that nobody has finished."""
+    from . import tasks
+    tasks.undo_for_history(instance)

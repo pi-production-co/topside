@@ -802,6 +802,7 @@ def _clocked_with_links(u):
 
 
 def dashboard(request):
+    from . import tasks as tasks_mod
     backup.auto_backup_if_due()
     u = request.user
     show = {
@@ -831,7 +832,9 @@ def dashboard(request):
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
+        tasks=tasks_mod.may_see_all(u),
         urls={
+            "tasks": reverse("tasks") + "?who=all",
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
@@ -927,6 +930,14 @@ def my_day(request):
         context["visit_url"] = reverse("myday_visit")
         context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
+        if not read_only:
+            from . import tasks as tasks_mod
+            n = tasks_mod.counts_for(emp)
+            if n["overdue"] or n["today"]:
+                bits = [f"{n['today']} due today"] if n["today"] else []
+                if n["overdue"]:
+                    bits.append(f"{n['overdue']} overdue")
+                context["task_banner"] = {"text": " and ".join(bits), "url": reverse("tasks")}
         from . import checklists
         context["checklist_templates"] = [{"id": t.pk, "name": t.name} for t in checklists.templates_for_picker()] if not read_only else []
     return render(request, "core/my_day.html", context)
@@ -1650,4 +1661,7 @@ def my_work(request):
     data = mw.build(emp, schedule=may("scheduleentry"), estimates_on=may("estimate"), money=may("invoice")) if emp else None
     ctx = {**admin.site.each_context(request), "title": "My work", "emp": emp, "d": data, "may_estimates": may("estimate"),
            "may_estimate_change": u.has_perm("core.change_estimate"), "may_job": True}
+    if emp:
+        from . import tasks as tasks_mod
+        ctx["task_counts"] = tasks_mod.counts_for(emp)
     return render(request, "core/my_work.html", ctx)

@@ -1,0 +1,75 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tk { max-width: 980px; --tk-line: #e5e7eb; --tk-muted: #6b7280; --tk-bg: #fff; --tk-text: #111827; --tk-accent: var(--color-primary-600, #7c3aed); --tk-bad: #b91c1c; color: var(--tk-text); }
+  .dark .tk { --tk-line: #2a2f3a; --tk-muted: #9ca3af; --tk-bg: #111827; --tk-text: #f3f4f6; --tk-accent: var(--color-primary-400, #a78bfa); --tk-bad: #f87171; }
+  .tk h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 4px; }
+  .tk .muted { color: var(--tk-muted); font-size: .9rem; }
+  .tk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
+  .tk-tile { border: 1px solid var(--tk-line); border-radius: 12px; background: var(--tk-bg); padding: 10px 14px; }
+  .tk-tile .lbl { color: var(--tk-muted); font-size: .8rem; font-weight: 600; } .tk-tile .val { font-size: 1.5rem; font-weight: 750; } .tk-tile.bad .val { color: var(--tk-bad); }
+  .tk-who { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
+  .tk-who a, .tk-who select { border: 1px solid var(--tk-line); border-radius: 999px; padding: 4px 12px; text-decoration: none; color: inherit; background: var(--tk-bg); font: inherit; font-size: .9rem; }
+  .tk-who a.on { background: var(--tk-accent); border-color: var(--tk-accent); color: #fff; }
+  .tk-add { border: 1px solid var(--tk-line); border-radius: 12px; background: var(--tk-bg); padding: 12px 14px; margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .tk-add label { display: flex; flex-direction: column; font-size: .8rem; font-weight: 600; color: var(--tk-muted); gap: 3px; }
+  .tk-add input, .tk-add select { border: 1px solid var(--tk-line); border-radius: 8px; padding: 8px 10px; min-height: 40px; background: var(--tk-bg); color: var(--tk-text); font: inherit; }
+  .tk-add .grow { flex: 1 1 240px; } .tk-add .grow input { width: 100%; }
+  .tk button.go { border: 1px solid var(--tk-accent); border-radius: 9px; background: var(--tk-accent); color: #fff; font: inherit; font-weight: 650; padding: 8px 16px; min-height: 40px; cursor: pointer; }
+  .tk-card { border: 1px solid var(--tk-line); border-radius: 12px; background: var(--tk-bg); margin: 14px 0; overflow: hidden; }
+  .tk-card h2 { margin: 0; padding: 10px 16px; font-size: 1rem; font-weight: 700; border-bottom: 1px solid var(--tk-line); }
+  .tk-card.overdue h2 { color: var(--tk-bad); }
+  .tk table { border-collapse: collapse; width: 100%; } .tk td, .tk th { padding: 6px 14px; text-align: left; border-top: 1px solid var(--tk-line); font-size: .9rem; } .tk th { color: var(--tk-muted); font-weight: 600; border-top: 0; } .tk td.n, .tk th.n { text-align: right; }
+  @media (max-width: 700px) { .tk-box { width: 36px; height: 36px; } .tk-add label, .tk-add .grow { flex: 1 1 100%; } .tk-add input, .tk-add select { width: 100%; } }
+
+  </style>
+{% include "core/_task_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="tk" id="tasks-page">
+  <h1>{% if who == "me" %}My tasks{% elif shown %}Tasks for {{ shown.name }}{% elif who == "none" %}Tasks nobody has yet{% else %}Everyone's tasks{% endif %}</h1>
+  <p class="muted">Tick the box when it is done. Tasks added by a stage template show up the day a job moves into that stage.</p>
+
+  <div class="tk-tiles">
+    <div class="tk-tile" id="tk-t-open"><div class="lbl">Open</div><div class="val">{{ total_open }}</div></div>
+    <div class="tk-tile{% if overdue_n %} bad{% endif %}" id="tk-t-overdue"><div class="lbl">Overdue</div><div class="val">{{ overdue_n }}</div></div>
+    <div class="tk-tile" id="tk-t-today"><div class="lbl">Due today</div><div class="val">{{ today_n }}</div></div>
+  </div>
+
+  {% if all_ok %}
+  <div class="tk-who" id="tk-who">
+    {% if emp %}<a href="?who=me" class="{% if who == 'me' %}on{% endif %}">Mine</a>{% endif %}
+    <a href="?who=all" class="{% if who == 'all' %}on{% endif %}">Everyone</a>
+    <a href="?who=none" class="{% if who == 'none' %}on{% endif %}">Nobody yet</a>
+    <form method="get" style="margin:0"><select name="who" aria-label="Show one person's tasks" onchange="this.form.submit()"><option value="">One person...</option>{% for e in employees %}<option value="{{ e.pk }}"{% if shown and shown.pk == e.pk and who != 'me' %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></form>
+  </div>
+  {% endif %}
+
+  {% if can_add %}
+  <form method="post" action="{% url 'task_add' %}" class="tk-add" id="tk-add">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    <label class="grow">New task<input type="text" name="title" maxlength="200" placeholder="Call the adjuster, order shingles, get the permit..." required></label>
+    <label>For<select name="assigned_to"><option value="">Nobody yet</option>{% for e in employees %}<option value="{{ e.pk }}"{% if emp and emp.pk == e.pk %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
+    <label>Due<input type="date" name="due"></label>
+    <label>Job number (optional)<input type="text" name="job_number" maxlength="20" placeholder="J00042" size="9"></label>
+    <button type="submit" class="go">Add task</button>
+  </form>
+  {% endif %}
+
+  {% if workload %}
+  <div class="tk-card" id="tk-workload"><h2>Workload</h2>
+    <table><tr><th>Person</th><th class="n">Open</th><th class="n">Overdue</th><th class="n">Due today</th></tr>
+    {% for r in workload %}<tr><td>{% if r.emp %}<a href="?who={{ r.emp.pk }}">{{ r.name }}</a>{% else %}<a href="?who=none">{{ r.name }}</a>{% endif %}</td><td class="n">{{ r.open }}</td><td class="n"{% if r.overdue %} style="color:var(--tk-bad);font-weight:650"{% endif %}>{{ r.overdue }}</td><td class="n">{{ r.today }}</td></tr>{% endfor %}</table>
+  </div>
+  {% endif %}
+
+  {% for key, label, rows in sections %}
+  <div class="tk-card {{ key }}" id="tk-s-{{ key }}"><h2>{{ label }} ({{ rows|length }})</h2>
+    {% for t in rows %}{% include "core/_task_row.html" with t=t %}{% endfor %}
+  </div>
+  {% empty %}
+  <p class="muted" id="tk-none">{% if who == "me" %}Nothing on your list. Enjoy it.{% else %}No tasks here.{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

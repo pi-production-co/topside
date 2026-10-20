@@ -1,0 +1,12 @@
+<style>
+  .tk-row { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--tk-line, var(--line, #e5e7eb)); align-items: flex-start; }
+  .tk-card h2 + .tk-row { border-top: 0; }
+  .tk-check { margin: 0; } .tk-box { width: 28px; height: 28px; border: 2px solid var(--tk-muted, var(--muted, #6b7280)); border-radius: 8px; background: transparent; color: #fff; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .tk-row.done .tk-box { background: #059669; border-color: #059669; } .tk-box.locked { cursor: default; opacity: .55; }
+  .tk-main { flex: 1 1 auto; min-width: 0; } .tk-row.done .tk-title { text-decoration: line-through; color: var(--tk-muted, var(--muted, #6b7280)); }
+  .tk-meta { color: var(--tk-muted, var(--muted, #6b7280)); font-size: .86rem; margin-top: 2px; } .tk-meta a { color: inherit; } .tk-late { color: var(--tk-bad, #b91c1c); font-weight: 650; }
+  .tk-notes { margin-top: 4px; font-size: .9rem; white-space: pre-wrap; }
+  .tk-actions { display: flex; gap: 10px; align-items: center; font-size: .85rem; } .tk-actions a { color: var(--tk-accent, var(--accent, #7c3aed)); text-decoration: none; } .tk-actions form { margin: 0; }
+  .tk-link { background: none; border: 0; padding: 0; color: var(--tk-bad, #b91c1c); font: inherit; cursor: pointer; }
+  @media (max-width: 700px) { .tk-box { width: 36px; height: 36px; } }
+</style>

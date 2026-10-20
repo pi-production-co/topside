@@ -12,7 +12,7 @@ from django.utils import timezone
 from .dashboard import ACTIVE_VISIT
 from . import claims as claim_logic
 from . import corrections as corr
-from .models import Estimate, ScheduleEntry, TimeEntry
+from .models import Estimate, ScheduleEntry, Task, TimeEntry
 
 LOOKAHEAD_DAYS = 14          # same window as the dashboard's "nobody assigned" count
 MISSED_DAYS = 14             # visits that ended in the last two weeks and were never closed out
@@ -59,7 +59,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -117,6 +117,13 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
             items.append(_item("claim_follow_ups", "bad", due, f"insurance {_plural(due, 'claim has a follow-up', 'claims have follow-ups')} due", urls.get("claims", "")))
         if quiet:
             items.append(_item("claims_quiet", "warn", quiet, f"insurance {_plural(quiet, 'claim has', 'claims have')} gone quiet ({claim_logic.QUIET_DAYS}+ days, nothing booked)", urls.get("claims", "")))
+
+    if tasks:
+        late = list(Task.objects.filter(done_at__isnull=True, due_on__lt=timezone.localdate()).values_list("assigned_to__name", flat=True))
+        if late:
+            n = len(late)
+            who = sorted({w or "Nobody yet" for w in late})
+            items.append(_item("tasks_overdue", "bad", n, f"{_plural(n, 'task is', 'tasks are')} overdue", urls.get("tasks", ""), who))
 
     items.sort(key=lambda i: 0 if i["level"] == "bad" else 1)
     return items

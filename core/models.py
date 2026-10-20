@@ -513,6 +513,69 @@ class JobChecklistItem(models.Model):
 
 
 # --------------------------------------------------------------------------
+# Tasks (r166): things someone has to do, with a due date
+# --------------------------------------------------------------------------
+class TaskTemplate(Timestamped):
+    """"When a job enters this stage, add these tasks." The office writes it once (Setup > Task templates); editing it later never changes tasks already created."""
+    name = models.CharField(max_length=120, unique=True)
+    stage = models.ForeignKey("StageDefinition", on_delete=models.CASCADE, related_name="task_templates", verbose_name="When a job enters this stage",
+                              help_text="The tasks below are added to a job the moment it moves into this stage.")
+    active = models.BooleanField(default=True, help_text="Untick to stop adding these tasks without deleting the template.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class TaskTemplateItem(models.Model):
+    class Assign(models.TextChoices):
+        NOBODY = "", "Nobody (anyone can pick it up)"
+        SALES_REP = "sales_rep", "The job's sales rep"
+        PROJECT_MANAGER = "project_manager", "The job's project manager"
+
+    template = models.ForeignKey(TaskTemplate, on_delete=models.CASCADE, related_name="items")
+    title = models.CharField(max_length=200)
+    days_after = models.PositiveSmallIntegerField("Due (days later)", default=0, help_text="Due this many days after the job enters the stage. 0 means the same day.")
+    assign_to = models.CharField("Give it to", max_length=20, choices=Assign.choices, blank=True, default="")
+    employee = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="Or a specific person",
+                                 help_text="Optional. If set, this person gets the task instead of the rep or project manager.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.title
+
+
+class Task(Timestamped):
+    """One thing to do: who, by when, and (usually) for which job. A task nobody has finished is open; finishing it stamps who and when."""
+    title = models.CharField(max_length=200)
+    notes = models.TextField(blank=True)
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.CASCADE, related_name="tasks", help_text="Optional. Leave empty for a task that is not about one job.")
+    assigned_to = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks", verbose_name="Assigned to")
+    due_on = models.DateField("Due", null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True, editable=False)
+    done_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    from_item = models.ForeignKey(TaskTemplateItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    stage_history = models.ForeignKey("JobStageHistory", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_done(self):
+        return self.done_at is not None
+
+
+# --------------------------------------------------------------------------
 # Inspections and measurements
 # --------------------------------------------------------------------------
 class Inspection(Timestamped):

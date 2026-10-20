@@ -159,6 +159,17 @@
       {% if checklist_templates %}<form method="post" action="{% url 'checklist_add' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%">{% csrf_token %}<select name="template" aria-label="Checklist to add" class="jo-sel">{% for t in checklist_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="jo-btn">+ Add checklist</button></form>{% endif %}
     </section>
 
+    {% if tasks_on %}<section class="jo-card" id="jo-tasks">
+      <h2>Tasks</h2>
+      {% include "core/_task_styles.html" %}
+      {% for t in task_rows %}{% include "core/_task_row.html" with t=t hide_job=True %}{% empty %}<p class="sm" style="margin:0 0 6px">No tasks on this job yet.</p>{% endfor %}
+      {% if task_can_add %}<form method="post" action="{% url 'task_add' %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%" id="jo-task-add">{% csrf_token %}<input type="hidden" name="job" value="{{ job.pk }}"><input type="hidden" name="next" value="{{ next }}">
+        <input type="text" name="title" maxlength="200" placeholder="Add a task..." aria-label="New task" required class="jo-sel" style="flex:2 1 220px">
+        <select name="assigned_to" aria-label="Give it to" class="jo-sel"><option value="">Nobody yet</option>{% for e in task_employees %}<option value="{{ e.pk }}"{% if task_default == e.pk %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select>
+        <input type="date" name="due" aria-label="Due date" class="jo-sel" style="flex:0 1 160px"><button type="submit" class="jo-btn">+ Add task</button></form>{% endif %}
+    </section>
+
+    {% endif %}
     {% if materials %}<section class="jo-card" id="jo-materials">
       <h2>Materials</h2>
       {% if materials.exists and materials.total %}<p style="margin:0 0 6px"><a href="{{ materials_url }}"><b>Material list</b></a> &middot; {% if materials.complete %}<span style="color:#047857;font-weight:650">all checked off &#10003;</span>{% else %}{{ materials.checked }} of {{ materials.total }} checked off{% endif %}</p>

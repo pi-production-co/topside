@@ -1094,3 +1094,15 @@ New setting on **QuickBooks > Invoices to QuickBooks**: **Send job notes to Quic
 
 ## r165: privacy policy and terms rewritten for the carrier text-message review
 Twilio rejected the campaign (errors 30908, 30882) because the public privacy policy and terms did not clearly carry the required text-messaging language. `/privacy/` now has a customer-facing "Text messaging (SMS) privacy" section with the standard no-sharing-for-marketing statement. `/terms/` now opens with "Text message program terms": program name and what it sends, how to join, message frequency, rates, STOP, HELP, carrier disclaimer, contact, and the privacy link. The staff terms follow. No migration.
+
+## r166: Tasks and task templates
+Topside now has project-management tasks: things someone has to do, by a date, usually for a job.
+- **Tasks** (migration 0060): title, notes, optional job, who it is assigned to, due date. Finishing a task stamps who and when.
+- **My tasks** (sidebar, Home): overdue, due today, coming up, later, no date, and finished in the last 7 days, with a one-tap tick box. Anyone with an employee record sees the tasks assigned to them and can tick them off, crew included (they see only their own, even if they edit the address to ask for more). People who may see tasks (owner, office, sales, project manager, dispatcher by default) get Mine / Everyone / Nobody yet / one person, a workload table, and an add form.
+- **Job overview** has a Tasks card: this job's tasks and an add box.
+- **Task templates** (Setup > Task templates): "when a job enters this stage, add these tasks", each with days-after, and who gets it (the job's sales rep, its project manager, or a named person). Moving a job into the stage twice never adds the same task twice, and undoing a stage move removes the tasks it added unless someone already finished them.
+- **Dashboard:** "N tasks are overdue" in Needs attention (for people who may see all tasks). My day shows a banner for the person's own due-today and overdue tasks; My work has a Tasks tile.
+- **Report builder:** new subject Tasks (assigned to, due, finished, overdue, job, stage, template), with ready-made reports "Overdue tasks" and "Open tasks by person".
+- **Roles:** Owner and Office get everything (including delete and templates); Sales, Project manager and Dispatcher can view, add and change tasks; roles that already exist are updated by migration 0060. Crew work only through My tasks.
+- **Demo:** `python manage.py demo_add_pipeline` also adds two task templates and sample tasks (safe to repeat).
+Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.html`, `_task_row.html`, `_task_styles.html`, `tests/test_tasks.py`.
