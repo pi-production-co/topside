@@ -1174,3 +1174,10 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - **Inspection report link** (`/n/<token>/`): a read-only copy of a finished inspection report (no photos, no login). Made, replaced or turned off from the inspection page; the unfinished report is never public. Migration 0067 (`Inspection.share_token`).
 - **My Day** now lists the project phases the person is assigned to (running now or starting within two weeks). Crew assigned to a phase can open that job's timeline (read-only) even without a visit on it.
 - Tests: `core/tests/test_send_link.py`.
+
+## r175 - Weather watch
+- New page **Weather watch** (Schedule menu, `/app/weather/`), for anyone who can change the schedule. It lists days in the next week with rain (40%+) or wind (25+ mph) in the forecast and the weather-sensitive visits on them. Nothing changes until a button is pressed.
+- Per visit: **Move visit** (pick a day, suggested next dry weekday pre-filled; the rainy day is rained out and a new planned visit is created, so history and undo-by-record stay), optional **Text customer** (the "moved" message), **Rain out only**, and **Send heads-up text**. Multi-day visits move only the rainy day.
+- Texts follow the usual rules: Do not text, text consent, number check, texting configured. If the text can't go, the move still happens and a warning says why. Every text is logged under the job's Communication.
+- The dashboard Weather watch card now links to this page. Forecast source is unchanged (Open-Meteo, set WEATHER_LAT/WEATHER_LON on Render to pin the location).
+- Code: `core/weather_plan.py`, views `weather_page`/`weather_action`. No migration.

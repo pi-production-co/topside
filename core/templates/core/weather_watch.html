@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ww { --line:#e5e7eb; --line-strong:#d1d5db; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --warn:#b45309; --good:#047857; color:var(--text); max-width:900px; }
+  .dark .ww { --line:#2a2f3a; --line-strong:#3a4150; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --warn:#fbbf24; --good:#34d399; }
+  .ww * { box-sizing:border-box; }
+  .ww a { color:var(--accent); text-decoration:none; }
+  .ww h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .ww .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .ww-day { border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:14px; }
+  .ww-day h2 { margin:0 0 2px; font-size:1.05rem; font-weight:750; }
+  .ww-day h2 b { color:var(--warn); }
+  .ww-sub { color:var(--muted); font-size:.86rem; }
+  .ww-visit { border-top:1px solid var(--line); padding:10px 0; }
+  .ww-visit:first-of-type { margin-top:8px; }
+  .ww-who { font-weight:750; }
+  .ww-msg { margin:6px 0; padding:8px 10px; border-radius:8px; background:var(--bg-soft); font-size:.84rem; overflow-wrap:anywhere; }
+  .ww-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; }
+  .ww-btn { min-height:38px; padding:6px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; font-size:.88rem; cursor:pointer; }
+  .ww-btn.ghost { background:transparent; color:var(--accent); }
+  .ww-btn[disabled] { opacity:.45; cursor:not-allowed; }
+  .ww label.chk { font-size:.86rem; display:inline-flex; gap:6px; align-items:center; }
+  .ww-empty { border:1px dashed var(--line-strong); border-radius:12px; padding:24px; text-align:center; color:var(--muted); }
+  .ww-note { border:1px solid var(--line-strong); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:.9rem; background:var(--bg-soft); }
+  .ww details summary { cursor:pointer; color:var(--muted); font-size:.84rem; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="ww" id="ww-root">
+  <h1>Weather watch</h1>
+  <p class="lead">Days in the next week with rain or wind in the forecast, and the roof visits on them. Nothing changes until you press a button. A visit moved here is rained out on its old day and rescheduled on the new one, same as on the <a href="{{ schedule_url }}">schedule board</a>.</p>
+
+  {% if not configured %}<div class="ww-note"><b>Texting isn't set up yet,</b> so customer texts are off. Moving visits still works.</div>{% endif %}
+
+  {% for d in days %}
+  <div class="ww-day" data-day="{{ d.iso }}">
+    <h2>{{ d.label }} <b>&#9729; {{ d.text }}</b></h2>
+    <div class="ww-sub">{{ d.rows|length }} visit{{ d.rows|length|pluralize }} at risk &middot; next dry weekday looks like <b>{{ d.suggest_label }}</b></div>
+    {% for r in d.rows %}
+    <form method="post" action="{{ action_url }}" class="ww-visit" data-entry="{{ r.entry.id }}">
+      {% csrf_token %}
+      <input type="hidden" name="entry" value="{{ r.entry.id }}"><input type="hidden" name="day" value="{{ d.iso }}">
+      <div><span class="ww-who">{{ r.contact.name }}</span> <span class="ww-sub">&middot; {{ r.entry.get_kind_display }} at {{ r.entry.starts_at|time:"g:i A" }} &middot; {{ r.entry.job.job_number }}{% if r.entry.assigned_crew %} &middot; {{ r.entry.assigned_crew.name }}{% endif %}</span></div>
+      <div class="ww-sub">{{ r.entry.job.site }}{% if r.multi %} &middot; multi-day visit: only {{ d.label }} is moved{% endif %}</div>
+      <div class="ww-acts">
+        <label class="ww-sub">Move to <input type="date" name="new_day" value="{{ d.suggest_iso }}" required></label>
+        <button class="ww-btn" name="act" value="move">Move visit</button>
+        <label class="chk"><input type="checkbox" name="text" value="1" {% if r.can_text and configured %}checked{% else %}disabled{% endif %}> Text customer</label>
+        <button class="ww-btn ghost" name="act" value="rain" onclick="return confirm('Rain this visit out? It will need a new day on the schedule board.')">Rain out only</button>
+        <button class="ww-btn ghost" name="act" value="text" {% if not r.can_text or not configured %}disabled{% endif %}>Send heads-up text</button>
+      </div>
+      {% if not r.can_text %}<div class="ww-sub">Won't text: {{ r.why }}.</div>{% endif %}
+      {% if r.can_text %}<details><summary>Preview the texts</summary>
+        <div class="ww-msg"><b>Heads-up:</b> {{ r.heads_up }}</div>
+        <div class="ww-msg"><b>After moving:</b> {{ r.moved }}</div></details>{% endif %}
+    </form>
+    {% endfor %}
+  </div>
+  {% empty %}
+  <div class="ww-empty">{% if has_forecast %}No roof visits fall on a rainy or windy day in the next week.{% else %}No forecast is available right now. It needs customer addresses on the map, or WEATHER_LAT and WEATHER_LON set on Render.{% endif %}</div>
+  {% endfor %}
+</div>
+{% endblock %}

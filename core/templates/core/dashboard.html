@@ -191,7 +191,7 @@
           <div class="s">{% for v in w.visits %}<a href="{{ v.url }}">{{ v.kind }} &middot; {{ v.customer }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.more %} +{{ w.more }} more{% endif %}</div></span>
       </div>
       {% endfor %}
-      <div class="db-facts"><span>Forecast only. Rain-outs are done on the <a href="{{ links.schedule }}">schedule</a> (the &#9730; button).</span></div>
+      <div class="db-facts"><span>Forecast only. <a href="{% url 'weather_watch' %}">Open the weather page</a> to move visits and text customers.</span></div>
     </div>
     {% endif %}
 

@@ -3,13 +3,13 @@ from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import admin
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.safestring import mark_safe
 from django.urls import reverse
 from django.utils import timezone
 
-from . import profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
+from . import weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
 from . import schedule as sched
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -1680,3 +1680,82 @@ def my_work(request):
         from . import tasks as tasks_mod
         ctx["task_counts"] = tasks_mod.counts_for(emp)
     return render(request, "core/my_work.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# Weather watch: at-risk visits, move to a dry day, text the customer
+# --------------------------------------------------------------------------
+def _may_weather(user):
+    return user.has_perm("core.change_scheduleentry") and user.has_perm("core.add_scheduleentry")
+
+
+def weather_page(request):
+    from django.core.exceptions import PermissionDenied
+
+    if not _may_weather(request.user):
+        raise PermissionDenied
+    context = {
+        **admin.site.each_context(request),
+        "title": "Weather watch",
+        "days": weather_plan.at_risk(),
+        "has_forecast": bool(weather.forecast()),
+        "configured": sms.configured(),
+        "action_url": reverse("weather_action"),
+        "schedule_url": reverse("schedule_board"),
+    }
+    return render(request, "core/weather_watch.html", context)
+
+
+def weather_action(request):
+    """Form post from the Weather page: move one visit to a dry day, rain it out, or just text the customer."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+
+    if request.method != "POST":
+        return HttpResponseRedirect(reverse("weather_watch"))
+    if not _may_weather(request.user):
+        raise PermissionDenied
+    back = HttpResponseRedirect(reverse("weather_watch"))
+    try:
+        entry_id = int(request.POST.get("entry", ""))
+        day = date.fromisoformat(request.POST.get("day", ""))
+        act = request.POST.get("act", "")
+        entry = ScheduleEntry.objects.select_related("job__primary_contact", "job__site").get(pk=entry_id)
+    except (ValueError, ScheduleEntry.DoesNotExist):
+        messages.error(request, "That visit was not found. The page has been refreshed.")
+        return back
+    model_admin = admin.site._registry[ScheduleEntry]
+    want_text = request.POST.get("text") == "1"
+    try:
+        if act == "move":
+            new_day = date.fromisoformat(request.POST.get("new_day", ""))
+            new_entry, result, warns = weather_plan.move_to(entry_id, day, new_day)
+            for e in result["changed"]:
+                model_admin.log_change(request, e, f"Weather watch: rained out {day.isoformat()}.")
+            model_admin.log_addition(request, new_entry, f"Weather watch: moved from {day.isoformat()} to {new_day.isoformat()}.")
+            note = f"Moved {new_entry.get_kind_display().lower()} for {entry.job.primary_contact.name} to {new_day:%a} {new_day.month}/{new_day.day}."
+            if want_text:
+                try:
+                    weather_plan.send_text(new_entry, weather_plan.moved_message(new_entry, day, new_day))
+                    note += " Customer texted."
+                except weather_plan.WeatherPlanError as exc:
+                    messages.warning(request, f"Moved, but the customer was not texted: {exc}")
+            messages.success(request, note)
+            for w in warns:
+                messages.warning(request, str(w))
+        elif act == "rain":
+            result = moves.rain_out(day, [entry_id])
+            for e in result["changed"]:
+                model_admin.log_change(request, e, f"Weather watch: rained out {day.isoformat()}.")
+            for e in result["created"]:
+                model_admin.log_addition(request, e, f"Created by Weather watch when rain split a visit on {day.isoformat()}.")
+            messages.success(request, f"Rained out {entry.get_kind_display().lower()} for {entry.job.primary_contact.name}. Reschedule it from the schedule board.")
+        elif act == "text":
+            number = weather_plan.send_text(entry, weather_plan.heads_up_message(entry, day))
+            model_admin.log_change(request, entry, "Weather watch: texted the customer a weather heads-up.")
+            messages.success(request, f"Heads-up texted to {number}.")
+        else:
+            messages.error(request, "That button was not understood.")
+    except (weather_plan.WeatherPlanError, moves.MoveError, ValueError) as exc:
+        messages.error(request, str(exc) or "That date was not understood.")
+    return back
