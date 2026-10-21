@@ -1,0 +1,6 @@
+<form method="post" action="{% url 'job_hold_set' job.pk %}" id="jo-hold-form" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%">{% csrf_token %}
+  <select name="reason" aria-label="Waiting on" class="jo-sel" style="flex:1 1 240px">{% for value, label in hold_reasons %}<option value="{{ value }}"{% if status.hold and status.hold.reason == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <input type="text" name="note" maxlength="300" placeholder="Who or what, like: State Farm check" aria-label="Details" class="jo-sel" style="flex:2 1 240px" value="{{ status.hold.note|default:'' }}">
+  <input type="date" name="expected_on" aria-label="Expected to clear on" class="jo-sel" style="flex:0 1 160px" value="{{ status.hold.expected_on|date:'Y-m-d' }}">
+  <button type="submit" class="jo-btn">{% if status.hold %}Save{% else %}Mark as waiting{% endif %}</button>
+</form>

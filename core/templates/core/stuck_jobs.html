@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sj { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --warn:#b45309; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .sj { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --warn:#fbbf24; --acc:var(--color-primary-400,#a78bfa); }
+  .sj h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .sj .muted { color:var(--m); font-size:.9rem; }
+  .sj-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; overflow:hidden; }
+  .sj-card h2 { margin:0; padding:10px 16px; font-size:1rem; font-weight:700; border-bottom:1px solid var(--l); }
+  .sj-card.late h2 { color:var(--bad); } .sj-card.waiting h2 { color:var(--warn); }
+  .sj table { border-collapse:collapse; width:100%; } .sj td, .sj th { padding:7px 14px; text-align:left; border-top:1px solid var(--l); font-size:.9rem; vertical-align:top; } .sj th { color:var(--m); font-weight:600; border-top:0; }
+  .sj a { color:var(--acc); } .sj .bad { color:var(--bad); font-weight:650; } .sj small { color:var(--m); display:block; }
+  .sj-bar { height:8px; width:90px; border-radius:99px; background:var(--l); overflow:hidden; display:inline-block; } .sj-bar i { display:block; height:100%; background:var(--acc); }
+  @media (max-width:700px) { .sj td, .sj th { padding:6px 8px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sj" id="stuck-page">
+  <h1>Stuck and waiting</h1>
+  <p class="muted">{{ total }} of {{ rep.open }} open job{{ rep.open|pluralize }} need a look. A job is "stuck" after {{ stale_days }} days in one stage with nothing waiting on it, and "waiting" when someone marked what it is waiting on.</p>
+  {% if not total %}<p><b>All clear.</b> Nothing is stuck or waiting right now.</p>{% endif %}
+  {% for key, title, rows in sections %}{% if rows %}
+  <section class="sj-card {{ key }}" id="sj-{{ key }}">
+    <h2>{{ title }} ({{ rows|length }})</h2>
+    <table><thead><tr><th>Job</th><th>Stage</th><th>Why</th><th>Tasks</th></tr></thead><tbody>
+    {% for r in rows %}<tr>
+      <td><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small></td>
+      <td>{{ r.job.stage.label }}<small>{{ r.days }} day{{ r.days|pluralize }}</small></td>
+      <td>{% for why in r.health.reasons %}<div{% if r.health.state == "late" or r.health.state == "stalled" %} class="bad"{% endif %}>{{ why }}</div>{% endfor %}</td>
+      <td>{% if r.tasks_total %}{{ r.tasks_done }}/{{ r.tasks_total }} <span class="sj-bar"><i style="width:{{ r.pct }}%"></i></span>{% else %}<span class="muted">none</span>{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody></table>
+  </section>{% endif %}{% endfor %}
+</div>
+{% endblock %}

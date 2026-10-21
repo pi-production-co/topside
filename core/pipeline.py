@@ -32,6 +32,14 @@ class Card:
     job: Job
     days_in_stage: int
     stale: bool
+    hold: dict = None               # the open "waiting on" record as plain values (core/job_status.py), if any
+    tasks_total: int = 0
+    tasks_done: int = 0
+    late_tasks: int = 0
+
+    @property
+    def pct(self):
+        return round(100 * self.tasks_done / self.tasks_total) if self.tasks_total else None
 
     @property
     def value_cents(self):
@@ -68,6 +76,7 @@ class Pipeline:
     job_count: int
     open_value_cents: int
     stale_count: int
+    held_count: int = 0
 
     @property
     def open_value_display(self):
@@ -116,11 +125,16 @@ def build_pipeline(*, job_type="", rep=None, q="", sort="stale", show_closed=Fal
             | Q(site__city__icontains=q)
         )
 
+    jobs = list(jobs)
+    from . import job_status
+    extra = job_status.bulk([j.pk for j in jobs], today)
     columns = {s.pk: Column(stage=s, closed=s.key in CLOSED_KEYS, insurance_only=s.applies_to == "insurance") for s in stages}
     for job in jobs:
         since = job.entered_stage_at or job.created_at
         days = max((today - timezone.localtime(since).date()).days, 0)
-        columns[job.stage_id].cards.append(Card(job=job, days_in_stage=days, stale=days >= STALE_DAYS and not columns[job.stage_id].closed))
+        x = extra[job.pk]
+        columns[job.stage_id].cards.append(Card(job=job, days_in_stage=days, stale=days >= STALE_DAYS and not columns[job.stage_id].closed and not x["hold"],
+                                                hold=x["hold"], tasks_total=x["tasks_total"], tasks_done=x["tasks_done"], late_tasks=x["late_tasks"]))
 
     for col in columns.values():
         if sort == "value":
@@ -137,6 +151,7 @@ def build_pipeline(*, job_type="", rep=None, q="", sort="stale", show_closed=Fal
         job_count=sum(len(c.cards) for c in cols),
         open_value_cents=sum(c.total_cents for c in open_cols),
         stale_count=sum(c.stale_count for c in cols),
+        held_count=sum(1 for c in open_cols for card in c.cards if card.hold),
     )
 
 

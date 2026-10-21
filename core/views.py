@@ -419,6 +419,16 @@ def schedule_entry_detail(request, pk):
     })
 
 
+def _status_json(job, today):
+    from . import job_status
+
+    x = job_status.bulk([job.pk], today)[job.pk]
+    hold = x["hold"]
+    if hold:
+        hold = {"text": hold["text"], "days": hold["days"], "expected_on": f"{hold['expected_on']:%b} {hold['expected_on'].day}" if hold["expected_on"] else ""}
+    return {"hold": hold, "tasks_total": x["tasks_total"], "tasks_done": x["tasks_done"], "late_tasks": x["late_tasks"]}
+
+
 def pipeline_job_detail(request, pk):
     """Everything the pipeline board's side panel shows for one job."""
     from . import pipeline as pl
@@ -465,6 +475,7 @@ def pipeline_job_detail(request, pk):
         "stage_id": job.stage_id,
         "stages": stages,
         "days_in_stage": max((today - timezone.localtime(since).date()).days, 0),
+        **_status_json(job, today),
         "rep": job.sales_rep.name if job.sales_rep_id else "",
         "pm": job.project_manager.name if job.project_manager_id else "",
         "lead_source": job.lead_source,
@@ -834,7 +845,7 @@ def dashboard(request):
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
         tasks=tasks_mod.may_see_all(u),
         urls={
-            "tasks": reverse("tasks") + "?who=all",
+            "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",

@@ -14,7 +14,7 @@ from django.db.models import BooleanField, Count, DecimalField, DurationField, E
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
-from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, Payment, Property, Prospect, StageDefinition, Task
+from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, JobHold, Payment, Property, Prospect, StageDefinition, Task
 
 MAX_SCREEN = 500
 MAX_CSV = 50000
@@ -54,7 +54,19 @@ def _job_fields():
         "source": _f("Lead source", "text", "lead_source"),
         "contract": _f("Contract total", "money", "contract_total_cents"), "qbo_cost": _f("QuickBooks cost", "money", "qbo_cost_cents"),
         "created": _f("Created", "date", "created_at", dt=True), "sold": _f("Sold on", "date", "sold_at"), "completed": _f("Completed on", "date", "completed_at"),
+        "waiting": _f("Waiting on something", "bool", "is_waiting"),
+        "waiting_for": _f("Waiting on", "choice", "hold_reason", choices=lambda: list(JobHold.Reason.choices)),
+        "waiting_note": _f("Waiting details", "text", "hold_note"),
+        "waiting_since": _f("Waiting since", "date", "hold_since", dt=True), "waiting_until": _f("Expected to clear", "date", "hold_expected"),
     }
+
+
+def _jobs_qs():
+    open_hold = JobHold.objects.filter(job=OuterRef("pk"), cleared_at__isnull=True).order_by("-started_at")
+    return Job.objects.annotate(
+        hold_reason=Subquery(open_hold.values("reason")[:1]), hold_note=Subquery(open_hold.values("note")[:1]),
+        hold_since=Subquery(open_hold.values("started_at")[:1]), hold_expected=Subquery(open_hold.values("expected_on")[:1]),
+        is_waiting=ExpressionWrapper(Q(hold_reason__isnull=False), output_field=BooleanField()))
 
 
 def _estimate_fields():
@@ -169,9 +181,9 @@ def _prospects_qs():
 
 
 SUBJECTS = {
-    "jobs": {"label": "Jobs (any stage)", "perm": "job", "fields": _job_fields, "qs": lambda: Job.objects.all(), "sum": ["contract"],
+    "jobs": {"label": "Jobs (any stage)", "perm": "job", "fields": _job_fields, "qs": _jobs_qs, "sum": ["contract"],
              "default_cols": ["number", "customer", "address", "type", "stage", "rep", "contract", "sold"], "default_sort": "created", "numberfield": "number",
-             "groups": ["stage", "type", "rep", "pm", "source", "city"]},
+             "groups": ["stage", "type", "rep", "pm", "source", "city", "waiting_for"]},
     "estimates": {"label": "Estimates", "perm": "estimate", "fields": _estimate_fields, "qs": _estimates_qs, "sum": ["amount", "cost"],
                   "default_cols": ["number", "customer", "version", "tier", "status", "amount", "sent", "accepted", "rep"], "default_sort": "sent",
                   "groups": ["status", "jtype", "rep", "tier"]},
@@ -201,6 +213,7 @@ PRESETS = [
     ("Invoices by status", "invoices", {"group": "status"}),
     ("Customers by source", "customers", {"group": "source"}),
     ("Customers who asked not to be texted", "customers", {"ff": ["notext"], "fo": ["yes"], "fv": [""]}),
+    ("Jobs waiting on something", "jobs", {"ff": ["waiting"], "fo": ["yes"], "fv": [""], "sort": "waiting_since", "dir": "asc"}),
     ("Lost jobs", "jobs", {"ff": ["stage"], "fo": ["is"], "fv": ["lost"]}),
     ("Open estimates (sent, no answer yet)", "estimates", {"ff": ["status"], "fo": ["is"], "fv": ["sent"], "sort": "sent", "dir": "asc"}),
     ("Estimates by status", "estimates", {"group": "status"}),

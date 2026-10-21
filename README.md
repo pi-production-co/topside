@@ -1112,3 +1112,15 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - **Morning task reminders:** each active person with something overdue or due today gets one email listing it (nothing is sent when nothing is due). Turn it on in Setup > Branding > Task reminders ("Send task reminders" and the hour, default 7 AM). Per person, on the employee record: "Email me my task list" (default on; uses the Email on the employee or their login's email) and "Text me my task list" (default off; sends a short text to the Phone, only for someone who asked; STOP turns it off). Once per person per day, retried by the next hourly run up to 3 times. A "Send me my tasks now" button on My tasks sends to yourself at any time, which is the way to test it; it never uses up the day's reminder.
 - **How it runs:** the existing hourly job `python manage.py send_reminders` now also sends task reminders (so one Render cron job does both). Un-comment the cron block in `render.yaml`; the cron service needs the mail settings (`CRM_SMTP_HOST`, `CRM_SMTP_USER`, `CRM_SMTP_PASSWORD`, `CRM_EMAIL_FROM`), `DJANGO_SECRET_KEY`, `DATABASE_URL`, and `CRM_PUBLIC_URL` (the site's address, for the link in the email). Texts also need the Twilio settings.
 - Code: `core/task_reminders.py`, `core/tasks.py` (`next_due`, `add_next_occurrence`), `TaskReminder` model (log of what was sent), tests in `core/tests/test_tasks.py`.
+
+## r168: job timeline, progress, stuck flags and "waiting on" status
+
+- **Waiting on something.** On any job page, "Mark as waiting on something" records why it is paused (customer, insurance, permit or inspection, materials, weather, subcontractor, payment, other), a note, and the date you expect it to clear. "It cleared" closes it; old holds stay as history. Needs permission to change jobs. Code: `core/job_status.py`, model `JobHold` (migration 0062).
+- **Where this job stands** (top of the job page): On track / Waiting / Needs attention / Stuck, days in the current stage, the reasons in plain words, stage progress (3 of 12) and task progress (done of total).
+- **Timeline** (job page): stage moves, sold date, visits, material orders and deliveries, task due and done dates, and holds, oldest first; late items are red.
+- **Stuck and waiting** (sidebar, Jobs & schedule): every open job that needs a look, in three groups: waiting on something, behind schedule (overdue tasks, late material deliveries, hold past its date), and stuck in a stage for 14+ days.
+- **Pipeline board**: cards show "Waiting: ..." and a task progress bar; a job on hold is no longer counted as stale (it has a reason). The side panel shows the hold and task counts.
+- **Dashboard "Needs attention"**: jobs waiting past the date you expected, or with no date for 10+ days.
+- **Reports**: the Jobs report has Waiting on something / Waiting on / details / since / expected to clear fields; preset "Jobs waiting on something".
+- Demo copy: `demo_reset` and `demo_add_pipeline` add a few holds.
+- Not in this release: materials and orders tracking per job, task dependencies, job comments.

@@ -1825,3 +1825,35 @@ class QboLog(models.Model):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+# --------------------------------------------------------------------------
+# Waiting on something (r168): why a job is paused, and for how long
+# --------------------------------------------------------------------------
+class JobHold(models.Model):
+    """A job that cannot move until something outside the crew's hands happens. One is open at a time; closed ones stay as history."""
+
+    class Reason(models.TextChoices):
+        CUSTOMER = "customer", "Customer (decision, signature, deposit)"
+        INSURANCE = "insurance", "Insurance (adjuster, approval, check)"
+        PERMIT = "permit", "Permit or inspection"
+        MATERIALS = "materials", "Materials"
+        WEATHER = "weather", "Weather"
+        SUB = "sub", "Subcontractor"
+        PAYMENT = "payment", "Payment"
+        OTHER = "other", "Something else"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="holds")
+    reason = models.CharField(max_length=12, choices=Reason.choices, default=Reason.OTHER)
+    note = models.CharField(max_length=300, blank=True, help_text="Who or what exactly, like \"Waiting on State Farm to send the check\".")
+    expected_on = models.DateField(null=True, blank=True, help_text="When you expect it to clear. The job is flagged once this date passes.")
+    started_at = models.DateTimeField(default=timezone.now)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cleared_at = models.DateTimeField(null=True, blank=True)
+    cleared_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+
+    def __str__(self):
+        return f"{self.job_id}: waiting on {self.get_reason_display()}"

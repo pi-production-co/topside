@@ -18,4 +18,5 @@ class Command(BaseCommand):
             raise CommandError("This is not a demo copy (CRM_DEMO is not 1), so nothing was added.")
         jobs, prospects, reports = demo_pipeline.add_history(), demo_pipeline.add_prospects(), demo_pipeline.add_saved_reports()
         tasks = demo_pipeline.add_tasks()
+        demo_pipeline.add_holds()
         self.stdout.write(self.style.SUCCESS(f"Added {jobs} earlier jobs, {prospects} prospects, {reports} saved reports and task templates ({tasks} tasks in all)."))

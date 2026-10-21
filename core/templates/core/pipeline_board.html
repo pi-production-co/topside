@@ -61,6 +61,8 @@
   .pb-card .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 6px; }
   .pb-typ { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--t); }
   .pb-age { font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+  .pb-hold { display:block; margin:4px 0 0; font-size:.72rem; font-weight:700; color:#b45309; } .pb-hold.late { color:var(--danger); }
+  .pb-prog { display:block; height:5px; border-radius:99px; background:var(--line); margin-top:5px; overflow:hidden; } .pb-prog i { display:block; height:100%; background:var(--accent); }
   .pb-age.stale { color: var(--danger); border-color: var(--danger); font-weight: 700; }
 
   .pb-dragging, .pb-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
@@ -125,7 +127,7 @@
     <div class="pb-chips">
       <span class="pb-chip">{{ board.job_count }} job{{ board.job_count|pluralize }}</span>
       <span class="pb-chip">${{ board.open_value_display }} in pipeline</span>
-      {% if board.stale_count %}<span class="pb-chip warn">{{ board.stale_count }} sitting {{ stale_days }}+ days</span>{% endif %}
+      {% if board.stale_count %}<span class="pb-chip warn">{{ board.stale_count }} sitting {{ stale_days }}+ days</span>{% endif %}{% if board.held_count %}<span class="pb-chip warn">{{ board.held_count }} waiting on something</span>{% endif %}<a class="pb-chip" href="{% url 'stuck_jobs' %}">Stuck and waiting &rarr;</a>
     </div>
     <div class="pb-scroll">
       <div class="pb-board">
@@ -141,6 +143,8 @@
                   <div class="n"><a href="{% url 'admin:core_job_change' card.job.pk %}" draggable="false">{{ card.job.primary_contact.name }}</a><span class="v">{% if card.value_cents %}${{ card.value_display }}{% endif %}</span></div>
                   <div class="addr">{{ card.job.site.address }}{% if card.job.site.city %}, {{ card.job.site.city }}{% endif %}</div>
                   <div class="meta">{{ card.job.job_number }}{% if card.job.sales_rep %} &middot; {{ card.job.sales_rep.name }}{% endif %}</div>
+                  {% if card.hold %}<span class="pb-hold{% if card.hold.late %} late{% endif %}" title="{{ card.hold.text }}">&#9208; Waiting: {{ card.hold.label|lower }}{% if card.hold.late %} (past due){% endif %}</span>{% endif %}
+                  {% if card.tasks_total %}<span class="pb-prog" title="{{ card.tasks_done }} of {{ card.tasks_total }} tasks done"><i style="width:{{ card.pct }}%"></i></span>{% endif %}
                   <div class="foot"><span class="pb-typ">{{ card.job.get_job_type_display }}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
                 </article>
               {% empty %}<div class="pb-empty">Nothing here</div>{% endfor %}
@@ -322,6 +326,8 @@
             '<button type="button" class="close" data-panel="close" aria-label="Close">&times;</button></header><div class="body"><dl>' +
       (v.heads_up ? row('Heads-up', '<div class="headsup">&#9888; ' + esc(v.heads_up) + '</div>') : '') +
       row('Stage', '<b>' + esc(v.stage) + '</b> <span class="sub">&middot; ' + v.days_in_stage + ' day' + (v.days_in_stage === 1 ? '' : 's') + '</span>') +
+      (v.hold ? row('Waiting', '<b>' + esc(v.hold.text) + '</b>' + (v.hold.expected_on ? '<br><small>expected ' + esc(v.hold.expected_on) + '</small>' : '') + '<br><small>' + v.hold.days + ' day' + (v.hold.days === 1 ? '' : 's') + '</small>') : '') +
+      (v.tasks_total ? row('Tasks', v.tasks_done + ' of ' + v.tasks_total + ' done' + (v.late_tasks ? ' <span class="sub">&middot; ' + v.late_tasks + ' overdue</span>' : '')) : '') +
       row('Value', v.value ? '<b>$' + esc(v.value) + '</b>' + (v.sold_at ? ' <span class="sub">&middot; sold ' + esc(v.sold_at) + '</span>' : '') : '<span class="sub">No contract total yet</span>') +
       row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '') + (v.email ? '<br><a href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '')) +
       row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small>' + esc(v.site_notes) + '</small>' : '')) +

@@ -293,6 +293,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
+                    {"title": "Stuck and waiting", "icon": "hourglass_top", "link": reverse_lazy("stuck_jobs"), "permission": "core.roles.sees_job"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},

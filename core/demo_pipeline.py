@@ -183,3 +183,23 @@ def add_tasks(today=None, seed=13):
     for e in crew:
         Task.objects.create(title="Check the ladders and tarps on the truck", assigned_to=e, due_on=today)
     return Task.objects.count()
+
+
+HOLD_PLAN = [("insurance", "Adjuster approving the supplement", -3, 6), ("permit", "City permit review", 4, 5), ("materials", "Shingle color backordered", -2, 9),
+             ("customer", "Signed contract and deposit", None, 12), ("weather", "", 3, 2), ("sub", "Gutter sub can't start until the roof is done", 8, 4)]
+
+
+def add_holds(today=None, seed=17):
+    """DEMO: a few open jobs marked "waiting on something" (some past their date, one with no date for a while) and one that has cleared. Safe to run twice."""
+    from .models import JobHold
+    if JobHold.objects.exists():
+        return JobHold.objects.count()
+    today = today or timezone.localdate()
+    jobs = list(Job.objects.exclude(stage__key__in=("lost", "paid", "invoiced", "complete", "warranty")).order_by("-pk")[:12])
+    for job, (reason, note, expect_days, ago) in zip(jobs, HOLD_PLAN):
+        JobHold.objects.create(job=job, reason=reason, note=note, expected_on=None if expect_days is None else today + timedelta(days=expect_days),
+                               started_at=timezone.now() - timedelta(days=ago))
+    if len(jobs) > len(HOLD_PLAN):
+        job = jobs[len(HOLD_PLAN)]
+        JobHold.objects.create(job=job, reason="permit", note="Inspection scheduled", started_at=timezone.now() - timedelta(days=9), cleared_at=timezone.now() - timedelta(days=4))
+    return JobHold.objects.count()

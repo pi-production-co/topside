@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -29,6 +29,9 @@ urlpatterns = [
     path("app/schedule/status/", admin.site.admin_view(views.schedule_status), name="schedule_status"),
     path("app/schedule/rain/", admin.site.admin_view(views.schedule_rain), name="schedule_rain"),
     path("app/pipeline/", admin.site.admin_view(views.pipeline_board), name="pipeline_board"),
+    path("app/stuck/", admin.site.admin_view(job_status_views.stuck_page), name="stuck_jobs"),
+    path("app/jobs/<int:pk>/hold/", admin.site.admin_view(job_status_views.hold_set), name="job_hold_set"),
+    path("app/jobs/<int:pk>/hold/clear/", admin.site.admin_view(job_status_views.hold_clear), name="job_hold_clear"),
     path("app/pipeline/job/<int:pk>/", admin.site.admin_view(views.pipeline_job_detail), name="pipeline_job_detail"),
     path("app/pipeline/move/", admin.site.admin_view(views.pipeline_move), name="pipeline_move"),
     path("app/pipeline/undo/", admin.site.admin_view(views.pipeline_undo), name="pipeline_undo"),

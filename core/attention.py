@@ -84,6 +84,10 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         if stale:
             days = d.pipeline["stale_days"]
             items.append(_item("stale", "warn", stale, f"{_plural(stale, 'job has', 'jobs have')} sat in the same stage for {days}+ days", urls.get("pipeline", "")))
+        from . import job_status
+        n, names = job_status.attention_counts(now.astimezone(timezone.get_current_timezone()).date() if timezone.is_aware(now) else None)
+        if n:
+            items.append(_item("holds_late", "warn", n, f"{_plural(n, 'job is', 'jobs are')} waiting past the date we expected, or with no date for {job_status.LONG_HOLD_DAYS}+ days", urls.get("stuck", ""), names))
         old = Estimate.objects.filter(status=Estimate.Status.SENT, sent_at__lt=now - timedelta(days=ESTIMATE_WAIT_DAYS))
         waiting = {(e["job_id"], e["version"]): e["job__primary_contact__name"] for e in old.values("job_id", "version", "job__primary_contact__name")}
         if waiting:
