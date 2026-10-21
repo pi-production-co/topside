@@ -14,7 +14,7 @@ from django.db.models import BooleanField, Count, DecimalField, DurationField, E
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
-from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, JobHold, Payment, Property, Prospect, StageDefinition, Task
+from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, JobHold, MaterialOrder, Payment, Property, Prospect, StageDefinition, Task
 
 MAX_SCREEN = 500
 MAX_CSV = 50000
@@ -118,6 +118,31 @@ def _tasks_qs():
         is_late=ExpressionWrapper(Q(done_at__isnull=True, due_on__lt=timezone.localdate()), output_field=BooleanField()))
 
 
+def _supplier_choices():
+    from .models import Supplier
+    return [(str(x.pk), x.name) for x in Supplier.objects.order_by("name")]
+
+
+def _order_fields():
+    return {
+        "po": _f("PO number", "text", "po_number"), "number": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"),
+        "address": _f("Address", "text", "job__site__address"),
+        "supplier": _f("Supplier", "choice", "supplier_id", show="supplier__name", choices=_supplier_choices),
+        "status": _f("Status", "choice", "status", choices=lambda: list(MaterialOrder.Status.choices)),
+        "due": _f("Delivery date", "date", "delivery_date"), "promised": _f("First promised date", "date", "promised_date"), "window": _f("Delivery window", "text", "delivery_window"),
+        "placed": _f("Placed", "date", "placed_at", dt=True), "confirmed": _f("Confirmed", "date", "confirmed_at", dt=True), "delivered": _f("Delivered", "date", "delivered_at", dt=True),
+        "confirmation": _f("Supplier confirmation #", "text", "confirmation_no"),
+        "open": _f("Not delivered yet", "bool", "is_open"), "late": _f("Late", "bool", "is_late"),
+    }
+
+
+def _orders_qs():
+    today = timezone.localdate()
+    return MaterialOrder.objects.annotate(
+        is_open=ExpressionWrapper(~Q(status="delivered"), output_field=BooleanField()),
+        is_late=ExpressionWrapper(Q(delivery_date__lt=today) & ~Q(status__in=["delivered", "draft"]), output_field=BooleanField()))
+
+
 def _estimates_qs():
     line = EstimateLine.objects.filter(estimate=OuterRef("pk")).order_by().values("estimate")
     dec = DecimalField(max_digits=20, decimal_places=2)
@@ -199,6 +224,9 @@ SUBJECTS = {
     "tasks": {"label": "Tasks", "perm": "task", "fields": _task_fields, "qs": _tasks_qs, "sum": [],
               "default_cols": ["title", "job", "customer", "rep", "due", "done"], "default_sort": "due",
               "groups": ["rep", "done", "stage", "template"]},
+    "orders": {"label": "Material orders", "perm": "materialorder", "fields": _order_fields, "qs": _orders_qs, "sum": [],
+               "default_cols": ["po", "number", "customer", "supplier", "status", "due", "delivered"], "default_sort": "due",
+               "groups": ["supplier", "status", "late"]},
 }
 
 # Ready-made reports (shown as links). Each is just a query string.
@@ -214,6 +242,9 @@ PRESETS = [
     ("Customers by source", "customers", {"group": "source"}),
     ("Customers who asked not to be texted", "customers", {"ff": ["notext"], "fo": ["yes"], "fv": [""]}),
     ("Jobs waiting on something", "jobs", {"ff": ["waiting"], "fo": ["yes"], "fv": [""], "sort": "waiting_since", "dir": "asc"}),
+    ("Deliveries not made yet", "orders", {"ff": ["open"], "fo": ["yes"], "fv": [""], "sort": "due", "dir": "asc"}),
+    ("Late deliveries", "orders", {"ff": ["late"], "fo": ["yes"], "fv": [""], "sort": "due", "dir": "asc"}),
+    ("Orders by supplier", "orders", {"group": "supplier"}),
     ("Lost jobs", "jobs", {"ff": ["stage"], "fo": ["is"], "fv": ["lost"]}),
     ("Open estimates (sent, no answer yet)", "estimates", {"ff": ["status"], "fo": ["is"], "fv": ["sent"], "sort": "sent", "dir": "asc"}),
     ("Estimates by status", "estimates", {"group": "status"}),

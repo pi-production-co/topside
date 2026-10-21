@@ -53,7 +53,7 @@ def order_status(request, pk):
     if not ml_rules.can_change_orders(request.user):
         raise PermissionDenied
     try:
-        ml_rules.set_status(order, request.POST.get("status", ""))
+        ml_rules.set_status(order, request.POST.get("status", ""), request.user)
     except ml_rules.MaterialListError as exc:
         messages.error(request, str(exc))
     else:

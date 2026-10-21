@@ -814,6 +814,7 @@ def _clocked_with_links(u):
 
 def dashboard(request):
     from . import tasks as tasks_mod
+    from . import deliveries as deliveries_mod
     backup.auto_backup_if_due()
     u = request.user
     show = {
@@ -843,8 +844,9 @@ def dashboard(request):
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
-        tasks=tasks_mod.may_see_all(u),
+        tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u),
         urls={
+            "deliveries": reverse("deliveries"),
             "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,

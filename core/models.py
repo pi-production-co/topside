@@ -895,9 +895,21 @@ class MaterialOrder(Timestamped):
     source_ref = models.CharField(max_length=40, blank=True, db_index=True, editable=False, help_text="PO or bill number in QuickBooks, when imported from there.")
     po_number = models.CharField("PO number", max_length=20, blank=True, db_index=True, help_text="The purchase order number printed on the order. Filled in automatically from the counter on Setup > Job numbers.")
     delivery_note = models.CharField(max_length=300, blank=True)
+    confirmation_no = models.CharField("Supplier confirmation #", max_length=40, blank=True, help_text="The number the supplier gave when they confirmed the order.")
+    confirmed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    delivered_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When it actually arrived (set when marked delivered).")
+    delivered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    promised_date = models.DateField(null=True, blank=True, editable=False, help_text="The first delivery date given, so a slipped date shows.")
 
     def __str__(self):
         return f"{self.supplier} order for {self.job}"
+
+    def save(self, *args, **kwargs):
+        if self.delivery_date and not self.promised_date:
+            self.promised_date = self.delivery_date                      # the first date given is the promise; later changes show as a slip
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = list(kwargs["update_fields"]) + ["promised_date"]
+        super().save(*args, **kwargs)
 
 
 class MaterialOrderLine(models.Model):

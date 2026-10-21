@@ -14,6 +14,7 @@ class StatusBase(PhotoBase):
     def setUp(self):
         super().setUp()
         self.today = timezone.localdate()
+        ScheduleEntry.objects.all().delete()          # the shared fixtures book an install, which would (rightly) flag "no materials ordered"
 
     def age_stage(self, job, days):
         """Pretend the job entered its current stage `days` ago."""
@@ -79,7 +80,7 @@ class HealthTests(StatusBase):
         Task.objects.all().delete()
         sup = Supplier.objects.create(name="ABC")
         MaterialOrder.objects.create(job=self.job1, supplier=sup, status="placed", delivery_date=self.today - timedelta(days=2))
-        self.assertIn("past the delivery date", js.health(self.job1)["reasons"][0])
+        self.assertIn("not marked delivered", js.health(self.job1)["reasons"][0])
         MaterialOrder.objects.update(status="delivered")
         self.assertEqual(js.health(self.job1)["state"], "ok")
 

@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .dl { max-width: 1050px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --soft:#f9fafb; --t:#111827; --bad:#b91c1c; --warn:#b45309; --good:#047857; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .dl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --soft:#161e2e; --t:#f3f4f6; --bad:#f87171; --warn:#fbbf24; --good:#34d399; --acc:var(--color-primary-400,#a78bfa); }
+  .dl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .dl .muted { color:var(--m); font-size:.9rem; }
+  .dl-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; overflow:hidden; }
+  .dl-card h2 { margin:0; padding:10px 16px; font-size:1rem; font-weight:700; border-bottom:1px solid var(--l); }
+  .dl-card.late h2, .dl-card.crunch h2, .dl-card.need h2 { color:var(--bad); } .dl-card.nodate h2, .dl-card.draft h2 { color:var(--warn); }
+  .dl-row { display:grid; grid-template-columns:minmax(150px,1.2fr) minmax(160px,1.6fr) minmax(210px,1.6fr); gap:8px 14px; padding:10px 16px; border-top:1px solid var(--l); font-size:.9rem; align-items:start; }
+  .dl-row:first-of-type { border-top:0; }
+  .dl a { color:var(--acc); } .dl small { color:var(--m); display:block; } .dl .bad { color:var(--bad); font-weight:650; } .dl .warn { color:var(--warn); font-weight:650; }
+  .dl form { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 6px; }
+  .dl input[type=date], .dl input[type=text] { min-height:36px; padding:4px 8px; border:1px solid var(--l); border-radius:8px; background:var(--bg); color:var(--t); font:inherit; font-size:.88rem; max-width:100%; }
+  .dl input[type=text] { width:130px; }
+  .dl button { min-height:36px; padding:4px 12px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); font:inherit; font-weight:650; font-size:.88rem; cursor:pointer; }
+  .dl button.go { background:var(--acc); border-color:var(--acc); color:#fff; }
+  @media (max-width:760px) { .dl-row { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dl" id="deliveries-page">
+  <h1>Deliveries</h1>
+  <p class="muted">{{ open_count }} order{{ open_count|pluralize }} on the way or not yet placed. An order is flagged when it is past its date, arrives after the crew starts, or has no date.</p>
+  {% if not total %}<p><b>All clear.</b> No open orders, and nothing scheduled soon that needs materials.</p>{% endif %}
+
+  {% if need_order %}<section class="dl-card need" id="dl-need">
+    <h2>Work is scheduled and nothing is ordered ({{ need_order|length }})</h2>
+    {% for r in need_order %}<div class="dl-row">
+      <div><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small></div>
+      <div class="bad">Crew starts {{ r.work_day|date:"D M j" }}</div>
+      <div>{% if r.has_draft %}A draft order exists but is not placed.{% elif r.has_list %}Material list exists, no order made yet.{% else %}No material list yet.{% endif %} <a href="{% url 'material_page' r.job.pk %}">Open materials</a></div>
+    </div>{% endfor %}
+  </section>{% endif %}
+
+  {% for key, title, rows in groups %}{% if rows %}
+  <section class="dl-card {{ key }}" id="dl-{{ key }}">
+    <h2>{{ title }} ({{ rows|length }})</h2>
+    {% for r in rows %}{% with o=r.order %}<div class="dl-row">
+      <div><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small>{% if r.work_day %}<small>Crew starts {{ r.work_day|date:"D M j" }}</small>{% endif %}</div>
+      <div><b>{{ o.supplier.name }}</b>{% if o.po_number %} <small style="display:inline">PO {{ o.po_number }}</small>{% endif %}<small>{{ o.get_status_display }}{% if o.confirmation_no %} &middot; confirmation {{ o.confirmation_no }}{% endif %}</small>
+        <small>{% if o.delivery_date %}Due {{ o.delivery_date|date:"D M j" }}{% if o.delivery_window %}, {{ o.delivery_window }}{% endif %}{% else %}No delivery date{% endif %}</small>
+        {% for f in r.info.flags %}<div class="{% if r.info.bad %}bad{% else %}warn{% endif %}">{{ f }}</div>{% endfor %}</div>
+      <div>{% if can_change %}
+        {% if o.status != "draft" %}<form method="post" action="{% url 'order_delivered' o.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button type="submit" class="go">Mark delivered</button></form>{% endif %}
+        <form method="post" action="{% url 'order_reschedule' o.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="date" name="delivery_date" value="{{ o.delivery_date|date:'Y-m-d' }}" aria-label="Delivery date"><input type="text" name="delivery_window" value="{{ o.delivery_window }}" placeholder="Window, like 7-10am" maxlength="50" aria-label="Delivery window"><input type="text" name="confirmation_no" value="{{ o.confirmation_no }}" placeholder="Confirmation #" maxlength="40" aria-label="Supplier confirmation number">{% if o.status == "placed" %}<input type="hidden" name="confirm" value="1">{% endif %}<button type="submit">Save</button></form>
+      {% endif %}<a href="{% url 'material_page' r.job.pk %}">Materials for this job</a></div>
+    </div>{% endwith %}{% endfor %}
+  </section>{% endif %}{% endfor %}
+</div>
+{% endblock %}

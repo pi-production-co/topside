@@ -59,7 +59,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, materials=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -121,6 +121,14 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
             items.append(_item("claim_follow_ups", "bad", due, f"insurance {_plural(due, 'claim has a follow-up', 'claims have follow-ups')} due", urls.get("claims", "")))
         if quiet:
             items.append(_item("claims_quiet", "warn", quiet, f"insurance {_plural(quiet, 'claim has', 'claims have')} gone quiet ({claim_logic.QUIET_DAYS}+ days, nothing booked)", urls.get("claims", "")))
+
+    if materials:
+        from . import deliveries
+        late_orders, no_order, names = deliveries.attention_counts()
+        if late_orders:
+            items.append(_item("orders_late", "bad", late_orders, f"material {_plural(late_orders, 'order is', 'orders are')} late, or will arrive after the crew", urls.get("deliveries", ""), names))
+        if no_order:
+            items.append(_item("need_order", "bad", no_order, f"{_plural(no_order, 'job has', 'jobs have')} work scheduled in the next {deliveries.NEED_ORDER_DAYS} days with no materials ordered", urls.get("deliveries", "")))
 
     if tasks:
         late = list(Task.objects.filter(done_at__isnull=True, due_on__lt=timezone.localdate()).values_list("assigned_to__name", flat=True))

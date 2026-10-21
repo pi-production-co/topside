@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from . import deliveries
 from .models import Job, JobHold, JobStageHistory, MaterialOrder, ScheduleEntry, StageDefinition, Task
 
 STALE_DAYS = 14                      # same as the pipeline board's "stuck" age
@@ -99,7 +100,7 @@ def task_progress(job):
 
 
 # ---- health ---------------------------------------------------------------------------
-def health(job, today=None, *, hold=None, days=None, late_tasks=None, late_materials=None):
+def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=None):
     """
     {'state': 'waiting' | 'stalled' | 'late' | 'ok' | 'closed', 'reasons': [plain sentences]}.
     Callers that already have the pieces (the pipeline board does it for many jobs at once) can pass them in.
@@ -111,8 +112,8 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, late_mater
     days = days if days is not None else days_in_stage(job, today)
     if late_tasks is None:
         late_tasks = job.tasks.filter(done_at__isnull=True, due_on__lt=today).count()
-    if late_materials is None:
-        late_materials = job.material_orders.filter(delivery_date__lt=today).exclude(status="delivered").exclude(status="draft").count()
+    if mat_flags is None:
+        mat_flags = deliveries.job_flags(job, today)
     reasons = []
     if hold:
         v = hold_view(hold, today)
@@ -123,8 +124,7 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, late_mater
         reasons.append(f"{days} days in {job.stage.label} with no stage change")
     if late_tasks:
         reasons.append(f"{late_tasks} overdue task{'s' if late_tasks != 1 else ''}")
-    if late_materials:
-        reasons.append(f"{late_materials} material order{'s' if late_materials != 1 else ''} past the delivery date")
+    reasons.extend(mat_flags)
     if hold:
         state = "waiting"
         v = hold_view(hold, today)
@@ -132,7 +132,7 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, late_mater
             state = "late"
     elif days >= STALE_DAYS:
         state = "stalled"
-    elif late_tasks or late_materials:
+    elif late_tasks or mat_flags:
         state = "late"
     else:
         state = "ok"
@@ -189,8 +189,13 @@ def timeline(job, today=None):
             add(_day(o.placed_at), "material", f"Ordered from {o.supplier}", "done")
         if o.delivery_date:
             delivered = o.status == "delivered"
-            add(o.delivery_date, "material", f"Delivery from {o.supplier}" + ("" if delivered else (" (expected)" if o.delivery_date >= today else " (not marked delivered)")),
-                _state(o.delivery_date, today, delivered), o.delivery_window)
+            if delivered and o.delivered_at:
+                add(_day(o.delivered_at), "material", f"Delivered from {o.supplier}", "done", f"was due {o.delivery_date:%b} {o.delivery_date.day}" if _day(o.delivered_at) != o.delivery_date else "")
+            else:
+                add(o.delivery_date, "material", f"Delivery from {o.supplier}" + ("" if delivered else (" (expected)" if o.delivery_date >= today else " (not marked delivered)")),
+                    _state(o.delivery_date, today, delivered), o.delivery_window)
+        elif o.delivered_at:
+            add(_day(o.delivered_at), "material", f"Delivered from {o.supplier}", "done")
     for t in Task.objects.filter(job=job).select_related("assigned_to"):
         if t.done_at:
             add(_day(t.done_at), "task", f"Done: {t.title}", "done", t.assigned_to.name if t.assigned_to_id else "")
@@ -242,12 +247,12 @@ def stuck_report(today=None):
     latest = JobStageHistory.objects.filter(job=OuterRef("pk"), to_stage=OuterRef("stage")).order_by("-changed_at").values("changed_at")[:1]
     jobs = list(Job.objects.exclude(stage__key__in=CLOSED_KEYS).select_related("site", "primary_contact", "stage", "project_manager", "sales_rep").annotate(entered=Subquery(latest)))
     info = bulk([j.pk for j in jobs], today)
-    late_mat = dict(MaterialOrder.objects.filter(job_id__in=[j.pk for j in jobs], delivery_date__lt=today).exclude(status__in=["delivered", "draft"]).values_list("job_id").annotate(n=Count("id")))
+    mat = deliveries.flags_bulk([j.pk for j in jobs], today)
     out = {"waiting": [], "late": [], "stalled": [], "open": len(jobs)}
     for j in jobs:
         i = info[j.pk]
         days = max((today - timezone.localtime(j.entered or j.created_at).date()).days, 0)
-        h = health(j, today, days=days, late_tasks=i["late_tasks"], late_materials=late_mat.get(j.pk, 0), hold=_Held(i["hold"]) if i["hold"] else False)
+        h = health(j, today, days=days, late_tasks=i["late_tasks"], mat_flags=mat.get(j.pk, []), hold=_Held(i["hold"]) if i["hold"] else False)
         if h["state"] in ("ok", "closed"):
             continue
         pct = round(100 * i["tasks_done"] / i["tasks_total"]) if i["tasks_total"] else None

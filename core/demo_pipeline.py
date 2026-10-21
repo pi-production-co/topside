@@ -11,6 +11,7 @@ Never run on real data: the demo_reset / demo_add_pipeline commands are the only
 """
 import random
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -203,3 +204,42 @@ def add_holds(today=None, seed=17):
         job = jobs[len(HOLD_PLAN)]
         JobHold.objects.create(job=job, reason="permit", note="Inspection scheduled", started_at=timezone.now() - timedelta(days=9), cleared_at=timezone.now() - timedelta(days=4))
     return JobHold.objects.count()
+
+
+def add_deliveries(today=None):
+    """DEMO: orders in every state (late, arriving after the crew, not placed, no date, on the way, delivered) so the Deliveries page has something to show. Safe to run twice."""
+    from .models import MaterialOrder, MaterialOrderLine, ScheduleEntry, Supplier
+    marker = "demo tracking"
+    if MaterialOrder.objects.filter(delivery_note=marker).exists():
+        return MaterialOrder.objects.filter(delivery_note=marker).count()
+    today = today or timezone.localdate()
+    now = timezone.now()
+    jobs = list(Job.objects.exclude(stage__key__in=("lost", "paid", "invoiced", "complete", "warranty")).exclude(material_orders__isnull=False).order_by("pk")[:12])
+    if len(jobs) < 6:
+        return 0
+    supplier = Supplier.objects.get_or_create(name="Summit Roofing Supply (demo)")[0]
+
+    def visit(job, days):
+        start = timezone.make_aware(datetime.combine(today + timedelta(days=days), datetime.min.time())) + timedelta(hours=8)
+        ScheduleEntry.objects.create(job=job, kind="install", starts_at=start, ends_at=start + timedelta(hours=9))
+
+    def order(job, status, due=None, placed_days=None, delivered_days=None, window="", conf=""):
+        o = MaterialOrder.objects.create(job=job, supplier=supplier, status=status, delivery_date=due, delivery_window=window, delivery_note=marker, confirmation_no=conf,
+                                         placed_at=now - timedelta(days=placed_days) if placed_days is not None else None,
+                                         confirmed_at=now - timedelta(days=(placed_days or 1) - 1) if status in ("confirmed", "delivered") else None,
+                                         delivered_at=now - timedelta(days=delivered_days) if delivered_days is not None else None)
+        for text, qty in (("Architectural shingles (bundles)", 60), ("Synthetic underlayment (rolls)", 6), ("Ridge cap (bundles)", 10)):
+            MaterialOrderLine.objects.create(order=o, description=text, quantity=Decimal(qty))
+        return o
+
+    order(jobs[0], "confirmed", due=today - timedelta(days=2), placed_days=6, window="7-10am", conf="C-48213")        # late
+    visit(jobs[1], 3)
+    late = order(jobs[1], "confirmed", due=today + timedelta(days=5), placed_days=4, conf="C-48377")                    # arrives after the crew
+    MaterialOrder.objects.filter(pk=late.pk).update(promised_date=today + timedelta(days=1))                             # and it has slipped
+    visit(jobs[2], 4)
+    order(jobs[2], "draft")                                                                                             # work soon, never placed
+    order(jobs[3], "placed", placed_days=4)                                                                             # placed, no date
+    order(jobs[4], "confirmed", due=today + timedelta(days=3), placed_days=2, window="8-11am", conf="C-48402")          # on the way
+    order(jobs[5], "delivered", due=today - timedelta(days=3), placed_days=8, delivered_days=3, conf="C-48101")
+    visit(jobs[6] if len(jobs) > 6 else jobs[5], 6)                                                                     # work coming, nothing ordered
+    return MaterialOrder.objects.filter(delivery_note=marker).count()

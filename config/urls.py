@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import delivery_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -116,6 +116,9 @@ urlpatterns = [
     path("app/jobs/<int:job_pk>/materials/print/", admin.site.admin_view(material_views.material_print), name="material_print"),
     path("app/jobs/<int:job_pk>/materials/order/", admin.site.admin_view(order_views.order_new), name="order_new"),
     path("app/materials/orders/<int:pk>/status/", admin.site.admin_view(order_views.order_status), name="order_status"),
+    path("app/deliveries/", admin.site.admin_view(delivery_views.deliveries_page), name="deliveries"),
+    path("app/materials/orders/<int:pk>/delivered/", admin.site.admin_view(delivery_views.order_delivered), name="order_delivered"),
+    path("app/materials/orders/<int:pk>/reschedule/", admin.site.admin_view(delivery_views.order_reschedule), name="order_reschedule"),
     path("app/materials/orders/<int:pk>/print/", admin.site.admin_view(order_views.order_print), name="order_print"),
     path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
     path("app/payroll/hours/", admin.site.admin_view(payroll_views.payroll_page), name="payroll_hours"),

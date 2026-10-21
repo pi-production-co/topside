@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import checklists, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
+from . import checklists, deliveries, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
 
 
@@ -66,7 +66,7 @@ def job_overview_page(request, pk):
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,
         "materials_url": reverse("material_page", args=[job.pk]),
         **_task_card(request, job),
-        "status": job_status.overview(job), "timeline": job_status.timeline(job), "can_hold": job_status.may_change(u), "hold_reasons": JobHold.Reason.choices,
+        "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "status": job_status.overview(job), "timeline": job_status.timeline(job), "can_hold": job_status.may_change(u), "hold_reasons": JobHold.Reason.choices,
         "title": job.job_number or "Job",
     })
 

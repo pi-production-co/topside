@@ -1128,3 +1128,14 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 ## r169: fix for the error when deleting a job
 
 - Deleting a job (single delete or "delete selected") gave a 500 error on the live site. The activity log wrote a row for each estimate/invoice/line removed with the job, pointing at the job being deleted; PostgreSQL refused that when the delete committed. Those rows are now written without the link (the job's own "Deleted" entry stays). Code: `core/changelog.py`. Tests: `DeleteJobTests` in `core/tests/test_job_status.py`.
+
+## r170: materials and order tracking
+
+- **Deliveries** (sidebar, Jobs & schedule): every order not yet delivered, grouped as *Late*, *Crew will be there before the materials* (due after the next tear-off or install, or not here when the crew is 3 days out), *Placed, no delivery date*, *Not placed yet*, *Arriving in the next 7 days* and *Arriving later*; plus a list of jobs with a tear-off or install in the next 14 days and **nothing ordered**. Each row has **Mark delivered** and a quick form for the delivery date, window and the supplier's confirmation number (saving a date on a placed order marks it confirmed). Needs permission to change material orders; people who may only view see the page without the buttons.
+- **Order tracking fields:** supplier confirmation number, when it was confirmed, **when it actually arrived and who marked it**, and the first date promised (a date that moves later shows as "moved N days later than first promised"). Marking placed, confirmed or delivered is timestamped (Material list page, Deliveries page or the order's admin form).
+- **Job page:** the Materials card lists the job's orders with status, due date, confirmation number and any flags. The job's **Where this job stands** reasons and the **Stuck and waiting** page now include late deliveries, orders arriving after the crew, and work scheduled with nothing ordered. The timeline shows the real delivery day.
+- **Dashboard "Needs attention":** late or too-late orders, and jobs with work coming and nothing ordered.
+- **Reports:** new subject **Material orders** (PO, job, customer, supplier, status, dates, confirmation #, not delivered yet, late) with presets "Deliveries not made yet", "Late deliveries", "Orders by supplier".
+- Demo copy: `demo_reset` and `demo_add_pipeline` add orders in each state.
+- Code: `core/deliveries.py`, `core/delivery_views.py`; migration 0063 (existing orders keep their delivery date as the first promised date).
+- Not in this release: emailing the supplier, partial deliveries, task dependencies, job comments.

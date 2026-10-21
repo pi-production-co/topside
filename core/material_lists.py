@@ -215,11 +215,23 @@ def create_order(job, supplier, item_ids, delivery_date=None, delivery_window=""
 STATUS_STEPS = {"placed": "Placed", "confirmed": "Confirmed", "delivered": "Delivered", "draft": "Draft"}
 
 
-def set_status(order, status):
+def set_status(order, status, user=None):
+    """Move an order along. Placed, confirmed and delivered are timestamped (and delivered remembers who); going back clears the later stamps."""
     if status not in STATUS_STEPS:
         raise MaterialListError("That is not a status.")
+    now = timezone.now()
     order.status = status
     if status == "placed" and not order.placed_at:
-        order.placed_at = timezone.now()
-    order.save(update_fields=["status", "placed_at", "updated_at"])
+        order.placed_at = now
+    if status == "confirmed" and not order.confirmed_at:
+        order.confirmed_at = now
+    if status == "delivered":
+        order.delivered_at = order.delivered_at or now
+        order.delivered_by = user if getattr(user, "pk", None) else order.delivered_by
+    else:
+        order.delivered_at = None
+        order.delivered_by = None
+    if status == "draft":
+        order.confirmed_at = None
+    order.save(update_fields=["status", "placed_at", "confirmed_at", "delivered_at", "delivered_by", "updated_at"])
     return order

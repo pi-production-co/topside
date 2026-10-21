@@ -19,4 +19,5 @@ class Command(BaseCommand):
         jobs, prospects, reports = demo_pipeline.add_history(), demo_pipeline.add_prospects(), demo_pipeline.add_saved_reports()
         tasks = demo_pipeline.add_tasks()
         demo_pipeline.add_holds()
+        demo_pipeline.add_deliveries()
         self.stdout.write(self.style.SUCCESS(f"Added {jobs} earlier jobs, {prospects} prospects, {reports} saved reports and task templates ({tasks} tasks in all)."))
