@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import checklists, job_overview, links, material_lists, pay_apps, qbo_notes, roles, tasks
-from .models import Job
+from .models import Job, Task
 
 
 # The edit form's tabs (Unfold names a tab after its inline's prefix); a #name on the address opens that tab.
@@ -81,4 +81,4 @@ def _task_card(request, job):
     rows = [t for k in ("overdue", "today", "soon", "later", "nodate", "done") for t in b[k]]
     return {"tasks_on": True, "task_rows": rows, "today": today, "task_can_add": tasks.may_add(u), "task_employees": tasks.employee_choices(),
             "finish_ids": {t.pk for t in rows if tasks.may_finish(u, t)}, "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"),
-            "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id}
+            "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id, "task_repeat_choices": Task.Repeat.choices}

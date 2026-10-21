@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import myday, tasks
+from . import myday, task_reminders, tasks
 from .models import Employee, Job, Task
 
 
@@ -55,7 +55,7 @@ def tasks_page(request):
            "sections": [(k, label, b[k]) for k, label in sections if b[k]], "total_open": sum(len(b[k]) for k in b if k != "done"),
            "overdue_n": len(b["overdue"]), "today_n": len(b["today"]), "all_ok": all_ok, "can_add": can_add,
            "employees": tasks.employee_choices() if (all_ok or can_add) else [], "workload": tasks.workload(today) if (all_ok and who == "all") else [],
-           "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"), "today": today,
+           "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"), "today": today, "repeat_choices": Task.Repeat.choices,
            "finish_ids": {t.pk for k in b for t in b[k] if tasks.may_finish(u, t)}, "next": request.get_full_path()}
     return render(request, "core/tasks.html", ctx)
 
@@ -92,7 +92,8 @@ def task_add(request):
             return HttpResponseRedirect(back)
     who = (request.POST.get("assigned_to") or "").strip()
     assignee = Employee.objects.filter(pk=int(who), active=True).first() if who.isdigit() else None
-    Task.objects.create(title=title, notes=(request.POST.get("notes") or "").strip()[:2000], job=job, assigned_to=assignee, due_on=due, created_by=u)
+    repeat = request.POST.get("repeat") if request.POST.get("repeat") in dict(Task.Repeat.choices) else ""
+    Task.objects.create(title=title, notes=(request.POST.get("notes") or "").strip()[:2000], job=job, assigned_to=assignee, due_on=due, repeat=repeat, created_by=u)
     messages.success(request, f'Added "{title}"' + (f" for {assignee.name}." if assignee else "."))
     return HttpResponseRedirect(back)
 
@@ -114,4 +115,24 @@ def task_delete(request, pk):
     title = task.title
     task.delete()
     messages.success(request, f'Deleted "{title}".')
+    return HttpResponseRedirect(_back(request, reverse("tasks")))
+
+
+@require_POST
+def task_send_me(request):
+    """Send the signed-in person their own task list right now (a way to check that email and texts reach them)."""
+    emp = myday.employee_for(request.user)
+    if not emp:
+        raise PermissionDenied
+    res = task_reminders.send_digest(emp, manual=True)
+    sent = [c for c in ("email", "text") if res[c] == "sent"]
+    if res["email"] == "nothing due":
+        messages.info(request, "Nothing is overdue or due today, so there was nothing to send.")
+    elif sent:
+        messages.success(request, "Sent your task list by " + " and ".join(sent) + ".")
+    else:
+        why = {"off": "turned off for you", "no address": "no email address on your employee record", "no number": "no phone number on your employee record",
+               "not set up": "not set up on this site yet", "failed": "tried and failed", "stopped": "stopped (you replied STOP)"}
+        bits = [f"{label} {why.get(res[c], res[c])}" for c, label in (("email", "email"), ("text", "text")) if res[c] != "off" or c == "email"]
+        messages.warning(request, "Nothing was sent: " + "; ".join(bits) + ". Ask the office to check your employee record (Email, Email me my task list).")
     return HttpResponseRedirect(_back(request, reverse("tasks")))

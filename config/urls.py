@@ -44,6 +44,7 @@ urlpatterns = [
     path("app/field/jobs/", admin.site.admin_view(views.field_job_search), name="field_job_search"),
     path("app/my-work/", admin.site.admin_view(views.my_work), name="my_work"),
     path("app/tasks/", admin.site.admin_view(task_views.tasks_page), name="tasks"),
+    path("app/tasks/send-me/", admin.site.admin_view(task_views.task_send_me), name="task_send_me"),
     path("app/tasks/add/", admin.site.admin_view(task_views.task_add), name="task_add"),
     path("app/tasks/<int:pk>/done/", admin.site.admin_view(task_views.task_done), name="task_done"),
     path("app/tasks/<int:pk>/delete/", admin.site.admin_view(task_views.task_delete), name="task_delete"),

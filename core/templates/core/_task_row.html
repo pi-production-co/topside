@@ -10,6 +10,7 @@
       {% if t.due_on %}<span class="{% if not t.done_at and t.due_on < today %}tk-late{% endif %}">{% if not t.done_at and t.due_on < today %}Overdue &middot; {% endif %}Due {{ t.due_on|date:"D M j" }}</span>{% else %}<span>No due date</span>{% endif %}
       &middot; {% if t.assigned_to %}{{ t.assigned_to.name }}{% else %}<i>Nobody yet</i>{% endif %}
       {% if not hide_job and t.job %}&middot; <a href="{% url 'job_overview' t.job.pk %}">{{ t.job.job_number }}{% if t.job.primary_contact %} {{ t.job.primary_contact.name }}{% endif %}</a>{% endif %}
+      {% if t.repeat %}&middot; <span title="The next one is added when this is finished">&#8635; {{ t.get_repeat_display }}</span>{% endif %}
       {% if t.done_at %}&middot; done {{ t.done_at|date:"M j" }}{% endif %}
     </div>
     {% if t.notes %}<div class="tk-notes">{{ t.notes }}</div>{% endif %}

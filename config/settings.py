@@ -37,6 +37,8 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").s
 if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):                   # Render tells the app its own address
     ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
+# The site's own address, for links in emails sent by the hourly job (which has no web request to learn it from): https://app.example.com
+PUBLIC_URL = os.environ.get("CRM_PUBLIC_URL", "").strip().rstrip("/") or (f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}" if os.environ.get("RENDER_EXTERNAL_HOSTNAME") else "")
 
 if not DEBUG:                                                    # real web site: HTTPS only, cookies kept private
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -96,6 +96,7 @@ def _task_fields():
         "due": _f("Due", "date", "due_on"), "done": _f("Finished", "bool", "is_done"), "late": _f("Overdue", "bool", "is_late"),
         "finished": _f("Finished on", "date", "done_at", dt=True), "created": _f("Added", "date", "created_at", dt=True),
         "template": _f("From template", "text", "from_item__template__name"),
+        "repeat": _f("Repeats", "choice", "repeat", choices=lambda: [c for c in Task.Repeat.choices if c[0]]),
     }
 
 

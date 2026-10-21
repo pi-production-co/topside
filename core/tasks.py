@@ -42,11 +42,43 @@ def may_finish(user, task):
     return bool(emp and task.assigned_to_id == emp.pk)
 
 
+def add_months(d, n):
+    """The same day n months later; a day that does not exist there (Jan 31 + 1 month) becomes the month's last day."""
+    import calendar
+    y, m = divmod(d.year * 12 + d.month - 1 + n, 12)
+    m += 1
+    return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def next_due(due, repeat, today=None):
+    """The next due date for a repeating task: the one after `due` on its schedule, skipping any that are already past (a task finished
+    three weeks late does not leave three overdue copies behind). Returns None when it does not repeat."""
+    today = today or timezone.localdate()
+    steps = {"weekly": lambda d, n: d + timedelta(days=7 * n), "biweekly": lambda d, n: d + timedelta(days=14 * n),
+             "monthly": lambda d, n: add_months(d, n), "quarterly": lambda d, n: add_months(d, 3 * n), "yearly": lambda d, n: add_months(d, 12 * n)}
+    if repeat not in steps:
+        return None
+    base = due or today
+    n = 1
+    while steps[repeat](base, n) <= today and n < 1000:
+        n += 1
+    return steps[repeat](base, n)
+
+
+def add_next_occurrence(task, today=None):
+    """A repeating task was finished: add the next one (once; finishing, reopening and finishing again does not add another)."""
+    if not task.repeat or Task.objects.filter(repeated_from=task).exists():
+        return None
+    return Task.objects.create(title=task.title, notes=task.notes, job=task.job, assigned_to=task.assigned_to, repeat=task.repeat,
+                               due_on=next_due(task.due_on, task.repeat, today), created_by=task.created_by, repeated_from=task)
+
+
 def set_done(task, user, done=True):
     if done:
         if task.done_at is None:
             task.done_at, task.done_by = timezone.now(), user
             task.save(update_fields=["done_at", "done_by", "updated_at"])
+            add_next_occurrence(task)
     elif task.done_at is not None:
         task.done_at, task.done_by = None, None
         task.save(update_fields=["done_at", "done_by", "updated_at"])

@@ -32,12 +32,15 @@ services:
       # because two of them are secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
       # When all four are present, photos and files are saved in the bucket instead of the disk.
 
-  # Appointment reminder texts, sent automatically. OPTIONAL: leave this commented out until you have a Twilio
-  # number (see README) and ticked "Send appointment reminder texts" in Setup -> Branding. Without it you can
-  # still send reminders by hand from Schedule -> Reminder texts. Remove the leading "# " on each line to turn on.
+  # The hourly job: appointment reminder texts AND each person's morning task list (email, and text if they chose it).
+  # OPTIONAL: leave this commented out until you want either. Task emails need only the mail settings, not Twilio;
+  # appointment texts need a Twilio number (see README) and "Send appointment reminder texts" ticked in Setup -> Branding.
+  # Task reminders are switched on in Setup -> Branding too ("Send task reminders"). Without this job you can still send
+  # reminders by hand (Schedule -> Reminder texts; "Send me my tasks now" on My tasks). Remove the leading "# " on each line to turn on.
   # A cron job is a separate Render service (about $1/month), so it needs its own copy of the settings below;
-  # in the Render dashboard, add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM and DJANGO_SECRET_KEY
-  # (same value as the web service) to this service too.
+  # in the Render dashboard, add DJANGO_SECRET_KEY (same value as the web service), CRM_SMTP_HOST, CRM_SMTP_USER,
+  # CRM_SMTP_PASSWORD, CRM_EMAIL_FROM, CRM_PUBLIC_URL (https://app.topsidecrm.com, for the link in the email) and, for texts,
+  # TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM to this service too.
   # - type: cron
   #   name: roofing-crm-reminders
   #   runtime: python

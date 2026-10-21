@@ -134,6 +134,7 @@ TASK_TEMPLATES = [
     ("Contracted: kickoff", "contracted", [("Call the customer with the schedule", 1, "sales_rep"), ("Order materials", 2, "project_manager"), ("Pull the permit", 3, "project_manager")]),
     ("Complete: wrap-up", "complete", [("Final walkthrough photos", 0, "project_manager"), ("Send the review request", 1, "sales_rep"), ("Send the final invoice", 2, "")]),
 ]
+RECURRING_TASKS = [("Review estimates with no answer", "weekly", 2, "sales"), ("Check the truck and trailer tires", "monthly", 6, "office"), ("Renew the contractor license", "yearly", 40, "owner")]
 LOOSE_TASKS = ["Call the adjuster about the supplement", "Confirm the dumpster drop", "Check the supplier's delivery window", "Follow up on the estimate", "Walk the roof before tear-off",
                "Text the customer a photo update", "Re-measure the back slope", "Get the HOA approval letter"]
 
@@ -151,7 +152,12 @@ def add_tasks(today=None, seed=13):
         if created:
             for i, (title, days, who) in enumerate(items):
                 TaskTemplateItem.objects.create(template=tpl, title=title, days_after=days, assign_to=who, sort_order=i)
-    if Task.objects.filter(from_item__isnull=True).exists():
+    have_loose = Task.objects.filter(from_item__isnull=True, repeat="").exists()
+    for title, repeat, days, role in RECURRING_TASKS:
+        if not Task.objects.filter(title=title, repeat=repeat).exists():
+            who = Employee.objects.filter(active=True, role=role).order_by("pk").first() or Employee.objects.filter(active=True).order_by("pk").first()
+            Task.objects.create(title=title, repeat=repeat, due_on=today + timedelta(days=days), assigned_to=who)
+    if have_loose:
         return Task.objects.count()
 
     def finish(t, days_ago):

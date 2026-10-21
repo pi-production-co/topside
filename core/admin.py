@@ -838,12 +838,12 @@ class TaskTemplateAdmin(ModelAdmin):
 class TaskAdmin(ModelAdmin):
     """Every task in a list you can filter and edit. Most people use My tasks (sidebar) and the Tasks card on a job instead."""
     list_before_template = "core/_phone_generic.html"
-    list_display = ("title", "job", "assigned_to", "due_on", "status")
+    list_display = ("title", "job", "assigned_to", "due_on", "repeat", "status")
     list_display_links = ("title",)
     list_filter = ("assigned_to", ("due_on", admin.DateFieldListFilter))
     search_fields = ("title", "job__job_number", "job__primary_contact__name")
     autocomplete_fields = ("job",)
-    fields = ("title", "notes", "job", "assigned_to", "due_on")
+    fields = ("title", "notes", "job", "assigned_to", "due_on", "repeat")
 
     class Media:
         css = {"all": ("core/phone_lines.css",)}
@@ -1384,6 +1384,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
             "fields": ("text_sender_name", "texts_need_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
+        }),
+        ("Task reminders", {
+            "description": "Each morning, every person gets an email with their overdue and due-today tasks (nothing is sent to someone with nothing due). People who ticked \"Text me my task list\" on their employee record also get a short text. Needs the hourly job in the README.",
+            "fields": ("task_reminders_on", "task_reminder_hour"),
         }),
         ("Sign-in page and phone app name", {
             "description": "What people see before they sign in, and what the icon is called when they add this to their phone's home screen. To preview the sign-in page, open it in a private window.",

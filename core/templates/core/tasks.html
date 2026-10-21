@@ -38,6 +38,8 @@
     <div class="tk-tile" id="tk-t-today"><div class="lbl">Due today</div><div class="val">{{ today_n }}</div></div>
   </div>
 
+  {% if emp %}<form method="post" action="{% url 'task_send_me' %}" style="margin:0 0 8px">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button type="submit" class="go" id="tk-send-me" style="background:transparent;color:var(--tk-accent);">Send me my tasks now</button> <span class="muted">An email (and a text, if you chose it) with what is overdue or due today.</span></form>{% endif %}
+
   {% if all_ok %}
   <div class="tk-who" id="tk-who">
     {% if emp %}<a href="?who=me" class="{% if who == 'me' %}on{% endif %}">Mine</a>{% endif %}
@@ -52,6 +54,7 @@
     <label class="grow">New task<input type="text" name="title" maxlength="200" placeholder="Call the adjuster, order shingles, get the permit..." required></label>
     <label>For<select name="assigned_to"><option value="">Nobody yet</option>{% for e in employees %}<option value="{{ e.pk }}"{% if emp and emp.pk == e.pk %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
     <label>Due<input type="date" name="due"></label>
+    <label>Repeats<select name="repeat">{% for value, label in repeat_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
     <label>Job number (optional)<input type="text" name="job_number" maxlength="20" placeholder="J00042" size="9"></label>
     <button type="submit" class="go">Add task</button>
   </form>

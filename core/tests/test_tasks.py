@@ -227,3 +227,166 @@ class DemoTaskTests(TaskBase):
         self.assertEqual(demo_pipeline.add_tasks(self.today), n)               # twice changes nothing
         self.assertEqual(TaskTemplate.objects.filter(name__in=["Contracted: kickoff", "Complete: wrap-up"]).count(), 2)
         self.assertTrue(Task.objects.filter(due_on__lt=self.today, done_at__isnull=True).exists() or Task.objects.filter(due_on=self.today).exists())
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# r167: recurring tasks and morning reminders
+# ---------------------------------------------------------------------------------------------------------------------
+from unittest import mock
+
+from django.core import mail as djmail
+
+from .. import sms, task_reminders
+from ..models import BrandSettings, TaskReminder
+
+
+class RepeatTests(TaskBase):
+    def test_next_due_dates(self):
+        d = date(2026, 1, 31)
+        self.assertEqual(tasks.next_due(d, "weekly", today=date(2026, 1, 1)), date(2026, 2, 7))
+        self.assertEqual(tasks.next_due(d, "biweekly", today=date(2026, 1, 1)), date(2026, 2, 14))
+        self.assertEqual(tasks.next_due(d, "monthly", today=date(2026, 1, 1)), date(2026, 2, 28))      # no Feb 31
+        self.assertEqual(tasks.next_due(d, "quarterly", today=date(2026, 1, 1)), date(2026, 4, 30))
+        self.assertEqual(tasks.next_due(date(2028, 2, 29), "yearly", today=date(2028, 1, 1)), date(2029, 2, 28))
+        self.assertIsNone(tasks.next_due(d, "", today=d))
+        self.assertEqual(tasks.next_due(date(2026, 1, 5), "weekly", today=date(2026, 1, 29)), date(2026, 2, 2))   # finished late: skip the past ones
+
+    def test_finishing_adds_the_next_once(self):
+        t = self.task("Review estimates", assigned_to=self.rep, due_on=self.today, repeat="weekly", job=self.job1, notes="n")
+        tasks.set_done(t, self.boss)
+        nxt = Task.objects.get(repeated_from=t)
+        self.assertEqual((nxt.title, nxt.assigned_to, nxt.job, nxt.repeat, nxt.notes), ("Review estimates", self.rep, self.job1, "weekly", "n"))
+        self.assertEqual(nxt.due_on, self.today + timedelta(days=7))
+        self.assertIsNone(nxt.done_at)
+        tasks.set_done(t, self.boss, done=False)
+        tasks.set_done(t, self.boss)                                                     # reopen and finish again: still one follow-up
+        self.assertEqual(Task.objects.filter(repeated_from=t).count(), 1)
+
+    def test_a_task_that_does_not_repeat_adds_nothing(self):
+        t = self.task("One time", due_on=self.today)
+        tasks.set_done(t, self.boss)
+        self.assertEqual(Task.objects.count(), 1)
+
+    def test_add_form_and_page_show_repeat(self):
+        self.client.force_login(self.office)
+        self.client.post(reverse("task_add"), {"title": "Weekly walk", "repeat": "weekly", "due": self.today.isoformat()})
+        self.client.post(reverse("task_add"), {"title": "Odd", "repeat": "hourly"})                  # not a choice: ignored
+        self.assertEqual(Task.objects.get(title="Weekly walk").repeat, "weekly")
+        self.assertEqual(Task.objects.get(title="Odd").repeat, "")
+        self.assertContains(self.client.get(reverse("tasks")), "Every week")
+
+
+class ReminderTests(TaskBase):
+    def setUp(self):
+        super().setUp()
+        self.brand = BrandSettings.objects.update_or_create(pk=1, defaults={"company_name": "P.I. Roofing", "task_reminders_on": True, "task_reminder_hour": 7})[0]
+        self.pm.email = "pam@example.com"
+        self.pm.save()
+        self.now = timezone.make_aware(timezone.datetime.combine(self.today, timezone.datetime.min.time().replace(hour=9)))
+        self.task("Order shingles", assigned_to=self.pm, due_on=self.today - timedelta(days=2), job=self.job1)
+        self.task("Call the adjuster", assigned_to=self.pm, due_on=self.today)
+        self.task("Later one", assigned_to=self.pm, due_on=self.today + timedelta(days=3))
+        self.task("Done one", assigned_to=self.pm, due_on=self.today)
+        tasks.set_done(Task.objects.get(title="Done one"), self.boss)
+        self.mail_on = mock.patch("core.estimates.email_ready", return_value=True)
+        self.mail_on.start()
+        self.addCleanup(self.mail_on.stop)
+
+    def test_email_lists_overdue_and_due_today_only(self):
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", PUBLIC_URL="https://app.example.com"):
+            r = task_reminders.run_auto(self.now)
+        self.assertEqual((r["emails"], r["texts"], r["failed"]), (1, 0, 0))
+        m = djmail.outbox[0]
+        self.assertEqual(m.to, ["pam@example.com"])
+        self.assertIn("1 overdue, 1 due today", m.subject)
+        self.assertIn("Order shingles", m.body)
+        self.assertIn("Call the adjuster", m.body)
+        self.assertNotIn("Later one", m.body)
+        self.assertNotIn("Done one", m.body)
+        self.assertIn("https://app.example.com/app/tasks/", m.body)
+        self.assertEqual(TaskReminder.objects.get().status, "sent")
+
+    def test_once_a_day_and_not_before_the_hour_or_when_off(self):
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            early = self.now.replace(hour=5)
+            self.assertIn("Too early", task_reminders.run_auto(early)["note"])
+            task_reminders.run_auto(self.now)
+            task_reminders.run_auto(self.now + timedelta(hours=1))
+            self.assertEqual(len(djmail.outbox), 1)
+            BrandSettings.objects.filter(pk=1).update(task_reminders_on=False)
+            self.assertIn("turned off", task_reminders.run_auto(self.now)["note"])
+
+    def test_nothing_due_means_no_message_and_opting_out_works(self):
+        self.pm.task_email = False
+        self.pm.save()
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            task_reminders.run_auto(self.now)
+            self.assertEqual(len(djmail.outbox), 0)
+            self.pm.task_email = True
+            self.pm.save()
+            Task.objects.filter(assigned_to=self.pm).update(due_on=self.today + timedelta(days=9))
+            task_reminders.run_auto(self.now)
+            self.assertEqual(len(djmail.outbox), 0)
+
+    def test_failed_email_is_retried_up_to_three_times(self):
+        with mock.patch("core.task_reminders.EmailMultiAlternatives.send", side_effect=OSError("down")):
+            for h in range(4):
+                task_reminders.run_auto(self.now + timedelta(minutes=h))
+        self.assertEqual(TaskReminder.objects.filter(status="failed").count(), 3)
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            task_reminders.run_auto(self.now)                                                    # tries exhausted today
+            self.assertEqual(len(djmail.outbox), 0)
+
+    def test_email_skipped_when_mail_is_not_set_up_or_no_address(self):
+        self.mail_on.stop()
+        with mock.patch("core.estimates.email_ready", return_value=False):
+            self.assertEqual(task_reminders.send_digest(self.pm, self.today)["email"], "not set up")
+        self.mail_on.start()
+        self.pm.email = ""
+        self.pm.save()
+        self.assertEqual(task_reminders.send_digest(self.pm, self.today)["email"], "no address")
+
+    def test_text_goes_only_to_people_who_chose_it_and_stop_turns_it_off(self):
+        self.pm.phone, self.pm.task_text, self.pm.task_email = "(501) 555-0188", True, False
+        self.pm.save()
+        with mock.patch.object(sms, "configured", return_value=True), mock.patch.object(sms, "send", return_value="SM1") as send:
+            r = task_reminders.run_auto(self.now)
+            task_reminders.run_auto(self.now + timedelta(hours=1))
+        self.assertEqual((r["texts"], send.call_count), (1, 1))
+        body = send.call_args[0][1]
+        self.assertIn("1 overdue, 1 due today", body)
+        self.assertIn("Reply STOP", body)
+        TaskReminder.objects.all().delete()
+        with mock.patch.object(sms, "configured", return_value=True), mock.patch.object(sms, "send", side_effect=sms.SmsError("stop", sms.OPTED_OUT_CODE)):
+            task_reminders.run_auto(self.now)
+        self.pm.refresh_from_db()
+        self.assertFalse(self.pm.task_text)
+
+    def test_send_me_now_button_sends_without_using_up_the_day(self):
+        user = self.sales
+        emp = Employee.objects.get(user=user)
+        emp.email = "sam@example.com"
+        emp.save()
+        self.task("Mine today", assigned_to=emp, due_on=self.today)
+        self.client.force_login(user)
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            r = self.client.post(reverse("task_send_me"), follow=True)
+            self.assertEqual(len(djmail.outbox), 1)
+            self.assertContains(r, "Sent your task list by email")
+            r = self.client.post(reverse("task_send_me"))                                          # can press again
+            self.assertEqual(len(djmail.outbox), 2)
+            task_reminders.run_auto(self.now)                                                      # and the morning run still goes out
+            self.assertEqual(len(djmail.outbox), 4)                                                # two button presses, then Pam and Sam's morning emails
+        self.assertTrue(TaskReminder.objects.filter(employee=emp, manual=False, status="sent").exists())
+
+    def test_send_me_now_needs_an_employee_record(self):
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.post(reverse("task_send_me")).status_code, 403)
+
+    def test_command_runs_both(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("send_reminders", stdout=out)
+        self.assertIn("Task reminders:", out.getvalue())
+        self.assertIn("Reminders:", out.getvalue())

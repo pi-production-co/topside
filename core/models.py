@@ -157,6 +157,8 @@ class Employee(Timestamped):
     email = models.EmailField(blank=True)
     active = models.BooleanField(default=True)
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
+    task_email = models.BooleanField("Email me my task list", default=True, help_text="A morning email with this person's overdue and due-today tasks, when task reminders are on (Setup > Branding). Uses the email above, or their login's email.")
+    task_text = models.BooleanField("Text me my task list", default=False, help_text="A short morning text to the phone number above. Tick it only for someone who asked for it; they can reply STOP at any time. Needs a Twilio number.")
 
     def __str__(self):
         return self.name
@@ -553,11 +555,22 @@ class TaskTemplateItem(models.Model):
 
 class Task(Timestamped):
     """One thing to do: who, by when, and (usually) for which job. A task nobody has finished is open; finishing it stamps who and when."""
+    class Repeat(models.TextChoices):
+        NEVER = "", "Does not repeat"
+        WEEKLY = "weekly", "Every week"
+        BIWEEKLY = "biweekly", "Every 2 weeks"
+        MONTHLY = "monthly", "Every month"
+        QUARTERLY = "quarterly", "Every 3 months"
+        YEARLY = "yearly", "Every year"
+
     title = models.CharField(max_length=200)
     notes = models.TextField(blank=True)
     job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.CASCADE, related_name="tasks", help_text="Optional. Leave empty for a task that is not about one job.")
     assigned_to = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks", verbose_name="Assigned to")
     due_on = models.DateField("Due", null=True, blank=True)
+    repeat = models.CharField("Repeats", max_length=10, choices=Repeat.choices, blank=True, default="",
+                              help_text="When this task is finished, the next one is added automatically, counted from the due date.")
+    repeated_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     done_at = models.DateTimeField(null=True, blank=True, editable=False)
     done_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
@@ -573,6 +586,35 @@ class Task(Timestamped):
     @property
     def is_done(self):
         return self.done_at is not None
+
+
+class TaskReminder(Timestamped):
+    """One morning task email or text to one person, sent or tried. Stops the same person being reminded twice in a day (core/task_reminders.py)."""
+
+    class Channel(models.TextChoices):
+        EMAIL = "email", "Email"
+        TEXT = "text", "Text"
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="task_reminders")
+    day = models.DateField()
+    channel = models.CharField(max_length=5, choices=Channel.choices)
+    status = models.CharField(max_length=6, choices=Status.choices)
+    to = models.CharField(max_length=200, blank=True)
+    overdue = models.PositiveSmallIntegerField(default=0)
+    due_today = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField(max_length=300, blank=True)
+    manual = models.BooleanField(default=False, help_text="Sent by the person pressing Send me my tasks now, not by the schedule.")
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["employee", "day", "channel"], condition=Q(status="sent", manual=False), name="uniq_task_reminder_sent_per_day")]
+
+    def __str__(self):
+        return f"{self.get_status_display()} task {self.channel} to {self.employee_id} on {self.day}"
 
 
 # --------------------------------------------------------------------------
@@ -1584,6 +1626,8 @@ class BrandSettings(models.Model):
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")
+    task_reminders_on = models.BooleanField("Send task reminders", default=False, help_text="Each morning, emails (and, for people who chose it, texts) each person their overdue and due-today tasks. Needs the hourly job described in the README; email needs the mail settings.")
+    task_reminder_hour = models.PositiveSmallIntegerField("Send task reminders from (hour of the day)", default=7, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 7 means each person's list goes out from 7 AM.")
     review_url = models.URLField("Google review link", max_length=300, blank=True, help_text="Where happy customers leave a review. In your Google Business Profile choose 'Ask for reviews' and paste the short link here. It must start with https://.")
     review_message = models.TextField("Review request text", blank=True, help_text="Leave empty for the standard wording. You can use {first_name}, {company} and {link} (the link is required so the customer can reach the review page).")
     login_image = models.FileField("Sign-in page photo", upload_to="brand/", blank=True, validators=[branding.validate_login_image], help_text="Optional photo beside the sign-in form on computers (a finished roof or your crew works well). Wide, at least 1600 pixels across, JPG, PNG or WebP, under 3 MB.")
