@@ -1159,3 +1159,11 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - **Dependencies**: "Starts after" on each phase (finish-to-start, several allowed, loops refused). Phases only ever move later: when a phase's dates change, anything that waits for it slides to the next working day if needed (`phases.reflow`). Templates link each phase to the one before it unless its lag is negative (an overlap). Lines are drawn between bars.
 - **Crew per phase**: pick active employees on each phase; the chart shows who, and warns when someone is on an overlapping unfinished phase of another job.
 - Tests: `core/tests/test_phases_r172.py`.
+
+## r173 - Voice to text and inspections
+
+- **Voice** (`core/voice.py`, `core/voice_views.py`, `core/static/core/voice.js`): a Dictate button that records on the phone, sends the clip to a speech-to-text service, and adds the words to the box. Turn on with `TRANSCRIBE_API_KEY` on Render (optional `TRANSCRIBE_URL`, `TRANSCRIBE_MODEL`; default OpenAI `gpt-transcribe`, any service with the same `audio/transcriptions` shape works). Without a key the buttons are hidden; in the demo copy a sample sentence comes back. Audio is never stored; a `VoiceLog` row (who, size, ok/failed) feeds an hourly limit (60 per person) and cost checks. A clip that cannot be sent for lack of signal is kept in the phone (IndexedDB) and written down when the signal returns, on the page that holds the same box.
+- **Inspections** (`core/inspections.py`, `core/inspection_views.py`): start from a job's Inspections card. Phone form with ten usual roof areas (rename, remove, add more), a condition per area (Good, Fair, Poor, Damaged, N/A), notes with a mic, an overall summary and damage notes; everything autosaves. Mark complete opens a printable report. Sidebar: Jobs & schedule > Inspections. Needs migration 0066 (it also gives roles that already have inspection permissions the same on areas).
+- Notes forms everywhere (customer page, boards) get a Dictate button too.
+- Privacy page has a new "Voice notes" paragraph (needs the same attorney review as the rest).
+- Tests: `core/tests/test_inspections_voice.py`.

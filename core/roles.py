@@ -25,7 +25,7 @@ OPS = {"v": "view", "a": "add", "c": "change", "d": "delete"}
 # Related records edited inside their parent's page must travel with it.
 FAMILIES = {
     "customers": ["contact", "property", "building"],
-    "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection"],
+    "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection", "inspectionarea"],
     "money": ["invoice", "invoiceline", "payment", "contract"],
     "claims": ["insuranceclaim", "claimamount"],
     "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem", "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem"],
@@ -37,7 +37,7 @@ FAMILIES = {
 
 ALL_CORE = [
     "stagedefinition", "contact", "property", "building", "employee", "employeepayrate", "crew", "subcontractor", "job", "jobstagehistory",
-    "inspection", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
+    "inspection", "inspectionarea", "measurementreport", "roofsection", "pricebookitem", "estimate", "estimateline", "contract", "insuranceclaim",
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
@@ -178,6 +178,7 @@ sees_task_template = _sees("tasktemplate")
 sees_phase_template = _sees("phasetemplate")
 sees_property = _sees("property")
 sees_estimate = _sees("estimate")
+sees_inspection = _sees("inspection")
 
 
 def sees_sales_report(request):

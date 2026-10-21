@@ -285,3 +285,31 @@ def add_phases(today=None):
             if pct == 100:
                 JobPhase.objects.filter(pk=p.pk).update(actual_end=p.end_on)
     return JobPhase.objects.count()
+
+
+def add_inspections(today=None):
+    """DEMO: two inspections, one finished with notes and one half done. Safe to run twice."""
+    from . import inspections as ins
+    from .models import Employee, Inspection
+    if Inspection.objects.filter(created_by__isnull=True, findings__startswith="Demo").exists() or Inspection.objects.filter(areas__notes__startswith="Demo").exists():
+        return Inspection.objects.count()
+    jobs = list(Job.objects.exclude(stage__key__in=("lost",)).order_by("pk")[:2])
+    who = Employee.objects.filter(active=True, role__in=("sales", "pm", "owner")).order_by("pk").first()
+    done = [("Roof surface", "damaged", "Demo: hail hits across the south and west slopes, about 12 per test square. Granule loss exposing the mat."),
+            ("Ridge and hips", "fair", "Demo: ridge cap sealed but two tabs lifted near the east hip."),
+            ("Flashing and chimneys", "poor", "Demo: step flashing at the chimney is rusted and pulling away. Needs replacing."),
+            ("Gutters and drainage", "fair", "Demo: dents in the front gutter from hail. Downspouts clear."),
+            ("Decking and attic", "good", "Demo: no soft spots. Attic dry, no daylight.")]
+    for n, job in enumerate(jobs):
+        insp = ins.start(job, type("U", (), {"pk": None})())
+        insp.inspector = who
+        insp.save(update_fields=["inspector"])
+        areas = {a.name: a for a in insp.areas.all()}
+        rows = done if n == 0 else done[:2]
+        for name, cond, notes in rows:
+            ins.save_area(areas[name], cond, notes)
+        if n == 0:
+            ins.save_summary(insp, "Demo: Storm damage on the south and west slopes is consistent with the March hail. Recommend full replacement; flashing at the chimney should be redone either way.",
+                             "Demo: 12 hail hits per test square on the south slope, 9 on the west. Photos taken of each test square.")
+            ins.set_complete(insp, True)
+    return Inspection.objects.count()

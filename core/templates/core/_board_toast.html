@@ -23,7 +23,14 @@
   .lg-item small { color: var(--muted, #6b7280); }
   .lg-item div { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
+{% load static %}
+  <style>
+  .lg button.vc-btn { background: var(--bg, #fff); color: var(--text, #111827); border: 1px solid var(--line-strong, #d1d5db); }
+  .lg button.vc-btn.rec { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  .lg .lg-row .vc-st { flex: 1; }
+  </style>
 {{ log_cfg|json_script:"bk-log" }}
+<script src="{% static 'core/voice.js' %}"></script>
 <div id="sb-toast" class="sb-toast" role="status" aria-live="polite" hidden></div>
 <script>
 window.BoardKit = (function () {
@@ -64,7 +71,8 @@ window.BoardKit = (function () {
     if (ctx.jobs) h += '<select name="job" aria-label="Which job?">' + ctx.jobs.map(function (j) { return '<option value="' + j[0] + '">' + esc(j[1]) + '</option>'; }).join('') + '<option value="">No specific job</option></select>';
     h += '<textarea name="body" placeholder="What happened?" aria-label="Details" maxlength="5000"></textarea>';
     if (logCfg.qbo) h += '<label class="lg-qb" style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" name="qb" value="1"> Send this note to QuickBooks</label>';
-    h += '<div class="lg-row"><small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
+    var mic = (logCfg.voice && logCfg.voice.on && window.TopsideVoice && TopsideVoice.supported()) ? '<button type="button" class="lg-mic vc-btn">Dictate</button>' : '';
+    h += '<div class="lg-row">' + mic + '<small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
     return h;
   }
   /* Wire submit handling for any .lg form inside container. afterSave(res) runs on success. */
@@ -82,6 +90,12 @@ window.BoardKit = (function () {
       }).catch(function () { btn.disabled = false; show('Could not reach the server. Nothing was saved.', 'error'); });
     }
     container.addEventListener('submit', function (e) { var f = e.target.closest('[data-lg]'); if (!f) return; e.preventDefault(); submit(f); });
+    container.addEventListener('click', function (e) {          /* the first tap on Dictate wires it up, then starts the recording */
+      var b = e.target.closest('.lg-mic'); if (!b || b._v) return;
+      var f = b.closest('[data-lg]'); if (!f || !logCfg.voice) return;
+      b._v = window.TopsideVoice.attach(b, f.elements.body, { url: logCfg.voice.url, max: logCfg.voice.max, key: 'note-' + (f.dataset.job || 'x') + '-' + (f.dataset.contact || 'x'), context: 'note', uid: logCfg.uid });
+      if (b._v) b.click();
+    });
     container.addEventListener('keydown', function (e) {
       var f = e.target.closest && e.target.closest('[data-lg]');
       if (f && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(f); }

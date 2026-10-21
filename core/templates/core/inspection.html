@@ -1,0 +1,74 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}{% include "core/_inspection_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="in" id="inspection" data-save="{% url 'inspection_save' insp.pk %}" data-csrf="{{ csrf_token }}">
+  <h1>Inspection</h1>
+  <p class="muted"><a href="{{ back_url }}">{{ job_label }}</a>{% if address %} &middot; {{ address }}{% endif %}<br>{{ when|date:"F j, Y" }}{% if inspector %} &middot; {{ inspector }}{% endif %} &middot; {% if insp.completed_at %}<b style="color:var(--good)">Complete</b>{% else %}In progress{% endif %} &middot; <span id="in-progress">{{ progress.rated }} of {{ progress.total }} areas rated</span></p>
+  {% for m in messages %}<div class="in-flash {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% if can_edit and voice.on %}<p class="muted" style="margin:0 0 6px">Tap <b>Dictate</b>, talk, tap <b>Stop</b>, and it is written into the box. You can edit the words before you leave.</p>{% endif %}
+
+  <section class="in-card" id="in-summary">
+    <h2>Summary</h2>
+    <label class="cap" for="in-findings">What you found overall</label>
+    <textarea id="in-findings" name="findings" maxlength="8000" {% if not can_edit %}readonly{% endif %}>{{ insp.findings }}</textarea>
+    {% if can_edit %}<div class="in-tools"><button type="button" class="in-dictate" data-for="in-findings" data-key="insp-{{ insp.pk }}-findings" hidden></button></div>{% endif %}
+    <label class="cap" for="in-damage">Damage notes (for insurance or the estimate)</label>
+    <textarea id="in-damage" name="damage_notes" maxlength="8000" {% if not can_edit %}readonly{% endif %}>{{ insp.damage_notes }}</textarea>
+    {% if can_edit %}<div class="in-tools"><button type="button" class="in-dictate" data-for="in-damage" data-key="insp-{{ insp.pk }}-damage" hidden></button></div>{% endif %}
+  </section>
+
+  {% for a in areas %}<section class="in-card in-area" id="area-{{ a.pk }}" data-save="{% url 'inspection_area_save' a.pk %}">
+    <input type="text" class="in-name" name="name" value="{{ a.name }}" maxlength="120" aria-label="Area name" {% if not can_edit %}readonly{% endif %}>
+    <div class="in-cond" role="radiogroup" aria-label="Condition of {{ a.name }}">{% for v, label in conditions %}<label><input type="radio" name="cond-{{ a.pk }}" value="{{ v }}"{% if a.condition == v %} checked{% endif %}{% if not can_edit %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+    <textarea name="notes" id="notes-{{ a.pk }}" maxlength="8000" placeholder="What you saw" {% if not can_edit %}readonly{% endif %}>{{ a.notes }}</textarea>
+    {% if can_edit %}<div class="in-tools"><button type="button" class="in-dictate" data-for="notes-{{ a.pk }}" data-key="insp-{{ insp.pk }}-area-{{ a.pk }}" hidden></button>
+      <form method="post" action="{% url 'inspection_area_delete' a.pk %}" style="margin-left:auto" onsubmit="return confirm('Remove this area?');">{% csrf_token %}<button class="in-btn bad" type="submit">Remove</button></form></div>{% endif %}
+  </section>{% endfor %}
+
+  {% if can_edit %}<section class="in-card" id="add-area"><h2>Add another area</h2>
+    <form method="post" action="{% url 'inspection_area_add' insp.pk %}" class="in-tools">{% csrf_token %}<input type="text" name="name" maxlength="120" placeholder="For example: North garage roof" required style="flex:1 1 220px;width:auto"><button class="in-btn" type="submit">+ Add area</button></form></section>{% endif %}
+
+  <div class="in-tools" style="margin:14px 0 30px">
+    {% if can_edit %}{% if insp.completed_at %}
+      <form method="post" action="{% url 'inspection_complete' insp.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="in-btn" type="submit">Reopen</button></form>
+    {% else %}
+      <form method="post" action="{% url 'inspection_complete' insp.pk %}">{% csrf_token %}<button class="in-btn primary" type="submit">Mark complete and see the report</button></form>
+    {% endif %}{% endif %}
+    <a class="in-btn" href="{{ report_url }}">Report</a><a class="in-btn" href="{{ photos_url }}">Photos</a>
+    <span class="in-saved" id="in-saved" aria-live="polite"></span>
+  </div>
+</div>
+{% if can_edit %}{{ voice|json_script:"voice-cfg" }}<script src="{% static 'core/voice.js' %}"></script>
+<script>
+(function () {
+  var root = document.getElementById('inspection'), saved = document.getElementById('in-saved'), csrf = root.dataset.csrf, timers = {};
+  function say(t, err) { saved.textContent = t; saved.className = 'in-saved' + (err ? ' err' : ''); }
+  function post(url, data) {
+    var body = new URLSearchParams(data);
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, body: body }).then(function (r) { return r.json(); });
+  }
+  function save(url, data) {
+    say('Saving...');
+    post(url, data).then(function (j) {
+      if (!j.ok) return say(j.error || 'Not saved.', true);
+      say('Saved'); if (j.progress) document.getElementById('in-progress').textContent = j.progress.rated + ' of ' + j.progress.total + ' areas rated';
+    }, function () { say('Not saved: no signal. Keep this page open and try again.', true); });
+  }
+  function later(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 700); }
+  var summary = ['in-findings', 'in-damage'].map(function (id) { return document.getElementById(id); });
+  summary.forEach(function (f) { f.addEventListener('input', function () { later('sum', function () { save(root.dataset.save, { findings: summary[0].value, damage_notes: summary[1].value }); }); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('.in-area'), function (card) {
+    var url = card.dataset.save, name = card.querySelector('[name=name]'), notes = card.querySelector('[name=notes]');
+    name.addEventListener('input', function () { if (name.value.trim()) later(url + 'n', function () { save(url, { name: name.value }); }); });
+    notes.addEventListener('input', function () { later(url + 't', function () { save(url, { notes: notes.value }); }); });
+    card.addEventListener('change', function (e) { if (e.target.type === 'radio') save(url, { condition: e.target.value }); });
+  });
+  var cfg = JSON.parse(document.getElementById('voice-cfg').textContent);
+  if (cfg.on && window.TopsideVoice) Array.prototype.forEach.call(document.querySelectorAll('.in-dictate'), function (b) {
+    TopsideVoice.attach(b, document.getElementById(b.dataset.for), { url: cfg.url, max: cfg.max, key: b.dataset.key, context: b.dataset.key, uid: '{{ uid }}' });
+  });
+})();
+</script>{% endif %}
+{% endblock %}

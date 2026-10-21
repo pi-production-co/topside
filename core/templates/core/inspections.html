@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}{% include "core/_inspection_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="in" id="inspections">
+  <h1>Inspections</h1>
+  <p class="muted">Start one from a job's page. Each is a walk around the roof with a condition and notes per area, and a printable report.</p>
+  <p><a class="in-chip{% if not only_open %} good{% endif %}" href="?">All</a> <a class="in-chip{% if only_open %} good{% endif %}" href="?show=open">In progress</a></p>
+  {% if rows %}<section class="in-card"><table class="in-table"><thead><tr><th>Job</th><th>Date</th><th>By</th><th>Rated</th><th>Worst</th><th></th></tr></thead><tbody>
+    {% for r in rows %}<tr><td><a href="{{ r.url }}">{{ r.label }}</a></td><td>{{ r.when|date:"M j, Y" }}</td><td>{{ r.insp.inspector|default:"" }}</td><td>{{ r.progress.rated }}/{{ r.progress.total }}</td>
+      <td>{% if r.worst %}<span class="in-chip {{ r.worst }}">{{ r.worst|capfirst }}</span>{% endif %}</td><td>{% if r.insp.completed_at %}Complete{% else %}In progress{% endif %}</td></tr>{% endfor %}
+  </tbody></table></section>
+  {% else %}<p>No inspections {% if only_open %}in progress{% else %}yet{% endif %}.</p>{% endif %}
+</div>
+{% endblock %}

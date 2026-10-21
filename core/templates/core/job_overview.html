@@ -212,6 +212,12 @@
         {% if phase_edit %}<p style="margin:0"><a class="jo-btn primary" href="{% url 'job_timeline' job.pk %}#gt-edit">Start a project timeline</a></p>{% endif %}{% endif %}
     </section>
 
+    {% if inspections or can_inspect %}<section class="jo-card" id="jo-inspections">
+      <h2>Inspections</h2>
+      {% for i in inspections %}<p style="margin:0 0 6px"><a href="{% url 'inspection_page' i.pk %}">{{ i.created_at|localtime|date:"M j, Y" }}</a> &middot; {% if i.completed_at %}Complete{% else %}In progress{% endif %}{% if i.inspector %} <span class="sm">&middot; {{ i.inspector }}</span>{% endif %}</p>{% empty %}<p class="sm" style="margin:0 0 6px">No inspections on this job yet.</p>{% endfor %}
+      {% if can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}" style="margin:8px 0 0">{% csrf_token %}<button class="jo-btn primary" type="submit">Start an inspection</button></form>{% endif %}
+    </section>{% endif %}
+
     <section class="jo-card" id="jo-timeline">
       <h2>Timeline</h2>
       <details open><summary class="sm">{{ timeline|length }} dated item{{ timeline|length|pluralize }}: stage moves, visits, deliveries, task due dates, holds</summary>

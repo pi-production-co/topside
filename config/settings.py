@@ -294,6 +294,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
                     {"title": "Stuck and waiting", "icon": "hourglass_top", "link": reverse_lazy("stuck_jobs"), "permission": "core.roles.sees_job"},
+                    {"title": "Inspections", "icon": "fact_check", "link": reverse_lazy("inspections"), "permission": "core.roles.sees_inspection"},
                     {"title": "Project timelines", "icon": "view_timeline", "link": reverse_lazy("gantt"), "permission": "core.roles.sees_job"},
                     {"title": "Deliveries", "icon": "pending_actions", "link": reverse_lazy("deliveries"), "permission": "core.roles.sees_order"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},

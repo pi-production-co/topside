@@ -628,11 +628,50 @@ class Inspection(Timestamped):
     inspector = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL)
     scheduled_for = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
-    findings = models.TextField(blank=True)
+    findings = models.TextField(blank=True, help_text="The overall summary.")
     damage_notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     def __str__(self):
         return f"Inspection for {self.job}"
+
+
+class InspectionArea(Timestamped):
+    """One part of the roof or house looked at during an inspection (r173): its condition and what was seen."""
+    class Condition(models.TextChoices):
+        GOOD = "good", "Good"
+        FAIR = "fair", "Fair"
+        POOR = "poor", "Poor"
+        DAMAGED = "damaged", "Damaged"
+        NA = "na", "Not applicable"
+
+    inspection = models.ForeignKey(Inspection, on_delete=models.CASCADE, related_name="areas")
+    name = models.CharField(max_length=120)
+    condition = models.CharField(max_length=10, choices=Condition.choices, blank=True)
+    notes = models.TextField(blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_condition_display() or 'not rated'})"
+
+
+class VoiceLog(Timestamped):
+    """One voice-to-text request (r173): who, how big, whether it worked. Never the audio and never the words. Used for the hourly limit and for cost."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    context = models.CharField(max_length=60, blank=True)
+    audio_bytes = models.PositiveIntegerField(default=0)
+    chars = models.PositiveIntegerField(default=0)
+    ok = models.BooleanField(default=True)
+    error = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {'ok' if self.ok else 'failed'}"
 
 
 class MeasurementReport(Timestamped):

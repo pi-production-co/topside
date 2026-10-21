@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Inspection report - {{ customer }}</title>
+<style>
+  :root { --line:#d1d5db; --muted:#6b7280; --text:#111827; --accent:{{ color }}; --good:#047857; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--text); background:#f3f4f6; line-height:1.45; }
+  .wrap { max-width:820px; margin:0 auto; padding:14px 14px 60px; }
+  .card { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); padding:22px 24px; margin-top:14px; }
+  .head { display:flex; justify-content:space-between; gap:16px; border-bottom:3px solid var(--accent); padding-bottom:14px; margin-bottom:16px; flex-wrap:wrap; }
+  .head img { max-height:60px; max-width:220px; display:block; margin-bottom:6px; } .co { font-weight:800; font-size:1.25rem; }
+  .small { color:var(--muted); font-size:.9rem; line-height:1.5; } .small a { color:inherit; }
+  h1 { margin:0; font-size:1.4rem; } h2 { font-size:1.05rem; margin:20px 0 6px; border-bottom:2px solid var(--line); padding-bottom:4px; }
+  .txt { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .area { padding:10px 0; border-bottom:1px solid #eef0f3; break-inside:avoid; page-break-inside:avoid; }
+  .area b { font-size:1rem; } .area .txt { margin-top:3px; }
+  .tag { display:inline-block; margin-left:8px; font-size:.76rem; font-weight:700; border-radius:99px; padding:1px 10px; border:1px solid var(--line); color:var(--muted); }
+  .tag.good { color:var(--good); border-color:var(--good); } .tag.fair { color:#a16207; border-color:#ca8a04; } .tag.poor { color:#c2410c; border-color:#ea580c; } .tag.damaged { color:var(--bad); border-color:var(--bad); }
+  .btn { display:inline-block; border:1px solid var(--line); background:#fff; color:var(--text); border-radius:10px; padding:11px 16px; font-size:.95rem; font-weight:650; cursor:pointer; text-decoration:none; margin-right:8px; }
+  @media (max-width:640px) { .card { padding:16px; } }
+  @media print { body { background:#fff; } .noprint { display:none !important; } .card { box-shadow:none; padding:0; margin:0; } @page { margin:14mm; } .head { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card" id="in-report">
+  <div class="head">
+    <div>{% if logo %}<img src="{{ logo }}" alt="">{% endif %}<div class="co">{{ company }}</div>{% if phone %}<div class="small">{{ phone }}</div>{% endif %}</div>
+    <div style="text-align:right"><h1>Roof inspection report</h1><div class="small">{{ customer }}<br>{{ address }}<br>{{ date_line }}{% if inspector %} &middot; Inspected by {{ inspector }}{% endif %}</div></div>
+  </div>
+  {% if insp.findings %}<h2 style="margin-top:0">Summary</h2><div class="txt">{{ insp.findings }}</div>{% endif %}
+  {% if rated or areas %}<h2>Areas inspected</h2>
+  {% for a in areas %}{% if a.condition or a.notes %}<div class="area"><b>{{ a.name }}</b>{% if a.condition %}<span class="tag {{ a.condition }}">{{ a.get_condition_display }}</span>{% endif %}{% if a.notes %}<div class="txt">{{ a.notes }}</div>{% endif %}</div>{% endif %}{% endfor %}{% endif %}
+  {% if insp.damage_notes %}<h2>Damage notes</h2><div class="txt">{{ insp.damage_notes }}</div>{% endif %}
+  {% if not insp.findings and not rated and not insp.damage_notes %}<p class="small">Nothing has been recorded yet.</p>{% endif %}
+  <p class="noprint" style="margin-top:22px"><button type="button" class="btn" onclick="window.print()">Print / save as PDF</button><a class="btn" href="{{ back_url }}">Back to the inspection</a><a class="btn" href="{{ photos_url }}">Photo report</a></p>
+</div></div>
+</body>
+</html>

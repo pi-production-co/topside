@@ -1,0 +1,128 @@
+"""Inspection pages: the phone form, its autosave, the printable report and the list (rules in core/inspections.py)."""
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from . import branding, inspections as ins, myday, voice
+from .checklist_views import _address
+from .models import Inspection, InspectionArea, Job
+
+
+def _load(request, pk, edit=False):
+    insp = get_object_or_404(Inspection.objects.select_related("job__primary_contact", "job__site", "inspector"), pk=pk)
+    ok = ins.may_edit(request.user, insp.job) if edit else ins.may_view(request.user, insp.job)
+    if not ok:
+        raise PermissionDenied
+    return insp
+
+
+def _area(request, pk):
+    area = get_object_or_404(InspectionArea.objects.select_related("inspection__job"), pk=pk)
+    if not ins.may_edit(request.user, area.inspection.job):
+        raise PermissionDenied
+    return area
+
+
+def _fail(message, status=400):
+    return JsonResponse({"ok": False, "error": message}, status=status)
+
+
+@require_POST
+def inspection_start(request, pk):
+    job = get_object_or_404(Job, pk=pk)
+    if not ins.may_edit(request.user, job):
+        raise PermissionDenied
+    insp = ins.start(job, request.user)
+    admin.site._registry[Inspection].log_addition(request, insp, [{"added": {}}])
+    return HttpResponseRedirect(reverse("inspection_page", args=[insp.pk]))
+
+
+def inspection_page(request, pk):
+    insp = _load(request, pk)
+    job = insp.job
+    can_edit = ins.may_edit(request.user, job)
+    ctx = {
+        **admin.site.each_context(request), "title": "Inspection", "insp": insp, "job": job, "areas": list(insp.areas.all()), "can_edit": can_edit,
+        "job_label": myday.job_label(job), "address": _address(job), "progress": ins.progress(insp), "conditions": InspectionArea.Condition.choices,
+        "voice": voice.cfg(reverse("voice_transcribe")) if can_edit else {"on": False}, "back_url": reverse("job_overview", args=[job.pk]),
+        "photos_url": reverse("job_photos", args=[job.pk]), "report_url": reverse("inspection_report", args=[insp.pk]), "uid": request.user.pk,
+        "inspector": insp.inspector.name if insp.inspector_id else "", "when": timezone.localtime(insp.completed_at or insp.scheduled_for or insp.created_at),
+    }
+    return render(request, "core/inspection.html", ctx)
+
+
+@require_POST
+def inspection_save(request, pk):
+    insp = _load(request, pk, edit=True)
+    ins.save_summary(insp, request.POST.get("findings", insp.findings), request.POST.get("damage_notes", insp.damage_notes))
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+def area_save(request, pk):
+    area = _area(request, pk)
+    try:
+        ins.save_area(area, request.POST.get("condition"), request.POST.get("notes"), request.POST.get("name"))
+    except ins.InspectionError as exc:
+        return _fail(str(exc))
+    return JsonResponse({"ok": True, "progress": ins.progress(area.inspection)})
+
+
+@require_POST
+def area_add(request, pk):
+    insp = _load(request, pk, edit=True)
+    try:
+        area = ins.add_area(insp, request.POST.get("name"))
+        return HttpResponseRedirect(reverse("inspection_page", args=[insp.pk]) + f"#area-{area.pk}")
+    except ins.InspectionError as exc:
+        messages.error(request, str(exc))
+    return HttpResponseRedirect(reverse("inspection_page", args=[insp.pk]) + "#add-area")
+
+
+@require_POST
+def area_delete(request, pk):
+    area = _area(request, pk)
+    insp = area.inspection
+    area.delete()
+    messages.success(request, "Area removed.")
+    return HttpResponseRedirect(reverse("inspection_page", args=[insp.pk]))
+
+
+@require_POST
+def inspection_complete(request, pk):
+    insp = _load(request, pk, edit=True)
+    done = request.POST.get("action") != "reopen"
+    ins.set_complete(insp, done)
+    admin.site._registry[Inspection].log_change(request, insp, "Inspection marked complete." if done else "Inspection reopened.")
+    messages.success(request, "Inspection marked complete. The report is ready to print." if done else "Inspection reopened.")
+    return HttpResponseRedirect(reverse("inspection_report", args=[insp.pk]) if done else reverse("inspection_page", args=[insp.pk]))
+
+
+def inspection_report(request, pk):
+    insp = _load(request, pk)
+    job = insp.job
+    brand = branding.current(request)
+    areas = list(insp.areas.all())
+    when = timezone.localtime(insp.completed_at or insp.scheduled_for or insp.created_at)
+    ctx = {
+        "insp": insp, "job": job, "areas": areas, "company": branding.site_title(request), "phone": brand.company_phone, "color": brand.primary_color or branding.STOCK_COLOR,
+        "logo": branding._url(brand.logo), "address": _address(job), "customer": job.primary_contact.name, "inspector": insp.inspector.name if insp.inspector_id else "",
+        "date_line": f"{when:%B} {when.day}, {when.year}", "worst": ins.worst(insp), "rated": [a for a in areas if a.condition and a.condition != "na"],
+        "back_url": reverse("inspection_page", args=[insp.pk]), "photos_url": reverse("photo_report", args=[job.pk]),
+    }
+    return render(request, "core/inspection_report.html", ctx)
+
+
+def inspection_list(request):
+    if not ins.may_list(request.user):
+        raise PermissionDenied
+    only_open = request.GET.get("show") == "open"
+    rows = []
+    for i in ins.recent(only_open):
+        rows.append({"insp": i, "url": reverse("inspection_page", args=[i.pk]), "progress": ins.progress(i), "worst": ins.worst(i), "label": myday.job_label(i.job),
+                     "when": timezone.localtime(i.completed_at or i.scheduled_for or i.created_at)})
+    return render(request, "core/inspections.html", {**admin.site.each_context(request), "title": "Inspections", "rows": rows, "only_open": only_open})

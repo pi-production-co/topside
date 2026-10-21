@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -38,6 +38,16 @@ urlpatterns = [
     path("app/phases/<int:pk>/save/", admin.site.admin_view(phase_views.phase_save), name="phase_save"),
     path("app/phases/<int:pk>/delete/", admin.site.admin_view(phase_views.phase_delete), name="phase_delete"),
     path("app/phases/<int:pk>/push/", admin.site.admin_view(phase_views.phase_push), name="phase_push"),
+    path("app/voice/", admin.site.admin_view(voice_views.voice_transcribe), name="voice_transcribe"),
+    path("app/inspections/", admin.site.admin_view(inspection_views.inspection_list), name="inspections"),
+    path("app/jobs/<int:pk>/inspections/start/", admin.site.admin_view(inspection_views.inspection_start), name="inspection_start"),
+    path("app/inspections/<int:pk>/", admin.site.admin_view(inspection_views.inspection_page), name="inspection_page"),
+    path("app/inspections/<int:pk>/save/", admin.site.admin_view(inspection_views.inspection_save), name="inspection_save"),
+    path("app/inspections/<int:pk>/area/add/", admin.site.admin_view(inspection_views.area_add), name="inspection_area_add"),
+    path("app/inspections/<int:pk>/complete/", admin.site.admin_view(inspection_views.inspection_complete), name="inspection_complete"),
+    path("app/inspections/<int:pk>/report/", admin.site.admin_view(inspection_views.inspection_report), name="inspection_report"),
+    path("app/inspection-areas/<int:pk>/save/", admin.site.admin_view(inspection_views.area_save), name="inspection_area_save"),
+    path("app/inspection-areas/<int:pk>/delete/", admin.site.admin_view(inspection_views.area_delete), name="inspection_area_delete"),
     path("app/phases/<int:pk>/move/", admin.site.admin_view(phase_views.phase_move), name="phase_move"),
     path("app/jobs/<int:pk>/timeline/share/", admin.site.admin_view(phase_views.timeline_share), name="timeline_share"),
     path("app/jobs/<int:pk>/hold/", admin.site.admin_view(job_status_views.hold_set), name="job_hold_set"),

@@ -526,8 +526,9 @@ def log_types_for(user):
 
 def log_cfg_for(user):
     """Settings the shared log form needs on the page (rendered with json_script)."""
-    from . import qbo_notes
-    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"), "qbo": qbo_notes.ready()}
+    from . import qbo_notes, voice
+    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"), "qbo": qbo_notes.ready(),
+            "voice": voice.cfg(reverse("voice_transcribe")), "uid": user.pk}
 
 
 def log_add(request):
@@ -1523,7 +1524,7 @@ def texts_signup(request):
     return render(request, "core/texts_signup.html", ctx)
 
 
-LEGAL_UPDATED = "October 20, 2026"
+LEGAL_UPDATED = "October 21, 2026"
 
 
 def _legal(request, page, heading):
