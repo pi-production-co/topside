@@ -1151,3 +1151,11 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - Demo copy: a commercial re-roof template and three commercial timelines (running late, not started, finished).
 - Code: `core/phases.py`, `core/phase_views.py`, templates `job_timeline.html`, `gantt.html`.
 - Not in this release: dragging bars to reschedule, phase dependencies, a customer-facing share link, assigning crews to phases.
+
+## r172 - Project timelines: customer link, dragging, dependencies, crew
+
+- **Customer link** (`core/timeline_share.py`, `/t/<token>/`): a private, no-login, read-only page for one job's timeline. Made from the job's Project timeline page (Owner/Office with change-job permission). Shows only phases ticked "Show to customer", in plain words (Planned / In progress / Complete). Never shows late flags, notes, crew or money. New link replaces the old one; turning it off stops it at once. Needs migration 0065 (`Job.timeline_token`).
+- **Drag to reschedule**: on the job's chart, drag a bar to move it or either end to change its length. Lands on working days (Mon-Fri); `POST /app/phases/<pk>/move/`. Finished phases cannot be dragged.
+- **Dependencies**: "Starts after" on each phase (finish-to-start, several allowed, loops refused). Phases only ever move later: when a phase's dates change, anything that waits for it slides to the next working day if needed (`phases.reflow`). Templates link each phase to the one before it unless its lag is negative (an overlap). Lines are drawn between bars.
+- **Crew per phase**: pick active employees on each phase; the chart shows who, and warns when someone is on an overlapping unfinished phase of another job.
+- Tests: `core/tests/test_phases_r172.py`.

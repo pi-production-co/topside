@@ -109,7 +109,10 @@ def apply_template(job, template, start_on, skip_weekends=True):
         else:
             start = first if prev_end is None else step(prev_end, 1 + it.lag_days)
             end = step(start, max(it.days, 1) - 1)
-        made.append(JobPhase.objects.create(job=job, name=it.name, start_on=start, end_on=end, milestone=it.milestone, sort_order=sort + n, from_item=it))
+        ph = JobPhase.objects.create(job=job, name=it.name, start_on=start, end_on=end, milestone=it.milestone, sort_order=sort + n, from_item=it)
+        if made and it.lag_days >= 0:
+            ph.after.add(made[-1])                                   # follows the one before it; an overlap (negative lag) stays free
+        made.append(ph)
         prev_end = end
     return made
 
@@ -126,6 +129,7 @@ def save_phase(phase, name, start_on, end_on, percent, notes="", today=None):
     phase.notes = " ".join((notes or "").split())[:300]
     set_percent(phase, percent, today, save=False)
     phase.save()
+    reflow(phase.job)
     return phase
 
 
@@ -159,7 +163,170 @@ def push(phase, workdays):
         p.start_on, p.end_on = add_workdays(p.start_on, workdays), add_workdays(p.end_on, workdays)
         p.save(update_fields=["start_on", "end_on", "updated_at"])
         moved += 1
+    reflow(phase.job)
     return moved
+
+
+# ---- dependencies (r172) ----------------------------------------------------------------
+def snap_back(d):
+    """The same day, or the Friday before when it falls on a weekend."""
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def _preds(job):
+    """{phase_id: set(predecessor ids)} for one job."""
+    out = {}
+    for row in JobPhase.after.through.objects.filter(from_jobphase__job=job).values_list("from_jobphase_id", "to_jobphase_id"):
+        out.setdefault(row[0], set()).add(row[1])
+    return out
+
+
+def _reaches(preds, start, target):
+    """True when target can be reached from start by following 'comes after' links."""
+    seen, stack = set(), [start]
+    while stack:
+        n = stack.pop()
+        if n == target:
+            return True
+        if n in seen:
+            continue
+        seen.add(n)
+        stack.extend(preds.get(n, ()))
+    return False
+
+
+@transaction.atomic
+def set_after(phase, ids):
+    """Replace the phases this one must wait for. Same job only, never itself, never a loop."""
+    wanted = []
+    for raw in ids:
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if n not in wanted:
+            wanted.append(n)
+    if phase.pk in wanted:
+        raise PhaseError("A phase cannot wait for itself.")
+    found = {p.pk: p for p in phase.job.phases.filter(pk__in=wanted)}
+    if len(found) != len(wanted):
+        raise PhaseError("Pick phases from this job's timeline.")
+    preds = _preds(phase.job)
+    preds.pop(phase.pk, None)
+    for n in wanted:
+        if _reaches(preds, n, phase.pk):
+            raise PhaseError(f'"{found[n].name}" already waits for "{phase.name}", so they cannot wait for each other.')
+    phase.after.set(list(found.values()))
+    reflow(phase.job)
+    return len(found)
+
+
+def _shift(p, start):
+    """Move a phase so it starts on `start`, keeping its length in working days."""
+    n = count_workdays(p.start_on, p.end_on) if not p.milestone else 1
+    p.start_on = start
+    p.end_on = start if p.milestone else add_workdays(start, max(n, 1) - 1)
+    p.save(update_fields=["start_on", "end_on", "updated_at"])
+
+
+@transaction.atomic
+def reflow(job):
+    """
+    Make every phase start after the phases it waits for finish. Phases only move later, never earlier, and finished phases stay put.
+    Returns the number moved.
+    """
+    preds = _preds(job)
+    if not preds:
+        return 0
+    by = {p.pk: p for p in job.phases.all()}
+    moved, done = 0, set()
+
+    def visit(pk, trail=()):
+        if pk in done or pk in trail:
+            return
+        for q in preds.get(pk, ()):
+            visit(q, trail + (pk,))
+        done.add(pk)
+        p = by.get(pk)
+        ends = [by[q].end_on for q in preds.get(pk, ()) if q in by]
+        if not p or not ends or p.percent >= 100:
+            return
+        need = add_workdays(max(ends), 1)
+        if p.start_on < need:
+            _shift(p, need)
+            nonlocal moved
+            moved += 1
+
+    for pk in list(by):
+        visit(pk)
+    return moved
+
+
+@transaction.atomic
+def move(phase, mode, days):
+    """
+    Drag on the chart. mode: 'move' (whole phase), 'start' (first day only) or 'end' (last day only); days = whole calendar days, negative = earlier.
+    Lands on working days and keeps the length of a moved phase in working days. Phases that wait for this one shift later if they must.
+    """
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        raise PhaseError("Days must be a whole number.")
+    if mode not in ("move", "start", "end"):
+        raise PhaseError("That kind of change was not understood.")
+    if phase.percent >= 100:
+        raise PhaseError("A finished phase cannot be moved. Change its percent first.")
+    if not days:
+        return phase
+    snap = (lambda d: workday(d)) if days > 0 else snap_back          # noqa: E731
+    if mode == "move" or phase.milestone:
+        n = count_workdays(phase.start_on, phase.end_on) if not phase.milestone else 1
+        start = snap(phase.start_on + timedelta(days=days))
+        phase.start_on = start
+        phase.end_on = start if phase.milestone else add_workdays(start, max(n, 1) - 1)
+    elif mode == "start":
+        new = snap(phase.start_on + timedelta(days=days))
+        if new > phase.end_on:
+            raise PhaseError("The first day cannot be after the last day.")
+        phase.start_on = new
+    else:
+        new = snap(phase.end_on + timedelta(days=days))
+        if new < phase.start_on:
+            raise PhaseError("The last day cannot be before the first day.")
+        phase.end_on = new
+    phase.save(update_fields=["start_on", "end_on", "updated_at"])
+    reflow(phase.job)
+    return phase
+
+
+# ---- crew (r172) ------------------------------------------------------------------------
+def set_crew(phase, ids):
+    from .models import Employee
+    wanted = [int(x) for x in ids if str(x).isdigit()]
+    people = list(Employee.objects.filter(pk__in=wanted, active=True))
+    phase.crew.set(people)
+    return len(people)
+
+
+def crew_conflicts(job):
+    """{phase_id: [sentences]} where someone on this phase is also on an overlapping unfinished phase of another job."""
+    mine = list(job.phases.filter(percent__lt=100).prefetch_related("crew"))
+    out = {}
+    if not any(p.crew.all() for p in mine):
+        return out
+    lo, hi = min(p.start_on for p in mine), max(p.end_on for p in mine)
+    others = list(JobPhase.objects.exclude(job=job).filter(percent__lt=100, start_on__lte=hi, end_on__gte=lo, crew__isnull=False)
+                  .select_related("job__primary_contact").prefetch_related("crew").distinct())
+    for p in mine:
+        mates = {e.pk: e for e in p.crew.all()}
+        for o in others:
+            if o.start_on <= p.end_on and o.end_on >= p.start_on:
+                for e in o.crew.all():
+                    if e.pk in mates:
+                        out.setdefault(p.pk, []).append(f"{e.name} is also on {o.job.primary_contact.name}: {o.name} ({o.start_on:%b} {o.start_on.day} to {o.end_on:%b} {o.end_on.day})")
+    return out
 
 
 # ---- reading ----------------------------------------------------------------------------
@@ -205,7 +372,7 @@ def _axis(first, last, today, open_work):
     return lo, hi
 
 
-def chart(phases, today=None, axis=None):
+def chart(phases, today=None, axis=None, extras=False):
     """
     Everything a Gantt needs as plain numbers (percent of the chart width), so the page only draws:
     {'start','end','days','weeks':[{label,left,width,month}], 'today': pct or None, 'rows':[...], 'percent', 'late', 'behind'}.
@@ -233,9 +400,38 @@ def chart(phases, today=None, axis=None):
             end = p.actual_end or min(today, hi)
             end = max(end, p.actual_start)
             row["actual"] = {"left": pct(p.actual_start), "width": wid(p.actual_start, end)}
+        if extras:
+            row["after"] = [a.pk for a in p.after.all()]
+            row["crew"] = [e.name for e in p.crew.all()]
+            row["crew_ids"] = [e.pk for e in p.crew.all()]
         rows.append(row)
+    if extras:
+        _connectors(rows)
     return {"start": lo, "end": hi, "days": total, "weeks": weeks, "today": pct(today) if lo <= today <= hi else None, "rows": rows,
             "percent": weighted_percent(phases), "late": sum(r["status"] == "late" for r in rows), "behind": sum(r["status"] == "behind" for r in rows)}
+
+
+ROW_PX = 64            # one row of a job's chart, in pixels (keep in step with --rh in _gantt_styles.html)
+
+
+def _connectors(rows):
+    """Lines from the end of a phase to the start of the phase that waits for it, as SVG numbers (x in percent of the width, y in pixels)."""
+    at = {r["phase"].pk: i for i, r in enumerate(rows)}
+    for j, r in enumerate(rows):
+        r["conn"] = []
+        for pk in r.get("after", []):
+            i = at.get(pk)
+            if i is None:
+                continue
+            p = rows[i]
+            x1 = p["left"] + (0 if p["phase"].milestone else p["width"])
+            x2 = r["left"]
+            dy = (i - j) * ROW_PX
+            top = min(0, dy)
+            y_pred, y_me = ROW_PX / 2 - top + dy, ROW_PX / 2 - top
+            mid = x1 + min(0.8, max((x2 - x1) / 2, 0))
+            r["conn"].append({"top": top, "height": abs(dy) + ROW_PX, "x1": round(x1, 3), "x2": round(x2, 3), "mid": round(mid, 3), "y1": y_pred, "y2": y_me,
+                              "bad": x2 < x1 - 0.01, "name": p["phase"].name})
 
 
 def summary(job, today=None):

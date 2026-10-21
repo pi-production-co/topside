@@ -268,9 +268,18 @@ def add_phases(today=None):
     plans = [(-16, [100, 100, 100, 70, 20, 0, 0, 0]),       # running: insulation is behind, the membrane has barely started
              (8, [0] * 8),                                  # starts next week
              (-34, [100] * 8)]                              # finished
+    from . import timeline_share
+    from .models import Employee
+    crews = list(Employee.objects.filter(active=True, role__in=("crew_lead", "laborer")).order_by("pk")[:3])
+    crews = crews or list(Employee.objects.filter(active=True).order_by("pk")[:2])
     for job, (offset, progress) in zip(jobs, plans):
         start = ph.workday(today + timedelta(days=offset))
         made = ph.apply_template(job, tpl, start)
+        for p in made:
+            if crews and not p.milestone and ("Tear" in p.name or "membrane" in p.name or "Flash" in p.name):
+                p.crew.set(crews[:2])
+        if job is jobs[0]:
+            timeline_share.turn_on(job)
         for p, pct in zip(made, progress):
             ph.set_percent(p, pct, today=p.start_on if pct else today)
             if pct == 100:

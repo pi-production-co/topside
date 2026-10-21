@@ -6,21 +6,38 @@
   <h1>Project timeline</h1>
   <p class="muted"><a href="{{ back_url }}">{{ label }}</a>{% if address %} &middot; {{ address }}{% endif %} &middot; <a href="{% url 'gantt' %}">All project timelines</a></p>
   {% if ch.rows %}
-  <div class="gt-chips"><span class="gt-chip">{{ ch.rows|length }} phase{{ ch.rows|length|pluralize }}</span>{% if ch.percent is not None %}<span class="gt-chip">{{ ch.percent }}% done overall</span>{% endif %}{% if ch.late %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.late }} late</span>{% endif %}{% if ch.behind %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.behind }} not started on time</span>{% endif %}</div>
+  <div class="gt-chips"><span class="gt-chip">{{ ch.rows|length }} phase{{ ch.rows|length|pluralize }}</span>{% if ch.percent is not None %}<span class="gt-chip">{{ ch.percent }}% done overall</span>{% endif %}{% if ch.late %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.late }} late</span>{% endif %}{% if ch.behind %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.behind }} not started on time</span>{% endif %}{% if conflict_count %}<span class="gt-chip" style="color:var(--warn);border-color:var(--warn)">{{ conflict_count }} crew double-booked</span>{% endif %}</div>
   <div class="gt-leg"><span style="--c:var(--up)">Upcoming</span><span style="--c:var(--acc)">In progress</span><span style="--c:var(--good)">Done</span><span style="--c:var(--bad)">Late or not started on time</span><span style="--c:var(--t);opacity:.5">Thin line: when it really ran</span></div>
-  <section class="gt-card"><div class="gt-scroll"><div class="gt-grid">
+  {% if can_edit %}<p class="gt-hint">Drag a bar to move it, or drag either end to change its length. Phases that wait for it move later if they have to.</p>{% endif %}
+  <div class="gt-msg" id="gt-msg" role="alert"></div>
+  <section class="gt-card{% if can_edit %} gt-edit-on{% endif %}" id="gt-chart" data-days="{{ ch.days }}" data-csrf="{{ csrf_token }}"><div class="gt-scroll"><div class="gt-grid">
     {% include "core/_gantt_head.html" %}
     {% for r in ch.rows %}<div class="gt-row" id="row-{{ r.phase.pk }}">
-      <div class="gt-label"><b title="{{ r.phase.name }}">{{ r.phase.name }}</b><small>{% if r.phase.milestone %}{{ r.phase.start_on|date:"M j" }}{% else %}{{ r.phase.start_on|date:"M j" }} to {{ r.phase.end_on|date:"M j" }} &middot; {{ r.workdays }}d &middot; {{ r.phase.percent }}%{% endif %}{% if r.late_days %} &middot; <span style="color:var(--bad)">{{ r.late_days }}d late</span>{% endif %}</small></div>
+      <div class="gt-label"><b title="{{ r.phase.name }}">{{ r.phase.name }}</b><small>{% if r.phase.milestone %}{{ r.phase.start_on|date:"M j" }}{% else %}{{ r.phase.start_on|date:"M j" }} to {{ r.phase.end_on|date:"M j" }} &middot; {{ r.workdays }}d &middot; {{ r.phase.percent }}%{% endif %}{% if r.late_days %} &middot; <span style="color:var(--bad)">{{ r.late_days }}d late</span>{% endif %}</small>{% if r.crew %}<small class="crew" title="{{ r.crew|join:', ' }}">{{ r.crew|join:", " }}</small>{% endif %}{% if r.conflicts %}<small class="warn" title="{{ r.conflicts|join:'. ' }}">&#9888; double-booked</small>{% endif %}</div>
       <div class="gt-track" style="--wk:{{ ch.weeks.0.width }}%">
         {% if ch.today is not None %}<div class="gt-today" style="left:{{ ch.today }}%"></div>{% endif %}
-        {% if r.phase.milestone %}<span class="gt-ms {{ r.status }}" style="left:{{ r.left }}%" title="{{ r.phase.name }}, {{ r.phase.start_on|date:'M j' }}"></span>
-        {% else %}<span class="gt-bar {{ r.status }}" style="left:{{ r.left }}%;width:{{ r.width }}%" title="{{ r.phase.name }}: {{ r.phase.start_on|date:'M j' }} to {{ r.phase.end_on|date:'M j' }}, {{ r.phase.percent }}% done"><i style="width:{{ r.phase.percent }}%"></i></span>{% endif %}
+        {% for c in r.conn %}<svg class="gt-conn" style="top:{{ c.top }}px;height:{{ c.height }}px" viewBox="0 0 100 {{ c.height }}" preserveAspectRatio="none" aria-hidden="true"><title>After {{ c.name }}</title><path{% if c.bad %} class="bad"{% endif %} d="M {{ c.x1 }} {{ c.y1 }} H {{ c.mid }} V {{ c.y2 }} H {{ c.x2 }}"/></svg>{% endfor %}
+        {% if r.phase.milestone %}<span class="gt-ms {{ r.status }}" data-pk="{{ r.phase.pk }}" data-name="{{ r.phase.name }}"{% if can_edit and r.status != "done" %} data-drag="1"{% endif %} style="left:{{ r.left }}%" title="{{ r.phase.name }}, {{ r.phase.start_on|date:'M j' }}"></span>
+        {% else %}<span class="gt-bar {{ r.status }}" data-pk="{{ r.phase.pk }}" data-name="{{ r.phase.name }}"{% if can_edit and r.status != "done" %} data-drag="1"{% endif %} style="left:{{ r.left }}%;width:{{ r.width }}%" title="{{ r.phase.name }}: {{ r.phase.start_on|date:'M j' }} to {{ r.phase.end_on|date:'M j' }}, {{ r.phase.percent }}% done"><i style="width:{{ r.phase.percent }}%"></i>{% if can_edit and r.status != "done" %}<span class="gt-h l" data-mode="start"></span><span class="gt-h r" data-mode="end"></span>{% endif %}</span>{% endif %}
         {% if r.actual %}<span class="gt-act" style="left:{{ r.actual.left }}%;width:{{ r.actual.width }}%"></span>{% endif %}
       </div></div>{% endfor %}
     {% if visits %}<div class="gt-row"><div class="gt-label"><b>Scheduled visits</b><small>From the schedule</small></div><div class="gt-track" style="--wk:{{ ch.weeks.0.width }}%">{% for v in visits %}<span class="gt-visit{% if v.done %} done{% endif %}" style="left:{{ v.left }}%" title="{{ v.label }}"></span>{% endfor %}</div></div>{% endif %}
   </div></div></section>
+  <div id="gt-drag"></div>
   {% else %}<p>This job has no timeline yet.{% if can_edit %} Start one below from a template, or add phases by hand.{% endif %}</p>{% endif %}
+
+  {% if can_share and ch.rows %}<section class="gt-card gt-edit gt-share" id="gt-share">
+    <h2>Customer link</h2>
+    {% if share_url %}
+    <p class="muted">Anyone with this link can see the timeline of the phases marked "show to customer". It uses plain words (planned, in progress, complete) and never shows late flags, crew, notes or money.</p>
+    <form onsubmit="return false"><input type="text" id="gt-share-url" value="{{ share_url }}" readonly aria-label="Customer link"><button type="button" class="gt-btn primary" id="gt-copy">Copy link</button></form>
+    <form method="post" action="{% url 'timeline_share' job.pk %}">{% csrf_token %}<input type="hidden" name="action" value="new"><button type="submit" class="gt-btn" onclick="return confirm('Make a new link? The old one stops working.');">New link</button></form>
+    <form method="post" action="{% url 'timeline_share' job.pk %}">{% csrf_token %}<input type="hidden" name="action" value="off"><button type="submit" class="gt-btn" style="color:var(--bad)">Turn link off</button></form>
+    {% else %}
+    <p class="muted">Make a private link the customer can open on their phone, with no sign-in, to follow the work. Hide any phase you do not want them to see with its "Show to customer" box below. You can turn the link off any time.</p>
+    <form method="post" action="{% url 'timeline_share' job.pk %}">{% csrf_token %}<input type="hidden" name="action" value="on"><button type="submit" class="gt-btn primary">Make a customer link</button></form>
+    {% endif %}
+  </section>{% endif %}
 
   {% if can_edit %}<section class="gt-card gt-edit" id="gt-edit">
     <h2>Start from a template</h2>
@@ -36,19 +53,63 @@
       <label>First day<input type="date" name="start_on" required></label><label>Last day<input type="date" name="end_on"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="milestone" value="1" style="min-height:0;width:auto"> Milestone (one date)</label>
       <button class="gt-btn primary" type="submit">+ Add phase</button></form>
+    {% if conflict_count %}<div class="gt-msg" style="display:block;background:color-mix(in srgb, var(--warn) 14%, var(--bg));color:var(--warn)">{% for r in ch.rows %}{% for c in r.conflicts %}<div>{{ r.phase.name }}: {{ c }}</div>{% endfor %}{% endfor %}</div>{% endif %}
     {% if ch.rows %}<h2 style="margin-top:14px">Edit phases</h2>
     {% for r in ch.rows %}{% with p=r.phase %}<div class="gt-ph" id="ph-{{ p.pk }}">
-      <form method="post" action="{% url 'phase_save' p.pk %}">{% csrf_token %}
+      <form method="post" action="{% url 'phase_save' p.pk %}">{% csrf_token %}<input type="hidden" name="has_extras" value="1">
         <label class="wide">Name<input type="text" name="name" value="{{ p.name }}" maxlength="120" required></label>
         <label>First day<input type="date" name="start_on" value="{{ p.start_on|date:'Y-m-d' }}" required></label>
         <label>Last day<input type="date" name="end_on" value="{{ p.end_on|date:'Y-m-d' }}"{% if p.milestone %} disabled{% endif %}></label>
         <label>% done<input type="number" name="percent" value="{{ p.percent }}" min="0" max="100"></label>
         <label class="wide">Notes<input type="text" name="notes" value="{{ p.notes }}" maxlength="300"></label>
+        <label>Starts after (hold Ctrl or Cmd to pick several)<select name="after" multiple>{% for o in ch.rows %}{% if o.phase.pk != p.pk %}<option value="{{ o.phase.pk }}"{% if o.phase.pk in r.after %} selected{% endif %}>{{ o.phase.name }}</option>{% endif %}{% endfor %}</select></label>
+        <label>Crew<select name="crew" multiple>{% for e in people %}<option value="{{ e.pk }}"{% if e.pk in r.crew_ids %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="customer_visible" value="1"{% if p.customer_visible %} checked{% endif %} style="min-height:0;width:auto"> Show to customer</label>
         <button class="gt-btn" type="submit">Save</button></form>
-      <form method="post" action="{% url 'phase_push' p.pk %}"><label>Push this and later phases by (working days)<input type="number" name="days" value="1"></label><button class="gt-btn" type="submit">Push</button>
-        {% csrf_token %}</form>
+      <form method="post" action="{% url 'phase_push' p.pk %}">{% csrf_token %}<label>Push this and later phases by (working days)<input type="number" name="days" value="1"></label><button class="gt-btn" type="submit">Push</button></form>
       {% if can_delete %}<form method="post" action="{% url 'phase_delete' p.pk %}">{% csrf_token %}<button class="gt-btn" type="submit" style="color:var(--bad)">Remove</button></form>{% endif %}
     </div>{% endwith %}{% endfor %}{% endif %}
   </section>{% endif %}
 </div>
+<script>
+(function () {
+  var copy = document.getElementById('gt-copy'), box = document.getElementById('gt-share-url');
+  if (copy && box) copy.addEventListener('click', function () {
+    function done() { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy link'; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, function () { box.select(); document.execCommand('copy'); done(); });
+    else { box.select(); document.execCommand('copy'); done(); }
+  });
+  var chart = document.getElementById('gt-chart');
+  if (!chart || !chart.classList.contains('gt-edit-on')) return;
+  var total = parseInt(chart.dataset.days, 10), tip = document.getElementById('gt-drag'), msg = document.getElementById('gt-msg'), cur = null;
+  function fail(t) { msg.textContent = t; msg.style.display = 'block'; }
+  function dayPx(el) { return el.parentNode.getBoundingClientRect().width / total; }
+  function label(mode, d) { if (!d) return 'No change'; var n = Math.abs(d) + (Math.abs(d) === 1 ? ' day ' : ' days '); var w = d > 0 ? 'later' : 'earlier'; return (mode === 'start' ? 'Starts ' : mode === 'end' ? 'Ends ' : 'Moves ') + n + w; }
+  chart.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('[data-drag]'); if (!el || e.button > 0) return;
+    var h = e.target.closest('.gt-h');
+    cur = { el: el, mode: h ? h.dataset.mode : 'move', x: e.clientX, d: 0, px: dayPx(el), left: parseFloat(el.style.left), width: parseFloat(el.style.width) || 0, moved: false };
+    el.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  chart.addEventListener('pointermove', function (e) {
+    if (!cur) return;
+    var dx = e.clientX - cur.x; if (Math.abs(dx) > 3) cur.moved = true; if (!cur.moved) return;
+    var d = Math.round(dx / cur.px), pct = 100 / total, el = cur.el; cur.d = d; el.classList.add('dragging');
+    if (cur.mode === 'move' || !cur.width) el.style.left = (cur.left + d * pct) + '%';
+    else if (cur.mode === 'start') { el.style.left = (cur.left + d * pct) + '%'; el.style.width = Math.max(cur.width - d * pct, pct) + '%'; }
+    else el.style.width = Math.max(cur.width + d * pct, pct) + '%';
+    tip.textContent = el.dataset.name + ': ' + label(cur.mode, d); tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+  });
+  function finish(e) {
+    if (!cur) return; var c = cur; cur = null; tip.style.display = 'none'; c.el.classList.remove('dragging');
+    if (!c.moved || !c.d) { c.el.style.left = c.left + '%'; if (c.width) c.el.style.width = c.width + '%'; return; }
+    var body = new URLSearchParams({ mode: c.mode, days: c.d, csrfmiddlewaretoken: chart.dataset.csrf });
+    fetch('/app/phases/' + c.el.dataset.pk + '/move/', { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { if (r.ok && r.j.ok) location.reload(); else { fail(r.j.error || 'That could not be saved.'); setTimeout(function () { location.reload(); }, 1800); } })
+      .catch(function () { fail('That could not be saved. Check your connection.'); });
+  }
+  chart.addEventListener('pointerup', finish); chart.addEventListener('pointercancel', finish);
+})();
+</script>
 {% endblock %}

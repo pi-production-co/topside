@@ -242,6 +242,9 @@ class Job(Timestamped):
     qbo_notes_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     retainage_pct = models.DecimalField("Retainage %", max_digits=4, decimal_places=1, default=10, editable=False, help_text="Held back from each progress-billing application until released (core/pay_apps.py).")
 
+    # The customer's private link to the project timeline (see core/timeline_share.py). No token means no link. The token is a secret.
+    timeline_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -1916,6 +1919,10 @@ class JobPhase(Timestamped):
     notes = models.CharField(max_length=300, blank=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
     from_item = models.ForeignKey(PhaseTemplateItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    # r172: a phase can start only after others finish (see core/phases.py), has a crew, and can be hidden from the customer's page.
+    after = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="followers", help_text="Phases that must finish before this one starts.")
+    crew = models.ManyToManyField("Employee", blank=True, related_name="phases")
+    customer_visible = models.BooleanField(default=True, help_text="Show this phase on the customer's timeline link.")
 
     class Meta:
         ordering = ["sort_order", "start_on", "id"]
