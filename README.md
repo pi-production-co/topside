@@ -1124,3 +1124,7 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - **Reports**: the Jobs report has Waiting on something / Waiting on / details / since / expected to clear fields; preset "Jobs waiting on something".
 - Demo copy: `demo_reset` and `demo_add_pipeline` add a few holds.
 - Not in this release: materials and orders tracking per job, task dependencies, job comments.
+
+## r169: fix for the error when deleting a job
+
+- Deleting a job (single delete or "delete selected") gave a 500 error on the live site. The activity log wrote a row for each estimate/invoice/line removed with the job, pointing at the job being deleted; PostgreSQL refused that when the delete committed. Those rows are now written without the link (the job's own "Deleted" entry stays). Code: `core/changelog.py`. Tests: `DeleteJobTests` in `core/tests/test_job_status.py`.

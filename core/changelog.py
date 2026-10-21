@@ -112,6 +112,17 @@ def job_of(instance):
     return None
 
 
+_dying = set()          # ids of jobs being deleted right now: their records' log rows must not point at them
+
+
+def _job_dying(sender, instance, **kwargs):
+    _dying.add(instance.pk)
+
+
+def _job_gone(sender, instance, **kwargs):
+    _dying.discard(instance.pk)
+
+
 def _write(instance, action, changes, key):
     from .models import ChangeLog, Job
     actor_ = who()
@@ -120,8 +131,11 @@ def _write(instance, action, changes, key):
     user, name = actor_
     job = job_of(instance)
     label = TRACKED[key][0]
+    # A job's estimates, invoices and so on are deleted before the job row is. A log row pointing at that job would be left dangling
+    # (the database refuses it when the delete commits), so those rows are written without the link; the job's own "deleted" entry keeps the story.
+    linked = job if job is not None and job.pk not in _dying and Job.objects.filter(pk=job.pk).exists() else None
     ChangeLog.objects.create(user=user, who=name[:150], action=action, model=key, label=label, object_id=instance.pk, object_repr=str(instance)[:200],
-                             job=job if job is not None and Job.objects.filter(pk=job.pk).exists() else None, changes=changes)
+                             job=linked, changes=changes)
 
 
 # ---- signals --------------------------------------------------------------------------------------------------
@@ -172,6 +186,10 @@ def _deleted(sender, instance, **kwargs):
 
 def connect():
     from django.apps import apps
+    from django.db.models.signals import pre_delete
+    job_model = apps.get_model("core", "job")
+    pre_delete.connect(_job_dying, sender=job_model, dispatch_uid="cl_job_dying")
+    post_delete.connect(_job_gone, sender=job_model, dispatch_uid="cl_job_gone")
     for key in TRACKED:
         model = apps.get_model("core", key)
         pre_save.connect(_before, sender=model, dispatch_uid=f"cl_pre_{key}")

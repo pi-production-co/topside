@@ -225,3 +225,32 @@ class DemoTests(StatusBase):
         n = demo_pipeline.add_holds()
         self.assertGreaterEqual(n, 1)
         self.assertEqual(demo_pipeline.add_holds(), n)
+
+
+class DeleteJobTests(StatusBase):
+    """Deleting a job that has estimates/invoices must work for real (the activity log used to point at the job being deleted)."""
+
+    def test_deleting_a_job_with_an_estimate_and_invoice_through_the_list_action(self):
+        from decimal import Decimal
+        from ..models import ChangeLog, Estimate, EstimateLine, Invoice
+        est = Estimate.objects.create(job=self.job1, version=1, tax_rate=Decimal("0.05"))
+        EstimateLine.objects.create(estimate=est, description="Shingles", quantity=Decimal("2"), unit_price_cents=10000)
+        Invoice.objects.create(job=self.job1)
+        js.place_hold(self.job1, "permit", "x")
+        Task.objects.create(title="t", job=self.job1)
+        pk = self.job1.pk
+        self.client.force_login(self.boss)
+        url = reverse("admin:core_job_changelist")
+        self.assertEqual(self.client.post(url, {"action": "delete_selected", "_selected_action": [pk]}).status_code, 200)
+        r = self.client.post(url, {"action": "delete_selected", "_selected_action": [pk], "post": "yes"})
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(Job.objects.filter(pk=pk).exists())
+        self.assertTrue(ChangeLog.objects.filter(model="job", object_id=pk, action="deleted").exists())      # the history of what was deleted is kept
+        self.assertFalse(ChangeLog.objects.filter(job_id=pk).exists())
+
+    def test_deleting_one_invoice_still_links_the_log_to_its_job(self):
+        from ..models import ChangeLog, Invoice
+        inv = Invoice.objects.create(job=self.job1)
+        self.client.force_login(self.boss)
+        self.client.post(reverse("admin:core_invoice_delete", args=[inv.pk]), {"post": "yes"})
+        self.assertTrue(ChangeLog.objects.filter(model="invoice", action="deleted", job=self.job1).exists())
