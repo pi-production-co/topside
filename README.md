@@ -1139,3 +1139,15 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - Demo copy: `demo_reset` and `demo_add_pipeline` add orders in each state.
 - Code: `core/deliveries.py`, `core/delivery_views.py`; migration 0063 (existing orders keep their delivery date as the first promised date).
 - Not in this release: emailing the supplier, partial deliveries, task dependencies, job comments.
+
+## r171: project timelines (Gantt chart)
+
+- **Project timeline** on any job (Jobs > a job > Project timeline card, or `/app/jobs/<id>/timeline/`): the job's phases drawn as a Gantt chart with a today line, a progress fill on each bar, a thin line for when the work *really* ran, diamonds for milestones, and the job's scheduled visits as ticks. Colors: grey upcoming, purple in progress, green done, red late or not started on time.
+- **Project timelines** (sidebar, Jobs & schedule, `/app/gantt/`): every job that has a timeline, on one shared calendar, one expandable section per job (a summary bar, then its phases). Filter by job type (commercial by default) and show or hide finished jobs.
+- **Starting one:** pick a **phase template** (Setup > Phase templates: name, working days, a lag or overlap, milestone) and a first day. Phases are laid out one after another on working days (Monday to Friday; you can keep weekends). Editing a template never changes timelines already started. Phases can also be added by hand.
+- **Keeping it current:** each phase has dates, % done and notes. The first progress stamps the real start, 100% stamps the real finish. **Push** moves a phase and every later unfinished phase by N working days when the schedule slips.
+- **Who:** anyone who can view jobs sees the chart; crew see the timeline of a job they are on (read-only); changing phases needs permission to change jobs plus the phase permissions (office and owner full, project managers add/change, no delete; sales and dispatchers view). Existing roles are updated by migration 0064.
+- **Flags:** a phase past its last day and not finished, or past its first day with no progress, makes the job "Needs attention" on its page and on Stuck and waiting, and adds a dashboard alert. Reports has a **Project phases** subject and a "Project phases behind schedule" preset.
+- Demo copy: a commercial re-roof template and three commercial timelines (running late, not started, finished).
+- Code: `core/phases.py`, `core/phase_views.py`, templates `job_timeline.html`, `gantt.html`.
+- Not in this release: dragging bars to reschedule, phase dependencies, a customer-facing share link, assigning crews to phases.

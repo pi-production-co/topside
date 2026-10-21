@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}{% include "core/_gantt_styles.html" %}{% endblock %}
+{% block content %}
+<div class="gt" id="gantt-page">
+  <h1>Project timelines</h1>
+  <p class="muted">Every job that has a timeline, on one calendar. Click a job's name to open its full timeline.</p>
+  <div class="gt-chips">{% for k, label in types %}<a class="gt-chip{% if kind == k %} on{% endif %}" href="?type={{ k }}{% if finished %}&finished=1{% endif %}">{{ label }}</a>{% endfor %}
+    <a class="gt-chip{% if finished %} on{% endif %}" href="?type={{ kind }}{% if not finished %}&finished=1{% endif %}">Show finished jobs</a></div>
+  {% if sections %}
+  <div class="gt-leg"><span style="--c:var(--up)">Upcoming</span><span style="--c:var(--acc)">In progress</span><span style="--c:var(--good)">Done</span><span style="--c:var(--bad)">Late or not started on time</span></div>
+  <section class="gt-card"><div class="gt-scroll"><div class="gt-grid">
+    {% include "core/_gantt_head.html" with ch=head head_label="Job and phase" %}
+    {% for s in sections %}<details open class="gt-job" id="gj-{{ s.job.pk }}">
+      <summary><div class="gt-row"><div class="gt-label"><b><a href="{% url 'job_timeline' s.job.pk %}">{{ s.job.primary_contact.name }}</a></b><small>{{ s.job.job_number }} &middot; {{ s.job.site.address }}{% if s.percent is not None %} &middot; {{ s.percent }}%{% endif %}{% if s.ch.late or s.ch.behind %} &middot; <span style="color:var(--bad)">{{ s.ch.late|add:s.ch.behind }} behind</span>{% endif %}</small></div>
+        <div class="gt-track" style="--wk:{{ s.ch.weeks.0.width }}%">{% if s.ch.today is not None %}<div class="gt-today" style="left:{{ s.ch.today }}%"></div>{% endif %}<span class="gt-bar job" style="left:{{ s.left }}%;width:{{ s.width }}%"><i style="width:{{ s.percent|default:0 }}%"></i></span></div></div></summary>
+      {% for r in s.ch.rows %}<div class="gt-row"><div class="gt-label" style="padding-left:26px"><b title="{{ r.phase.name }}">{{ r.phase.name }}</b><small>{{ r.phase.start_on|date:"M j" }}{% if not r.phase.milestone %} to {{ r.phase.end_on|date:"M j" }} &middot; {{ r.phase.percent }}%{% endif %}</small></div>
+        <div class="gt-track" style="--wk:{{ s.ch.weeks.0.width }}%">{% if s.ch.today is not None %}<div class="gt-today" style="left:{{ s.ch.today }}%"></div>{% endif %}
+          {% if r.phase.milestone %}<span class="gt-ms {{ r.status }}" style="left:{{ r.left }}%"></span>{% else %}<span class="gt-bar {{ r.status }}" style="left:{{ r.left }}%;width:{{ r.width }}%" title="{{ r.phase.name }}"><i style="width:{{ r.phase.percent }}%"></i></span>{% endif %}
+          {% if r.actual %}<span class="gt-act" style="left:{{ r.actual.left }}%;width:{{ r.actual.width }}%"></span>{% endif %}</div></div>{% endfor %}
+    </details>{% endfor %}
+  </div></div></section>
+  {% else %}<p>No {% if kind != "all" %}{{ kind }} {% endif %}jobs have a project timeline yet. Open a job and use <b>Project timeline</b> to start one.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,1 @@
+<div class="gt-row head"><div class="gt-label">{{ head_label|default:"Phase" }}</div><div class="gt-track" style="--wk:{{ ch.weeks.0.width|default:10 }}%">{% for w in ch.weeks %}<span class="gt-wk" style="left:{{ w.left }}%">{{ w.label }}</span>{% endfor %}{% if ch.today is not None %}<div class="gt-today cap" style="left:{{ ch.today }}%"></div>{% endif %}</div></div>

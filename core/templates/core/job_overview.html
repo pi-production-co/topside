@@ -200,6 +200,18 @@
     </section>
 
     {% endif %}
+    <section class="jo-card" id="jo-phases">
+      <h2>Project timeline</h2>
+      {% if phase_sum %}<p style="margin:0 0 6px"><b>{{ phase_sum.done }}</b> of <b>{{ phase_sum.count }}</b> phases done{% if phase_sum.percent is not None %} &middot; {{ phase_sum.percent }}% overall{% endif %}<span class="sm"> &middot; {{ phase_sum.first|date:"M j" }} to {{ phase_sum.last|date:"M j" }}</span></p>
+        <div class="jo-meter" role="img" aria-label="{{ phase_sum.percent }} percent done"><i style="width:{{ phase_sum.percent|default:0 }}%"></i></div>
+        {% if phase_sum.late or phase_sum.behind %}<p style="margin:6px 0 0;color:var(--bad);font-weight:650">{{ phase_sum.late|add:phase_sum.behind }} phase{{ phase_sum.late|add:phase_sum.behind|pluralize }} behind schedule</p>{% endif %}
+        {% for p in phase_sum.now %}<p class="sm" style="margin:6px 0 0">Now: <b>{{ p.name }}</b> ({{ p.percent }}%, ends {{ p.end_on|date:"M j" }})</p>{% endfor %}
+        {% if phase_sum.next %}<p class="sm" style="margin:4px 0 0">Next: <b>{{ phase_sum.next.name }}</b> starts {{ phase_sum.next.start_on|date:"M j" }}</p>{% endif %}
+        <p style="margin:8px 0 0"><a class="jo-btn" href="{% url 'job_timeline' job.pk %}">Open the Gantt chart</a></p>
+      {% else %}<p class="sm" style="margin:0 0 6px">No project timeline on this job yet. Larger jobs, like commercial work, can lay out their phases on a Gantt chart.</p>
+        {% if phase_edit %}<p style="margin:0"><a class="jo-btn primary" href="{% url 'job_timeline' job.pk %}#gt-edit">Start a project timeline</a></p>{% endif %}{% endif %}
+    </section>
+
     <section class="jo-card" id="jo-timeline">
       <h2>Timeline</h2>
       <details open><summary class="sm">{{ timeline|length }} dated item{{ timeline|length|pluralize }}: stage moves, visits, deliveries, task due dates, holds</summary>

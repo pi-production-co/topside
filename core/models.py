@@ -1869,3 +1869,62 @@ class JobHold(models.Model):
 
     def __str__(self):
         return f"{self.job_id}: waiting on {self.get_reason_display()}"
+
+
+# --------------------------------------------------------------------------
+# Project timeline (r171): the phases of a larger job, drawn as a Gantt chart
+# --------------------------------------------------------------------------
+class PhaseTemplate(Timestamped):
+    """A standard set of phases for a kind of job ("Commercial re-roof, TPO"). Starting a timeline from it copies it, so editing it later never changes jobs already started."""
+    name = models.CharField(max_length=120, unique=True)
+    job_type = models.CharField(max_length=12, choices=Job.JobType.choices, blank=True, help_text="Optional. Suggests this template first on that kind of job.")
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class PhaseTemplateItem(models.Model):
+    template = models.ForeignKey(PhaseTemplate, on_delete=models.CASCADE, related_name="items")
+    name = models.CharField(max_length=120)
+    days = models.PositiveSmallIntegerField(default=1, help_text="How many working days (Monday to Friday) it takes. A milestone ignores this.")
+    lag_days = models.SmallIntegerField(default=0, help_text="Working days after the previous phase ends before this one starts. 0 = the next working day; -2 = overlaps the end of the previous phase.")
+    milestone = models.BooleanField(default=False, help_text="A single date with no length, like \"Inspection passed\" (drawn as a diamond).")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class JobPhase(Timestamped):
+    """One bar on a job's timeline: planned dates, how far along it is, and when it really started and finished."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="phases")
+    name = models.CharField(max_length=120)
+    start_on = models.DateField(help_text="Planned first day.")
+    end_on = models.DateField(help_text="Planned last day.")
+    percent = models.PositiveSmallIntegerField(default=0, help_text="0 to 100. At 100 the phase is finished.")
+    actual_start = models.DateField(null=True, blank=True, editable=False)
+    actual_end = models.DateField(null=True, blank=True, editable=False)
+    milestone = models.BooleanField(default=False)
+    notes = models.CharField(max_length=300, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    from_item = models.ForeignKey(PhaseTemplateItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["sort_order", "start_on", "id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.start_on:%b %d} to {self.end_on:%b %d})"
+
+    def clean(self):
+        if self.start_on and self.end_on and self.end_on < self.start_on:
+            raise ValidationError({"end_on": "The last day cannot be before the first day."})
+        if self.percent > 100:
+            raise ValidationError({"percent": "Percent is 0 to 100."})

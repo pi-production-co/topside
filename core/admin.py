@@ -834,6 +834,29 @@ class TaskTemplateAdmin(ModelAdmin):
         return obj.items.count()
 
 
+class PhaseTemplateItemInline(TabularInline):
+    model = m.PhaseTemplateItem
+    extra = 4
+    fields = ("sort_order", "name", "days", "lag_days", "milestone")
+
+
+@admin.register(m.PhaseTemplate)
+class PhaseTemplateAdmin(ModelAdmin):
+    """The standard phases of a kind of job, laid out on a Gantt chart when you start a job's project timeline (Setup > Phase templates). Editing one never changes timelines already started."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("name", "job_type", "phase_count", "active", "sort_order")
+    list_display_links = ("name",)
+    list_editable = ("active", "sort_order")
+    inlines = [PhaseTemplateItemInline]
+
+    class Media:
+        css = {"all": ("core/phone_lines.css",)}
+
+    @admin.display(description="Phases")
+    def phase_count(self, obj):
+        return obj.items.count()
+
+
 @admin.register(m.Task)
 class TaskAdmin(ModelAdmin):
     """Every task in a list you can filter and edit. Most people use My tasks (sidebar) and the Tasks card on a job instead."""

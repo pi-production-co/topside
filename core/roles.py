@@ -42,7 +42,7 @@ ALL_CORE = [
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect",
-    "task", "tasktemplate", "tasktemplateitem",
+    "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem",
 ]
 
 
@@ -63,22 +63,22 @@ ROLE_TABLE = {
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
         "stagedefinition": "v", "checklists": "vacd",
-        "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd",
+        "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
     },
     "dispatcher": {
-        "task": "vac",
+        "task": "vac", "jobphase": "v",
         "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "building": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
         "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
         "materialorder": "v", "materialorderline": "v", "materiallist": "v", "materiallistitem": "v", "stagedefinition": "v",
     },
     "sales": {
         "customers": "vac", "prospect": "vac", "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "estimates": "vac", "claims": "vac",
-        "scheduleentry": "v", "visitline": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "task": "vac",
+        "scheduleentry": "v", "visitline": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "task": "vac", "jobphase": "v",
     },
     "pm": {
         "job": "vac", "jobstagehistory": "v", "jobfiles": "vac", "scheduleentry": "vac", "visitline": "vac", "contact": "v", "property": "v", "building": "v", "estimate": "v",
         "estimateline": "v", "materials": "vac", "subs": "vac", "timeentry": "vac", "crew": "v", "employee": "v", "paperwork": "vac",
-        "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "checklists": "vac", "task": "vac",
+        "insuranceclaim": "v", "claimamount": "v", "invoice": "v", "invoiceline": "v", "stagedefinition": "v", "checklists": "vac", "task": "vac", "jobphase": "vac",
     },
     "warehouse": {
         # Tracks materials: material lists, checking items off, purchase orders and suppliers. Sees jobs and where they are, nothing about money.
@@ -175,6 +175,7 @@ sees_schedule = _sees("scheduleentry")
 sees_contact = _sees("contact")
 sees_prospect = _sees("prospect")
 sees_task_template = _sees("tasktemplate")
+sees_phase_template = _sees("phasetemplate")
 sees_property = _sees("property")
 sees_estimate = _sees("estimate")
 

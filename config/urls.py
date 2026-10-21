@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import delivery_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -30,6 +30,13 @@ urlpatterns = [
     path("app/schedule/rain/", admin.site.admin_view(views.schedule_rain), name="schedule_rain"),
     path("app/pipeline/", admin.site.admin_view(views.pipeline_board), name="pipeline_board"),
     path("app/stuck/", admin.site.admin_view(job_status_views.stuck_page), name="stuck_jobs"),
+    path("app/gantt/", admin.site.admin_view(phase_views.gantt_page), name="gantt"),
+    path("app/jobs/<int:pk>/timeline/", admin.site.admin_view(phase_views.timeline_page), name="job_timeline"),
+    path("app/jobs/<int:pk>/phases/add/", admin.site.admin_view(phase_views.phase_add), name="phase_add"),
+    path("app/jobs/<int:pk>/phases/template/", admin.site.admin_view(phase_views.phase_template), name="phase_template"),
+    path("app/phases/<int:pk>/save/", admin.site.admin_view(phase_views.phase_save), name="phase_save"),
+    path("app/phases/<int:pk>/delete/", admin.site.admin_view(phase_views.phase_delete), name="phase_delete"),
+    path("app/phases/<int:pk>/push/", admin.site.admin_view(phase_views.phase_push), name="phase_push"),
     path("app/jobs/<int:pk>/hold/", admin.site.admin_view(job_status_views.hold_set), name="job_hold_set"),
     path("app/jobs/<int:pk>/hold/clear/", admin.site.admin_view(job_status_views.hold_clear), name="job_hold_clear"),
     path("app/pipeline/job/<int:pk>/", admin.site.admin_view(views.pipeline_job_detail), name="pipeline_job_detail"),

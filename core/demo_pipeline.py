@@ -243,3 +243,36 @@ def add_deliveries(today=None):
     order(jobs[5], "delivered", due=today - timedelta(days=3), placed_days=8, delivered_days=3, conf="C-48101")
     visit(jobs[6] if len(jobs) > 6 else jobs[5], 6)                                                                     # work coming, nothing ordered
     return MaterialOrder.objects.filter(delivery_note=marker).count()
+
+
+PHASE_TEMPLATE = ("Commercial re-roof (TPO)", "commercial", [
+    ("Mobilize and safety setup", 1, 0, False), ("Tear-off existing roof", 4, 0, False), ("Deck repairs and inspection", 2, 0, False), ("Insulation", 3, 0, False),
+    ("TPO membrane install", 6, 0, False), ("Flashings, curbs and edges", 4, -3, False), ("Final inspection passed", 1, 0, True), ("Punch list and cleanup", 2, 0, False)])
+
+
+def add_phases(today=None):
+    """DEMO: a commercial phase template and project timelines on a few jobs (one running late, one finished, one not started). Safe to run twice."""
+    from . import phases as ph
+    from .models import JobPhase, PhaseTemplate, PhaseTemplateItem
+    if JobPhase.objects.exists():
+        return JobPhase.objects.count()
+    today = today or timezone.localdate()
+    name, kind, items = PHASE_TEMPLATE
+    tpl, created = PhaseTemplate.objects.get_or_create(name=name, defaults={"job_type": kind})
+    if created:
+        for i, (title, days, lag, ms) in enumerate(items):
+            PhaseTemplateItem.objects.create(template=tpl, name=title, days=days, lag_days=lag, milestone=ms, sort_order=i)
+    jobs = list(Job.objects.filter(job_type="commercial").exclude(stage__key__in=("lost", "paid")).order_by("pk")[:3])
+    if len(jobs) < 3:
+        jobs += list(Job.objects.exclude(pk__in=[j.pk for j in jobs]).exclude(stage__key__in=("lost", "paid", "invoiced", "complete")).order_by("-pk")[:3 - len(jobs)])
+    plans = [(-16, [100, 100, 100, 70, 20, 0, 0, 0]),       # running: insulation is behind, the membrane has barely started
+             (8, [0] * 8),                                  # starts next week
+             (-34, [100] * 8)]                              # finished
+    for job, (offset, progress) in zip(jobs, plans):
+        start = ph.workday(today + timedelta(days=offset))
+        made = ph.apply_template(job, tpl, start)
+        for p, pct in zip(made, progress):
+            ph.set_percent(p, pct, today=p.start_on if pct else today)
+            if pct == 100:
+                JobPhase.objects.filter(pk=p.pk).update(actual_end=p.end_on)
+    return JobPhase.objects.count()

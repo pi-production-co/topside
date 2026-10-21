@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}{% include "core/_gantt_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="gt" id="job-timeline">
+  <h1>Project timeline</h1>
+  <p class="muted"><a href="{{ back_url }}">{{ label }}</a>{% if address %} &middot; {{ address }}{% endif %} &middot; <a href="{% url 'gantt' %}">All project timelines</a></p>
+  {% if ch.rows %}
+  <div class="gt-chips"><span class="gt-chip">{{ ch.rows|length }} phase{{ ch.rows|length|pluralize }}</span>{% if ch.percent is not None %}<span class="gt-chip">{{ ch.percent }}% done overall</span>{% endif %}{% if ch.late %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.late }} late</span>{% endif %}{% if ch.behind %}<span class="gt-chip" style="color:var(--bad);border-color:var(--bad)">{{ ch.behind }} not started on time</span>{% endif %}</div>
+  <div class="gt-leg"><span style="--c:var(--up)">Upcoming</span><span style="--c:var(--acc)">In progress</span><span style="--c:var(--good)">Done</span><span style="--c:var(--bad)">Late or not started on time</span><span style="--c:var(--t);opacity:.5">Thin line: when it really ran</span></div>
+  <section class="gt-card"><div class="gt-scroll"><div class="gt-grid">
+    {% include "core/_gantt_head.html" %}
+    {% for r in ch.rows %}<div class="gt-row" id="row-{{ r.phase.pk }}">
+      <div class="gt-label"><b title="{{ r.phase.name }}">{{ r.phase.name }}</b><small>{% if r.phase.milestone %}{{ r.phase.start_on|date:"M j" }}{% else %}{{ r.phase.start_on|date:"M j" }} to {{ r.phase.end_on|date:"M j" }} &middot; {{ r.workdays }}d &middot; {{ r.phase.percent }}%{% endif %}{% if r.late_days %} &middot; <span style="color:var(--bad)">{{ r.late_days }}d late</span>{% endif %}</small></div>
+      <div class="gt-track" style="--wk:{{ ch.weeks.0.width }}%">
+        {% if ch.today is not None %}<div class="gt-today" style="left:{{ ch.today }}%"></div>{% endif %}
+        {% if r.phase.milestone %}<span class="gt-ms {{ r.status }}" style="left:{{ r.left }}%" title="{{ r.phase.name }}, {{ r.phase.start_on|date:'M j' }}"></span>
+        {% else %}<span class="gt-bar {{ r.status }}" style="left:{{ r.left }}%;width:{{ r.width }}%" title="{{ r.phase.name }}: {{ r.phase.start_on|date:'M j' }} to {{ r.phase.end_on|date:'M j' }}, {{ r.phase.percent }}% done"><i style="width:{{ r.phase.percent }}%"></i></span>{% endif %}
+        {% if r.actual %}<span class="gt-act" style="left:{{ r.actual.left }}%;width:{{ r.actual.width }}%"></span>{% endif %}
+      </div></div>{% endfor %}
+    {% if visits %}<div class="gt-row"><div class="gt-label"><b>Scheduled visits</b><small>From the schedule</small></div><div class="gt-track" style="--wk:{{ ch.weeks.0.width }}%">{% for v in visits %}<span class="gt-visit{% if v.done %} done{% endif %}" style="left:{{ v.left }}%" title="{{ v.label }}"></span>{% endfor %}</div></div>{% endif %}
+  </div></div></section>
+  {% else %}<p>This job has no timeline yet.{% if can_edit %} Start one below from a template, or add phases by hand.{% endif %}</p>{% endif %}
+
+  {% if can_edit %}<section class="gt-card gt-edit" id="gt-edit">
+    <h2>Start from a template</h2>
+    {% if templates %}<form method="post" action="{% url 'phase_template' job.pk %}" id="gt-template">{% csrf_token %}
+      <label class="wide">Template<select name="template">{% for t in templates %}<option value="{{ t.pk }}">{{ t.name }} ({{ t.items.count }} phases)</option>{% endfor %}</select></label>
+      <label>First day of work<input type="date" name="start_on" value="{{ default_start|date:'Y-m-d' }}" required></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="skip_weekends" value="1" checked style="min-height:0;width:auto"> Skip weekends</label>
+      <button class="gt-btn primary" type="submit">Add the phases</button></form>
+    {% else %}<p class="muted">No phase templates yet. Make one under Setup &gt; Phase templates, or add phases by hand.</p>{% endif %}
+    <h2 style="margin-top:14px">Add one phase</h2>
+    <form method="post" action="{% url 'phase_add' job.pk %}" id="gt-add">{% csrf_token %}
+      <label class="wide">Name<input type="text" name="name" maxlength="120" required></label>
+      <label>First day<input type="date" name="start_on" required></label><label>Last day<input type="date" name="end_on"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="milestone" value="1" style="min-height:0;width:auto"> Milestone (one date)</label>
+      <button class="gt-btn primary" type="submit">+ Add phase</button></form>
+    {% if ch.rows %}<h2 style="margin-top:14px">Edit phases</h2>
+    {% for r in ch.rows %}{% with p=r.phase %}<div class="gt-ph" id="ph-{{ p.pk }}">
+      <form method="post" action="{% url 'phase_save' p.pk %}">{% csrf_token %}
+        <label class="wide">Name<input type="text" name="name" value="{{ p.name }}" maxlength="120" required></label>
+        <label>First day<input type="date" name="start_on" value="{{ p.start_on|date:'Y-m-d' }}" required></label>
+        <label>Last day<input type="date" name="end_on" value="{{ p.end_on|date:'Y-m-d' }}"{% if p.milestone %} disabled{% endif %}></label>
+        <label>% done<input type="number" name="percent" value="{{ p.percent }}" min="0" max="100"></label>
+        <label class="wide">Notes<input type="text" name="notes" value="{{ p.notes }}" maxlength="300"></label>
+        <button class="gt-btn" type="submit">Save</button></form>
+      <form method="post" action="{% url 'phase_push' p.pk %}"><label>Push this and later phases by (working days)<input type="number" name="days" value="1"></label><button class="gt-btn" type="submit">Push</button>
+        {% csrf_token %}</form>
+      {% if can_delete %}<form method="post" action="{% url 'phase_delete' p.pk %}">{% csrf_token %}<button class="gt-btn" type="submit" style="color:var(--bad)">Remove</button></form>{% endif %}
+    </div>{% endwith %}{% endfor %}{% endif %}
+  </section>{% endif %}
+</div>
+{% endblock %}

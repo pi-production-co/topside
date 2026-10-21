@@ -294,6 +294,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
                     {"title": "Stuck and waiting", "icon": "hourglass_top", "link": reverse_lazy("stuck_jobs"), "permission": "core.roles.sees_job"},
+                    {"title": "Project timelines", "icon": "view_timeline", "link": reverse_lazy("gantt"), "permission": "core.roles.sees_job"},
                     {"title": "Deliveries", "icon": "pending_actions", "link": reverse_lazy("deliveries"), "permission": "core.roles.sees_order"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
@@ -365,6 +366,7 @@ UNFOLD = {
                     {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Checklist templates", "icon": "checklist", "link": reverse_lazy("admin:core_checklisttemplate_changelist"), "permission": "core.roles.sees_checklist_template"},
                     {"title": "Task templates", "icon": "playlist_add_check", "link": reverse_lazy("admin:core_tasktemplate_changelist"), "permission": "core.roles.sees_task_template"},
+                    {"title": "Phase templates", "icon": "account_tree", "link": reverse_lazy("admin:core_phasetemplate_changelist"), "permission": "core.roles.sees_phase_template"},
                     {"title": "Material list templates", "icon": "inventory_2", "link": reverse_lazy("admin:core_materialtemplate_changelist"), "permission": "core.roles.sees_material_template"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},

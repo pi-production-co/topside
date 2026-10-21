@@ -130,6 +130,12 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         if no_order:
             items.append(_item("need_order", "bad", no_order, f"{_plural(no_order, 'job has', 'jobs have')} work scheduled in the next {deliveries.NEED_ORDER_DAYS} days with no materials ordered", urls.get("deliveries", "")))
 
+    if pipeline:
+        from . import phases as phases_mod
+        n, names = phases_mod.attention_counts()
+        if n:
+            items.append(_item("phases_late", "bad", n, f"{_plural(n, 'job has', 'jobs have')} a project phase behind schedule", urls.get("gantt", ""), names))
+
     if tasks:
         late = list(Task.objects.filter(done_at__isnull=True, due_on__lt=timezone.localdate()).values_list("assigned_to__name", flat=True))
         if late:

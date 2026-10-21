@@ -14,7 +14,7 @@ from django.db.models import BooleanField, Count, DecimalField, DurationField, E
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
-from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, JobHold, MaterialOrder, Payment, Property, Prospect, StageDefinition, Task
+from .models import Contact, Employee, Estimate, EstimateLine, Invoice, InvoiceLine, Job, JobHold, JobPhase, MaterialOrder, Payment, Property, Prospect, StageDefinition, Task
 
 MAX_SCREEN = 500
 MAX_CSV = 50000
@@ -143,6 +143,24 @@ def _orders_qs():
         is_late=ExpressionWrapper(Q(delivery_date__lt=today) & ~Q(status__in=["delivered", "draft"]), output_field=BooleanField()))
 
 
+def _phase_fields():
+    return {
+        "number": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"), "address": _f("Address", "text", "job__site__address"),
+        "jtype": _f("Job type", "choice", "job__job_type", choices=lambda: list(Job.JobType.choices)),
+        "stage": _f("Job stage", "choice", "job__stage__key", choices=_stage_choices),
+        "phase": _f("Phase", "text", "name"), "start": _f("Planned start", "date", "start_on"), "end": _f("Planned end", "date", "end_on"),
+        "percent": _f("Percent done", "num", "percent"), "astart": _f("Actually started", "date", "actual_start"), "aend": _f("Actually finished", "date", "actual_end"),
+        "done": _f("Finished", "bool", "is_done"), "late": _f("Late", "bool", "is_late"), "milestone": _f("Milestone", "bool", "milestone"),
+    }
+
+
+def _phases_qs():
+    today = timezone.localdate()
+    return JobPhase.objects.annotate(
+        is_done=ExpressionWrapper(Q(percent__gte=100), output_field=BooleanField()),
+        is_late=ExpressionWrapper(Q(percent__lt=100) & (Q(end_on__lt=today) | (Q(start_on__lt=today) & Q(percent=0))), output_field=BooleanField()))
+
+
 def _estimates_qs():
     line = EstimateLine.objects.filter(estimate=OuterRef("pk")).order_by().values("estimate")
     dec = DecimalField(max_digits=20, decimal_places=2)
@@ -227,6 +245,9 @@ SUBJECTS = {
     "orders": {"label": "Material orders", "perm": "materialorder", "fields": _order_fields, "qs": _orders_qs, "sum": [],
                "default_cols": ["po", "number", "customer", "supplier", "status", "due", "delivered"], "default_sort": "due",
                "groups": ["supplier", "status", "late"]},
+    "phases": {"label": "Project phases", "perm": "jobphase", "fields": _phase_fields, "qs": _phases_qs, "sum": [],
+               "default_cols": ["number", "customer", "phase", "start", "end", "percent", "late"], "default_sort": "start",
+               "groups": ["jtype", "late", "done", "stage"]},
 }
 
 # Ready-made reports (shown as links). Each is just a query string.
@@ -245,6 +266,7 @@ PRESETS = [
     ("Deliveries not made yet", "orders", {"ff": ["open"], "fo": ["yes"], "fv": [""], "sort": "due", "dir": "asc"}),
     ("Late deliveries", "orders", {"ff": ["late"], "fo": ["yes"], "fv": [""], "sort": "due", "dir": "asc"}),
     ("Orders by supplier", "orders", {"group": "supplier"}),
+    ("Project phases behind schedule", "phases", {"ff": ["late"], "fo": ["yes"], "fv": [""], "sort": "end", "dir": "asc"}),
     ("Lost jobs", "jobs", {"ff": ["stage"], "fo": ["is"], "fv": ["lost"]}),
     ("Open estimates (sent, no answer yet)", "estimates", {"ff": ["status"], "fo": ["is"], "fv": ["sent"], "sort": "sent", "dir": "asc"}),
     ("Estimates by status", "estimates", {"group": "status"}),

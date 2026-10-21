@@ -846,7 +846,7 @@ def dashboard(request):
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
         tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u),
         urls={
-            "deliveries": reverse("deliveries"),
+            "deliveries": reverse("deliveries"), "gantt": reverse("gantt"),
             "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,

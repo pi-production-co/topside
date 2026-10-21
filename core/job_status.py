@@ -10,7 +10,7 @@ from datetime import timedelta
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from . import deliveries
+from . import deliveries, phases
 from .models import Job, JobHold, JobStageHistory, MaterialOrder, ScheduleEntry, StageDefinition, Task
 
 STALE_DAYS = 14                      # same as the pipeline board's "stuck" age
@@ -100,7 +100,7 @@ def task_progress(job):
 
 
 # ---- health ---------------------------------------------------------------------------
-def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=None):
+def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=None, phase_flags=None):
     """
     {'state': 'waiting' | 'stalled' | 'late' | 'ok' | 'closed', 'reasons': [plain sentences]}.
     Callers that already have the pieces (the pipeline board does it for many jobs at once) can pass them in.
@@ -114,6 +114,8 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=
         late_tasks = job.tasks.filter(done_at__isnull=True, due_on__lt=today).count()
     if mat_flags is None:
         mat_flags = deliveries.job_flags(job, today)
+    if phase_flags is None:
+        phase_flags = phases.job_flags(job, today)
     reasons = []
     if hold:
         v = hold_view(hold, today)
@@ -125,6 +127,7 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=
     if late_tasks:
         reasons.append(f"{late_tasks} overdue task{'s' if late_tasks != 1 else ''}")
     reasons.extend(mat_flags)
+    reasons.extend(phase_flags)
     if hold:
         state = "waiting"
         v = hold_view(hold, today)
@@ -132,7 +135,7 @@ def health(job, today=None, *, hold=None, days=None, late_tasks=None, mat_flags=
             state = "late"
     elif days >= STALE_DAYS:
         state = "stalled"
-    elif late_tasks or mat_flags:
+    elif late_tasks or mat_flags or phase_flags:
         state = "late"
     else:
         state = "ok"
@@ -248,11 +251,12 @@ def stuck_report(today=None):
     jobs = list(Job.objects.exclude(stage__key__in=CLOSED_KEYS).select_related("site", "primary_contact", "stage", "project_manager", "sales_rep").annotate(entered=Subquery(latest)))
     info = bulk([j.pk for j in jobs], today)
     mat = deliveries.flags_bulk([j.pk for j in jobs], today)
+    ph = phases.flags_bulk([j.pk for j in jobs], today)
     out = {"waiting": [], "late": [], "stalled": [], "open": len(jobs)}
     for j in jobs:
         i = info[j.pk]
         days = max((today - timezone.localtime(j.entered or j.created_at).date()).days, 0)
-        h = health(j, today, days=days, late_tasks=i["late_tasks"], mat_flags=mat.get(j.pk, []), hold=_Held(i["hold"]) if i["hold"] else False)
+        h = health(j, today, days=days, late_tasks=i["late_tasks"], mat_flags=mat.get(j.pk, []), phase_flags=ph.get(j.pk, []), hold=_Held(i["hold"]) if i["hold"] else False)
         if h["state"] in ("ok", "closed"):
             continue
         pct = round(100 * i["tasks_done"] / i["tasks_total"]) if i["tasks_total"] else None
