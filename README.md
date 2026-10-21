@@ -1181,3 +1181,4 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - Texts follow the usual rules: Do not text, text consent, number check, texting configured. If the text can't go, the move still happens and a warning says why. Every text is logged under the job's Communication.
 - The dashboard Weather watch card now links to this page. Forecast source is unchanged (Open-Meteo, set WEATHER_LAT/WEATHER_LON on Render to pin the location).
 - Code: `core/weather_plan.py`, views `weather_page`/`weather_action`. No migration.
+- r175.1: the Inspections page now has a **New inspection** box: search a job by number, customer or address, then press Start inspection. No migration.

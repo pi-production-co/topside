@@ -176,3 +176,17 @@ class PageTests(Base):
 
     def test_get_on_action_redirects(self):
         self.assertEqual(self.client.get(reverse("weather_action")).status_code, 302)
+
+
+class InspectionListStart(Base):
+    def test_find_and_start_from_the_list(self):
+        r = self.client.get(reverse("inspections"), {"find": self.job1.primary_contact.name[:4]})
+        self.assertContains(r, "New inspection")
+        self.assertContains(r, "Start inspection")
+        r = self.client.post(reverse("inspection_start", args=[self.job1.pk]))
+        self.assertEqual(r.status_code, 302)
+        from ..models import Inspection
+        self.assertTrue(Inspection.objects.filter(job=self.job1).exists())
+
+    def test_no_match_message(self):
+        self.assertContains(self.client.get(reverse("inspections"), {"find": "zzzzqq"}), "No jobs match")

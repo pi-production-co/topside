@@ -132,7 +132,16 @@ def inspection_list(request):
     for i in ins.recent(only_open):
         rows.append({"insp": i, "url": reverse("inspection_page", args=[i.pk]), "progress": ins.progress(i), "worst": ins.worst(i), "label": myday.job_label(i.job),
                      "when": timezone.localtime(i.completed_at or i.scheduled_for or i.created_at)})
-    return render(request, "core/inspections.html", {**admin.site.each_context(request), "title": "Inspections", "rows": rows, "only_open": only_open})
+    can_start = bool(request.user.has_perm("core.add_inspection") or request.user.has_perm("core.change_inspection"))
+    q = " ".join(request.GET.get("find", "").split())[:80]
+    found = []
+    if can_start and q:
+        from django.db.models import Q
+        jobs = (Job.objects.filter(Q(job_number__icontains=q) | Q(primary_contact__name__icontains=q) | Q(site__address__icontains=q))
+                .select_related("primary_contact", "site").order_by("-id")[:12])
+        found = [{"job": j, "label": myday.job_label(j), "start_url": reverse("inspection_start", args=[j.pk])} for j in jobs]
+    return render(request, "core/inspections.html", {**admin.site.each_context(request), "title": "Inspections", "rows": rows, "only_open": only_open,
+                                                      "can_start": can_start, "find": q, "found": found})
 
 
 @require_POST
