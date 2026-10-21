@@ -88,6 +88,7 @@
     {% if doc.customer_phone %}<a class="b" href="sms:{{ doc.customer_phone }}?&body={{ share_text|urlencode }}">Text it</a>{% endif %}
   </div>
   <p class="note">Anyone with this address can open the invoice, so send it only to the customer.</p>
+  {% if sl %}{% include "core/_send_link.html" %}{% endif %}
   {% else %}
   <form method="post" action="{% url 'invoice_share' doc.invoice_id %}">{% csrf_token %}<input type="hidden" name="action" value="live">
     <p class="note">Emailing the link turns it on automatically. To share it another way (text, in person), turn it on here. A draft invoice is marked <b>Sent</b>.</p>

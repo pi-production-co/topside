@@ -5,10 +5,12 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, inspections as ins, myday, voice
+from . import branding, inspections as ins, myday, send_link, voice
 from .checklist_views import _address
+from .estimate_views import _public
 from .models import Inspection, InspectionArea, Job
 
 
@@ -51,6 +53,8 @@ def inspection_page(request, pk):
         "voice": voice.cfg(reverse("voice_transcribe")) if can_edit else {"on": False}, "back_url": reverse("job_overview", args=[job.pk]),
         "photos_url": reverse("job_photos", args=[job.pk]), "report_url": reverse("inspection_report", args=[insp.pk]), "uid": request.user.pk,
         "inspector": insp.inspector.name if insp.inspector_id else "", "when": timezone.localtime(insp.completed_at or insp.scheduled_for or insp.created_at),
+        "share_url": request.build_absolute_uri(reverse("inspection_public", args=[insp.share_token])) if insp.share_token and can_edit else "",
+        "sl": send_link.form_context("inspection", insp, request) if can_edit else None, "next_url": reverse("inspection_page", args=[insp.pk]) + "#in-share",
     }
     return render(request, "core/inspection.html", ctx)
 
@@ -102,19 +106,22 @@ def inspection_complete(request, pk):
     return HttpResponseRedirect(reverse("inspection_report", args=[insp.pk]) if done else reverse("inspection_page", args=[insp.pk]))
 
 
-def inspection_report(request, pk):
-    insp = _load(request, pk)
+def _report_ctx(request, insp):
     job = insp.job
     brand = branding.current(request)
     areas = list(insp.areas.all())
     when = timezone.localtime(insp.completed_at or insp.scheduled_for or insp.created_at)
-    ctx = {
+    return {
         "insp": insp, "job": job, "areas": areas, "company": branding.site_title(request), "phone": brand.company_phone, "color": brand.primary_color or branding.STOCK_COLOR,
         "logo": branding._url(brand.logo), "address": _address(job), "customer": job.primary_contact.name, "inspector": insp.inspector.name if insp.inspector_id else "",
         "date_line": f"{when:%B} {when.day}, {when.year}", "worst": ins.worst(insp), "rated": [a for a in areas if a.condition and a.condition != "na"],
         "back_url": reverse("inspection_page", args=[insp.pk]), "photos_url": reverse("photo_report", args=[job.pk]),
     }
-    return render(request, "core/inspection_report.html", ctx)
+
+
+def inspection_report(request, pk):
+    insp = _load(request, pk)
+    return render(request, "core/inspection_report.html", _report_ctx(request, insp))
 
 
 def inspection_list(request):
@@ -126,3 +133,40 @@ def inspection_list(request):
         rows.append({"insp": i, "url": reverse("inspection_page", args=[i.pk]), "progress": ins.progress(i), "worst": ins.worst(i), "label": myday.job_label(i.job),
                      "when": timezone.localtime(i.completed_at or i.scheduled_for or i.created_at)})
     return render(request, "core/inspections.html", {**admin.site.each_context(request), "title": "Inspections", "rows": rows, "only_open": only_open})
+
+
+@require_POST
+def inspection_share(request, pk):
+    insp = _load(request, pk, edit=True)
+    log = admin.site._registry[Inspection].log_change
+    action = request.POST.get("action")
+    if action == "on":
+        ins.turn_on(insp)
+        log(request, insp, "Customer link turned on for the inspection report.")
+        messages.success(request, "The customer link is on. Copy it, or send it below.")
+    elif action == "new":
+        ins.new_token(insp)
+        log(request, insp, "Customer link replaced for the inspection report.")
+        messages.success(request, "New link made. The old link no longer works.")
+    elif action == "off":
+        ins.turn_off(insp)
+        log(request, insp, "Customer link turned off for the inspection report.")
+        messages.success(request, "The customer link is off. It no longer opens.")
+    else:
+        messages.error(request, "That button was not understood.")
+    return HttpResponseRedirect(reverse("inspection_page", args=[insp.pk]) + "#in-share")
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def inspection_public(request, token):
+    """The customer's copy of the report (no login: the long random address is the key)."""
+    brand = branding.current(request)
+    insp = ins.find(token)
+    if insp is None or not insp.completed_at:
+        company = "" if branding.is_stock_name(brand.company_name) else brand.company_name.strip()
+        return _public(request, render(request, "core/inspection_report.html", {"gone": True, "company": company, "phone": brand.company_phone,
+                                                                                 "color": brand.primary_color or branding.STOCK_COLOR}, status=404))
+    ctx = _report_ctx(request, insp)
+    ctx["public"] = True
+    return _public(request, render(request, "core/inspection_report.html", ctx))

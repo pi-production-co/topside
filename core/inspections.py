@@ -2,6 +2,8 @@
 Inspections (r173): a phone-friendly walk around the roof, one card per area with a condition and notes (typed or dictated), an overall
 summary, and a printable report. The rules live here; pages are in core/inspection_views.py. No HTML in here, so it can be unit-tested.
 """
+import secrets
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -104,3 +106,28 @@ def recent(open_only=False, limit=100):
     if open_only:
         qs = qs.filter(completed_at__isnull=True)
     return list(qs[:limit])
+
+
+# ---- the customer's link to the report (r173+) -----------------------------------------
+def find(token):
+    if not token or len(token) > 64:
+        return None
+    return Inspection.objects.select_related("job__primary_contact", "job__site", "inspector").filter(share_token=token).first()
+
+
+def turn_on(insp):
+    if not insp.share_token:
+        insp.share_token = secrets.token_urlsafe(32)
+        insp.save(update_fields=["share_token", "updated_at"])
+    return insp.share_token
+
+
+def new_token(insp):
+    insp.share_token = secrets.token_urlsafe(32)
+    insp.save(update_fields=["share_token", "updated_at"])
+    return insp.share_token
+
+
+def turn_off(insp):
+    insp.share_token = None
+    insp.save(update_fields=["share_token", "updated_at"])

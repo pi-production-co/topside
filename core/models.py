@@ -631,6 +631,8 @@ class Inspection(Timestamped):
     findings = models.TextField(blank=True, help_text="The overall summary.")
     damage_notes = models.TextField(blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    # The customer's private link to the report (see core/inspections.py). No token means no link. The token is a secret.
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
 
     def __str__(self):
         return f"Inspection for {self.job}"

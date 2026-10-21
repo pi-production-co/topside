@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -13,6 +13,7 @@ urlpatterns = [
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("i/<str:token>/", invoice_share_views.invoice_public, name="invoice_public"),
     path("t/<str:token>/", phase_views.timeline_public, name="timeline_public"),
+    path("n/<str:token>/", inspection_views.inspection_public, name="inspection_public"),
     path("c/<str:token>/", checklist_share_views.checklist_public, name="checklist_public"),
     path("c/<str:token>/photo/<int:item>/", checklist_share_views.checklist_public_photo, name="checklist_public_photo"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
@@ -38,6 +39,8 @@ urlpatterns = [
     path("app/phases/<int:pk>/save/", admin.site.admin_view(phase_views.phase_save), name="phase_save"),
     path("app/phases/<int:pk>/delete/", admin.site.admin_view(phase_views.phase_delete), name="phase_delete"),
     path("app/phases/<int:pk>/push/", admin.site.admin_view(phase_views.phase_push), name="phase_push"),
+    path("app/send-link/", admin.site.admin_view(send_link_views.send_link_view), name="send_link"),
+    path("app/inspections/<int:pk>/share/", admin.site.admin_view(inspection_views.inspection_share), name="inspection_share"),
     path("app/voice/", admin.site.admin_view(voice_views.voice_transcribe), name="voice_transcribe"),
     path("app/inspections/", admin.site.admin_view(inspection_views.inspection_list), name="inspections"),
     path("app/jobs/<int:pk>/inspections/start/", admin.site.admin_view(inspection_views.inspection_start), name="inspection_start"),

@@ -1,0 +1,26 @@
+{# The shared "send this link to the customer" forms. Needs the dict `sl` from send_link.form_context and `next_url`. #}
+<div class="sl" id="send-link-{{ sl.kind }}">
+  {% if sl.show_email %}<details class="sl-d"><summary><b>Email it to {{ sl.contact_name }}</b></summary>
+    <form method="post" action="{% url 'send_link' %}" class="sl-f">{% csrf_token %}<input type="hidden" name="kind" value="{{ sl.kind }}"><input type="hidden" name="pk" value="{{ sl.pk }}"><input type="hidden" name="via" value="email"><input type="hidden" name="next" value="{{ next_url }}">
+      <label>To<input type="email" name="to" value="{{ sl.to_email }}" required placeholder="customer@example.com"></label>
+      <label>Subject<input type="text" name="subject" value="{{ sl.subject }}" maxlength="200"></label>
+      <label>Message (the button to the link follows it)<textarea name="message" rows="6">{{ sl.msg_email }}</textarea></label>
+      <div><button type="submit" class="sl-b primary">Send email</button></div></form></details>
+  {% elif sl.email_missing %}<p class="sl-n">Email isn't set up yet, so the app can't send this for you. Copy the link and send it yourself.</p>{% endif %}
+  <details class="sl-d"><summary><b>Text it to {{ sl.contact_name }}</b></summary>
+    {% if not sl.can_text %}<p class="sl-n">Texting isn't turned on yet (it needs the Twilio number). Email it, or copy the link and text it yourself.</p>
+    {% elif sl.opt_out %}<p class="sl-n">{{ sl.contact_name }} asked not to get texts.</p>
+    {% elif sl.hold %}<p class="sl-n">{{ sl.hold }}</p>
+    {% else %}<form method="post" action="{% url 'send_link' %}" class="sl-f">{% csrf_token %}<input type="hidden" name="kind" value="{{ sl.kind }}"><input type="hidden" name="pk" value="{{ sl.pk }}"><input type="hidden" name="via" value="sms"><input type="hidden" name="next" value="{{ next_url }}">
+      <label>To (mobile number)<input type="tel" name="to" value="{{ sl.to_phone }}" required></label>
+      <label>Message (the link is added at the end)<textarea name="message" rows="3" maxlength="400">{{ sl.msg_sms }}</textarea></label>
+      <div><button type="submit" class="sl-b primary">Send text</button></div></form>{% endif %}
+  </details>
+</div>
+<style>
+  .sl { margin-top:10px; } .sl-d { margin:6px 0; border:1px solid var(--l,#e5e7eb); border-radius:10px; padding:8px 12px; } .sl-d > summary { cursor:pointer; }
+  .sl-f { display:grid; gap:8px; margin-top:8px; } .sl-f label { display:grid; gap:2px; font-size:.78rem; font-weight:650; color:var(--m,#6b7280); }
+  .sl-f input, .sl-f textarea { padding:7px 10px; border:1px solid var(--l,#d1d5db); border-radius:8px; font:inherit; background:var(--bg,#fff); color:var(--t,#111827); width:100%; }
+  .sl-b { min-height:38px; padding:4px 16px; border-radius:8px; border:1px solid var(--l,#d1d5db); background:var(--bg,#fff); font:inherit; font-weight:650; cursor:pointer; } .sl-b.primary { background:var(--acc,#7c3aed); border-color:var(--acc,#7c3aed); color:#fff; }
+  .sl-n { color:var(--m,#6b7280); font-size:.88rem; margin:6px 0 2px; }
+</style>

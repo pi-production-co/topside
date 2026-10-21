@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, estimate_share as share, estimates
+from . import send_link, branding, estimate_share as share, estimates
 from .models import Estimate
 
 
@@ -43,6 +43,7 @@ def estimate_print(request, pk):
         "job_url": reverse("admin:core_job_change", args=[est.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
         "edit_url": reverse("admin:core_estimate_change", args=[est.pk]) if request.user.has_perm("core.change_estimate") else "",
         "can_email": can_email,
+        "sl": send_link.form_context("estimate", est, request, show_email=False) if can_email and info["live"] else None, "next_url": request.get_full_path(),
         "email_ready": estimates.email_ready(),
         "to": doc["customer_email"],
         "subject": estimates.default_subject(doc),

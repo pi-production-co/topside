@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Inspection report - {{ customer }}</title>
+<title>{% if gone %}Report not available{% else %}Inspection report - {{ customer }}{% endif %}</title>
 <style>
   :root { --line:#d1d5db; --muted:#6b7280; --text:#111827; --accent:{{ color }}; --good:#047857; --bad:#b91c1c; }
   * { box-sizing:border-box; }
@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<div class="wrap"><div class="card" id="in-report">
+<div class="wrap">{% if gone %}<div class="card" id="in-gone" style="text-align:center;padding:40px 20px"><h1 style="margin:0 0 8px;font-size:1.3rem">This report link isn't available</h1><p class="small">The link may have been turned off or replaced, or the inspection is not finished yet.{% if company %} Please contact {{ company }}{% if phone %} at {{ phone }}{% endif %} for a copy.{% endif %}</p></div>{% else %}<div class="card" id="in-report">
   <div class="head">
     <div>{% if logo %}<img src="{{ logo }}" alt="">{% endif %}<div class="co">{{ company }}</div>{% if phone %}<div class="small">{{ phone }}</div>{% endif %}</div>
     <div style="text-align:right"><h1>Roof inspection report</h1><div class="small">{{ customer }}<br>{{ address }}<br>{{ date_line }}{% if inspector %} &middot; Inspected by {{ inspector }}{% endif %}</div></div>
@@ -36,7 +36,7 @@
   {% for a in areas %}{% if a.condition or a.notes %}<div class="area"><b>{{ a.name }}</b>{% if a.condition %}<span class="tag {{ a.condition }}">{{ a.get_condition_display }}</span>{% endif %}{% if a.notes %}<div class="txt">{{ a.notes }}</div>{% endif %}</div>{% endif %}{% endfor %}{% endif %}
   {% if insp.damage_notes %}<h2>Damage notes</h2><div class="txt">{{ insp.damage_notes }}</div>{% endif %}
   {% if not insp.findings and not rated and not insp.damage_notes %}<p class="small">Nothing has been recorded yet.</p>{% endif %}
-  <p class="noprint" style="margin-top:22px"><button type="button" class="btn" onclick="window.print()">Print / save as PDF</button><a class="btn" href="{{ back_url }}">Back to the inspection</a><a class="btn" href="{{ photos_url }}">Photo report</a></p>
-</div></div>
+  <p class="noprint" style="margin-top:22px"><button type="button" class="btn" onclick="window.print()">Print / save as PDF</button>{% if not public %}<a class="btn" href="{{ back_url }}">Back to the inspection</a><a class="btn" href="{{ photos_url }}">Photo report</a>{% endif %}</p>
+</div>{% endif %}</div>
 </body>
 </html>

@@ -24,7 +24,9 @@ class PhaseError(Exception):
 def may_view(user, job=None):
     if user.has_perm("core.view_job") or user.has_perm("core.change_job"):
         return True
-    return bool(job is not None and photos.works_on(user, job))       # crews see the timeline of a job they are on, read-only
+    if job is None:
+        return False
+    return bool(photos.works_on(user, job) or JobPhase.objects.filter(job=job, crew__user=user).exists())      # crews see the timeline of a job they are on, read-only
 
 
 def may_edit(user):

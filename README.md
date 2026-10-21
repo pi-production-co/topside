@@ -1167,3 +1167,10 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - Notes forms everywhere (customer page, boards) get a Dictate button too.
 - Privacy page has a new "Voice notes" paragraph (needs the same attorney review as the rest).
 - Tests: `core/tests/test_inspections_voice.py`.
+
+## r174 - Send links from the app, inspection report link, phases on My Day
+
+- **Send by email or text** (`core/send_link.py`, `POST /app/send-link/`): one shared form on the project timeline, checklist and inspection pages (email and text), and a text button under the existing estimate and invoice email forms. Email needs the mail settings; texting needs Twilio and respects the customer's Do-not-text box and the "Only text customers who agreed" rule. Every send is saved on the job's communications and the activity log. An estimate or invoice draft becomes Sent after the send.
+- **Inspection report link** (`/n/<token>/`): a read-only copy of a finished inspection report (no photos, no login). Made, replaced or turned off from the inspection page; the unfinished report is never public. Migration 0067 (`Inspection.share_token`).
+- **My Day** now lists the project phases the person is assigned to (running now or starting within two weeks). Crew assigned to a phase can open that job's timeline (read-only) even without a visit on it.
+- Tests: `core/tests/test_send_link.py`.

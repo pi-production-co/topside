@@ -37,6 +37,7 @@
     <p class="muted">Make a private link the customer can open on their phone, with no sign-in, to follow the work. Hide any phase you do not want them to see with its "Show to customer" box below. You can turn the link off any time.</p>
     <form method="post" action="{% url 'timeline_share' job.pk %}">{% csrf_token %}<input type="hidden" name="action" value="on"><button type="submit" class="gt-btn primary">Make a customer link</button></form>
     {% endif %}
+    {% if sl %}{% include "core/_send_link.html" %}{% endif %}
   </section>{% endif %}
 
   {% if can_edit %}<section class="gt-card gt-edit" id="gt-edit">

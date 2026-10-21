@@ -93,6 +93,7 @@
     <p>Make a private link the customer can open on their phone, with no sign-in, to see this checklist and its photos. You can turn it off any time.</p>
     <form method="post" action="{{ share_post }}">{% csrf_token %}<input type="hidden" name="action" value="on"><button type="submit" class="cl-btn primary">Make a customer link</button></form>
     {% endif %}
+    {% if sl %}{% include "core/_send_link.html" %}{% endif %}
   </div>
   {% endif %}
 </div>

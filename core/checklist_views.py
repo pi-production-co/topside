@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import branding, checklist_share, checklists, myday, photos
+from . import branding, checklist_share, checklists, myday, photos, send_link
 from .models import ChecklistTemplate, Job, JobChecklist, JobChecklistItem, ScheduleEntry
 
 
@@ -67,6 +67,7 @@ def checklist_page(request, pk):
         "holds": cl.must_finish_before.label if cl.must_finish_before_id and not p["complete"] else "",
         "can_share": request.user.has_perm("core.change_jobchecklist"),
         "share_url": checklist_share.public_url(cl, request) if cl.share_token else "", "share_post": reverse("checklist_share", args=[cl.pk]),
+        "sl": send_link.form_context("checklist", cl, request) if request.user.has_perm("core.change_jobchecklist") else None, "next_url": reverse("checklist_page", args=[cl.pk]) + "#cl-share",
     }
     return render(request, "core/checklist.html", ctx)
 

@@ -94,6 +94,7 @@
       <a class="b" href="sms:{{ doc.customer_phone }}?&body={{ share_text|urlencode }}">Text it</a>
     </div>
     <p class="note">Anyone with this address can open the estimate, so send it only to the customer. The customer can accept, decline or ask a question from their phone.</p>
+    {% if sl %}{% include "core/_send_link.html" %}{% endif %}
     <form method="post" action="{% url 'estimate_share' doc.estimate_id %}" onsubmit="return confirm('The old link will stop working. Make a new one?')">{% csrf_token %}
       <input type="hidden" name="only" value="{% if only %}1{% endif %}"><input type="hidden" name="action" value="new">
       <button type="submit">Replace link (turns the old one off)</button>

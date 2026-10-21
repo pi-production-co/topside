@@ -184,6 +184,13 @@
     </div>
     {% empty %}<div class="md-card md-empty">Nothing on your schedule today.</div>{% endfor %}
 
+    {% if day.phases %}
+    <div class="md-h">Your project phases</div>
+    <div class="md-card" id="md-phases">
+      {% for p in day.phases %}<div class="md-up"><b><a href="{% url 'job_timeline' p.job_id %}">{{ p.name }}</a></b>{% if p.state == "now" %} <span style="font-size:.78rem;color:var(--muted)">&middot; in progress</span>{% endif %}
+        <div style="font-size:.88rem;color:var(--muted)">{{ p.job }} &middot; {{ p.span }}{% if p.percent %} &middot; {{ p.percent }}% done{% endif %}</div></div>{% endfor %}
+    </div>
+    {% endif %}
     {% if day.upcoming %}
     <div class="md-h">Coming up</div>
     <div class="md-card">

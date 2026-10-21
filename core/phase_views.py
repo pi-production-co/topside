@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, phases
+from . import branding, phases, send_link
 from . import timeline_share as share
 from .checklist_views import _address
 from .estimate_views import _public
@@ -63,6 +63,7 @@ def timeline_page(request, pk):
     ctx = {
         **admin.site.each_context(request), "title": "Project timeline", "job": job, "ch": ch, "visits": visits, "today": today,
         "can_edit": can_edit, "can_share": can_share, "share_url": share.public_url(job, request) if can_share else "",
+        "sl": send_link.form_context("timeline", job, request) if can_share and ch["rows"] else None, "next_url": reverse("job_timeline", args=[job.pk]) + "#gt-share",
         "people": Employee.objects.filter(active=True).order_by("name") if can_edit else [], "conflict_count": len(conflicts), "templates": PhaseTemplate.objects.filter(active=True).order_by("-job_type" if job.job_type else "sort_order", "sort_order", "name"),
         "default_start": today, "can_delete": phases.may_edit(request.user) and request.user.has_perm("core.delete_jobphase"), "back_url": reverse("job_overview", args=[job.pk]),
         "label": f"{job.job_number or ''} {job.primary_contact.name}".strip(), "address": job.site.address,

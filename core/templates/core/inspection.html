@@ -30,6 +30,14 @@
   {% if can_edit %}<section class="in-card" id="add-area"><h2>Add another area</h2>
     <form method="post" action="{% url 'inspection_area_add' insp.pk %}" class="in-tools">{% csrf_token %}<input type="text" name="name" maxlength="120" placeholder="For example: North garage roof" required style="flex:1 1 220px;width:auto"><button class="in-btn" type="submit">+ Add area</button></form></section>{% endif %}
 
+  {% if can_edit and insp.completed_at %}<section class="in-card" id="in-share"><h2>Send the report to the customer</h2>
+    {% if share_url %}<p class="muted">Anyone with this link can read the finished report (no photos, no staff names beyond the inspector). It stays on until you turn it off.</p>
+      <div class="in-tools"><input type="text" id="in-share-url" value="{{ share_url }}" readonly aria-label="Customer link" style="flex:1 1 240px;width:auto"><button type="button" class="in-btn primary" id="in-copy">Copy link</button></div>
+      <div class="in-tools"><form method="post" action="{% url 'inspection_share' insp.pk %}">{% csrf_token %}<input type="hidden" name="action" value="new"><button class="in-btn" type="submit" onclick="return confirm('Make a new link? The old one stops working.');">New link</button></form>
+        <form method="post" action="{% url 'inspection_share' insp.pk %}">{% csrf_token %}<input type="hidden" name="action" value="off"><button class="in-btn bad" type="submit">Turn link off</button></form></div>
+    {% else %}<form method="post" action="{% url 'inspection_share' insp.pk %}">{% csrf_token %}<input type="hidden" name="action" value="on"><button class="in-btn primary" type="submit">Make a customer link</button></form>{% endif %}
+    {% include "core/_send_link.html" %}
+  </section>{% endif %}
   <div class="in-tools" style="margin:14px 0 30px">
     {% if can_edit %}{% if insp.completed_at %}
       <form method="post" action="{% url 'inspection_complete' insp.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="in-btn" type="submit">Reopen</button></form>
@@ -65,6 +73,8 @@
     notes.addEventListener('input', function () { later(url + 't', function () { save(url, { notes: notes.value }); }); });
     card.addEventListener('change', function (e) { if (e.target.type === 'radio') save(url, { condition: e.target.value }); });
   });
+  var cp = document.getElementById('in-copy'), cb = document.getElementById('in-share-url');
+  if (cp && cb) cp.addEventListener('click', function () { function d() { cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy link'; }, 1800); } if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cb.value).then(d, function () { cb.select(); document.execCommand('copy'); d(); }); else { cb.select(); document.execCommand('copy'); d(); } });
   var cfg = JSON.parse(document.getElementById('voice-cfg').textContent);
   if (cfg.on && window.TopsideVoice) Array.prototype.forEach.call(document.querySelectorAll('.in-dictate'), function (b) {
     TopsideVoice.attach(b, document.getElementById(b.dataset.for), { url: cfg.url, max: cfg.max, key: b.dataset.key, context: b.dataset.key, uid: '{{ uid }}' });

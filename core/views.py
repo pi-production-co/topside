@@ -1244,7 +1244,7 @@ def invoice_print(request, pk):
     inv = get_object_or_404(Invoice, pk=pk)
     from django.contrib import messages
 
-    from . import estimates as _est, invoice_share as _share, pay_apps, qbo_invoices as _qbo
+    from . import estimates as _est, invoice_share as _share, pay_apps, qbo_invoices as _qbo, send_link
 
     doc = invoices.build(inv, request)
     info = _share.summary(inv)
@@ -1253,6 +1253,7 @@ def invoice_print(request, pk):
         "doc": doc,
         "can_share": can_share, "share": info, "share_url": _share.public_url(inv, request) if info["live"] else "",
         "share_text": _share.share_text(inv, request) if info["live"] else "",
+        "sl": send_link.form_context("invoice", inv, request, show_email=False) if can_share and info["live"] else None, "next_url": request.get_full_path(),
         "email_ready": _est.email_ready(), "to": doc["customer_email"],
         "edit_app_url": reverse("pay_app_edit", args=[inv.pk]) if request.user.has_perm("core.change_invoice") and pay_apps.can_edit(inv) else "",
         "qbo": _qbo.status(inv), "can_qbo": request.user.has_perm("core.change_invoice"),

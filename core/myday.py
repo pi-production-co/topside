@@ -122,6 +122,7 @@ class MyDay:
     today_total: str = ""
     job_groups: list = field(default_factory=list)      # [(group label, [(job id, label)])]
     fix: dict = field(default_factory=dict)             # see corrections.for_my_day
+    phases: list = field(default_factory=list)          # project phases this person is assigned to (r174)
 
 
 def fmt_hours(hours):
@@ -382,11 +383,32 @@ def build_my_day(emp, today=None, now=None):
               .select_related("primary_contact", "site").order_by("-created_at")[:OTHER_JOBS]]
     groups = [g for g in [("On your schedule today", first), ("Other open jobs", others)] if g[1]]
 
+    phase_cards = _phase_cards(emp, today)
+
     return MyDay(
+        phases=phase_cards,
         name=emp.name, today=today, clock=clock, today_visits=todays, upcoming=upcoming, entries_today=today_rows,
         week=week, week_total=fmt_hours(sum(per_day.values())), today_total=fmt_hours(per_day.get(today, 0.0)), job_groups=groups,
         fix=corrections.for_my_day(emp, now),
     )
+
+
+PHASE_LOOKAHEAD_DAYS = 14
+
+
+def _phase_cards(emp, today):
+    """Unfinished project phases this person is on that run now or start within two weeks."""
+    from .models import JobPhase
+    qs = (JobPhase.objects.filter(crew=emp, percent__lt=100, end_on__gte=today, start_on__lte=today + timedelta(days=PHASE_LOOKAHEAD_DAYS))
+          .select_related("job__primary_contact", "job__site").order_by("start_on", "sort_order"))
+    out = []
+    for p in qs:
+        now_on = p.start_on <= today
+        d = lambda x: f"{x:%a} {x.month}/{x.day}"           # noqa: E731
+        span = d(p.start_on) if p.milestone or p.start_on == p.end_on else f"{d(p.start_on)} to {d(p.end_on)}"
+        out.append({"id": p.pk, "name": p.name, "job_id": p.job_id, "job": f"{p.job.primary_contact.name} - {p.job.site.address.split(',')[0]}", "span": span,
+                    "state": "now" if now_on else "soon", "percent": p.percent})
+    return out
 
 
 def crew_overview(today=None, now=None, scope=None):
