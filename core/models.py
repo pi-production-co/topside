@@ -1976,3 +1976,81 @@ class JobPhase(Timestamped):
             raise ValidationError({"end_on": "The last day cannot be before the first day."})
         if self.percent > 100:
             raise ValidationError({"percent": "Percent is 0 to 100."})
+
+
+# --------------------------------------------------------------------------
+# Change orders (r176): extra or changed work after the contract, approved by the customer
+# --------------------------------------------------------------------------
+class ChangeOrder(Timestamped):
+    """Priced extra work on a job. Approving it raises the job's contract total, adds a line to the progress-billing schedule of values
+    (when that is set up) and can push the schedule out. Rules live in core/change_orders.py."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SENT = "sent", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+        VOID = "void", "Void"
+
+    class How(models.TextChoices):
+        ONLINE = "online", "Approved online by the customer"
+        PAPER = "paper", "Signed paper copy"
+        PHONE = "phone", "Approved by phone"
+        EMAIL = "email", "Approved by email or text"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="change_orders")
+    number = models.PositiveSmallIntegerField(default=1, editable=False)
+    title = models.CharField(max_length=200)
+    reason = models.TextField(blank=True, help_text="What changed and why. The customer reads this, so keep private notes out of it.")
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0, help_text="0.0825 = 8.25%")
+    days_added = models.PositiveSmallIntegerField("Working days added", default=0, help_text="How many working days this adds to the schedule.")
+    phase = models.ForeignKey("JobPhase", null=True, blank=True, on_delete=models.SET_NULL, related_name="change_orders", help_text="The timeline phase that gets longer.")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    share_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    sent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    decided_at = models.DateTimeField(null=True, blank=True, editable=False)
+    decided_how = models.CharField(max_length=10, choices=How.choices, blank=True, editable=False)
+    decided_name = models.CharField(max_length=120, blank=True, editable=False)
+    decided_ip = models.GenericIPAddressField(null=True, blank=True, editable=False)
+    decline_reason = models.CharField(max_length=500, blank=True, editable=False)
+    approved_total_cents = models.BigIntegerField(null=True, blank=True, editable=False, help_text="The total the customer approved.")
+    applied = models.BooleanField(default=False, editable=False, help_text="The contract total has been raised for this change order.")
+    sov_line = models.OneToOneField("SovLine", null=True, blank=True, on_delete=models.SET_NULL, related_name="source_change_order", editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["job", "number"]
+        constraints = [models.UniqueConstraint(fields=["job", "number"], name="uniq_change_order_number")]
+
+    def __str__(self):
+        return f"Change order {self.number}: {self.title}"
+
+    @property
+    def subtotal_cents(self):
+        return sum(line.total_cents for line in self.lines.all())
+
+    @property
+    def tax_cents(self):
+        return int((Decimal(self.subtotal_cents) * self.tax_rate).quantize(Decimal(1)))
+
+    @property
+    def total_cents(self):
+        return self.subtotal_cents + self.tax_cents
+
+
+class ChangeOrderLine(models.Model):
+    change_order = models.ForeignKey(ChangeOrder, on_delete=models.CASCADE, related_name="lines")
+    description = models.CharField(max_length=300)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    unit_price_cents = cents()
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.description
+
+    @property
+    def total_cents(self):
+        return int((self.quantity * self.unit_price_cents).quantize(Decimal(1)))

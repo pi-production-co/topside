@@ -299,6 +299,7 @@ UNFOLD = {
                     {"title": "Deliveries", "icon": "pending_actions", "link": reverse_lazy("deliveries"), "permission": "core.roles.sees_order"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Change orders", "icon": "difference", "link": reverse_lazy("change_orders"), "permission": "core.roles.sees_changeorder"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Weather watch", "icon": "thunderstorm", "link": reverse_lazy("weather_watch"), "permission": "core.roles.sees_reminders"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},

@@ -1,0 +1,91 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="co" id="co-page">
+  <h1>Change order {{ co.number }} <span class="co-chip {{ co.status }}">{{ co.get_status_display }}</span></h1>
+  <p class="muted"><a href="{{ job_url }}">{{ job_label }}</a> &middot; <a href="{% url 'change_orders' %}">All change orders</a></p>
+
+  <form method="post" action="{{ action_url }}" id="co-form">{% csrf_token %}
+  <section class="co-card">
+    <h2>Details</h2>
+    {% if editable %}
+    <label class="f">Title<input type="text" name="title" value="{{ co.title }}" maxlength="200" required></label>
+    <label class="f">What changed and why (the customer reads this)<textarea name="reason" rows="4">{{ co.reason }}</textarea></label>
+    <div class="co-grid">
+      <label class="f">Tax %<input type="number" name="tax" value="{{ tax_pct }}" step="0.01" min="0" max="25"></label>
+      <label class="f">Working days added to the schedule<input type="number" name="days" value="{{ co.days_added }}" min="0" max="120"></label>
+      <label class="f">Which timeline phase gets longer<select name="phase"><option value="">None</option>{% for p in phases %}<option value="{{ p.pk }}"{% if co.phase_id == p.pk %} selected{% endif %}>{{ p.name }} ({{ p.end_on|date:"M j" }})</option>{% endfor %}</select></label>
+    </div>
+    {% else %}
+    <p style="margin:0 0 6px"><b>{{ co.title }}</b></p>
+    {% if co.reason %}<p style="white-space:pre-line;margin:0 0 8px">{{ co.reason }}</p>{% endif %}
+    <p class="muted" style="margin:0">{% if co.days_added %}Adds {{ co.days_added }} working day{{ co.days_added|pluralize }}{% if co.phase %} to &ldquo;{{ co.phase.name }}&rdquo;{% endif %}. {% endif %}Tax {{ tax_pct }}%.</p>
+    {% endif %}
+  </section>
+
+  <section class="co-card">
+    <h2>Price</h2>
+    <table id="co-lines"><thead><tr><th>Description</th><th class="n" style="width:90px">Qty</th><th class="n" style="width:130px">Unit price</th>{% if not editable %}<th class="n">Total</th>{% endif %}</tr></thead><tbody>
+    {% if editable %}
+      {% for l in lines %}<tr class="co-row"><td><input type="text" name="desc" value="{% if l %}{{ l.description }}{% endif %}" maxlength="300"></td><td><input type="number" name="qty" value="{% if l %}{{ l.quantity|floatformat:"-2" }}{% else %}1{% endif %}" step="0.01" min="0"></td><td><input type="number" name="price" value="{% if l %}{{ l.unit_price_cents|cents_plain }}{% endif %}" step="0.01" min="0" placeholder="0.00"></td></tr>{% endfor %}
+    {% else %}
+      {% for l in lines %}{% if l %}<tr><td>{{ l.description }}</td><td class="n">{{ l.quantity|floatformat:"-2" }}</td><td class="n">{{ l.unit_price_cents|cents_fmt }}</td><td class="n">{{ l.total_cents|cents_fmt }}</td></tr>{% endif %}{% endfor %}
+    {% endif %}
+    </tbody></table>
+    {% if editable %}<p><button type="button" class="co-btn" id="co-add">Add a line</button></p>{% endif %}
+    <div class="co-tot">{% if co.tax_rate %}Subtotal {{ co.subtotal_cents|cents_fmt }} &middot; Tax {{ co.tax_cents|cents_fmt }}<br>{% endif %}<b>Total {{ total|cents_fmt }}</b>
+      <div class="muted">{% if co.applied %}Contract total now {{ contract|cents_fmt }} (this change order is included).{% else %}Contract total {{ contract|cents_fmt }} &rarr; {{ after|cents_fmt }} if approved.{% endif %}</div></div>
+    {% if editable %}<div class="co-acts"><button class="co-btn primary" name="act" value="save">Save</button><button class="co-btn" name="act" value="send">Save and make customer link live</button></div>{% endif %}
+  </section>
+  </form>
+
+  {% if can_edit %}
+  {% if public_url %}<section class="co-card" id="co-link"><h2>Customer link</h2><div class="co-link">{{ public_url }}</div>
+    {% if co.status == "sent" %}<p class="muted" style="margin:8px 0 0">Waiting for the customer. They can approve online by typing their name.{% if co.sent_at %} Link made {{ co.sent_at|date:"M j" }}.{% endif %}</p>{% endif %}
+    {% if sl %}{% include "core/_send_link.html" %}{% endif %}
+    <form method="post" action="{{ action_url }}" class="co-acts">{% csrf_token %}<button class="co-btn" name="act" value="newlink" onclick="return confirm('Make a new link? The old one stops working.')">Replace the link</button></form>
+  </section>
+  {% elif sl %}<section class="co-card"><h2>Send to the customer</h2>{% include "core/_send_link.html" %}</section>{% endif %}
+
+  {% if co.status == "approved" %}
+  <section class="co-card" id="co-decided"><h2>Approved</h2><p style="margin:0">{{ co.get_decided_how_display }}{% if co.decided_name %}, signed as &ldquo;{{ co.decided_name }}&rdquo;{% endif %}{% if co.decided_at %} on {{ co.decided_at|date:"M j, Y" }}{% endif %}. Approved total {{ co.approved_total_cents|cents_fmt }}.</p>
+    {% if co.sov_line_id %}<p class="muted" style="margin:6px 0 0">On the progress-billing schedule of values as &ldquo;{{ co.sov_line.description }}&rdquo;.</p>{% elif pay_apps_on %}<p class="muted" style="margin:6px 0 0">Not on the schedule of values yet.</p>{% else %}<p class="muted" style="margin:6px 0 0">Progress billing isn't set up on this job, so it is just part of the contract total.</p>{% endif %}</section>
+  {% elif co.status == "declined" %}
+  <section class="co-card"><h2>Declined</h2><p style="margin:0">{% if co.decline_reason %}Reason: {{ co.decline_reason }}{% else %}No reason given.{% endif %}</p></section>
+  {% endif %}
+
+  {% if co.status == "draft" or co.status == "sent" %}
+  <section class="co-card" id="co-record"><h2>The customer answered another way?</h2>
+    <form method="post" action="{{ action_url }}" class="co-grid" style="align-items:end">{% csrf_token %}<input type="hidden" name="act" value="approve">
+      <label class="f">How they approved<select name="how">{% for k, v in how %}{% if k != "online" %}<option value="{{ k }}">{{ v }}</option>{% endif %}{% endfor %}</select></label>
+      <label class="f">Who approved (name)<input type="text" name="name" maxlength="120"></label>
+      <div><button class="co-btn primary" onclick="return confirm('Record this as approved? The contract total goes up by {{ total|cents_fmt }}.')">Record approval</button></div></form>
+    <form method="post" action="{{ action_url }}" class="co-grid" style="align-items:end;margin-top:10px">{% csrf_token %}<input type="hidden" name="act" value="decline">
+      <label class="f">Declined, reason (optional)<input type="text" name="reason" maxlength="500"></label>
+      <div><button class="co-btn">Record declined</button></div></form></section>
+  {% endif %}
+
+  <div class="co-acts">
+    <form method="post" action="{{ action_url }}">{% csrf_token %}
+      {% if co.status == "sent" or co.status == "declined" %}<button class="co-btn" name="act" value="reopen">Back to draft</button>{% endif %}
+      {% if co.status != "approved" and co.status != "void" %}<button class="co-btn bad" name="act" value="void" onclick="return confirm('Void this change order?')">Void</button>{% endif %}
+    </form>
+    {% if public_url %}<a class="co-btn" href="{{ public_url }}" target="_blank" rel="noopener">Preview the customer page</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var add = document.getElementById('co-add'); if (!add) return;
+  add.addEventListener('click', function () {
+    var body = document.querySelector('#co-lines tbody'), rows = body.querySelectorAll('.co-row');
+    if (rows.length >= 40) return;
+    var c = rows[rows.length - 1].cloneNode(true);
+    c.querySelectorAll('input').forEach(function (i) { i.value = i.name === 'qty' ? '1' : ''; });
+    body.appendChild(c); c.querySelector('input').focus();
+  });
+})();
+</script>
+{% endblock %}

@@ -1182,3 +1182,11 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - The dashboard Weather watch card now links to this page. Forecast source is unchanged (Open-Meteo, set WEATHER_LAT/WEATHER_LON on Render to pin the location).
 - Code: `core/weather_plan.py`, views `weather_page`/`weather_action`. No migration.
 - r175.1: the Inspections page now has a **New inspection** box: search a job by number, customer or address, then press Start inspection. No migration.
+
+## r176 - Change orders
+- A **change order** is priced extra work after the contract is signed. Start one from the job page (Change orders card) or open **Change orders** in the sidebar to see what is waiting.
+- Editor (`/app/change-orders/<id>/`): title, what changed (the customer reads it), price lines, tax (starts from the accepted estimate's rate), working days added and which timeline phase gets longer. **Save and make customer link live** puts it at `/o/<token>/`; email or text it with the usual send forms (same consent rules).
+- The customer opens the link, types their name, ticks the box and approves (or declines with a reason). The office can also record a paper, phone or email approval, and "Back to draft", "Void" and "Replace the link" are there. Approved ones are never edited or voided.
+- Approving, once: raises the job's contract total; adds a "Change order N" line to the progress-billing schedule of values (if billing is set up, or later when it is); lengthens the chosen timeline phase and pushes the phases after it; writes a job note. Original schedule-of-values suggestions no longer scale change orders into the original items.
+- Credits (negative change orders) are not supported yet: lines must be priced above $0.
+- Migration 0068 (ChangeOrder, ChangeOrderLine) also grants existing roles the same rights on change orders that they have on estimates. Code: `core/change_orders.py`, `core/change_order_views.py`.

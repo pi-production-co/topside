@@ -1302,6 +1302,7 @@ class PriceBookItemAdmin(ModelAdmin):
 
 for model in (
     m.Inspection,
+    m.ChangeOrder,
     m.Contract,
     m.Supplier,
     m.JobFile,

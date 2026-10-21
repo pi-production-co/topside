@@ -1,0 +1,20 @@
+<style>
+  .co { --l:#e5e7eb; --m:#6b7280; --t:#111827; --bg:#fff; --soft:#f9fafb; --acc:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--t); max-width:900px; }
+  .dark .co { --l:#2a2f3a; --m:#9ca3af; --t:#f3f4f6; --bg:#111827; --soft:#161e2e; --acc:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .co * { box-sizing:border-box; } .co a { color:var(--acc); text-decoration:none; }
+  .co h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .co h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .co .muted { color:var(--m); font-size:.9rem; }
+  .co-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .co-chip { font-size:.7rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; padding:2px 8px; border-radius:999px; border:1px solid var(--l); color:var(--m); white-space:nowrap; }
+  .co-chip.approved { color:var(--good); border-color:var(--good); } .co-chip.sent { color:var(--warn); border-color:var(--warn); } .co-chip.declined, .co-chip.void { color:var(--bad); border-color:var(--bad); }
+  .co table { width:100%; border-collapse:collapse; font-size:.9rem; } .co th { text-align:left; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--m); padding:4px 6px; } .co td { padding:5px 6px; border-top:1px solid var(--l); vertical-align:middle; }
+  .co td.n, .co th.n { text-align:right; white-space:nowrap; }
+  .co input[type=text], .co input[type=number], .co textarea, .co select { width:100%; padding:7px 10px; border:1px solid var(--l); border-radius:8px; font:inherit; background:var(--bg); color:var(--t); }
+  .co label.f { display:grid; gap:2px; font-size:.78rem; font-weight:650; color:var(--m); margin-bottom:8px; }
+  .co-btn { min-height:38px; padding:4px 16px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); font:inherit; font-weight:650; font-size:.9rem; cursor:pointer; display:inline-flex; align-items:center; }
+  .co-btn.primary { background:var(--acc); border-color:var(--acc); color:#fff; } .co-btn.bad { color:var(--bad); }
+  .co-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+  .co-tot { text-align:right; font-size:.95rem; } .co-tot b { font-size:1.1rem; }
+  .co-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  .co-link { overflow-wrap:anywhere; background:var(--soft); border-radius:8px; padding:8px 10px; font-size:.86rem; }
+</style>

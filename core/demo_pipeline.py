@@ -313,3 +313,23 @@ def add_inspections(today=None):
                              "Demo: 12 hail hits per test square on the south slope, 9 on the west. Photos taken of each test square.")
             ins.set_complete(insp, True)
     return Inspection.objects.count()
+
+
+def add_change_orders():
+    """DEMO: on two jobs that are under way, one approved change order (decking) and one waiting for the customer. Safe to run twice."""
+    from decimal import Decimal
+
+    from . import change_orders as co
+    from .models import ChangeOrder
+    if ChangeOrder.objects.exists():
+        return ChangeOrder.objects.count()
+    jobs = list(Job.objects.filter(stage__key="in_progress", contract_total_cents__gt=0).order_by("pk")[:2])
+    for n, job in enumerate(jobs):
+        first = co.create(job, "Replace rotted decking", None, "Demo: soft plywood found under the old shingles on the north slope. Replacing about 8 sheets.")
+        co.save(first, first.title, first.reason, "0", 0, None, co.parse_lines(["Plywood decking, 4x8 sheet (installed)", "Extra labor"], ["8", "1"], ["95.00", "250.00"]))
+        if n == 0:
+            co.make_live(first)
+            co.approve(first, "phone", "Demo Customer")
+        else:
+            co.make_live(first)
+    return ChangeOrder.objects.count()

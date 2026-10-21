@@ -62,7 +62,8 @@ def accepted_estimate(job):
 
 def suggest_items(job):
     """Starting schedule of values: the accepted estimate's lines scaled to the contract total (which includes tax), else one item."""
-    contract = job.contract_total_cents or 0
+    from . import change_orders
+    contract = change_orders.original_contract(job)          # approved change orders get their own lines (sync_sov), so they are not scaled into the originals
     est = accepted_estimate(job)
     raw = [(ln.description, ln.total_cents) for ln in est.lines.all() if ln.total_cents > 0] if est else []
     base = sum(c for _, c in raw)
@@ -134,6 +135,8 @@ def save_setup(job, retainage_pct, original=None, change_orders=()):
         SovLine.objects.create(job=job, description=it["description"], scheduled_cents=it["scheduled_cents"], change_order=True, sort_order=n)
     job.retainage_pct = retainage_pct
     job.save(update_fields=["retainage_pct", "updated_at"])
+    from . import change_orders as co_rules
+    co_rules.sync_sov(job)                  # change orders approved before billing was set up get their lines now
 
 
 # --------------------------------------------------------------------------

@@ -25,7 +25,7 @@ OPS = {"v": "view", "a": "add", "c": "change", "d": "delete"}
 # Related records edited inside their parent's page must travel with it.
 FAMILIES = {
     "customers": ["contact", "property", "building"],
-    "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection", "inspectionarea"],
+    "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection", "inspectionarea", "changeorder", "changeorderline"],
     "money": ["invoice", "invoiceline", "payment", "contract"],
     "claims": ["insuranceclaim", "claimamount"],
     "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem", "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem"],
@@ -42,7 +42,7 @@ ALL_CORE = [
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect",
-    "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem",
+    "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline",
 ]
 
 
@@ -179,6 +179,7 @@ sees_phase_template = _sees("phasetemplate")
 sees_property = _sees("property")
 sees_estimate = _sees("estimate")
 sees_inspection = _sees("inspection")
+sees_changeorder = _sees("changeorder")
 
 
 def sees_sales_report(request):

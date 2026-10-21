@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="co" id="change-orders">
+  <h1>Change orders</h1>
+  <p class="muted">Extra or changed work priced after the contract was signed. Start one from a job's page. When the customer approves, the contract total goes up and the work can be billed.</p>
+  <p><a class="co-chip{% if show == 'open' %} approved{% endif %}" href="?show=open">Waiting</a> <a class="co-chip{% if show == 'approved' %} approved{% endif %}" href="?show=approved">Approved</a> <a class="co-chip{% if show == 'all' %} approved{% endif %}" href="?show=all">All</a></p>
+  {% if rows %}<section class="co-card"><table><thead><tr><th>#</th><th>Job</th><th>What</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody>
+    {% for r in rows %}<tr><td><a href="{{ r.url }}">{{ r.co.number }}</a></td><td>{{ r.job_label }}</td><td><a href="{{ r.url }}">{{ r.co.title }}</a></td><td class="n">{{ r.total|cents_fmt }}</td><td><span class="co-chip {{ r.co.status }}">{{ r.co.get_status_display }}</span></td></tr>{% endfor %}
+  </tbody></table></section>{% else %}<p>No change orders {% if show == "open" %}waiting right now{% else %}yet{% endif %}.</p>{% endif %}
+</div>
+{% endblock %}

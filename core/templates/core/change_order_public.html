@@ -1,0 +1,76 @@
+<!doctype html>
+{% load money %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>{% if gone %}Change order not available{% else %}Change order {{ co.number }}{% if company %} - {{ company }}{% endif %}{% endif %}</title>
+<style>
+  :root { --line: #d1d5db; --muted: #6b7280; --text: #111827; --accent: {{ color }}; --good: #047857; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f3f4f6; line-height: 1.45; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 14px 14px 60px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 22px 24px; margin-top: 14px; }
+  .head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .head img { max-height: 60px; max-width: 220px; display: block; margin-bottom: 6px; }
+  .co { font-weight: 800; font-size: 1.25rem; } .small { color: var(--muted); font-size: .9rem; line-height: 1.5; } .small a { color: inherit; }
+  h1 { margin: 0; font-size: 1.4rem; } h2 { font-size: 1.05rem; margin: 18px 0 6px; }
+  table { width: 100%; border-collapse: collapse; } th { text-align: left; font-size: .75rem; text-transform: uppercase; color: var(--muted); padding: 4px 6px; } td { padding: 8px 6px; border-top: 1px solid #eef0f3; } .n { text-align: right; white-space: nowrap; }
+  .tot { text-align: right; margin-top: 10px; } .tot b { font-size: 1.3rem; }
+  .box { border-radius: 10px; padding: 12px 14px; margin: 12px 0; border: 1px solid var(--line); background: #f9fafb; }
+  .box.ok { border-color: var(--good); } .box.no { border-color: var(--bad); }
+  .flash { border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; background: #ecfdf5; border: 1px solid var(--good); } .flash.error { background: #fef2f2; border-color: var(--bad); }
+  label { display: grid; gap: 3px; font-size: .85rem; font-weight: 650; color: var(--muted); margin-bottom: 10px; }
+  input[type=text], textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; width: 100%; }
+  .agree { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; color: var(--text); }
+  .btn { display: inline-block; border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 10px; padding: 12px 18px; font-size: 1rem; font-weight: 650; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gone { text-align: center; padding: 40px 20px; }
+  @media (max-width: 640px) { .card { padding: 16px; } }
+  @media print { body { background: #fff; } .noprint { display: none !important; } .card { box-shadow: none; padding: 0; } @page { margin: 14mm; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+{% if gone %}
+  <div class="card gone" id="co-gone"><h1 style="font-size:1.3rem;margin-bottom:8px">This change order link isn't available</h1>
+    <p class="small">The link may have been replaced.{% if company %} Please contact {{ company }}{% if phone %} at {{ phone }}{% endif %} for a new one.{% endif %}</p></div>
+{% else %}
+  <div class="card" id="co-public">
+    <div class="head">
+      <div>{% if logo %}<img src="{{ logo }}" alt="">{% endif %}<div class="co">{{ company }}</div>{% if phone %}<div class="small"><a href="tel:{{ phone }}">{{ phone }}</a></div>{% endif %}</div>
+      <div style="text-align:right"><h1>Change order {{ co.number }}</h1><div class="small">{{ customer }}<br>{{ address }}</div></div>
+    </div>
+    {% for m in flash %}<div class="flash {{ m.tags }}">{{ m }}</div>{% endfor %}
+    <h2 style="margin-top:0">{{ co.title }}</h2>
+    {% if co.reason %}<p style="white-space:pre-line;margin:0 0 10px">{{ co.reason }}</p>{% endif %}
+    <table><thead><tr><th>Work</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Total</th></tr></thead><tbody>
+      {% for l in lines %}<tr><td>{{ l.description }}</td><td class="n">{{ l.quantity|floatformat:"-2" }}</td><td class="n">{{ l.unit_price_cents|cents_fmt }}</td><td class="n">{{ l.total_cents|cents_fmt }}</td></tr>{% endfor %}
+    </tbody></table>
+    <div class="tot">{% if tax %}<div class="small">Subtotal {{ subtotal|cents_fmt }} &middot; Tax{% if tax_pct %} ({{ tax_pct }}%){% endif %} {{ tax|cents_fmt }}</div>{% endif %}<b>Total {{ total|cents_fmt }}</b></div>
+    <div class="box small" style="color:var(--text)">Your contract total: {{ before|cents_fmt }} now, {{ after|cents_fmt }} with this change order.{% if co.days_added %} This adds about {{ co.days_added }} working day{{ co.days_added|pluralize }} to the schedule.{% endif %}</div>
+
+    {% if approved %}
+      <div class="box ok" id="co-approved"><b>Approved</b>{% if co.decided_name %} by {{ co.decided_name }}{% endif %}{% if decided %} on {{ decided }}{% endif %}. Thank you! We'll add this work to the schedule.</div>
+    {% elif declined %}
+      <div class="box no" id="co-declined"><b>Declined.</b> {% if phone %}If that was a mistake, please call us at {{ phone }}.{% else %}Please contact us if that was a mistake.{% endif %}</div>
+    {% elif waiting %}
+      <form method="post" class="noprint" id="co-approve">{% csrf_token %}<input type="hidden" name="action" value="approve">
+        <h2>Approve this change order</h2>
+        <label>Your full name<input type="text" name="name" maxlength="120" autocomplete="name" required></label>
+        <label class="agree"><input type="checkbox" name="agree" value="1" required> <span>I approve this change order and the added cost of {{ total|cents_fmt }}.</span></label>
+        <button class="btn primary" type="submit">Approve</button>
+      </form>
+      <form method="post" class="noprint" style="margin-top:16px" id="co-decline">{% csrf_token %}<input type="hidden" name="action" value="decline">
+        <details><summary class="small" style="cursor:pointer">Not approving, or have a question?</summary>
+          <label style="margin-top:8px">Tell us why (optional){% if phone %} Or call {{ phone }}.{% endif %}<textarea name="reason" rows="2" maxlength="500"></textarea></label>
+          <button class="btn" type="submit">Decline this change order</button></details>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}
+</div>
+</body>
+</html>

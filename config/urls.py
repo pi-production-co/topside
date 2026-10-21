@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -29,6 +29,11 @@ urlpatterns = [
     path("app/schedule/move/", admin.site.admin_view(views.schedule_move), name="schedule_move"),
     path("app/schedule/undo/", admin.site.admin_view(views.schedule_undo), name="schedule_undo"),
     path("app/schedule/status/", admin.site.admin_view(views.schedule_status), name="schedule_status"),
+    path("app/change-orders/", admin.site.admin_view(change_order_views.change_order_list), name="change_orders"),
+    path("app/change-orders/<int:pk>/", admin.site.admin_view(change_order_views.change_order_page), name="change_order_page"),
+    path("app/change-orders/<int:pk>/do/", admin.site.admin_view(change_order_views.change_order_action), name="change_order_action"),
+    path("app/jobs/<int:pk>/change-orders/new/", admin.site.admin_view(change_order_views.change_order_new), name="change_order_new"),
+    path("o/<str:token>/", change_order_views.change_order_public, name="change_order_public"),
     path("app/weather/", admin.site.admin_view(views.weather_page), name="weather_watch"),
     path("app/weather/act/", admin.site.admin_view(views.weather_action), name="weather_action"),
     path("app/schedule/rain/", admin.site.admin_view(views.schedule_rain), name="schedule_rain"),

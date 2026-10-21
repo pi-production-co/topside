@@ -22,4 +22,5 @@ class Command(BaseCommand):
         demo_pipeline.add_deliveries()
         demo_pipeline.add_phases()
         demo_pipeline.add_inspections()
+        demo_pipeline.add_change_orders()
         self.stdout.write(self.style.SUCCESS(f"Added {jobs} earlier jobs, {prospects} prospects, {reports} saved reports and task templates ({tasks} tasks in all)."))

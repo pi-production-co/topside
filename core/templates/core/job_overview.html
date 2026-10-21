@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load money %}
 {% load tz %}
 
 {% block extrastyle %}{{ block.super }}
@@ -211,6 +212,13 @@
       {% else %}<p class="sm" style="margin:0 0 6px">No project timeline on this job yet. Larger jobs, like commercial work, can lay out their phases on a Gantt chart.</p>
         {% if phase_edit %}<p style="margin:0"><a class="jo-btn primary" href="{% url 'job_timeline' job.pk %}#gt-edit">Start a project timeline</a></p>{% endif %}{% endif %}
     </section>
+
+    {% if change_orders or can_co %}<section class="jo-card" id="jo-change-orders">
+      <h2>Change orders</h2>
+      {% for c in change_orders %}<p style="margin:0 0 6px"><a href="{% url 'change_order_page' c.pk %}">#{{ c.number }} {{ c.title }}</a> &middot; {{ c.total_cents|cents_fmt }} &middot; <span class="sm">{{ c.get_status_display }}</span></p>{% empty %}<p class="sm" style="margin:0 0 6px">No change orders on this job.</p>{% endfor %}
+      {% if co_added %}<p class="sm" style="margin:0 0 6px">Approved change orders have added {{ co_added|cents_fmt }} to the contract.</p>{% endif %}
+      {% if can_co %}<form method="post" action="{% url 'change_order_new' job.pk %}" style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap">{% csrf_token %}<input type="text" name="title" placeholder="New change order: what changed?" maxlength="200" style="flex:1;min-width:200px;min-height:36px;padding:4px 10px" aria-label="Change order title" required><button class="jo-btn primary" type="submit">Start change order</button></form>{% endif %}
+    </section>{% endif %}
 
     {% if inspections or can_inspect %}<section class="jo-card" id="jo-inspections">
       <h2>Inspections</h2>

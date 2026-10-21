@@ -22,3 +22,13 @@ def cents_fmt(cents):
     except (TypeError, ValueError):
         return ""
     return f"{'-' if cents < 0 else ''}${abs(cents) / 100:,.2f}"
+
+
+@register.filter
+def cents_plain(cents):
+    """For a number box: 123456 -> 1234.56 ; 0 -> empty."""
+    try:
+        cents = int(cents or 0)
+    except (TypeError, ValueError):
+        return ""
+    return f"{cents / 100:.2f}" if cents else ""

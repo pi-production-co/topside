@@ -22,7 +22,7 @@ from . import branding, estimates, sms, text_consent
 from .models import Communication
 
 log = logging.getLogger(__name__)
-KINDS = ("timeline", "checklist", "inspection", "estimate", "invoice")
+KINDS = ("timeline", "checklist", "inspection", "estimate", "invoice", "change_order")
 
 
 class SendLinkError(Exception):
@@ -47,6 +47,7 @@ def _check_user(kind, obj, user):
         "inspection": lambda: inspections.may_edit(user, obj.job),
         "estimate": lambda: user.has_perm("core.change_estimate"),
         "invoice": lambda: user.has_perm("core.change_invoice"),
+        "change_order": lambda: user.has_perm("core.change_changeorder"),
     }[kind]()
     return bool(ok)
 
@@ -54,7 +55,7 @@ def _check_user(kind, obj, user):
 def target(kind, pk):
     """The thing being sent, or None when it does not exist."""
     from . import checklist_share, estimate_share, inspections, invoice_share, timeline_share
-    from .models import Estimate, Inspection, Invoice, Job, JobChecklist
+    from .models import ChangeOrder, Estimate, Inspection, Invoice, Job, JobChecklist
     if kind == "timeline":
         job = Job.objects.select_related("primary_contact", "site").filter(pk=pk).first()
         if not job:
@@ -72,6 +73,10 @@ def target(kind, pk):
     if kind == "invoice":
         inv = Invoice.objects.select_related("job__primary_contact", "job__site").filter(pk=pk).first()
         return inv and Target(kind, inv, inv.job, "invoice", "", lambda: invoice_share.make_live(inv))
+    if kind == "change_order":
+        from . import change_orders
+        c = ChangeOrder.objects.select_related("job__primary_contact", "job__site").filter(pk=pk).first()
+        return c and Target(kind, c, c.job, "change order", "", lambda: change_orders.make_live(c))
     return None
 
 
@@ -87,6 +92,9 @@ def _path(t):
         return reverse("inspection_public", args=[o.share_token or inspections.turn_on(o)])
     if k == "estimate":
         return reverse("estimate_public", args=[estimate_share.ensure_token(o)])
+    if k == "change_order":
+        from . import change_orders
+        return reverse("change_order_public", args=[change_orders.ensure_token(o)])
     return reverse("invoice_public", args=[invoice_share.ensure_token(o)])
 
 
@@ -100,13 +108,13 @@ def default_message(t, via, request=None):
     company = branding.site_title(request)
     first = _first(t.job.primary_contact.name)
     what = {"timeline": "the schedule for the work", "checklist": "the checklist for the work", "inspection": "the report from your roof inspection",
-            "estimate": "your estimate", "invoice": "your invoice"}[t.kind]
+            "estimate": "your estimate", "invoice": "your invoice", "change_order": "a change order for the work"}[t.kind]
     if via == "sms":
         who = text_consent.sender_label(company, getattr(brand, "text_sender_name", "") or "")
         return f"{who}: Hi {first}, here is {what}" + (" at " + t.job.site.address if t.kind in ("timeline", "checklist") else "") + ":"
     where = f" at {t.job.site.address}" if t.kind in ("timeline", "checklist", "inspection") else ""
     extra = {"timeline": " You can open it any time to see how the work is going.", "checklist": " You can open it any time to see what has been done.",
-             "inspection": " It lists what we found and what we recommend.", "estimate": " You can read it online and accept it there.", "invoice": " You can see what is owed and print a copy."}[t.kind]
+             "inspection": " It lists what we found and what we recommend.", "estimate": " You can read it online and accept it there.", "change_order": " It explains the extra work and the cost. You can approve it online or call us with questions.", "invoice": " You can see what is owed and print a copy."}[t.kind]
     phone = brand.company_phone
     tail = f"\n\nQuestions? {'Call ' + phone + ' or just ' if phone else 'Just '}reply to this email.\n\nThank you,\n{company}"
     return f"Hi {first},\n\nHere is {what}{where}.{extra}{tail}"
@@ -114,7 +122,7 @@ def default_message(t, via, request=None):
 
 def default_subject(t, request=None):
     company = branding.site_title(request)
-    word = {"timeline": "project timeline", "checklist": "checklist", "inspection": "roof inspection report", "estimate": "estimate", "invoice": "invoice"}[t.kind]
+    word = {"timeline": "project timeline", "checklist": "checklist", "inspection": "roof inspection report", "estimate": "estimate", "invoice": "invoice", "change_order": "change order"}[t.kind]
     return f"Your {word} from {company}"
 
 
@@ -128,8 +136,19 @@ def _log(t, channel, to, body):
                                  body=f"Sent the link to the {t.label} by {'email' if channel == 'email' else 'text'} to {to}.\n\n{body}")
 
 
+def _ready(t):
+    """A change order can only be sent while it is a priced draft or still waiting (an approved or void one has no use for the link)."""
+    if t.kind == "change_order":
+        o = t.obj
+        if o.status not in ("draft", "sent"):
+            raise SendLinkError("This change order is already decided, so there is nothing to send for approval.")
+        if not o.lines.exists() or o.total_cents <= 0:
+            raise SendLinkError("Add at least one priced line to the change order before sending it.")
+
+
 def send_email(t, to, subject, message, request=None):
     """Email the link. Raises SendLinkError; nothing changes when it fails."""
+    _ready(t)
     if not estimates.email_ready():
         raise SendLinkError("Email is not set up yet. Ask whoever runs the CRM to add the mail settings.")
     to = (to or "").strip()
@@ -160,6 +179,7 @@ def send_email(t, to, subject, message, request=None):
 
 def send_text(t, to, message, request=None):
     """Text the link. Respects the Do-not-text box and the consent rule. Raises SendLinkError; nothing changes when it fails."""
+    _ready(t)
     if not sms.configured():
         raise SendLinkError("Texting is not set up yet. Email it, or copy the link and send it yourself.")
     contact = t.job.primary_contact
