@@ -351,6 +351,13 @@ def make_backup(include_media=False, prefix=AUTO, now=None, prune=True, portable
             shutil.copy2(final, extra / final.name)
         except OSError as e:
             res.warnings.append(f"Could not copy to the second location ({extra}): {e}")
+    from . import offsite
+    if offsite.active():                                  # the private bucket is on: keep a copy there too
+        try:
+            offsite.upload(final)
+        except Exception as e:                            # never fail the backup over this
+            from . import cloud
+            res.warnings.append("The backup is saved on the server, but the copy to the cloud bucket failed: " + cloud._plain_error(e))
     if prune and prefix == AUTO:
         res.pruned = prune_old(now)
     return res
@@ -463,6 +470,12 @@ def prune_old(now=None):
                     (base / n).unlink()
                 except OSError:
                     pass
+    from . import offsite
+    if offsite.active() and doomed:
+        try:
+            offsite.delete(doomed)
+        except Exception:
+            pass
     return doomed
 
 

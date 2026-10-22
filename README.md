@@ -1224,3 +1224,11 @@ The menu now has 11 smaller groups instead of 8 long ones, and the less-used one
 - Home (Mentions moved here), Jobs, Schedule & deliveries (Deliveries moved here), Customers, Sales & money, Crews & labor: open.
 - Reports (Sales report, Job profit, Quoted vs actual margin, Report builder), Time & payroll (time entries, payroll hours, corrections, match visits, sort employees), Materials, Setup, Imports & cleanup: folded.
 - Settings only (config/settings.py); no migration. People only see the groups and links their role allows, as before.
+
+## r182 - backups are copied to the R2 bucket
+
+When the private R2 bucket is on (the same four `R2_*` settings as the photos), every backup is also copied there, into a `_backups/` folder, as soon as it is made (the daily automatic one and **Back up now**). So losing the server no longer means losing the backups.
+- Old copies in the bucket are thinned with the same rule as the disk (2 weeks of everything, weekly for 2 months, monthly for a year; the newest is never removed).
+- A problem copying never breaks a backup: the local backup still counts and the page shows a warning.
+- **Setup > Backups > Off-site copies** shows how many copies are in the bucket and the newest one, warns when the newest is more than 36 hours old, and has **Copy backups to the bucket now** (catches up on every backup already on the disk; safe to press again).
+- No migration, no new settings. Code: `core/offsite.py`, hooks in `core/backup.py`; tests `test_offsite.py`.

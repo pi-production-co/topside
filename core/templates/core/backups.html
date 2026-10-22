@@ -43,6 +43,18 @@
     {% if media_exists %}<label><input type="checkbox" name="media" value="1"> Include uploaded files</label>{% endif %}
   </form>
 
+  <div class="bk-card" id="bk-offsite">
+    <h2>Off-site copies</h2>
+    {% if not offsite.on %}
+      <p><b class="stale">Backups are only on the server's disk.</b> If the server were lost, so would they. Switch on the R2 bucket (the four R2 settings) and each backup is also copied there automatically.</p>
+    {% elif offsite.error %}
+      <p><b class="stale">Could not read the bucket:</b> {{ offsite.error }}</p>
+    {% else %}
+      <p>{% if offsite.stale %}<b class="stale">{% if offsite.newest %}The newest copy in the bucket is from {{ offsite.newest.when|date:"M j, g:i A" }}, which is old.{% else %}No backup is in the bucket yet.{% endif %}</b> Press the button to copy them now.{% else %}<b class="ok">Each backup is copied to your private bucket.</b> {{ offsite.count }} {{ offsite.count|pluralize:"copy,copies" }} there, newest from {{ offsite.newest.when|date:"M j, g:i A" }}.{% endif %}</p>
+    {% endif %}
+    {% if offsite.on %}<form method="post" action="{% url 'cloud_action' 'offsite' %}">{% csrf_token %}<button class="bk-btn" type="submit">Copy backups to the bucket now</button></form>{% endif %}
+  </div>
+
   <div class="bk-card">
     <h2>Photo &amp; file storage</h2>
     {% if cloud_partial %}

@@ -1328,7 +1328,7 @@ def backups_page(request):
         except backup.BackupError as e:
             messages.error(request, str(e))
         return HttpResponseRedirect(reverse("backups"))
-    from . import cloud
+    from . import cloud, offsite
     state, last = backup.status()
     rows = backup.list_backups()
     for b in rows:
@@ -1352,6 +1352,7 @@ def backups_page(request):
         "cloud_partial": cloud.half_configured(),
         "cloud_pending": len(cloud.pending()) if cloud.active() else 0,
         "cloud_local": len(cloud.local_names()),
+        "offsite": offsite.summary(),
     }
     return render(request, "core/backups.html", context)
 
@@ -1366,13 +1367,26 @@ def cloud_action(request, action):
 
     if not backup.can_manage(request):
         raise PermissionDenied
-    if request.method != "POST" or action not in ("test", "copy", "free"):
+    if request.method != "POST" or action not in ("test", "copy", "free", "offsite"):
         raise Http404
     if action == "test":
         ok, msg = cloud.test_connection()
         (messages.success if ok else messages.error)(request, msg)
     elif not cloud.active():
         messages.error(request, "Cloud storage is not switched on yet, so there is nothing to copy to.")
+    elif action == "offsite":
+        from . import offsite
+        try:
+            r = offsite.sync()
+        except Exception as exc:
+            messages.error(request, "Copying stopped: " + cloud._plain_error(exc))
+        else:
+            for n, why in r["failed"][:5]:
+                messages.error(request, f"Could not copy {n}: {why}")
+            if r["copied"]:
+                messages.success(request, f"Copied {r['copied']} backup{'s' if r['copied'] != 1 else ''} to the bucket.")
+            elif not r["failed"]:
+                messages.success(request, "The bucket already has a copy of every backup.")
     elif action == "copy":
         try:
             r = cloud.copy_to_cloud(budget_seconds=20)
