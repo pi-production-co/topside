@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from .common import EstimateBase
 
-GROUPS = ["Home", "Jobs & schedule", "Customers", "Sales & money", "Crews & labor", "Materials", "Setup", "Imports & cleanup"]
+GROUPS = ["Home", "Jobs", "Schedule & deliveries", "Customers", "Sales & money", "Reports", "Crews & labor", "Time & payroll", "Materials", "Setup", "Imports & cleanup"]
 
 
 def nav():
@@ -18,7 +18,7 @@ class MenuLayoutTests(EstimateBase):
         self.assertEqual([g["title"] for g in nav()], GROUPS)
 
     def test_only_the_first_group_has_no_separator(self):
-        self.assertEqual([g["separator"] for g in nav()], [False] + [True] * 7)
+        self.assertEqual([g["separator"] for g in nav()], [False] + [True] * 10)
 
     def test_no_link_is_listed_twice(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
@@ -47,14 +47,18 @@ class MenuLayoutTests(EstimateBase):
         where = {i["title"]: g["title"] for g in nav() for i in g["items"]}
         self.assertEqual(where["Review requests"], "Customers")
         self.assertEqual(where["Reminder texts"], "Customers")
-        self.assertEqual(where["Sort employees and subs"], "Crews & labor")
+        self.assertEqual(where["Sort employees and subs"], "Time & payroll")
         self.assertEqual(where["Job numbers"], "Imports & cleanup")
         self.assertEqual(where["Failed sign-ins"], "Setup")
-        self.assertEqual(where["Pipeline"], "Jobs & schedule")
+        self.assertEqual(where["Pipeline"], "Jobs")
+        self.assertEqual(where["Deliveries"], "Schedule & deliveries")
+        self.assertEqual(where["Mentions"], "Home")
+        self.assertEqual(where["Job profit"], "Reports")
+        self.assertEqual(where["Payroll hours"], "Time & payroll")
 
     def test_menu_renders_for_the_owner_with_the_new_group_names(self):
         r = self.client.get(reverse("dashboard"))
-        for name in ("Jobs &amp; schedule", "Imports &amp; cleanup", "Customers"):
+        for name in ("Schedule &amp; deliveries", "Imports &amp; cleanup", "Customers"):
             self.assertContains(r, name)
 
 
@@ -95,9 +99,9 @@ class MenuTidyTests(TestCase):
 
     def test_rarely_used_groups_start_folded_and_the_daily_ones_start_open(self):
         flags = {g["title"]: bool(g.get("start_closed")) for g in self.groups()}
-        for t in ("Materials", "Setup", "Imports & cleanup"):
+        for t in ("Reports", "Time & payroll", "Materials", "Setup", "Imports & cleanup"):
             self.assertTrue(flags[t], t)
-        for t in ("Home", "Jobs & schedule", "Customers", "Sales & money", "Crews & labor"):
+        for t in ("Home", "Jobs", "Schedule & deliveries", "Customers", "Sales & money", "Crews & labor"):
             self.assertFalse(flags[t], t)
 
     def test_no_two_menu_links_share_an_icon(self):

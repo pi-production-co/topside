@@ -1217,3 +1217,10 @@ Turn on **Customer portal** on a job's overview page and the customer gets one l
 Twilio rejected the registration because the page forced consent: the phone number and the agree box were both required. `/texts/` is now a **contact form**: only the name is required, plus an email or a phone number so we can reach the person. The text-message box is separate, unticked, and marked Optional; a person can send the form without it and still be helped. Ticking it needs a mobile number, and only then is a TextSignup consent record made and the confirmation text sent.
 - Without the box, the person is saved as a customer (source "Website contact form", no consent recorded) and the office is emailed if mail is set up.
 - Privacy policy and Terms wording updated to match (dated October 22, 2026). No migration.
+
+## r181 - tidier left menu
+
+The menu now has 11 smaller groups instead of 8 long ones, and the less-used ones start folded (they still open by themselves when you are on one of their pages, and your choice is remembered per browser). Every link is still there.
+- Home (Mentions moved here), Jobs, Schedule & deliveries (Deliveries moved here), Customers, Sales & money, Crews & labor: open.
+- Reports (Sales report, Job profit, Quoted vs actual margin, Report builder), Time & payroll (time entries, payroll hours, corrections, match visits, sort employees), Materials, Setup, Imports & cleanup: folded.
+- Settings only (config/settings.py); no migration. People only see the groups and links their role allows, as before.

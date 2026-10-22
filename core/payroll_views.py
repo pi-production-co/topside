@@ -1,4 +1,4 @@
-"""Crews & labor > Payroll hours: the weekly hours report for whoever runs payroll (rules in core/payroll_hours.py)."""
+"""Time & payroll > Payroll hours: the weekly hours report for whoever runs payroll (rules in core/payroll_hours.py)."""
 from datetime import timedelta
 
 from django.contrib import admin

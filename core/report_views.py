@@ -1,4 +1,4 @@
-"""Sales & money > Report builder (rules and fields in core/report_builder.py)."""
+"""Reports > Report builder (rules and fields in core/report_builder.py)."""
 from urllib.parse import urlencode
 
 from django.contrib import admin, messages

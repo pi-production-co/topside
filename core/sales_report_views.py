@@ -1,4 +1,4 @@
-"""Sales & money > Sales report (rules and definitions in core/sales_report.py)."""
+"""Reports > Sales report (rules and definitions in core/sales_report.py)."""
 from datetime import timedelta
 
 from django.contrib import admin

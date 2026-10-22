@@ -1,4 +1,4 @@
-"""Sales & money > Quoted vs actual margin (rules in core/margin_report.py)."""
+"""Reports > Quoted vs actual margin (rules in core/margin_report.py)."""
 from urllib.parse import urlencode
 
 from django.contrib import admin

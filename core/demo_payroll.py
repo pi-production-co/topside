@@ -1,4 +1,4 @@
-"""DEMO COPY ONLY: fictional clocked hours for the last few weeks, so Crews & labor > Payroll hours has something to show.
+"""DEMO COPY ONLY: fictional clocked hours for the last few weeks, so Time & payroll > Payroll hours has something to show.
 
 If there is no field crew yet (a fresh demo_reset --load has none), five fictional people are added first. Every field crew member gets a regular Monday-to-Friday week on open jobs, a bit of shop and travel time, a training morning,
 one person works long enough to go over 40, and the most recent week is left unapproved. Safe to run twice (entries carry a fixed
