@@ -75,6 +75,7 @@
   <div class="mt-card">
     <h2>Purchase orders</h2>
     {% for o in orders %}<div class="mt-ord"><b>PO {{ o.po_number|default:"(none)" }}</b> <span>{{ o.supplier.name }} &middot; {{ o.get_status_display }}</span>
+      <a class="mt-btn" href="{% url 'order_page' o.pk %}">Open</a>
       <a class="mt-btn" href="{% url 'order_print' o.pk %}">Print</a>
       {% if can_change_orders %}{% if o.status == 'draft' %}<form method="post" action="{% url 'order_status' o.pk %}">{% csrf_token %}<input type="hidden" name="status" value="placed"><button class="mt-btn" type="submit">Mark placed</button></form>
       {% elif o.status != 'delivered' %}<form method="post" action="{% url 'order_status' o.pk %}">{% csrf_token %}<input type="hidden" name="status" value="delivered"><button class="mt-btn" type="submit">Mark delivered</button></form>{% endif %}{% endif %}

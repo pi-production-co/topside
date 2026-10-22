@@ -1,0 +1,15 @@
+<!doctype html>
+<html><body style="margin:0;background:#f3f4f6;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<div style="max-width:640px;margin:0 auto;padding:16px">
+ <div style="background:#fff;border-radius:10px;padding:22px 24px">
+  <div style="border-bottom:3px solid {{ color }};padding-bottom:10px;margin-bottom:14px"><div style="font-weight:800;font-size:18px">{{ company }}</div><div style="font-size:20px;font-weight:700;letter-spacing:.04em">PURCHASE ORDER {{ order.po_number }}</div></div>
+  <p style="white-space:pre-line;margin:0 0 14px">{{ message }}</p>
+  <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px"><tr>
+   <td style="vertical-align:top;padding-right:12px"><b>Vendor</b><br>{{ order.supplier.name }}{% if order.supplier.account_number %}<br>Account {{ order.supplier.account_number }}{% endif %}</td>
+   <td style="vertical-align:top"><b>Ship to</b><br>{{ customer }}<br>{{ ship_to }}<br><span style="color:#6b7280">Job {{ job.job_number }}</span></td></tr></table>
+  <table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th align="left" style="border-bottom:2px solid #d1d5db;padding:6px 4px">Description</th><th align="right" style="border-bottom:2px solid #d1d5db;padding:6px 4px">Qty</th><th align="left" style="border-bottom:2px solid #d1d5db;padding:6px 4px">Unit</th></tr></thead><tbody>
+  {% for l in lines %}<tr><td style="border-bottom:1px solid #e5e7eb;padding:7px 4px">{{ l.description }}</td><td align="right" style="border-bottom:1px solid #e5e7eb;padding:7px 4px;white-space:nowrap">{{ l.quantity|floatformat:"-2" }}</td><td style="border-bottom:1px solid #e5e7eb;padding:7px 4px">{{ l.unit }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p style="font-size:14px;line-height:1.7;margin:14px 0 0">{% if deliver %}<b>Deliver:</b> {{ deliver }}<br>{% endif %}{% if order.delivery_note %}<b>Delivery note:</b> {{ order.delivery_note }}<br>{% endif %}{% if ml.shingle_color %}<b>Shingle color:</b> {{ ml.shingle_color }}<br>{% endif %}{% if ml.fixture_color %}<b>Fixture color:</b> {{ ml.fixture_color }}{% endif %}</p>
+ </div>
+</div></body></html>

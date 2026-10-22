@@ -917,6 +917,7 @@ class Supplier(Timestamped):
     contact_name = models.CharField(max_length=200, blank=True)
     phone = models.CharField(max_length=40, blank=True)
     account_number = models.CharField(max_length=100, blank=True)
+    email = models.EmailField(blank=True, help_text="Where purchase orders are emailed. Leave empty to type one each time.")
 
     def __str__(self):
         return self.name
@@ -927,6 +928,7 @@ class MaterialOrder(Timestamped):
         DRAFT = "draft", "Draft"
         PLACED = "placed", "Placed"
         CONFIRMED = "confirmed", "Confirmed"
+        PARTIAL = "partial", "Partly delivered"
         DELIVERED = "delivered", "Delivered"
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="material_orders")
@@ -944,6 +946,8 @@ class MaterialOrder(Timestamped):
     delivered_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When it actually arrived (set when marked delivered).")
     delivered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     promised_date = models.DateField(null=True, blank=True, editable=False, help_text="The first delivery date given, so a slipped date shows.")
+    emailed_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the purchase order was last emailed to the supplier.")
+    emailed_to = models.CharField(max_length=200, blank=True, editable=False)
 
     def __str__(self):
         return f"{self.supplier} order for {self.job}"
@@ -975,6 +979,23 @@ class MaterialOrderLine(models.Model):
             if not self.description:
                 self.description = self.price_book_item.name
         super().save(*args, **kwargs)
+
+
+class OrderReceipt(Timestamped):
+    """One delivery that arrived against a purchase order (a truck can bring only part of it). Rules in core/order_flow.py."""
+    order = models.ForeignKey(MaterialOrder, on_delete=models.CASCADE, related_name="receipts")
+    received_on = models.DateField()
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["received_on", "id"]
+
+
+class OrderReceiptLine(models.Model):
+    receipt = models.ForeignKey(OrderReceipt, on_delete=models.CASCADE, related_name="lines")
+    order_line = models.ForeignKey(MaterialOrderLine, on_delete=models.CASCADE, related_name="receipt_lines")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2)
 
 
 # --------------------------------------------------------------------------

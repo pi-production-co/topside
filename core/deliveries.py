@@ -102,7 +102,10 @@ def classify(order, work_day=None, today=None, started=False):
             bad = True
     else:
         state = order.status
-        if d is None:
+        if d is None and order.status == "partial":
+            flags.append("Partly delivered and the supplier has not given a date for the rest")
+            bad = True
+        elif d is None:
             if not started and order.placed_at and (today - timezone.localtime(order.placed_at).date()).days >= NO_DATE_DAYS:
                 flags.append("Placed but the supplier has not given a delivery date")
                 bad = True
@@ -152,7 +155,7 @@ def board(today=None):
         else:
             groups["later"].append(row)
     titles = [("late", "Late: past the delivery date and not marked delivered"), ("crunch", "Crew will be there before the materials"),
-              ("nodate", "Placed, no delivery date yet"), ("draft", "Not placed yet"),
+              ("nodate", "Placed or partly delivered, no delivery date yet"), ("draft", "Not placed yet"),
               ("soon", f"Arriving in the next {SOON_DAYS} days"), ("later", "Arriving later")]
     return {"groups": [(k, t, groups[k]) for k, t in titles], "need_order": jobs_needing_orders(today), "open": len(orders)}
 

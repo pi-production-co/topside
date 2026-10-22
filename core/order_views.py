@@ -107,3 +107,64 @@ def sub_po(request, pk):
         "terms": [ln for ln in brand.sub_po_terms.splitlines() if ln.strip()],
         "back_url": reverse("admin:core_subworkorder_change", args=[wo.pk]),
     })
+
+
+# ---- one purchase order: receive deliveries, email the supplier (r177, rules in core/order_flow.py) ----------------
+def order_page(request, pk):
+    from . import order_flow as flow, estimates
+    order = get_object_or_404(MaterialOrder.objects.select_related("job__primary_contact", "job__site", "supplier"), pk=pk)
+    if not ml_rules.can_see_orders(request.user):
+        raise PermissionDenied
+    can = ml_rules.can_change_orders(request.user)
+    job = order.job
+    rows = flow.line_rows(order)
+    ctx = {
+        **admin.site.each_context(request), "title": f"Purchase order {order.po_number or order.pk}", "order": order, "job": job, "job_label": myday.job_label(job),
+        "rows": rows, "can_change": can, "receipts": list(order.receipts.prefetch_related("lines__order_line").select_related("user")),
+        "can_receive": can and order.status in flow.RECEIVABLE and any(r["left"] > 0 for r in rows), "lines_left": sum(1 for r in rows if r["left"] > 0),
+        "email_ready": estimates.email_ready(), "to": flow.default_to(order), "subject": flow.default_subject(order, request), "message": flow.default_message(order, request),
+        "action_url": reverse("order_action", args=[order.pk]), "print_url": reverse("order_print", args=[order.pk]), "materials_url": reverse("material_page", args=[job.pk]),
+        "job_url": reverse("job_overview", args=[job.pk]), "today": timezone.localdate(), "supplier_url": reverse("admin:core_supplier_change", args=[order.supplier_id]),
+    }
+    return render(request, "core/order_page.html", ctx)
+
+
+@require_POST
+def order_action(request, pk):
+    from . import order_flow as flow
+    order = get_object_or_404(MaterialOrder.objects.select_related("job", "supplier"), pk=pk)
+    if not ml_rules.can_change_orders(request.user):
+        raise PermissionDenied
+    post, act = request.POST, request.POST.get("act", "")
+    back = HttpResponseRedirect(reverse("order_page", args=[order.pk]))
+    label = f"purchase order {order.po_number or order.pk}"
+    try:
+        if act == "receive":
+            qty = {int(k[4:]): flow.parse_qty(v) for k, v in post.items() if k.startswith("qty_") and k[4:].isdigit()}
+            raw_rest = (post.get("rest_date") or "").strip()
+            try:
+                rest = datetime.date.fromisoformat(raw_rest) if raw_rest else None
+                on = datetime.date.fromisoformat(post["received_on"]) if post.get("received_on") else None
+            except ValueError:
+                raise flow.OrderFlowError("A date was not understood. Use the date picker.")
+            receipt = flow.receive(order, qty, request.user, post.get("note", ""), rest, on)
+            order.refresh_from_db()
+            _log(request, order.job, f"Recorded a delivery on {label} ({order.get_status_display().lower()}).")
+            messages.success(request, "Delivery recorded. The order is now fully delivered." if order.status == "delivered" else "Delivery recorded. The order is partly delivered; the rest is still open.")
+        elif act == "receive_all":
+            flow.receive_all(order, request.user, post.get("note", ""))
+            _log(request, order.job, f"Recorded everything arrived on {label}.")
+            messages.success(request, "Everything left on the order is recorded as delivered.")
+        elif act == "undo":
+            flow.undo_last(order)
+            _log(request, order.job, f"Undid the last delivery on {label}.")
+            messages.success(request, "The last delivery was taken back.")
+        elif act == "email":
+            placed = flow.send_email(order, post.get("to", ""), post.get("subject", ""), post.get("message", ""), request.user, post.get("mark_placed") == "1", request)
+            _log(request, order.job, f"Emailed {label} to {post.get('to', '').strip()}.")
+            messages.success(request, f"Emailed to {post.get('to', '').strip()}." + (" The order is now marked placed." if placed else ""))
+        else:
+            messages.error(request, "That button was not understood.")
+    except flow.OrderFlowError as exc:
+        messages.error(request, str(exc))
+    return back

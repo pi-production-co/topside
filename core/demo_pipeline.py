@@ -239,7 +239,11 @@ def add_deliveries(today=None):
     visit(jobs[2], 4)
     order(jobs[2], "draft")                                                                                             # work soon, never placed
     order(jobs[3], "placed", placed_days=4)                                                                             # placed, no date
-    order(jobs[4], "confirmed", due=today + timedelta(days=3), placed_days=2, window="8-11am", conf="C-48402")          # on the way
+    part = order(jobs[4], "confirmed", due=today + timedelta(days=3), placed_days=2, window="8-11am", conf="C-48402")  # on the way, and part of it already came
+    from . import order_flow
+    first = part.lines.order_by("pk").first()
+    order_flow.receive(part, {first.pk: Decimal("40")}, None, "Truck 1 of 2", None, today)
+    Supplier.objects.filter(pk=supplier.pk, email="").update(email="orders@summit-demo.example")
     order(jobs[5], "delivered", due=today - timedelta(days=3), placed_days=8, delivered_days=3, conf="C-48101")
     visit(jobs[6] if len(jobs) > 6 else jobs[5], 6)                                                                     # work coming, nothing ordered
     return MaterialOrder.objects.filter(delivery_note=marker).count()

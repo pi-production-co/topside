@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}
+<style>.co td input[type=number] { max-width: 110px; text-align: right; } .co .ok { color: var(--good); font-weight: 700; } .co .part { color: var(--warn); font-weight: 700; }</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="co" id="order-page">
+  <h1>Purchase order {{ order.po_number|default:order.pk }} <span class="co-chip {% if order.status == 'delivered' %}approved{% elif order.status == 'partial' %}sent{% endif %}">{{ order.get_status_display }}</span></h1>
+  <p class="muted"><a href="{{ job_url }}">{{ job_label }}</a> &middot; <a href="{{ supplier_url }}">{{ order.supplier.name }}</a> &middot; <a href="{{ materials_url }}">Material list</a> &middot; <a href="{{ print_url }}">Print</a></p>
+
+  <section class="co-card">
+    <p style="margin:0">{% if order.delivery_date %}Due <b>{{ order.delivery_date|date:"l, M j" }}</b>{% if order.delivery_window %}, {{ order.delivery_window }}{% endif %}{% else %}No delivery date yet{% endif %}{% if order.confirmation_no %} &middot; confirmation {{ order.confirmation_no }}{% endif %}</p>
+    {% if order.emailed_at %}<p class="muted" style="margin:4px 0 0">Emailed to {{ order.emailed_to }} on {{ order.emailed_at|date:"M j" }}.</p>{% endif %}
+  </section>
+
+  <form method="post" action="{{ action_url }}">{% csrf_token %}<input type="hidden" name="act" value="receive">
+  <section class="co-card" id="op-lines">
+    <h2>What was ordered and what has come</h2>
+    <table><thead><tr><th>Item</th><th class="n">Ordered</th><th class="n">Arrived</th><th class="n">Still to come</th>{% if can_receive %}<th class="n">Arrived now</th>{% endif %}</tr></thead><tbody>
+      {% for r in rows %}<tr><td>{{ r.line.description }}{% if r.line.unit %} <span class="muted">({{ r.line.unit }})</span>{% endif %}</td><td class="n">{{ r.ordered|floatformat:"-2" }}</td>
+        <td class="n {% if r.left == 0 %}ok{% endif %}">{{ r.got|floatformat:"-2" }}</td><td class="n {% if r.left > 0 and r.got > 0 %}part{% endif %}">{{ r.left|floatformat:"-2" }}</td>
+        {% if can_receive %}<td class="n">{% if r.left > 0 %}<input type="number" name="qty_{{ r.line.pk }}" step="0.01" min="0" max="{{ r.left }}" aria-label="Arrived now: {{ r.line.description }}">{% endif %}</td>{% endif %}</tr>
+      {% empty %}<tr><td colspan="5">No lines.</td></tr>{% endfor %}
+    </tbody></table>
+    {% if can_receive %}
+    <div class="co-grid" style="margin-top:10px">
+      <label class="f">Arrived on<input type="date" name="received_on" value="{{ today|date:'Y-m-d' }}"></label>
+      <label class="f">The rest is due (optional)<input type="date" name="rest_date" value="{{ order.delivery_date|date:'Y-m-d' }}"></label>
+      <label class="f">Note (short, optional)<input type="text" name="note" maxlength="300" placeholder="Truck 1 of 2, 3 bundles damaged"></label>
+    </div>
+    <div class="co-acts"><button class="co-btn primary" type="submit">Record this delivery</button>
+      <button class="co-btn" type="submit" name="act" value="receive_all" formnovalidate onclick="return confirm('Record everything still to come as arrived?')">Everything arrived</button></div>
+    {% elif order.status == "draft" %}<p class="muted" style="margin:8px 0 0">Mark the order placed (or email it to the supplier below) before recording deliveries.</p>{% endif %}
+  </section>
+  </form>
+
+  {% if receipts %}<section class="co-card" id="op-receipts"><h2>Deliveries so far</h2>
+    {% for rc in receipts %}<p style="margin:0 0 6px"><b>{{ rc.received_on|date:"M j" }}</b> &middot; {% for l in rc.lines.all %}{{ l.quantity|floatformat:"-2" }} {{ l.order_line.description }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if rc.note %} <span class="muted">({{ rc.note }})</span>{% endif %}{% if rc.user %} <span class="muted">&middot; {{ rc.user.get_username }}</span>{% endif %}</p>{% endfor %}
+    {% if can_change %}<form method="post" action="{{ action_url }}" class="co-acts">{% csrf_token %}<input type="hidden" name="act" value="undo"><button class="co-btn" onclick="return confirm('Take back the most recent delivery?')">Undo the last delivery</button></form>{% endif %}
+  </section>{% endif %}
+
+  {% if can_change %}
+  <section class="co-card" id="op-email"><h2>Email this order to the supplier</h2>
+    {% if not email_ready %}<p class="muted">Email isn't set up yet. Print the order and send it yourself.</p>
+    {% else %}<form method="post" action="{{ action_url }}">{% csrf_token %}<input type="hidden" name="act" value="email">
+      <label class="f">To{% if not to %} (add the supplier's email on their record to fill this in every time){% endif %}<input type="text" name="to" value="{{ to }}" placeholder="orders@supplier.com" required></label>
+      <label class="f">Subject<input type="text" name="subject" value="{{ subject }}" maxlength="200"></label>
+      <label class="f">Message (the order itself follows it: lines, delivery date, ship-to, colors; no prices)<textarea name="message" rows="6">{{ message }}</textarea></label>
+      {% if order.status == "draft" %}<label class="f" style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--t)"><input type="checkbox" name="mark_placed" value="1" checked> Mark the order placed when it is sent</label>{% endif %}
+      <button class="co-btn primary" type="submit">Send email</button></form>{% endif %}
+  </section>{% endif %}
+</div>
+{% endblock %}

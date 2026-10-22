@@ -28,7 +28,7 @@ FAMILIES = {
     "estimates": ["estimate", "estimateline", "measurementreport", "roofsection", "inspection", "inspectionarea", "changeorder", "changeorderline"],
     "money": ["invoice", "invoiceline", "payment", "contract"],
     "claims": ["insuranceclaim", "claimamount"],
-    "materials": ["materialorder", "materialorderline", "supplier", "pricebookitem", "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem"],
+    "materials": ["materialorder", "materialorderline", "orderreceipt", "orderreceiptline", "supplier", "pricebookitem", "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem"],
     "subs": ["subcontractor", "subworkorder", "subpayment"],
     "paperwork": ["permit", "warranty"],
     "jobfiles": ["jobfile", "note", "communication"],
@@ -42,7 +42,7 @@ ALL_CORE = [
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect",
-    "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline",
+    "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
 ]
 
 

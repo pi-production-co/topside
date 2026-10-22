@@ -40,7 +40,7 @@
     <h2>{{ title }} ({{ rows|length }})</h2>
     {% for r in rows %}{% with o=r.order %}<div class="dl-row">
       <div><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small>{% if r.work_day %}<small>Crew starts {{ r.work_day|date:"D M j" }}</small>{% endif %}</div>
-      <div><b>{{ o.supplier.name }}</b>{% if o.po_number %} <small style="display:inline">PO {{ o.po_number }}</small>{% endif %}<small>{{ o.get_status_display }}{% if o.confirmation_no %} &middot; confirmation {{ o.confirmation_no }}{% endif %}</small>
+      <div><b>{{ o.supplier.name }}</b>{% if o.po_number %} <small style="display:inline"><a href="{% url 'order_page' o.pk %}">PO {{ o.po_number }}</a></small>{% endif %}<small>{{ o.get_status_display }}{% if o.confirmation_no %} &middot; confirmation {{ o.confirmation_no }}{% endif %}</small>
         <small>{% if o.delivery_date %}Due {{ o.delivery_date|date:"D M j" }}{% if o.delivery_window %}, {{ o.delivery_window }}{% endif %}{% else %}No delivery date{% endif %}</small>
         {% for f in r.info.flags %}<div class="{% if r.info.bad %}bad{% else %}warn{% endif %}">{{ f }}</div>{% endfor %}</div>
       <div>{% if can_change %}
