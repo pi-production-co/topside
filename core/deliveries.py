@@ -164,7 +164,7 @@ def jobs_needing_orders(today=None):
     """Jobs with a tear-off or install coming up within NEED_ORDER_DAYS and no order that has been placed."""
     today = today or timezone.localdate()
     horizon = today + timedelta(days=NEED_ORDER_DAYS)
-    jobs = Job.objects.exclude(stage__key__in=CLOSED_STAGES).filter(
+    jobs = Job.objects.exclude(stage__key__in=CLOSED_STAGES).exclude(job_type=Job.JobType.PMP).filter(needs_materials=True).filter(
         schedule_entries__kind__in=WORK_KINDS, schedule_entries__starts_at__date__lte=horizon, schedule_entries__ends_at__gte=timezone.now()
     )
     ids = list(jobs.values_list("pk", flat=True).distinct())
@@ -206,6 +206,7 @@ def flags_bulk(job_ids, today=None):
                 continue
             out.setdefault(o.job_id, []).append(f"{o.supplier}: {f[0].lower()}{f[1:]}")
     have = set(MaterialOrder.objects.filter(job_id__in=ids).exclude(status="draft").values_list("job_id", flat=True))
+    have |= set(Job.objects.filter(pk__in=ids).filter(Q(job_type=Job.JobType.PMP) | Q(needs_materials=False)).values_list("pk", flat=True))   # PMP and no-materials jobs never need an order
     for jid, day in wd.items():
         if jid not in have and (day - today).days <= NEED_ORDER_DAYS:
             out.setdefault(jid, []).append(f"Work starts {day:%b} {day.day} and no materials are ordered")

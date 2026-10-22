@@ -367,3 +367,17 @@ def add_portal():
         portal.turn_on(job)
         return 1
     return 0
+
+
+def add_names_and_pmp():
+    """DEMO: an apartment complex saved under a first name only (for the business-names review page) and a gutter-cleaning (PMP) job. Safe to run twice."""
+    from .models import Contact, Property, StageDefinition
+    if Contact.objects.filter(name="Willow").exists():
+        return 0
+    c = Contact.objects.create(name="Willow", phone="(501) 555-0177", source="Demo")
+    site = Property.objects.create(contact=c, address="400 Willow Creek Dr", city="North Little Rock", state="AR", zip_code="72116")
+    Job.objects.create(site=site, primary_contact=c, name="Gutter cleaning", job_type=Job.JobType.COMMERCIAL, stage=StageDefinition.objects.get(key="lead") if StageDefinition.objects.filter(key="lead").exists() else StageDefinition.objects.order_by("sort_order").first())
+    first = Job.objects.exclude(primary_contact=c).order_by("pk").first()
+    if first:
+        Job.objects.create(site=first.site, primary_contact=first.primary_contact, name="Gutter cleaning", job_type=Job.JobType.PMP, stage=first.stage)
+    return 2

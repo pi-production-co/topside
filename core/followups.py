@@ -60,7 +60,7 @@ def due(days=DEFAULT_DAYS, now=None):
         c = job.primary_contact
         viewed = [e.last_viewed_at for e in sent if e.last_viewed_at]
         rows.append({
-            "estimate": sent[0], "number": tag, "job": job, "customer": c.name, "address": job.site.address,
+            "estimate": sent[0], "number": tag, "job": job, "customer": c.name, "greeting": c.greeting_name, "address": job.site.address,
             "email": (c.email or "").strip(), "phone": c.phone,
             "total": estimates.money(max(e.total_cents for e in sent)), "total_cents": max(e.total_cents for e in sent),
             "sent_days": (now - first_sent).days, "since_touch": (now - last_touch).days,
@@ -73,7 +73,7 @@ def due(days=DEFAULT_DAYS, now=None):
 
 
 def default_message(row, brand):
-    first = (row["customer"] or "").split(" ")[0] or "there"
+    first = row.get("greeting") or (row["customer"] or "").split(" ")[0] or "there"
     contact = f"call {brand.company_phone} or " if getattr(brand, "company_phone", "") else ""
     return (f"Hi {first},\n\nI wanted to check in on the roof estimate for {row['address']}. "
             f"If you have any questions, or want to change anything, {contact}just reply to this email and we'll take care of it.")

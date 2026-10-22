@@ -76,9 +76,12 @@ class Contact(Timestamped):
         CALL = "call", "Call"
         EMAIL = "email", "Email"
 
-    name = models.CharField(max_length=200)
+    name = models.CharField(max_length=200, help_text="What shows everywhere. For a business, type the business name (for example Willow Creek Apartments) and put the person you deal with in Contact person.")
+    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: who you deal with. Greetings in texts and emails say Hi and this person's first name.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
+    name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
+    back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
     sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
@@ -89,6 +92,11 @@ class Contact(Timestamped):
 
     def __str__(self):
         return self.name
+
+    @property
+    def greeting_name(self):
+        """The first name for 'Hi ...' in texts and emails: the contact person for a business, otherwise the customer's own first name."""
+        return ((self.contact_person or self.name or "").split(" ")[0]) or "there"
 
 
 class TextSignup(Timestamped):
@@ -215,6 +223,7 @@ class Job(Timestamped):
         INSURANCE = "insurance", "Insurance"
         REPAIR = "repair", "Repair"
         COMMERCIAL = "commercial", "Commercial"
+        PMP = "pmp", "PMP"
 
     job_number = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
     site = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="jobs")
@@ -224,6 +233,7 @@ class Job(Timestamped):
     name = models.CharField("Job name", max_length=100, blank=True,
                             help_text="What this job is called, like \"Re-roof 2026.10.02\" or \"Repair 2025.02.14\" (what it is, then the day it started). Filled in for you on a new job; type over it if you like. QuickBooks files this job's invoices under the same name.")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
+    needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
@@ -253,6 +263,11 @@ class Job(Timestamped):
         return f"{self.job_number or 'new'} {self.name + ' ' if self.name else ''}{self.site}"
 
     @property
+    def no_materials(self):
+        """True for work that needs nothing ordered: a PMP job, or any job with Needs materials unticked."""
+        return self.job_type == self.JobType.PMP or not self.needs_materials
+
+    @property
     def track(self):
         """Which stage track applies: insurance jobs use extra stages."""
         return "insurance" if self.job_type == self.JobType.INSURANCE else "retail"
@@ -271,6 +286,7 @@ class Job(Timestamped):
                     raise ValidationError({"stage": held})
 
     def save(self, *args, **kwargs):
+        is_new = not self.pk
         if not self.pk and not (self.name or "").strip():
             from . import job_names
             self.name = job_names.suggest(self.job_type)            # a new job starts with the usual name; existing jobs are never renamed
@@ -279,6 +295,9 @@ class Job(Timestamped):
             from . import job_numbers
             self.job_number = job_numbers.claim() or f"J{self.pk:05d}"
             super().save(update_fields=["job_number"])
+        if is_new and self.primary_contact_id and self.primary_contact.back_to_prospect_at:
+            from . import customer_moves
+            customer_moves.make_customer_again(self.primary_contact)       # a prospect that got a job is a customer again
 
     def qbo_costs(self):
         """None when QuickBooks gave no cost for this job. Otherwise the figure that counts (card fees left out unless Branding says to count them) and the split, if there is one."""
@@ -413,8 +432,11 @@ class Prospect(Timestamped):
         if self.status != self.Status.QUALIFIED:
             raise ValueError("Mark the prospect Qualified before making them a customer.")
         with transaction.atomic():
-            contact = None
-            if self.phone:
+            contact = self.converted_contact if self.converted_contact_id else None      # a customer moved back to prospects: reuse their own record
+            if contact and contact.back_to_prospect_at:
+                contact.back_to_prospect_at = None
+                contact.save(update_fields=["back_to_prospect_at", "updated_at"])
+            if not contact and self.phone:
                 contact = Contact.objects.filter(phone=self.phone).first()
             if not contact and self.email:
                 contact = Contact.objects.filter(email__iexact=self.email).first()

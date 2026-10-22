@@ -108,7 +108,7 @@ def build(estimate, request=None, only=False):
         "license": brand.license_number, "terms": brand.estimate_terms.strip(), "logo_url": logo_url,
         "number": number(estimate), "date": f"{when:%B} {when.day}, {when.year}",
         "valid_until": f"{valid:%B} {valid.day}, {valid.year}" if valid else "",
-        "customer": job.primary_contact.name, "customer_phone": job.primary_contact.phone, "customer_email": job.primary_contact.email,
+        "customer": job.primary_contact.name, "greeting": job.primary_contact.greeting_name, "customer_phone": job.primary_contact.phone, "customer_email": job.primary_contact.email,
         "address": ", ".join(x for x in [site.address, site.city, site.state, site.zip_code] if x),
         "job_label": job.job_number or "", "job_type": job.get_job_type_display() if hasattr(job, "get_job_type_display") else "",
         "options": [_option(e) for e in members], "ids": [e.pk for e in members],
@@ -122,7 +122,7 @@ def default_subject(doc):
 
 
 def default_message(doc):
-    first = (doc["customer"] or "").split(" ")[0] or "there"
+    first = doc.get("greeting") or (doc["customer"] or "").split(" ")[0] or "there"
     contact = f"call {doc['phone']} or " if doc["phone"] else ""
     return (f"Hi {first},\n\nThank you for the chance to look at your roof at {doc['address']}. "
             f"Your estimate is below.\n\nIf you have any questions, {contact}just reply to this email.\n\nThank you" + (f",\n{doc['company']}" if doc["company"] else "."))

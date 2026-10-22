@@ -5,7 +5,12 @@
 {% block content %}
 <div class="co" id="change-orders">
   <h1>Change orders</h1>
-  <p class="muted">Extra or changed work priced after the contract was signed. Start one from a job's page. When the customer approves, the contract total goes up and the work can be billed.</p>
+  <p class="muted">Extra or changed work priced after the contract was signed. Find the job below or start one from the job's page. When the customer approves, the contract total goes up and the work can be billed.</p>
+  {% if can_edit %}<section class="co-card" id="co-new"><h2>New change order</h2>
+    <form method="get" style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" name="find" value="{{ find }}" placeholder="Job number, customer or address" aria-label="Find a job" style="flex:1;min-width:200px;min-height:38px;padding:4px 10px;border:1px solid var(--l);border-radius:8px"><button class="co-btn" type="submit" style="min-height:38px">Find job</button></form>
+    {% if find %}{% if found %}{% for f in found %}<form method="post" action="{{ f.start_url }}" style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">{% csrf_token %}<span style="flex:1 1 220px">{{ f.label }}</span><input type="text" name="title" placeholder="What changed?" maxlength="200" required aria-label="Change order title for {{ f.label }}" style="flex:1 1 180px;min-height:36px;padding:4px 10px"><button class="co-btn primary" type="submit" style="min-height:36px">Start change order</button></form>{% endfor %}
+    {% else %}<p class="muted">No jobs match &ldquo;{{ find }}&rdquo;.</p>{% endif %}{% endif %}
+  </section>{% endif %}
   <p><a class="co-chip{% if show == 'open' %} approved{% endif %}" href="?show=open">Waiting</a> <a class="co-chip{% if show == 'approved' %} approved{% endif %}" href="?show=approved">Approved</a> <a class="co-chip{% if show == 'all' %} approved{% endif %}" href="?show=all">All</a></p>
   {% if rows %}<section class="co-card"><div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table><thead><tr><th>#</th><th>Job</th><th>What</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody>
     {% for r in rows %}<tr><td><a href="{{ r.url }}">{{ r.co.number }}</a></td><td>{{ r.job_label }}</td><td><a href="{{ r.url }}">{{ r.co.title }}</a></td><td class="n">{{ r.total|cents_fmt }}</td><td><span class="co-chip {{ r.co.status }}">{{ r.co.get_status_display }}</span></td></tr>{% endfor %}

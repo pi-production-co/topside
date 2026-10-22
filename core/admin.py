@@ -371,6 +371,7 @@ class JobAdmin(ModelAdmin):
                 "fields": (
                     "heads_up",
                     ("job_number", "job_type", "stage"),
+                    "needs_materials",
                     "name",
                     "photos_link",
                     ("primary_contact", "site"),          # customer first: the Site box then follows it (job_site.js)
@@ -541,10 +542,10 @@ class ContactAdmin(ModelAdmin):
     list_display = ("name", "call_link", "email_link", "source", "page_link")
     ordering = ("-pk",)                  # newest first: a contact you just added is the first one in every customer picker (it had no order at all, so a new one could sit anywhere in the list)
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
-    search_fields = ("name", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
+    search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
     inlines = [PropertyInline]
     fieldsets = (
-        (None, {"fields": ("name", "phone", "email", "preferred_contact", "source", "hcp_id")}),
+        (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
         ("Text messages", {
             "description": "Customers can agree to texts on your text sign-up page, which fills this in for them. If someone says yes out loud or on a form, pick how below and the date is filled in when you save. Reminder and review texts go only to customers who agreed (Setup > Branding).",
             "fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out"),

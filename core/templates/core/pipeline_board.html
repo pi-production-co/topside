@@ -6,7 +6,7 @@
   .pb {
     --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb; --col: #f3f4f6;
     --accent: var(--color-primary-600, #7c3aed); --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
-    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
+    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b; --t-pmp: #0891b2;
     color: var(--text);
   }
   .dark .pb { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --col: #0f1624;
@@ -49,7 +49,7 @@
   .pb-empty { color: var(--muted); font-size: .8rem; text-align: center; padding: 14px 4px; }
 
   .pb-card { --t: var(--t-retail); background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--t); border-radius: 8px; padding: 8px 10px; font-size: .8rem; line-height: 1.35; position: relative; }
-  .pb-card.t-insurance { --t: var(--t-insurance); } .pb-card.t-repair { --t: var(--t-repair); } .pb-card.t-commercial { --t: var(--t-commercial); }
+  .pb-card.t-insurance { --t: var(--t-insurance); } .pb-card.t-repair { --t: var(--t-repair); } .pb-card.t-commercial { --t: var(--t-commercial); } .pb-card.t-pmp { --t: var(--t-pmp); }
   .pb-card.can-drag { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .pb-ghost.touch { box-shadow: 0 14px 30px rgba(0,0,0,.35); transform: scale(1.04); }
   .pb-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
@@ -145,7 +145,7 @@
                   <div class="meta">{{ card.job.job_number }}{% if card.job.sales_rep %} &middot; {{ card.job.sales_rep.name }}{% endif %}</div>
                   {% if card.hold %}<span class="pb-hold{% if card.hold.late %} late{% endif %}" title="{{ card.hold.text }}">&#9208; Waiting: {{ card.hold.label|lower }}{% if card.hold.late %} (past due){% endif %}</span>{% endif %}
                   {% if card.tasks_total %}<span class="pb-prog" title="{{ card.tasks_done }} of {{ card.tasks_total }} tasks done"><i style="width:{{ card.pct }}%"></i></span>{% endif %}
-                  <div class="foot"><span class="pb-typ">{{ card.job.get_job_type_display }}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
+                  <div class="foot"><span class="pb-typ">{{ card.job.get_job_type_display }}{% if card.job.no_materials and card.job.job_type != "pmp" %} &middot; no materials{% endif %}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
                 </article>
               {% empty %}<div class="pb-empty">Nothing here</div>{% endfor %}
             </div>

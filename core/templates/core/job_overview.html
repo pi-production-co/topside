@@ -71,7 +71,7 @@
   <div class="jo-top">
     <h1>{{ job.job_number }}</h1>
     <span class="jo-badge">{{ job.stage.label }}</span>
-    <span class="jo-badge type">{{ job.get_job_type_display }}</span>
+    <span class="jo-badge type">{{ job.get_job_type_display }}</span>{% if job.no_materials %}<span class="jo-badge" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}
     <div class="jo-actions">
       <a class="jo-btn" href="{{ list_url }}">All jobs</a>
       {% if history_url %}<a class="jo-btn" href="{{ history_url }}" id="jo-history">History</a>{% endif %}
@@ -252,7 +252,7 @@
       </details>
     </section>
 
-    {% if materials or mat_orders %}<section class="jo-card" id="jo-materials">
+    {% if mat_orders or materials.total or not job.no_materials %}<section class="jo-card" id="jo-materials">
       <h2>Materials</h2>
       {% if materials %}      {% if materials.exists and materials.total %}<p style="margin:0 0 6px"><a href="{{ materials_url }}"><b>Material list</b></a> &middot; {% if materials.complete %}<span style="color:#047857;font-weight:650">all checked off &#10003;</span>{% else %}{{ materials.checked }} of {{ materials.total }} checked off{% endif %}</p>
       {% else %}<p class="sm" style="margin:0 0 6px">No material list on this job yet.</p>{% endif %}

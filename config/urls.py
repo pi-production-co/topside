@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -79,6 +79,10 @@ urlpatterns = [
     path("app/visits/", admin.site.admin_view(views.visit_list_page), name="visit_list"),
     path("app/find/", admin.site.admin_view(views.search_page), name="search_page"),
     path("app/customers/", admin.site.admin_view(views.customer_directory), name="customer_directory"),
+    path("app/customers/names/", admin.site.admin_view(customer_move_views.names_page), name="business_names"),
+    path("app/customers/names/<int:pk>/", admin.site.admin_view(customer_move_views.names_save), name="business_names_save"),
+    path("app/customers/<int:pk>/back-to-prospect/", admin.site.admin_view(customer_move_views.back_to_prospect), name="back_to_prospect"),
+    path("app/customers/<int:pk>/customer-again/", admin.site.admin_view(customer_move_views.make_customer_again), name="customer_again"),
     path("app/customer/<int:pk>/", admin.site.admin_view(views.customer_page), name="customer_page"),
     path("app/myday/crew/", admin.site.admin_view(views.crew_days), name="crew_days"),
     path("app/field/", admin.site.admin_view(views.field_mode), name="field_mode"),

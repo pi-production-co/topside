@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bn { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --acc:#7c3aed; }
+  .dark .bn { --l:#2a2f3a; --m:#9ca3af; }
+  .bn h1 { margin:0 0 4px; font-size:1.5rem; } .bn .muted { color:var(--m); margin:0 0 14px; }
+  .bn-row { border:1px solid var(--l); border-radius:12px; padding:12px 14px; margin:0 0 10px; }
+  .bn-row form { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin:0; }
+  .bn-row label { display:grid; gap:2px; font-size:.78rem; font-weight:650; color:var(--m); flex:1 1 200px; }
+  .bn-row input { padding:7px 10px; border:1px solid var(--l); border-radius:8px; font:inherit; background:transparent; color:inherit; min-height:38px; }
+  .bn-btn { min-height:38px; padding:4px 14px; border-radius:8px; border:1px solid var(--l); background:transparent; color:inherit; font:inherit; font-weight:650; cursor:pointer; }
+  .bn-btn.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .bn-why { color:var(--m); font-size:.82rem; margin:0 0 6px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="bn" id="business-names">
+  <h1>Business names to review</h1>
+  <p class="muted">For an apartment complex or other business, type the business name as the <b>Name</b> (it shows everywhere) and the person you deal with as <b>Contact person</b> (texts and emails greet them by first name). Customers listed here have a one-word name, a commercial job, or a property with buildings. Press <b>This is fine</b> to take one off the list.{% if total > rows|length %} Showing the first {{ rows|length }} of {{ total }}.{% endif %}</p>
+  {% for c in rows %}<section class="bn-row" id="c{{ c.pk }}">
+    <p class="bn-why"><a href="{% url 'customer_page' c.pk %}">Open the customer</a>{% if c.phone %} &middot; {{ c.phone }}{% endif %}</p>
+    <form method="post" action="{% url 'business_names_save' c.pk %}">{% csrf_token %}
+      <label>Name (business name if it is one)<input type="text" name="name" value="{{ c.name }}" maxlength="200" required></label>
+      <label>Contact person<input type="text" name="contact_person" value="{{ c.contact_person }}" maxlength="200" placeholder="Who you deal with"></label>
+      <button class="bn-btn primary" type="submit">Save</button>
+      <button class="bn-btn" type="submit" name="action" value="fine" formnovalidate>This is fine</button>
+    </form>
+  </section>{% empty %}<p>Nothing to review. Every customer with a one-word name or commercial work has a contact person or has been checked.</p>{% endfor %}
+</div>
+{% endblock %}

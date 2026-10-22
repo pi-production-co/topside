@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, change_orders as co_rules, estimate_share, myday, send_link
+from . import branding, change_orders as co_rules, estimate_share, job_finder, myday, send_link
 from .models import ChangeOrder, Communication, Job
 
 S = ChangeOrder.Status
@@ -44,7 +44,10 @@ def change_order_list(request):
     else:
         show = "all"
     rows = [_row(c) for c in qs[:300]]
-    ctx = {**admin.site.each_context(request), "title": "Change orders", "rows": rows, "show": show, "can_edit": co_rules.may_edit(request.user)}
+    can_edit = co_rules.may_edit(request.user)
+    q = job_finder.clean(request.GET.get("find"))
+    found = [{**f, "start_url": reverse("change_order_new", args=[f["job"].pk])} for f in job_finder.search(q)] if can_edit else []
+    ctx = {**admin.site.each_context(request), "title": "Change orders", "rows": rows, "show": show, "can_edit": can_edit, "find": q, "found": found}
     return render(request, "core/change_orders.html", ctx)
 
 

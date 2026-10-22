@@ -114,7 +114,7 @@ def default_message(t, via, request=None):
     """The words that go before the link. Short for a text."""
     brand = branding.current(request)
     company = branding.site_title(request)
-    first = _first(t.job.primary_contact.name)
+    first = t.job.primary_contact.greeting_name
     what = {"timeline": "the schedule for the work", "checklist": "the checklist for the work", "inspection": "the report from your roof inspection",
             "estimate": "your estimate", "invoice": "your invoice", "change_order": "a change order for the work", "portal": "your project page"}[t.kind]
     if via == "sms":

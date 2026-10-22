@@ -128,7 +128,7 @@ class HcpPlanTests(HcpBase):
     def test_commercial_and_repair_job_types(self):
         p = self.plan([cust("1", "Pat", "Hayes", Tags="'Arkansas- Commercial'"), cust("2", "Lee", "Park")],
                       [hjob(1, "Pat Hayes"), hjob(2, "Lee Park", **{"Job description": "Re-roof"}), hjob(3, "Lee Park", **{"Job description": "PMP 2020"})])
-        self.assertEqual([j["t"] for j in p["jobs"]], ["commercial", "retail", "repair"])
+        self.assertEqual([j["t"] for j in p["jobs"]], ["commercial", "retail", "pmp"])
 
     def test_customer_cleanups_notifications_phone_email_and_unknown_status(self):
         p = self.plan([cust("1", "Pat", "Hayes", **{"Customer notifications enabled": "false", "Email": "not an email", "Mobile Number": "12345",

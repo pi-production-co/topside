@@ -584,6 +584,7 @@ def _customer_invoice_url(contact, jobs):
 
 def customer_page(request, pk):
     from django.http import Http404
+    from . import customer_moves as cm
     from . import customers as cu
     from .models import Contact
 
@@ -608,6 +609,8 @@ def customer_page(request, pk):
         "edit_url": reverse("admin:core_contact_change", args=[contact.pk]),
         "add_job_url": reverse("admin:core_job_add"),
         "can_edit": request.user.has_perm("core.change_contact"),
+        "can_move": request.user.has_perm("core.change_contact") and request.user.has_perm("core.change_prospect") and request.user.has_perm("core.add_prospect") and not cm.blocker(contact),
+        "prospect": cm.prospect_for(contact),
         "can_add_job": request.user.has_perm("core.add_job"),
         "can_add_invoice": request.user.has_perm("core.add_invoice"),
         "signup_url": request.build_absolute_uri(reverse("texts_signup")),
@@ -655,6 +658,7 @@ def customer_directory(request):
         "next_url": link(page=d.page + 1) if d.page < d.pages else "",
         "can_add": request.user.has_perm("core.add_contact"),
         "add_url": reverse("admin:core_contact_add"),
+        "names_url": reverse("business_names") if request.user.has_perm("core.change_contact") else "",
     }
     return render(request, "core/customer_directory.html", context)
 

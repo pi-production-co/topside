@@ -122,17 +122,24 @@ def to_local(value):
     return timezone.localtime(dt)
 
 
-def person_name(first, last, display, company="", business=False):
-    name = f"{first} {last}".strip()
-    if not name:
+def name_and_person(first, last, display, company="", business=False):
+    """(what shows as the customer's name, the person to greet). A business shows under its company name, with the person kept as the contact.
+    A company with only a first name (an apartment complex entered as 'Dee' at 'Willow Creek') is treated as a business too."""
+    person = f"{first} {last}".strip()
+    if not person:
         display = display.strip()
         if "," in display:
             a, b = display.split(",", 1)
             display = f"{b.strip()} {a.strip()}".strip()
-        name = display
-    if business and company.strip():
-        name = company.strip()
-    return clean(name, 200) or "Unnamed customer"
+        person = display
+    company = company.strip()
+    if company and (business or not last.strip()):
+        return clean(company, 200), (clean(person, 200) if person and person.lower() != company.lower() else "")
+    return clean(person, 200) or "Unnamed customer", ""
+
+
+def person_name(first, last, display, company="", business=False):
+    return name_and_person(first, last, display, company, business)[0]
 
 
 def drop_date_suffix(name):
@@ -262,7 +269,9 @@ def job_type_for(desc, commercial):
     if insurance_scan.detect(desc)[0]:
         return Job.JobType.INSURANCE
     low = desc.lower()
-    if any(w in low for w in ("repair", "callback", "maintenance", "pmp")):
+    if "pmp" in low or "gutter clean" in low:
+        return Job.JobType.PMP                      # gutter cleanings and other work that needs no materials
+    if any(w in low for w in ("repair", "callback", "maintenance")):
         return Job.JobType.REPAIR
     return Job.JobType.RETAIL
 
@@ -277,7 +286,7 @@ def make_plan(customers, jobs, now=None):
     for raw in customers:
         if not raw["id"] or raw["id"] in by_id:
             continue
-        name = person_name(raw["first"], raw["last"], raw["display"], raw["company"], raw["business"])
+        name, contact_person = name_and_person(raw["first"], raw["last"], raw["display"], raw["company"], raw["business"])
         mobile, home, work = phone(raw["mobile"]), phone(raw["home"]), phone(raw["work"])
         number = next((p for p in (mobile, home, work) if p), "")
         if number and len(digits(number)) != 10:
@@ -300,7 +309,7 @@ def make_plan(customers, jobs, now=None):
             props = props[:MAX_PROPERTIES_PER_CUSTOMER]
         created = to_local(raw["created"])
         c = {
-            "id": raw["id"], "name": name, "ph": number, "em": email[:254], "so": raw["source"] or "Housecall Pro",
+            "id": raw["id"], "name": name, "cp": contact_person, "ph": number, "em": email[:254], "so": raw["source"] or "Housecall Pro",
             "oo": not raw["notify"], "nt": raw["notes"][:NOTE_CAP], "dns": raw["dns"], "cr": created.isoformat() if created else "",
             "nr": raw["no_review"], "cm": raw["commercial"], "derived": False,
             "pr": [{"s": a["s"], "c": a["c"], "st": a["st"], "z": a["z"], "n": a["n"]} for a in props],
@@ -592,7 +601,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
                 continue
         fresh.append(c)
     if fresh:
-        Contact.objects.bulk_create([Contact(name=c["name"], phone=c["ph"][:40], email=c["em"], preferred_contact=c["pref"], sms_opt_out=c["oo"],
+        Contact.objects.bulk_create([Contact(name=c["name"], contact_person=c.get("cp", "")[:200], phone=c["ph"][:40], email=c["em"], preferred_contact=c["pref"], sms_opt_out=c["oo"],
                                              source=c["so"][:100], hcp_id=c["id"]) for c in fresh])
         made = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for c in fresh])}
         stamp = []

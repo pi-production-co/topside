@@ -48,7 +48,7 @@ def address_of(entry):
 def render_message(entry, brand=None):
     """The text for this visit, from the saved template (falls back to the standard one if it is broken)."""
     brand = brand or branding.current()
-    first = (entry.job.primary_contact.name or "").split(" ")[0] or "there"
+    first = entry.job.primary_contact.greeting_name
     values = {
         "first_name": first,
         "company": brand.company_name,

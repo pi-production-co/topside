@@ -7,7 +7,7 @@
   .cp {
     --line: #e5e7eb; --line-strong: #d1d5db; --muted: #6b7280; --text: #111827; --bg: #ffffff; --bg-soft: #f9fafb;
     --accent: var(--color-primary-600, #7c3aed); --danger: #dc2626; --warn: #b45309; --good: #047857;
-    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b;
+    --t-retail: #059669; --t-insurance: #2563eb; --t-repair: #d97706; --t-commercial: #64748b; --t-pmp: #0891b2;
     color: var(--text); max-width: 1180px;
   }
   .dark .cp { --line: #2a2f3a; --line-strong: #3a4150; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --bg-soft: #161e2e; --accent: var(--color-primary-400, #a78bfa); --danger: #f87171; --warn: #fbbf24; --good: #34d399; }
@@ -48,7 +48,7 @@
                            background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line) 50%, transparent) 10px 20px); }
   .cp-chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
   .cp-typ { font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
-  .cp-typ.retail { color: var(--t-retail); } .cp-typ.insurance { color: var(--t-insurance); } .cp-typ.repair { color: var(--t-repair); } .cp-typ.commercial { color: var(--t-commercial); }
+  .cp-typ.retail { color: var(--t-retail); } .cp-typ.insurance { color: var(--t-insurance); } .cp-typ.repair { color: var(--t-repair); } .cp-typ.pmp { color: var(--t-pmp); } .cp-typ.commercial { color: var(--t-commercial); }
   .cp table { width: 100%; border-collapse: collapse; font-size: .88rem; }
   .cp th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .cp td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -70,7 +70,7 @@
 <div class="cp" id="cp-root" data-csrf="{{ csrf_token }}">
   <div class="cp-head">
     <div>
-      <h1>{{ contact.name }}</h1>
+      <h1>{{ contact.name }}</h1>{% if contact.contact_person %}<div class="cp-meta" id="cp-person"><span>Contact: <b>{{ contact.contact_person }}</b></span></div>{% endif %}
       <div class="cp-meta">
         {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}
         {% if contact.email %}<span>&#9993; {% if contact.email|mail_href %}<a href="{{ contact.email|mail_href }}">{{ contact.email }}</a>{% else %}{{ contact.email }}{% endif %}</span>{% endif %}
@@ -82,8 +82,12 @@
     <div class="cp-actions">
       {% if can_edit %}<a class="cp-btn" href="{{ edit_url }}">Edit contact</a>{% endif %}
       {% if can_add_job %}<a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ New job</a>{% endif %}
+      {% if can_move and not contact.back_to_prospect_at %}<form method="post" action="{% url 'back_to_prospect' contact.pk %}" style="margin:0" onsubmit="return confirm('Move {{ contact.name|escapejs }} back to the prospect list? They stay on file but leave the main Customers list.');">{% csrf_token %}<button class="cp-btn" type="submit" id="cp-to-prospect">Move back to prospects</button></form>{% endif %}
     </div>
   </div>
+  {% if contact.back_to_prospect_at %}<div class="cp-warn" id="cp-moved-back">Not a customer right now: moved back to the prospect list on {{ contact.back_to_prospect_at|date:"M j, Y" }}.
+    {% if prospect %}<a href="{% url 'admin:core_prospect_change' prospect.pk %}">Open the prospect</a>{% endif %}
+    {% if can_edit %}<form method="post" action="{% url 'customer_again' contact.pk %}" style="display:inline;margin-left:8px">{% csrf_token %}<button class="cp-btn" type="submit">They said yes: make a customer again</button></form>{% endif %}</div>{% endif %}
 
   {% if tiles.balance > 0 %}<div class="cp-warn"><b>${{ tiles_fmt.balance }}</b> is outstanding across this customer's invoices.</div>{% endif %}
 

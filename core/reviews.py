@@ -39,7 +39,7 @@ class ReviewError(Exception):
 
 
 def _first(job):
-    return (job.primary_contact.name or "").split(" ")[0] or "there"
+    return job.primary_contact.greeting_name
 
 
 def render_message(job, link, brand=None):

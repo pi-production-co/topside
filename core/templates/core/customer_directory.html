@@ -17,6 +17,7 @@
       <select name="sort" aria-label="Sort">{% for key, label in sorts %}<option value="{{ key }}"{% if d.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       <label><input type="checkbox" name="open" value="1"{% if d.open_only %} checked{% endif %}> Open jobs</label>
       <label><input type="checkbox" name="upcoming" value="1"{% if d.upcoming_only %} checked{% endif %}> Has upcoming visit</label>
+      {% if names_url %}<a class="cd-btn" href="{{ names_url }}">Review business names</a>{% endif %}
       {% if can_add %}<a class="cd-btn primary" href="{{ add_url }}">+ New customer</a>{% endif %}
     </form>
   </div>

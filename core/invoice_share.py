@@ -156,7 +156,7 @@ def default_subject(doc):
 
 
 def default_message(doc):
-    first = (doc["customer"] or "").split(" ")[0] or "there"
+    first = doc.get("greeting") or (doc["customer"] or "").split(" ")[0] or "there"
     contact = f"call {doc['phone']} or " if doc["phone"] else ""
     return (f"Hi {first},\n\nHere is your invoice for the work at {doc['address']}. You can open it online, see what is owed and print a copy.\n\n"
             f"If you have any questions, {contact}just reply to this email.\n\nThank you" + (f",\n{doc['company']}" if doc["company"] else "."))
@@ -164,7 +164,7 @@ def default_message(doc):
 
 def share_text(invoice, request=None):
     """A short text message the office can paste into their phone."""
-    first = (invoice.job.primary_contact.name or "").split(" ")[0] or "there"
+    first = invoice.job.primary_contact.greeting_name
     return f"Hi {first}, here is your invoice: {public_url(invoice, request)}"
 
 

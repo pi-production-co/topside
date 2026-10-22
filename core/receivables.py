@@ -18,7 +18,7 @@ def _date(d):
 
 
 def _reminder(inv, balance, days_late, company):
-    first = (inv.job.primary_contact.name or "").split(" ")[0] or "there"
+    first = inv.job.primary_contact.greeting_name
     intro = f"Hi {first}, this is {company}." if company else f"Hi {first},"
     due = f" It was due {_date(inv.due_date)}." if days_late and inv.due_date else ""
     return (f"{intro} A friendly reminder that invoice {invoices.number(inv)} for {money(balance)} is still open.{due} "

@@ -51,7 +51,7 @@ def build(invoice, request=None, today=None):
         "phone": brand.company_phone, "company_email": brand.company_email, "company_address": brand.company_address,
         "license": brand.license_number, "terms": brand.invoice_terms.strip(),
         "number": number(invoice), "kind": f"Application for payment No. {invoice.application_no}" if invoice.application_no else invoice.get_kind_display(), "date": _date(when), "due": _date(invoice.due_date),
-        "customer": job.primary_contact.name, "customer_phone": job.primary_contact.phone, "customer_email": job.primary_contact.email,
+        "customer": job.primary_contact.name, "greeting": job.primary_contact.greeting_name, "customer_phone": job.primary_contact.phone, "customer_email": job.primary_contact.email,
         "address": ", ".join(x for x in [site.address, site.city, site.state, site.zip_code] if x), "job_label": job.job_number or "",
         "lines": lines, "subtotal": money(sub), "tax_pct": _pct(invoice.tax_rate) if invoice.tax_rate else "", "tax": money(invoice.total_cents - sub),
         "total": money(invoice.total_cents), "payments": payments, "paid": money(invoice.paid_cents), "balance": money(invoice.balance_cents),

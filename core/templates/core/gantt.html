@@ -4,6 +4,11 @@
 <div class="gt" id="gantt-page">
   <h1>Project timelines</h1>
   <p class="muted">Every job that has a timeline, on one calendar. Click a job's name to open its full timeline.</p>
+  {% if can_start %}<section class="gt-card" id="gt-new" style="padding:14px 16px;margin-bottom:12px"><h2 style="margin:0 0 8px;font-size:1.05rem">Start or open a timeline</h2>
+    <form method="get" style="display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="type" value="{{ kind }}">{% if finished %}<input type="hidden" name="finished" value="1">{% endif %}<input type="search" name="find" value="{{ find }}" placeholder="Job number, customer or address" aria-label="Find a job" style="flex:1;min-width:200px;min-height:38px;padding:4px 10px;border:1px solid var(--line,#d1d5db);border-radius:8px"><button class="gt-chip" type="submit" style="min-height:38px">Find job</button></form>
+    {% if find %}{% if found %}{% for f in found %}<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span>{{ f.label }}</span><a class="gt-chip on" href="{{ f.url }}">{% if f.has %}Open timeline{% else %}Start timeline{% endif %}</a></p>{% endfor %}
+    {% else %}<p style="margin:10px 0 0;opacity:.7">No jobs match &ldquo;{{ find }}&rdquo;.</p>{% endif %}{% endif %}
+  </section>{% endif %}
   <div class="gt-chips">{% for k, label in types %}<a class="gt-chip{% if kind == k %} on{% endif %}" href="?type={{ k }}{% if finished %}&finished=1{% endif %}">{{ label }}</a>{% endfor %}
     <a class="gt-chip{% if finished %} on{% endif %}" href="?type={{ kind }}{% if not finished %}&finished=1{% endif %}">Show finished jobs</a></div>
   {% if sections %}

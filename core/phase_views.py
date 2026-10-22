@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, phases, send_link
+from . import branding, job_finder, phases, send_link
 from . import timeline_share as share
 from .checklist_views import _address
 from .estimate_views import _public
@@ -159,8 +159,16 @@ def gantt_page(request):
         total = ch["days"]
         sections.append({"job": job, "ch": ch, "left": round(100 * (f - axis[0]).days / total, 3), "width": round(100 * ((l - f).days + 1) / total, 3), "percent": ch["percent"]})
     head = phases.chart(every[:1], today, axis) if every else None
+    can_start = phases.may_edit(u)
+    q = job_finder.clean(request.GET.get("find"))
+    found = []
+    if can_start and q:
+        for f in job_finder.search(q):
+            has = f["job"].phases.exists()
+            found.append({**f, "url": reverse("job_timeline", args=[f["job"].pk]) + ("" if has else "#gt-edit"), "has": has})
     return render(request, "core/gantt.html", {
         **admin.site.each_context(request), "title": "Project timelines", "sections": sections, "head": head, "kind": kind, "finished": finished,
+        "can_start": can_start, "find": q, "found": found,
         "types": [("commercial", "Commercial"), ("all", "All job types")] + [(k, v) for k, v in Job.JobType.choices if k != "commercial"],
     })
 

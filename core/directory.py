@@ -174,7 +174,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
     wanted = _matching_contacts(toks) if toks else None
     contacts = []
     if wanted is None:
-        contacts = list(Contact.objects.order_by("id").values_list("id", "name", "created_at"))
+        contacts = list(Contact.objects.filter(back_to_prospect_at__isnull=True).order_by("id").values_list("id", "name", "created_at"))   # moved-back prospects show up in a search only
     else:
         for part in _chunks(sorted(wanted)):
             contacts.extend(Contact.objects.filter(id__in=part).order_by("id").values_list("id", "name", "created_at"))
