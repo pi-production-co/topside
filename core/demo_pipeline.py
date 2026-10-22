@@ -337,3 +337,21 @@ def add_change_orders():
         else:
             co.make_live(first)
     return ChangeOrder.objects.count()
+
+
+def add_mentions_and_deps():
+    """DEMO: a job note that @mentions someone, and two tasks where the second waits for the first. Safe to run twice."""
+    from . import tasks as task_rules
+    from .models import Employee, Note, Task
+    if Task.objects.filter(title="Order materials (demo)").exists():
+        return 0
+    job = Job.objects.filter(stage__key="in_progress").order_by("pk").first() or Job.objects.order_by("pk").first()
+    emps = list(Employee.objects.filter(active=True, role__in=("pm", "sales", "owner", "dispatcher")).order_by("pk")[:2])
+    if not job or not emps:
+        return 0
+    first = Task.objects.create(title="Order materials (demo)", job=job, assigned_to=emps[0], due_on=timezone.localdate() + timedelta(days=1))
+    second = Task.objects.create(title="Confirm install crew (demo)", job=job, assigned_to=emps[-1], due_on=timezone.localdate() + timedelta(days=2))
+    task_rules.set_blockers(second, [first.pk])
+    token = "".join(ch for ch in emps[-1].name if ch.isalpha())
+    Note.objects.create(job=job, body=f"Demo: @{token} the customer wants a call before we start. Materials are ordered once the deck repair is priced.")
+    return 2

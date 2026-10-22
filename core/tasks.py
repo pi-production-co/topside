@@ -20,6 +20,10 @@ SOON_DAYS = 7           # "coming up" means due within this many days
 RECENT_DONE_DAYS = 7    # finished tasks stay listed this long
 
 
+class TaskError(Exception):
+    """A change that is not allowed. The message is shown as-is."""
+
+
 def may_see_all(user):
     return user.has_perm("core.view_task") or user.has_perm("core.change_task")
 
@@ -73,9 +77,71 @@ def add_next_occurrence(task, today=None):
                                due_on=next_due(task.due_on, task.repeat, today), created_by=task.created_by, repeated_from=task)
 
 
+# ---- dependencies (r178) --------------------------------------------------------------
+def open_blockers(task):
+    """The unfinished tasks this one waits for."""
+    return list(task.blocked_by.filter(done_at__isnull=True).order_by("id"))
+
+
+def blocked_ids(task_ids):
+    """{task id: [titles it waits for]} for the given tasks (only those with unfinished blockers)."""
+    out = {}
+    for t_id, title in Task.blocked_by.through.objects.filter(from_task_id__in=list(task_ids), to_task__done_at__isnull=True).values_list("from_task_id", "to_task__title"):
+        out.setdefault(t_id, []).append(title)
+    return out
+
+
+def _reaches(start, target):
+    """True when `target` can be reached by following 'waits for' links from `start`."""
+    seen, stack = set(), [start]
+    while stack:
+        cur = stack.pop()
+        if cur == target:
+            return True
+        if cur in seen:
+            continue
+        seen.add(cur)
+        stack.extend(Task.blocked_by.through.objects.filter(from_task_id=cur).values_list("to_task_id", flat=True))
+    return False
+
+
+def candidates(task):
+    """Tasks this one could wait for: the other unfinished tasks on the same job that do not already wait (even indirectly) for this one."""
+    if not task.job_id:
+        return []
+    return [t for t in Task.objects.filter(job_id=task.job_id, done_at__isnull=True).exclude(pk=task.pk).order_by("id") if not _reaches(t.pk, task.pk)]
+
+
+def set_blockers(task, ids):
+    """Replace what this task waits for. Only unfinished-or-already-linked tasks on the same job; no loops."""
+    if not task.job_id:
+        raise TaskError("Only a task that belongs to a job can wait for other tasks.")
+    want = {int(i) for i in ids if str(i).isdigit()}
+    tasks = {t.pk: t for t in Task.objects.filter(pk__in=want)}
+    if set(tasks) != want:
+        raise TaskError("One of those tasks no longer exists. Refresh the page.")
+    for t in tasks.values():
+        if t.job_id != task.job_id:
+            raise TaskError(f"\"{t.title}\" is on a different job.")
+        if t.pk == task.pk:
+            raise TaskError("A task can't wait for itself.")
+        if _reaches(t.pk, task.pk):
+            raise TaskError(f"\"{t.title}\" already waits for this task, so it can't also be what this task waits for.")
+    task.blocked_by.set(tasks.values())
+    return task
+
+
+def newly_ready(task):
+    """Tasks that were waiting on this one and have nothing left to wait for (call after it is finished)."""
+    return [t for t in task.blocking.filter(done_at__isnull=True) if not open_blockers(t)]
+
+
 def set_done(task, user, done=True):
     if done:
         if task.done_at is None:
+            waiting = open_blockers(task)
+            if waiting:
+                raise TaskError("Finish " + " and ".join(f"\"{t.title}\"" for t in waiting[:3]) + (" and more" if len(waiting) > 3 else "") + " first.")
             task.done_at, task.done_by = timezone.now(), user
             task.save(update_fields=["done_at", "done_by", "updated_at"])
             add_next_occurrence(task)
@@ -176,6 +242,11 @@ def create_from_templates(job, stage, history=None, today=None, user=None):
             made.append(Task.objects.create(
                 title=item.title, job=job, assigned_to=_assignee(item, job), due_on=today + timedelta(days=item.days_after),
                 from_item=item, stage_history=history, created_by=user or getattr(history, "changed_by", None)))
+        by_item = {t.from_item_id: t for t in made if t.from_item_id}
+        for item in tpl.items.all():                                   # "only after" links, inside this template
+            mine, before = by_item.get(item.pk), by_item.get(item.after_id) if item.after_id and item.after_id != item.pk else None
+            if mine and before and before.job_id == mine.job_id and item.after.template_id == item.template_id:
+                mine.blocked_by.add(before)
     return made
 
 

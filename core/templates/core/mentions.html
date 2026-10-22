@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load mentions_tags %}
+{% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}
+<style>.mention { background: rgba(124,58,237,.14); border-radius: 4px; padding: 0 3px; font-weight: 650; } .mn-note { margin: 6px 0 0; }</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="co" id="mentions-page">
+  <h1>Mentions</h1>
+  <p class="muted">Notes where someone wrote <b>@</b> and your name. Press Got it when you've seen one.</p>
+  <p><a class="co-chip{% if show == 'new' %} approved{% endif %}" href="?show=new">New{% if unseen %} ({{ unseen }}){% endif %}</a> <a class="co-chip{% if show == 'all' %} approved{% endif %}" href="?show=all">All</a>
+    {% if unseen %}<form method="post" action="{% url 'mentions_seen' %}" style="display:inline">{% csrf_token %}<button class="co-btn" type="submit" style="min-height:30px">Mark all seen</button></form>{% endif %}</p>
+  {% for r in rows %}
+  <section class="co-card" id="mention-{{ r.m.pk }}">
+    <div><b>{{ r.who }}</b> <span class="muted">&middot; {{ r.m.created_at|date:"M j, g:i A" }} &middot; {{ r.job.job_number }} {{ r.job.primary_contact.name }}, {{ r.job.site.address }}</span></div>
+    <div class="mn-note">{{ r.m.note.body|with_mentions }}</div>
+    <div class="co-acts">{% if r.can_open %}<a class="co-btn" href="{% url 'job_overview' r.job.pk %}">Open the job</a>{% endif %}
+      {% if not r.m.seen_at %}<form method="post" action="{% url 'mentions_seen' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.m.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="co-btn primary" type="submit">Got it</button></form>{% else %}<span class="muted">Seen {{ r.m.seen_at|date:"M j" }}</span>{% endif %}</div>
+  </section>
+  {% empty %}<p>{% if show == "new" %}Nothing new. You're all caught up.{% else %}Nobody has mentioned you yet.{% endif %}</p>{% endfor %}
+</div>
+{% endblock %}

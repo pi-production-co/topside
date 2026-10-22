@@ -312,6 +312,7 @@ UNFOLD = {
                     {"title": "Prospects", "icon": "person_search", "link": reverse_lazy("admin:core_prospect_changelist"), "permission": "core.roles.sees_prospect"},
                     {"title": "Customers", "icon": "people", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
                     {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
+                    {"title": "Mentions", "icon": "alternate_email", "link": reverse_lazy("mentions"), "permission": "core.mentions.sees_mentions"},
                     {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                 ],
             },

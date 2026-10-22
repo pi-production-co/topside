@@ -814,7 +814,7 @@ class ChecklistTemplateAdmin(ModelAdmin):
 class TaskTemplateItemInline(TabularInline):
     model = m.TaskTemplateItem
     extra = 3
-    fields = ("sort_order", "title", "days_after", "assign_to", "employee")
+    fields = ("sort_order", "title", "days_after", "assign_to", "employee", "after")
 
 
 @admin.register(m.TaskTemplate)

@@ -1,8 +1,9 @@
 {% extends "admin/base_site.html" %}
-{% load money %}
+{% load money mentions_tags %}
 {% load tz %}
 
 {% block extrastyle %}{{ block.super }}
+<style>.mention { background: rgba(124,58,237,.14); border-radius: 4px; padding: 0 3px; font-weight: 650; }</style>
 <style>
   .jo { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1100px; }
   .dark .jo { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
@@ -249,11 +250,11 @@
       {% if info.thumbs %}<div class="jo-thumbs">{% for f in info.thumbs %}<a href="{{ photos_url }}"><img src="{{ f.thumb.url }}" alt="{{ f.caption|default:'Job photo' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
       <p class="sm" style="margin:0 0 6px"><a href="{{ photos_url }}">{{ info.photo_count }} photo{{ info.photo_count|pluralize }}</a>{% if info.hours %} &middot; {{ info.hours }} hours logged{% endif %}</p>
       {% if info.notes_recent %}
-      <ul class="plain">{% for n in info.notes_recent %}<li>{% if n.pinned %}<span class="jo-pin" title="Pinned">&#9733;</span> {% endif %}{{ n.body|truncatechars:220 }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}{% if n.for_quickbooks %}<span class="sm" title="This note is sent to QuickBooks"> &middot; QuickBooks</span>{% endif %}{% if qbo_notes_on %} <form method="post" action="{% url 'note_quickbooks' n.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sm" style="background:none;border:0;cursor:pointer;text-decoration:underline;padding:0">{% if n.for_quickbooks %}don't send to QuickBooks{% else %}send to QuickBooks{% endif %}</button></form>{% endif %}</div></li>{% endfor %}</ul>
+      <ul class="plain">{% for n in info.notes_recent %}<li>{% if n.pinned %}<span class="jo-pin" title="Pinned">&#9733;</span> {% endif %}{{ n.body|truncatechars:220|with_mentions }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}{% if n.for_quickbooks %}<span class="sm" title="This note is sent to QuickBooks"> &middot; QuickBooks</span>{% endif %}{% if qbo_notes_on %} <form method="post" action="{% url 'note_quickbooks' n.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sm" style="background:none;border:0;cursor:pointer;text-decoration:underline;padding:0">{% if n.for_quickbooks %}don't send to QuickBooks{% else %}send to QuickBooks{% endif %}</button></form>{% endif %}</div></li>{% endfor %}</ul>
       {% else %}<p class="sm" style="margin:0">No notes yet.</p>{% endif %}
       {% if info.notes_all|length > info.notes_recent|length %}
       <details><summary>All notes ({{ info.counts.notes }})</summary>
-        <ul class="plain">{% for n in info.notes_all %}<li>{% if n.pinned %}<span class="jo-pin">&#9733;</span> {% endif %}{{ n.body|linebreaksbr }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}{% if n.for_quickbooks %}<span class="sm" title="This note is sent to QuickBooks"> &middot; QuickBooks</span>{% endif %}{% if qbo_notes_on %} <form method="post" action="{% url 'note_quickbooks' n.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sm" style="background:none;border:0;cursor:pointer;text-decoration:underline;padding:0">{% if n.for_quickbooks %}don't send to QuickBooks{% else %}send to QuickBooks{% endif %}</button></form>{% endif %}</div></li>{% endfor %}</ul>
+        <ul class="plain">{% for n in info.notes_all %}<li>{% if n.pinned %}<span class="jo-pin">&#9733;</span> {% endif %}{{ n.body|with_mentions }}<div class="sm">{{ n.author|default:"System" }} &middot; {{ n.created_at|localtime|date:"M j, Y" }}{% if n.for_quickbooks %}<span class="sm" title="This note is sent to QuickBooks"> &middot; QuickBooks</span>{% endif %}{% if qbo_notes_on %} <form method="post" action="{% url 'note_quickbooks' n.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sm" style="background:none;border:0;cursor:pointer;text-decoration:underline;padding:0">{% if n.for_quickbooks %}don't send to QuickBooks{% else %}send to QuickBooks{% endif %}</button></form>{% endif %}</div></li>{% endfor %}</ul>
       </details>{% endif %}
     </section>
   </div>

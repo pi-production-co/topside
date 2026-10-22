@@ -56,7 +56,8 @@ def tasks_page(request):
            "overdue_n": len(b["overdue"]), "today_n": len(b["today"]), "all_ok": all_ok, "can_add": can_add,
            "employees": tasks.employee_choices() if (all_ok or can_add) else [], "workload": tasks.workload(today) if (all_ok and who == "all") else [],
            "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"), "today": today, "repeat_choices": Task.Repeat.choices,
-           "finish_ids": {t.pk for k in b for t in b[k] if tasks.may_finish(u, t)}, "next": request.get_full_path()}
+           "finish_ids": {t.pk for k in b for t in b[k] if tasks.may_finish(u, t)}, "next": request.get_full_path(),
+           "waiting": tasks.blocked_ids([t.pk for k in b for t in b[k] if k != "done"])}
     return render(request, "core/tasks.html", ctx)
 
 
@@ -103,8 +104,42 @@ def task_done(request, pk):
     task = get_object_or_404(Task, pk=pk)
     if not tasks.may_finish(request.user, task):
         raise PermissionDenied
-    tasks.set_done(task, request.user, done=request.POST.get("done", "1") != "0")
+    done = request.POST.get("done", "1") != "0"
+    try:
+        tasks.set_done(task, request.user, done=done)
+    except tasks.TaskError as exc:
+        messages.error(request, str(exc))
+    else:
+        if done:
+            ready = tasks.newly_ready(task)
+            if ready:
+                messages.success(request, "Now ready to start: " + ", ".join(f'"{t.title}"' for t in ready[:4]) + ".")
     return HttpResponseRedirect(_back(request, reverse("tasks")))
+
+
+@never_cache
+def task_waits(request, pk):
+    """Choose which other tasks on the same job this one has to wait for."""
+    task = get_object_or_404(Task.objects.select_related("job__primary_contact"), pk=pk)
+    if not request.user.has_perm("core.change_task"):
+        raise PermissionDenied
+    back = reverse("tasks")
+    if request.method == "POST":
+        try:
+            tasks.set_blockers(task, request.POST.getlist("wait"))
+        except tasks.TaskError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Saved. This task waits for " + (f"{task.blocked_by.count()} other task(s)." if task.blocked_by.exists() else "nothing now."))
+            return HttpResponseRedirect(_back(request, back))
+    cands = tasks.candidates(task)
+    have = set(task.blocked_by.values_list("pk", flat=True))
+    shown = {t.pk: t for t in cands}
+    for t in task.blocked_by.filter(done_at__isnull=False):
+        shown.setdefault(t.pk, t)
+    ctx = {**admin.site.each_context(request), "title": "Waits for", "task": task, "cands": sorted(shown.values(), key=lambda t: t.pk), "have": have,
+           "next": request.POST.get("next") or request.GET.get("next") or back}
+    return render(request, "core/task_waits.html", ctx)
 
 
 @require_POST

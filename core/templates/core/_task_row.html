@@ -1,6 +1,8 @@
-{# One task. Needs: t, today, finish_ids, can_delete, can_change, next; optional: hide_job #}
+{% load task_extras %}
+{# One task. Needs: t, today, finish_ids, can_delete, can_change, next; optional: hide_job, waiting (dict task id -> titles it waits for) #}
 <div class="tk-row{% if t.done_at %} done{% endif %}" id="task-{{ t.pk }}">
-  {% if t.pk in finish_ids %}
+  {% if t.pk in waiting %}<span class="tk-check"><span class="tk-box locked" aria-hidden="true" title="Waiting for another task">&#9203;</span></span>
+  {% elif t.pk in finish_ids %}
   <form method="post" action="{% url 'task_done' t.pk %}" class="tk-check">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="done" value="{% if t.done_at %}0{% else %}1{% endif %}">
     <button type="submit" class="tk-box" aria-label="{% if t.done_at %}Reopen{% else %}Mark done{% endif %}: {{ t.title }}" title="{% if t.done_at %}Reopen{% else %}Mark done{% endif %}">{% if t.done_at %}&#10003;{% endif %}</button></form>
   {% else %}<span class="tk-check"><span class="tk-box locked" aria-hidden="true">{% if t.done_at %}&#10003;{% endif %}</span></span>{% endif %}
@@ -13,10 +15,11 @@
       {% if t.repeat %}&middot; <span title="The next one is added when this is finished">&#8635; {{ t.get_repeat_display }}</span>{% endif %}
       {% if t.done_at %}&middot; done {{ t.done_at|date:"M j" }}{% endif %}
     </div>
+    {% if t.pk in waiting %}<div class="tk-notes" style="color:var(--tk-bad)">Waiting for: {{ waiting|dict_get:t.pk|join:", " }}</div>{% endif %}
     {% if t.notes %}<div class="tk-notes">{{ t.notes }}</div>{% endif %}
   </div>
   <div class="tk-actions">
-    {% if can_change %}<a href="{% url 'admin:core_task_change' t.pk %}">Edit</a>{% endif %}
+    {% if can_change %}<a href="{% url 'admin:core_task_change' t.pk %}">Edit</a>{% if t.job_id and not t.done_at %} <a href="{% url 'task_waits' t.pk %}?next={{ next|urlencode }}">Waits for&hellip;</a>{% endif %}{% endif %}
     {% if can_delete %}<form method="post" action="{% url 'task_delete' t.pk %}" onsubmit="return confirm('Delete this task?')">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button type="submit" class="tk-link">Delete</button></form>{% endif %}
   </div>
 </div>

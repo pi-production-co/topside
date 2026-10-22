@@ -119,6 +119,9 @@
   {% if not read_only %}{% include "core/_photo_queue_banner.html" %}{% endif %}
   {% include "core/_offline_shell.html" %}
   {% if weather_note %}<div class="md-banner">&#9729; {{ weather_note }}</div>{% endif %}
+  {% if mention_rows %}<div class="md-card" id="md-mentions"><b>&#64; You were mentioned</b>
+    {% for r in mention_rows %}<div style="margin-top:8px"><span style="color:var(--muted,#6b7280);font-size:.85rem">{{ r.who }} &middot; {{ r.job }} {{ r.customer }}</span><div>{{ r.html|safe }}</div></div>{% endfor %}
+    <p style="margin:10px 0 0"><a href="{{ mentions_url }}">Open Mentions</a></p></div>{% endif %}
   {% if task_banner %}<div class="md-banner" id="md-tasks">&#9745; Tasks: <a href="{{ task_banner.url }}">{{ task_banner.text }}</a></div>{% endif %}
   <div id="md-live">
     <div class="md-card md-clock{% if day.clock.open %} on{% endif %}" id="md-clock">

@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="co" id="task-waits">
+  <h1>Waits for</h1>
+  <p class="muted"><b>{{ task.title }}</b>{% if task.job %} &middot; {{ task.job.job_number }} {{ task.job.primary_contact.name }}{% endif %}. This task can't be finished, and isn't in the morning task emails, until the ones you tick here are done.</p>
+  <form method="post" class="co-card">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    {% for t in cands %}<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" name="wait" value="{{ t.pk }}"{% if t.pk in have %} checked{% endif %}> <span>{{ t.title }}{% if t.assigned_to %} <span class="muted">({{ t.assigned_to.name }})</span>{% endif %}{% if t.done_at %} <span class="muted">&middot; done</span>{% endif %}</span></label>
+    {% empty %}<p class="muted">There are no other open tasks on this job to wait for.</p>{% endfor %}
+    <div class="co-acts"><button class="co-btn primary" type="submit">Save</button><a class="co-btn" href="{{ next }}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

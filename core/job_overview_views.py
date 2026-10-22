@@ -82,4 +82,5 @@ def _task_card(request, job):
     rows = [t for k in ("overdue", "today", "soon", "later", "nodate", "done") for t in b[k]]
     return {"tasks_on": True, "task_rows": rows, "today": today, "task_can_add": tasks.may_add(u), "task_employees": tasks.employee_choices(),
             "finish_ids": {t.pk for t in rows if tasks.may_finish(u, t)}, "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"),
-            "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id, "task_repeat_choices": Task.Repeat.choices}
+            "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id, "task_repeat_choices": Task.Repeat.choices,
+            "waiting": tasks.blocked_ids([t.pk for t in rows if not t.done_at])}

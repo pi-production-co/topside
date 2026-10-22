@@ -548,6 +548,8 @@ class TaskTemplateItem(models.Model):
     employee = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="Or a specific person",
                                  help_text="Optional. If set, this person gets the task instead of the rep or project manager.")
     sort_order = models.PositiveSmallIntegerField(default=0)
+    after = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="followers", verbose_name="Only after",
+                              help_text="Optional. The task made from this item waits until the task made from the chosen item (in the same template) is finished.")
 
     class Meta:
         ordering = ["sort_order", "id"]
@@ -579,6 +581,8 @@ class Task(Timestamped):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     from_item = models.ForeignKey(TaskTemplateItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     stage_history = models.ForeignKey("JobStageHistory", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    # r178: tasks on the same job that must be finished first (see core/tasks.py). A task with unfinished blockers cannot be finished.
+    blocked_by = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="blocking", editable=False)
 
     class Meta:
         ordering = ["id"]
@@ -1570,6 +1574,25 @@ class Note(Timestamped):
             if len(todays) == 1:
                 self.visit_id = todays[0].pk
         super().save(*args, **kwargs)
+        if "@" in (self.body or "") or (not self._state.adding and self.mentions.filter(seen_at__isnull=True).exists()):      # r178: @mentions (core/mentions.py)
+            from . import mentions
+            try:
+                mentions.sync(self)
+            except Exception:                                                   # noqa: BLE001  a mention problem must never lose a note
+                import logging
+                logging.getLogger(__name__).exception("Could not sync mentions for note %s", self.pk)
+
+
+class Mention(Timestamped):
+    """Someone was @mentioned in a job note (core/mentions.py). Stays on their Mentions page until they say they saw it."""
+    note = models.ForeignKey(Note, on_delete=models.CASCADE, related_name="mentions")
+    employee = models.ForeignKey("Employee", on_delete=models.CASCADE, related_name="mentions")
+    seen_at = models.DateTimeField(null=True, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["note", "employee"], name="uniq_mention_per_note")]
 
 
 class Communication(Timestamped):

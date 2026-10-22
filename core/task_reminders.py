@@ -38,7 +38,7 @@ def email_for(emp):
 
 def lists_for(emp, today):
     """([overdue], [due today]) open tasks for this person, each in due-date order."""
-    rows = list(Task.objects.filter(assigned_to=emp, done_at__isnull=True, due_on__lte=today).select_related("job__primary_contact").order_by("due_on", "id"))
+    rows = list(Task.objects.filter(assigned_to=emp, done_at__isnull=True, due_on__lte=today).exclude(pk__in=Task.blocked_by.through.objects.filter(to_task__done_at__isnull=True).values("from_task_id")).select_related("job__primary_contact").order_by("due_on", "id"))      # not the ones still waiting on another task
     return [t for t in rows if t.due_on < today], [t for t in rows if t.due_on == today]
 
 

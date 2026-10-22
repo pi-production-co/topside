@@ -528,7 +528,7 @@ def log_cfg_for(user):
     """Settings the shared log form needs on the page (rendered with json_script)."""
     from . import qbo_notes, voice
     return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"), "qbo": qbo_notes.ready(),
-            "voice": voice.cfg(reverse("voice_transcribe")), "uid": user.pk}
+            "voice": voice.cfg(reverse("voice_transcribe")), "uid": user.pk, "mentions": reverse("mention_names")}
 
 
 def log_add(request):
@@ -945,6 +945,10 @@ def my_day(request):
         context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
         if not read_only:
+            from . import mentions as mentions_mod
+            context["mention_rows"] = [{"id": m.pk, "who": (m.note.author.get_full_name() or m.note.author.get_username()) if m.note.author_id else "Someone", "job": m.note.job.job_number,
+                                        "customer": m.note.job.primary_contact.name, "html": mentions_mod.render_html(m.note.body[:300])} for m in mentions_mod.for_employee(emp, unseen_only=True, limit=5)]
+            context["mentions_url"] = reverse("mentions")
             from . import tasks as tasks_mod
             n = tasks_mod.counts_for(emp)
             if n["overdue"] or n["today"]:
