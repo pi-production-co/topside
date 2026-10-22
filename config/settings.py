@@ -408,6 +408,7 @@ UNFOLD = {
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Job numbers", "icon": "tag", "link": reverse_lazy("job_numbers"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Find insurance jobs", "icon": "manage_search", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},
+                    {"title": "Find PMP jobs", "icon": "cleaning_services", "link": reverse_lazy("pmp_scan"), "permission": "core.roles.sees_pmp_scan"},
                     {"title": "Map locations", "icon": "pin_drop", "link": reverse_lazy("map_locations"), "permission": "core.roles.sees_hcp_import"},
                 ],
             },

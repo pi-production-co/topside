@@ -279,3 +279,11 @@ def may_insurance_scan(user):
 
 def sees_insurance_scan(request):
     return may_insurance_scan(request.user)
+
+
+def may_pmp_scan(user):
+    return user.has_perm("core.change_job")
+
+
+def sees_pmp_scan(request):
+    return may_pmp_scan(request.user)

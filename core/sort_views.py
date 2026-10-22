@@ -5,8 +5,8 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 
-from . import insurance_scan, people_sort
-from .roles import may_insurance_scan, may_people_sort
+from . import insurance_scan, people_sort, pmp_scan
+from .roles import may_insurance_scan, may_people_sort, may_pmp_scan
 
 
 def people_sort_page(request):
@@ -48,3 +48,17 @@ def insurance_scan_page(request):
     found = insurance_scan.find()
     context = {**admin.site.each_context(request), "title": "Find insurance jobs", "f": found, "claims_url": reverse("claims_tracker")}
     return render(request, "core/insurance_scan.html", context)
+
+
+def pmp_scan_page(request):
+    if not may_pmp_scan(request.user):
+        raise PermissionDenied
+    if request.method == "POST":
+        ids = [int(k) for k in request.POST.getlist("job") if k.isdigit()]
+        if not ids:
+            messages.info(request, "No jobs were ticked, so nothing changed.")
+        else:
+            r = pmp_scan.apply(ids)
+            messages.success(request, f"Done: {r['changed']} job{'s' if r['changed'] != 1 else ''} switched to PMP." + (f" {r['skipped']} skipped (already changed)." if r["skipped"] else ""))
+        return HttpResponseRedirect(reverse("pmp_scan"))
+    return render(request, "core/pmp_scan.html", {**admin.site.each_context(request), "title": "Find PMP jobs", "f": pmp_scan.find()})
