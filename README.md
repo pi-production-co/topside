@@ -1232,3 +1232,7 @@ When the private R2 bucket is on (the same four `R2_*` settings as the photos), 
 - A problem copying never breaks a backup: the local backup still counts and the page shows a warning.
 - **Setup > Backups > Off-site copies** shows how many copies are in the bucket and the newest one, warns when the newest is more than 36 hours old, and has **Copy backups to the bucket now** (catches up on every backup already on the disk; safe to press again).
 - No migration, no new settings. Code: `core/offsite.py`, hooks in `core/backup.py`; tests `test_offsite.py`.
+
+## r183 - no more sideways scrolling on a phone
+
+Inspections, Change orders, Sort employees and subs, and Merge job segments had wide tables that made the whole page slide sideways on a phone. Each table now sits in its own scroll box, so the page stays put and only the table scrolls. I checked every page in the menu at phone width and none scroll sideways now. Templates only; no migration.

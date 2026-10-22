@@ -7,14 +7,14 @@
   <p class="muted">Each is a walk around the roof with a condition and notes per area, and a printable report. You can also start one from a job's page.</p>
   {% if can_start %}<section class="in-card" id="in-new"><h2>New inspection</h2>
     <form method="get" style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" name="find" value="{{ find }}" placeholder="Job number, customer or address" aria-label="Find a job" style="flex:1;min-width:200px;min-height:38px;padding:4px 10px"><button class="in-btn" type="submit" style="min-height:38px">Find job</button></form>
-    {% if find %}{% if found %}<table class="in-table"><tbody>{% for f in found %}<tr><td>{{ f.label }}</td><td style="text-align:right"><form method="post" action="{{ f.start_url }}" style="margin:0">{% csrf_token %}<button class="in-btn primary" type="submit">Start inspection</button></form></td></tr>{% endfor %}</tbody></table>
+    {% if find %}{% if found %}<div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table class="in-table"><tbody>{% for f in found %}<tr><td>{{ f.label }}</td><td style="text-align:right"><form method="post" action="{{ f.start_url }}" style="margin:0">{% csrf_token %}<button class="in-btn primary" type="submit">Start inspection</button></form></td></tr>{% endfor %}</tbody></table></div>
     {% else %}<p class="muted">No jobs match &ldquo;{{ find }}&rdquo;.</p>{% endif %}{% endif %}
   </section>{% endif %}
   <p><a class="in-chip{% if not only_open %} good{% endif %}" href="?">All</a> <a class="in-chip{% if only_open %} good{% endif %}" href="?show=open">In progress</a></p>
-  {% if rows %}<section class="in-card"><table class="in-table"><thead><tr><th>Job</th><th>Date</th><th>By</th><th>Rated</th><th>Worst</th><th></th></tr></thead><tbody>
+  {% if rows %}<section class="in-card"><div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table class="in-table"><thead><tr><th>Job</th><th>Date</th><th>By</th><th>Rated</th><th>Worst</th><th></th></tr></thead><tbody>
     {% for r in rows %}<tr><td><a href="{{ r.url }}">{{ r.label }}</a></td><td>{{ r.when|date:"M j, Y" }}</td><td>{{ r.insp.inspector|default:"" }}</td><td>{{ r.progress.rated }}/{{ r.progress.total }}</td>
       <td>{% if r.worst %}<span class="in-chip {{ r.worst }}">{{ r.worst|capfirst }}</span>{% endif %}</td><td>{% if r.insp.completed_at %}Complete{% else %}In progress{% endif %}</td></tr>{% endfor %}
-  </tbody></table></section>
+  </tbody></table></div></section>
   {% else %}<p>No inspections {% if only_open %}in progress{% else %}yet{% endif %}.</p>{% endif %}
 </div>
 {% endblock %}

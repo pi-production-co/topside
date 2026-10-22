@@ -35,7 +35,7 @@
   {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if people %}
   <form method="post">{% csrf_token %}
-  <div class="cm-card"><table>
+  <div class="cm-card"><div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table>
     <tr><th>Person</th><th>What they are</th><th>Subcontractor name</th><th class="n">Visits</th><th class="n">Hours logged</th></tr>
     {% for p in people %}
     <tr id="row{{ p.pk }}">
@@ -45,7 +45,7 @@
       <td class="n">{{ p.visits }}{% if p.upcoming %}<br><small>{{ p.upcoming }} coming</small>{% endif %}</td>
       <td class="n">{% if p.hours %}{{ p.hours }}{% else %}&mdash;{% endif %}</td>
     </tr>{% endfor %}
-  </table></div>
+  </table></div></div>
   <datalist id="subs">{% for s in subs %}<option value="{{ s }}">{% endfor %}</datalist>
   <p class="lead">A person with time-clock hours is almost certainly an employee. Nothing changes for anyone left as Employee.</p>
   <button class="cm-btn" type="submit" onclick="return confirm('Move everyone marked Subcontractor? Their visits will be reassigned.');">Apply</button>
