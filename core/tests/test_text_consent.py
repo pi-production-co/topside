@@ -13,6 +13,10 @@ from .common import ReminderBase, ReviewBase
 
 
 class SignupTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
     def post(self, **kw):
         data = {"name": "Pat Lee", "phone": "(501) 555-0188", "consent": "1", **kw}
         return self.client.post(reverse("texts_signup"), data, REMOTE_ADDR="10.0.0.9")
@@ -39,11 +43,39 @@ class SignupTests(TestCase):
         self.assertEqual((c.sms_consent_how, c.preferred_contact, c.name), ("web", "sms", "Chris Old"))
         self.assertEqual(Contact.objects.count(), 1)
 
-    def test_box_must_be_ticked_and_number_must_be_real(self):
-        self.assertContains(self.post(consent=""), "tick the box")
-        self.assertContains(self.post(phone="12"), "mobile number")
+    def test_texts_are_optional_the_form_works_without_the_box_or_a_phone(self):
+        r = self.post(consent="", phone="", email="pat@example.com")
+        self.assertContains(r, "texts-done")
+        c = Contact.objects.get(name="Pat Lee")
+        self.assertEqual((c.email, c.sms_consent_at, c.source), ("pat@example.com", None, "Website contact form"))
+        self.assertEqual(TextSignup.objects.count(), 0)
+        self.assertNotContains(r, "also get appointment reminders")
+
+    def test_phone_without_the_box_saves_the_contact_but_no_consent(self):
+        self.assertContains(self.post(consent=""), "texts-done")
+        c = Contact.objects.get(name="Pat Lee")
+        self.assertIsNone(c.sms_consent_at)
+        self.assertEqual(TextSignup.objects.count(), 0)
+
+    def test_page_has_nothing_required_but_the_name(self):
+        html = self.client.get("/texts/").content.decode()
+        self.assertEqual(html.count(" required"), 1)
+        self.assertIn("Text messages are optional", html)
+        import re
+        box = re.search(r"<input[^>]*name=\"consent\"[^>]*>", html).group(0)
+        self.assertNotIn("required", box)
+        self.assertNotIn("checked", box)
+
+    def test_checks_on_what_was_typed(self):
+        self.assertContains(self.post(consent="1", phone="12"), "mobile number")
+        self.assertContains(self.post(consent="", phone="", email=""), "email address or a phone number")
+        self.assertContains(self.post(consent="", phone="", email="nope"), "look right")
         self.assertContains(self.post(name=""), "enter your name")
         self.assertEqual(Contact.objects.count(), 0)
+
+    def test_ticking_the_box_with_an_email_adds_it_to_the_contact(self):
+        self.post(email="pat@example.com")
+        self.assertEqual(Contact.objects.get(name="Pat Lee").email, "pat@example.com")
 
     def test_robots_filling_the_hidden_box_are_ignored_quietly(self):
         r = self.post(website="http://spam")
@@ -53,7 +85,7 @@ class SignupTests(TestCase):
     def test_one_connection_cannot_sign_up_endlessly(self):
         for n in range(text_consent.IP_LIMIT_PER_HOUR):
             self.post(phone=f"(501) 555-01{n:02d}")
-        self.assertContains(self.post(phone="(501) 555-0999"), "a lot of sign-ups")
+        self.assertContains(self.post(phone="(501) 555-0999"), "a lot of")
 
     def test_confirmation_is_sent_once_a_day_per_number(self):
         with mock.patch.object(sms, "configured", return_value=True), mock.patch.object(sms, "send", return_value="SM1") as send:

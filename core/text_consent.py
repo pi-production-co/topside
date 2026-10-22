@@ -91,3 +91,58 @@ def signup(name, phone, ip, company, now=None, sender=""):
                 status = "blocked" if exc.code == sms.OPTED_OUT_CODE else "failed"
         TextSignup.objects.create(contact=found[0], name=name, phone=number, ip_address=ip or None, consent_text=wording(company, sender), confirmation=status)
     return {"created": created, "confirmation": status}
+
+
+def contact_request(name, email, phone, consent, ip, company, sender="", now=None):
+    """
+    The public contact form (r180). Texting is a separate, optional choice: the form works with no phone and with the box unticked.
+    Needs a name and at least one way to reach the person (email or phone). Ticking the box needs a mobile number.
+    Returns {'texts': bool, 'confirmation': str}. Raises SignupError.
+    """
+    from django.core.cache import cache
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    name = " ".join(str(name or "").split())[:120]
+    email = (email or "").strip()[:254]
+    phone = (phone or "").strip()[:40]
+    if not name:
+        raise SignupError("Please enter your name.")
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            raise SignupError("That email address doesn't look right.")
+    if not email and not phone:
+        raise SignupError("Please give us an email address or a phone number so we can reach you.")
+    if consent and not sms.normalize(phone):
+        raise SignupError("To get texts, enter a mobile number we can text, like (501) 555-0123. Or leave the text box unticked.")
+    if phone and not consent and not sms.normalize(phone):
+        raise SignupError("That phone number doesn't look right. Check it, or leave it blank and give an email address.")
+    key = f"contact-form:{ip or 'unknown'}"
+    n = cache.get(key, 0)
+    if n >= IP_LIMIT_PER_HOUR:
+        raise SignupError("There have been a lot of messages from this connection. Please try again in an hour, or call the office.")
+    cache.set(key, n + 1, 3600)
+    if consent:
+        result = signup(name, phone, ip, company, now=now, sender=sender)
+        c = _matches(sms.normalize(phone))[0]
+        if email and not c.email:
+            c.email = email
+            c.save(update_fields=["email", "updated_at"])
+        return {"texts": True, "confirmation": result["confirmation"]}
+    found = _matches(sms.normalize(phone)) if phone else []
+    if not found and email:
+        found = list(Contact.objects.filter(email__iexact=email)[:1])
+    if found:
+        c = found[0]
+        changed = []
+        if email and not c.email:
+            c.email, _ = email, changed.append("email")
+        if phone and not c.phone:
+            c.phone, _ = phone, changed.append("phone")
+        if changed:
+            c.save(update_fields=changed + ["updated_at"])
+    else:
+        c = Contact.objects.create(name=name, phone=phone, email=email, source="Website contact form",
+                                   preferred_contact=Contact.Channel.EMAIL if email else Contact.Channel.CALL)
+    return {"texts": False, "confirmation": ""}

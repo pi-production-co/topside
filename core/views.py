@@ -1504,7 +1504,7 @@ def legacy_admin_redirect(request, rest=""):
 
 
 def texts_signup(request):
-    """Public page where a customer opts in to appointment and job texts (and proof of that for the Twilio registration). Shows nothing private."""
+    """Public contact form. Getting texts is a separate optional choice (and the proof of it for the Twilio registration). Shows nothing private."""
     from django.conf import settings
     from django.shortcuts import render
 
@@ -1513,23 +1513,25 @@ def texts_signup(request):
     company = branding.site_title(request)
     ctx = {"name": company, "color": b.primary_color or branding.STOCK_COLOR, "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
            "wording": text_consent.wording(company, b.text_sender_name), "sender": (b.text_sender_name or "").strip() if (b.text_sender_name or "").strip().lower() != company.lower() else "", "email": b.company_email, "phone": b.company_phone,
-           "form": {"name": "", "phone": ""}, "error": "", "done": False}
+           "form": {"name": "", "phone": "", "email": "", "consent": False}, "error": "", "done": False, "texts": False}
     if request.method == "POST":
-        ctx["form"] = {"name": request.POST.get("name", ""), "phone": request.POST.get("phone", "")}
-        if request.POST.get("website"):                      # a hidden box only robots fill in
+        p = request.POST
+        ctx["form"] = {"name": p.get("name", ""), "phone": p.get("phone", ""), "email": p.get("email", ""), "consent": bool(p.get("consent"))}
+        if p.get("website"):                                 # a hidden box only robots fill in
             ctx["done"] = True
-        elif not request.POST.get("consent"):
-            ctx["error"] = "Please tick the box to agree to get texts."
         else:
             try:
-                text_consent.signup(request.POST.get("name"), request.POST.get("phone"), estimate_share.client_ip(request), company, sender=b.text_sender_name)
-                ctx["done"] = True
+                res = text_consent.contact_request(p.get("name"), p.get("email"), p.get("phone"), bool(p.get("consent")), estimate_share.client_ip(request), company, sender=b.text_sender_name)
+                ctx["done"], ctx["texts"] = True, res["texts"]
+                estimate_share.notify_staff(f"New contact request from {ctx['form']['name'].strip()[:80]}",
+                                            f"{ctx['form']['name']} used the contact form.\nEmail: {ctx['form']['email'] or '(none)'}\nPhone: {ctx['form']['phone'] or '(none)'}\n"
+                                            f"Agreed to texts: {'yes' if res['texts'] else 'no'}\n\nThey are saved under Customers.")
             except text_consent.SignupError as exc:
                 ctx["error"] = str(exc)
     return render(request, "core/texts_signup.html", ctx)
 
 
-LEGAL_UPDATED = "October 21, 2026"
+LEGAL_UPDATED = "October 22, 2026"
 
 
 def _legal(request, page, heading):

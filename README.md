@@ -1211,3 +1211,9 @@ Turn on **Customer portal** on a job's overview page and the customer gets one l
 - The card also has the usual Email it / Text it forms (text respects Do-not-text and consent). The send is saved on the job's communications.
 - Migration `0071_portal_token`. Code: `core/portal.py`, `core/portal_views.py`, `portal_public.html`.
 - Not included: job photos (there is no customer-visible flag on photos yet).
+
+## r180 - the /texts/ page is now an optional-consent contact form (Twilio fix)
+
+Twilio rejected the registration because the page forced consent: the phone number and the agree box were both required. `/texts/` is now a **contact form**: only the name is required, plus an email or a phone number so we can reach the person. The text-message box is separate, unticked, and marked Optional; a person can send the form without it and still be helped. Ticking it needs a mobile number, and only then is a TextSignup consent record made and the confirmation text sent.
+- Without the box, the person is saved as a customer (source "Website contact form", no consent recorded) and the office is emailed if mail is set up.
+- Privacy policy and Terms wording updated to match (dated October 22, 2026). No migration.
