@@ -227,6 +227,24 @@
       {% if can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}" style="margin:8px 0 0">{% csrf_token %}<button class="jo-btn primary" type="submit">Start an inspection</button></form>{% endif %}
     </section>{% endif %}
 
+    {% if portal %}<section class="jo-card" id="jo-portal">
+      <h2>Customer portal</h2>
+      {% if portal.on %}
+        <p class="sm" style="margin:0 0 6px">One link for the customer to everything already shared on this job. It never shows drafts or private notes.</p>
+        <p style="margin:0 0 6px"><input type="text" readonly value="{{ portal.url }}" onclick="this.select()" aria-label="Customer portal link" style="width:100%;min-height:36px;padding:4px 10px"></p>
+        <p class="sm" style="margin:0 0 6px">{% if portal.shown.count %}Showing now: {% for name, rows in portal.shown.sections %}{{ name|lower }} ({{ rows|length }}){% if not forloop.last %}, {% endif %}{% endfor %}.{% else %}Nothing is shared on this job yet. Send an estimate, invoice or timeline and it will appear here.{% endif %}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="jo-btn" href="{{ portal.url }}" target="_blank" rel="noopener">Preview what the customer sees</a>
+          <form method="post" action="{% url 'portal_action' job.pk %}" style="margin:0">{% csrf_token %}<input type="hidden" name="action" value="new"><button class="jo-btn" type="submit" onclick="return confirm('Make a new link? The old one will stop working.')">Make a new link</button></form>
+          <form method="post" action="{% url 'portal_action' job.pk %}" style="margin:0">{% csrf_token %}<input type="hidden" name="action" value="off"><button class="jo-btn" type="submit">Turn off</button></form>
+        </div>
+        {% with sl=portal.sl next_url=request.get_full_path %}{% include "core/_send_link.html" %}{% endwith %}
+      {% else %}
+        <p class="sm" style="margin:0 0 6px">Give the customer one link that holds their estimates, change orders, invoices, schedule, checklists and inspection reports, instead of a separate link for each.</p>
+        <form method="post" action="{% url 'portal_action' job.pk %}" style="margin:0">{% csrf_token %}<input type="hidden" name="action" value="on"><button class="jo-btn primary" type="submit">Turn on the customer portal</button></form>
+      {% endif %}
+    </section>{% endif %}
+
     <section class="jo-card" id="jo-timeline">
       <h2>Timeline</h2>
       <details open><summary class="sm">{{ timeline|length }} dated item{{ timeline|length|pluralize }}: stage moves, visits, deliveries, task due dates, holds</summary>

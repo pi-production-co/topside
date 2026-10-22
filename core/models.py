@@ -244,6 +244,7 @@ class Job(Timestamped):
 
     # The customer's private link to the project timeline (see core/timeline_share.py). No token means no link. The token is a secret.
     timeline_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    portal_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False, help_text="The customer's one link to everything shared on this job (core/portal.py).")
 
     class Meta:
         ordering = ["-created_at"]

@@ -22,7 +22,7 @@ from . import branding, estimates, sms, text_consent
 from .models import Communication
 
 log = logging.getLogger(__name__)
-KINDS = ("timeline", "checklist", "inspection", "estimate", "invoice", "change_order")
+KINDS = ("timeline", "checklist", "inspection", "estimate", "invoice", "change_order", "portal")
 
 
 class SendLinkError(Exception):
@@ -48,6 +48,7 @@ def _check_user(kind, obj, user):
         "estimate": lambda: user.has_perm("core.change_estimate"),
         "invoice": lambda: user.has_perm("core.change_invoice"),
         "change_order": lambda: user.has_perm("core.change_changeorder"),
+        "portal": lambda: user.has_perm("core.change_job"),
     }[kind]()
     return bool(ok)
 
@@ -56,6 +57,10 @@ def target(kind, pk):
     """The thing being sent, or None when it does not exist."""
     from . import checklist_share, estimate_share, inspections, invoice_share, timeline_share
     from .models import ChangeOrder, Estimate, Inspection, Invoice, Job, JobChecklist
+    if kind == "portal":
+        from . import portal
+        job = Job.objects.select_related("primary_contact", "site").filter(pk=pk).first()
+        return job and Target(kind, job, job, "customer portal", "", lambda: portal.turn_on(job))
     if kind == "timeline":
         job = Job.objects.select_related("primary_contact", "site").filter(pk=pk).first()
         if not job:
@@ -84,6 +89,9 @@ def _path(t):
     """The customer's address for this thing. Makes the token if there is none yet (the link is not live until activate runs)."""
     from . import checklist_share, estimate_share, inspections, invoice_share, timeline_share
     k, o = t.kind, t.obj
+    if k == "portal":
+        from . import portal
+        return reverse("portal_public", args=[o.portal_token or portal.turn_on(o)])
     if k == "timeline":
         return reverse("timeline_public", args=[o.timeline_token or timeline_share.turn_on(o)])
     if k == "checklist":
@@ -108,13 +116,13 @@ def default_message(t, via, request=None):
     company = branding.site_title(request)
     first = _first(t.job.primary_contact.name)
     what = {"timeline": "the schedule for the work", "checklist": "the checklist for the work", "inspection": "the report from your roof inspection",
-            "estimate": "your estimate", "invoice": "your invoice", "change_order": "a change order for the work"}[t.kind]
+            "estimate": "your estimate", "invoice": "your invoice", "change_order": "a change order for the work", "portal": "your project page"}[t.kind]
     if via == "sms":
         who = text_consent.sender_label(company, getattr(brand, "text_sender_name", "") or "")
-        return f"{who}: Hi {first}, here is {what}" + (" at " + t.job.site.address if t.kind in ("timeline", "checklist") else "") + ":"
-    where = f" at {t.job.site.address}" if t.kind in ("timeline", "checklist", "inspection") else ""
+        return f"{who}: Hi {first}, here is {what}" + (" at " + t.job.site.address if t.kind in ("timeline", "checklist", "portal") else "") + ":"
+    where = f" at {t.job.site.address}" if t.kind in ("timeline", "checklist", "inspection", "portal") else ""
     extra = {"timeline": " You can open it any time to see how the work is going.", "checklist": " You can open it any time to see what has been done.",
-             "inspection": " It lists what we found and what we recommend.", "estimate": " You can read it online and accept it there.", "change_order": " It explains the extra work and the cost. You can approve it online or call us with questions.", "invoice": " You can see what is owed and print a copy."}[t.kind]
+             "inspection": " It lists what we found and what we recommend.", "estimate": " You can read it online and accept it there.", "change_order": " It explains the extra work and the cost. You can approve it online or call us with questions.", "portal": " Everything for your job is in one place: estimates, invoices, the schedule and reports. Keep this link and open it any time.", "invoice": " You can see what is owed and print a copy."}[t.kind]
     phone = brand.company_phone
     tail = f"\n\nQuestions? {'Call ' + phone + ' or just ' if phone else 'Just '}reply to this email.\n\nThank you,\n{company}"
     return f"Hi {first},\n\nHere is {what}{where}.{extra}{tail}"
@@ -122,7 +130,7 @@ def default_message(t, via, request=None):
 
 def default_subject(t, request=None):
     company = branding.site_title(request)
-    word = {"timeline": "project timeline", "checklist": "checklist", "inspection": "roof inspection report", "estimate": "estimate", "invoice": "invoice", "change_order": "change order"}[t.kind]
+    word = {"timeline": "project timeline", "checklist": "checklist", "inspection": "roof inspection report", "estimate": "estimate", "invoice": "invoice", "change_order": "change order", "portal": "project page"}[t.kind]
     return f"Your {word} from {company}"
 
 

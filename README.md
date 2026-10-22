@@ -1201,3 +1201,13 @@ Code: `core/tasks.py` (rules), `core/task_views.py`, `core/templates/core/tasks.
 - **@mentions:** in any job note (job pages, schedule board, customer page) type **@** and a few letters; a box suggests names and fills in `@FirstLast`. `@Sam` also works when only one active person is called Sam. The person gets an email (if mail is set up and they have an address) and the note shows up on their **Mentions** page (sidebar) and on **My Day** until they press Got it. Mentioning yourself does nothing; editing a note doesn't mention anyone twice; a name that matches nobody (or two people) stays plain text. Mentions are highlighted on the job page.
 - **Task dependencies:** on a task, **Waits for...** (Tasks page and the job's Tasks card, for people who can change tasks) picks other open tasks on the same job that must be finished first (no loops). A waiting task shows "Waiting for: ...", its box is locked, it can't be finished until those are done, and it is left out of the morning task emails/texts. Finishing a task says which tasks are now ready. Task templates have a new **Only after** box on each item so a stage template can make "Schedule crew" wait for "Order materials".
 - Migration 0070 (Mention, Task.blocked_by, TaskTemplateItem.after). Code: `core/mentions.py`, `core/mention_views.py`, `core/static/core/mention.js`, `core/tasks.py`.
+
+## r179 - one customer link per job (the portal)
+
+Turn on **Customer portal** on a job's overview page and the customer gets one link (`/p/<token>/`) that gathers everything already shared with them on that job: sent estimates (with their answer), change orders that were sent, sent invoices (with what is still owed), the project timeline, checklists that have a link, and finished inspection reports. Each row opens the item's own page, so approving a change order or accepting an estimate works as before.
+
+- The portal never shares anything new: drafts, voids, unfinished inspections and private notes never appear. Turning an item's own link off removes it from the portal too.
+- Same link rules as the others: long random token, no token means no link, "Make a new link" kills the old address at once, "Turn off" removes it.
+- The card also has the usual Email it / Text it forms (text respects Do-not-text and consent). The send is saved on the job's communications.
+- Migration `0071_portal_token`. Code: `core/portal.py`, `core/portal_views.py`, `portal_public.html`.
+- Not included: job photos (there is no customer-visible flag on photos yet).

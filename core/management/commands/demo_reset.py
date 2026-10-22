@@ -55,6 +55,7 @@ class Command(BaseCommand):
             demo_pipeline.add_phases()
             demo_pipeline.add_inspections()
             demo_pipeline.add_change_orders()
+            demo_pipeline.add_portal()
             demo_pipeline.add_mentions_and_deps()
             demo_qbo.add_quickbooks()
             demo_payroll.add_payroll()

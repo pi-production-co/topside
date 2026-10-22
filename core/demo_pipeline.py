@@ -355,3 +355,15 @@ def add_mentions_and_deps():
     token = "".join(ch for ch in emps[-1].name if ch.isalpha())
     Note.objects.create(job=job, body=f"Demo: @{token} the customer wants a call before we start. Materials are ordered once the deck repair is priced.")
     return 2
+
+
+def add_portal():
+    """DEMO: turn the customer portal on for the job that has the most shared items. Safe to run twice."""
+    from . import portal
+    if Job.objects.filter(portal_token__isnull=False).exists():
+        return 0
+    job = Job.objects.filter(change_orders__share_token__isnull=False).order_by("pk").first() or Job.objects.filter(stage__key="in_progress").order_by("pk").first()
+    if job:
+        portal.turn_on(job)
+        return 1
+    return 0

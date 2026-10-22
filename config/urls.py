@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -34,6 +34,8 @@ urlpatterns = [
     path("app/change-orders/<int:pk>/do/", admin.site.admin_view(change_order_views.change_order_action), name="change_order_action"),
     path("app/jobs/<int:pk>/change-orders/new/", admin.site.admin_view(change_order_views.change_order_new), name="change_order_new"),
     path("o/<str:token>/", change_order_views.change_order_public, name="change_order_public"),
+    path("p/<str:token>/", portal_views.portal_public, name="portal_public"),
+    path("app/job/<int:pk>/portal/", admin.site.admin_view(portal_views.portal_action), name="portal_action"),
     path("app/orders/<int:pk>/", admin.site.admin_view(order_views.order_page), name="order_page"),
     path("app/orders/<int:pk>/do/", admin.site.admin_view(order_views.order_action), name="order_action"),
     path("app/mentions/", admin.site.admin_view(mention_views.mentions_page), name="mentions"),

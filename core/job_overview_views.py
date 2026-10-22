@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
+from . import portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
 
 
@@ -67,6 +67,7 @@ def job_overview_page(request, pk):
         "materials_url": reverse("material_page", args=[job.pk]),
         **_task_card(request, job),
         "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "phase_sum": phases_mod.summary(job), "inspections": inspections_mod.for_job(job) if inspections_mod.may_view(u, job) else [], "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": job_status.overview(job), "timeline": job_status.timeline(job), "can_hold": job_status.may_change(u), "hold_reasons": JobHold.Reason.choices,
+        **_portal_card(request, job),
         "title": job.job_number or "Job",
     })
 
@@ -84,3 +85,12 @@ def _task_card(request, job):
             "finish_ids": {t.pk for t in rows if tasks.may_finish(u, t)}, "can_delete": u.has_perm("core.delete_task"), "can_change": u.has_perm("core.change_task"),
             "next": reverse("job_overview", args=[job.pk]) + "#jo-tasks", "task_default": job.project_manager_id or job.sales_rep_id, "task_repeat_choices": Task.Repeat.choices,
             "waiting": tasks.blocked_ids([t.pk for t in rows if not t.done_at])}
+
+
+def _portal_card(request, job):
+    """The Customer portal card: the one link, what it shows right now, and the send forms. Only for people who may edit the job."""
+    if not request.user.has_perm("core.change_job"):
+        return {"portal": None}
+    on = bool(job.portal_token)
+    return {"portal": {"on": on, "url": portal_mod.public_url(job, request), "shown": portal_mod.view(job) if on else None,
+                       "sl": send_link.form_context("portal", job, request) if on else None}}
