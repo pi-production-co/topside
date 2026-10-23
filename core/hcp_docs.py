@@ -23,7 +23,8 @@ from django.utils import timezone
 from .models import Contact, Estimate, EstimateLine, Invoice, InvoiceLine, Job
 
 PREFIX = "HCP-"
-MAX_DAYS = 150            # an estimate belongs to the customer's job created this close to it
+DAYS_AFTER = 365          # an estimate belongs to the customer's job created on/after it, up to this many days later
+DAYS_BEFORE = 90          # ...or, failing that, a job created up to this many days before it
 MAX_ROWS = 300_000
 SHOW = 40
 
@@ -110,9 +111,31 @@ def _contact_index():
     for pk, name in Contact.objects.values_list("id", "name"):
         index.setdefault(_norm_name(name), []).append(pk)
     jobs = {}
-    for j in Job.objects.only("id", "primary_contact_id", "created_at", "job_number", "hcp_id", "name"):
+    for j in Job.objects.only("id", "primary_contact_id", "created_at", "job_number", "hcp_id", "name", "contract_total_cents"):
         jobs.setdefault(j.primary_contact_id, []).append(j)
     return index, jobs
+
+
+def pick_job(theirs, when, total):
+    """(job, '') or (None, reason). An estimate comes BEFORE its job, so the earliest job created on or after it (within DAYS_AFTER) is the match;
+    only when there is none, the nearest job created shortly before it. Jobs tied on the same day: the one priced at the estimate's total, else none."""
+    if not theirs:
+        return None, "The customer has no jobs to attach it to."
+    if not when:
+        return None, "The estimate has no date."
+    dated = [(timezone.localtime(j.created_at).date(), j) for j in theirs]
+    after = sorted(((d - when).days, j.pk, j) for d, j in dated if 0 <= (d - when).days <= DAYS_AFTER)
+    before = sorted(((when - d).days, j.pk, j) for d, j in dated if 0 < (when - d).days <= DAYS_BEFORE)
+    pool = after or before
+    if not pool:
+        return None, f"None of the customer's jobs was created within {DAYS_AFTER} days after the estimate (or {DAYS_BEFORE} days before)."
+    best = [t for t in pool if t[0] == pool[0][0]]
+    if len(best) > 1:
+        priced = [t for t in best if t[2].contract_total_cents == total]
+        if len(priced) == 1:
+            return priced[0][2], ""
+        return None, "Two of the customer's jobs were created the same day, and neither has this estimate's price."
+    return pool[0][2], ""
 
 
 def make_estimate_plan(rows):
@@ -132,16 +155,11 @@ def make_estimate_plan(rows):
             else:
                 theirs = jobs.get(contacts[0], [])
                 when = date.fromisoformat(r["date"]) if r["date"] else None
-                ranked = sorted(((abs((timezone.localtime(j.created_at).date() - when).days), j.pk, j) for j in theirs), key=lambda t: t[:2]) if when else []
-                if not theirs:
-                    row["why"] = "The customer has no jobs to attach it to."
-                elif not ranked or ranked[0][0] > MAX_DAYS:
-                    row["why"] = f"None of the customer's jobs was created within {MAX_DAYS} days of the estimate."
-                elif len(ranked) > 1 and ranked[1][0] == ranked[0][0]:
-                    row["why"] = "Two of the customer's jobs are equally close in date."
-                else:
-                    job = ranked[0][2]
+                job, why = pick_job(theirs, when, r["total"])
+                if job:
                     row.update(job=job.pk, job_number=job.job_number or f"#{job.pk}", status="ready")
+                else:
+                    row["why"] = why
         plan.append(row)
     return plan
 

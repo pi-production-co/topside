@@ -55,6 +55,7 @@
     <div class="hi-note" style="margin-top:10px">Open invoices will show up in Receivables and unpaid-invoice lists with the balance Housecall Pro reports. Paid and canceled invoices are not imported: this report has no totals for them, so the QuickBooks import supplies those.</div>
     {% endif %}
   </div>
+  {% if reasons %}<div class="hi-card"><h2>Why some were left out</h2><table>{% for why, n in reasons %}<tr><td>{{ why }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>{% endif %}
   {% if sample %}<div class="hi-card"><h2>A few that will be imported</h2><table>
     {% for r in sample %}<tr><td>#{{ r.num }}</td><td>{{ r.name }}</td><td>job {{ r.job_number }}</td><td>${{ r.dollars }}</td></tr>{% endfor %}</table></div>{% endif %}
   {% if unmatched %}<div class="hi-card"><h2>Not imported (first {{ unmatched|length }})</h2><table>

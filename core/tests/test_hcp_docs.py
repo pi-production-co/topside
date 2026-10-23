@@ -80,6 +80,25 @@ class Importing(TestCase):
         self.assertEqual(hcp_docs.summarize_estimates(again)["duplicate"], 4)
         self.assertEqual(hcp_docs.apply_estimates(hcp_docs.compact(again)["ready"]), {})
 
+    def test_estimate_picks_first_job_after_it_and_breaks_ties(self):
+        j1, _ = make_jobs()
+        site = j1.site
+        day = lambda d: timezone.make_aware(timezone.datetime(2021, 1, d, 12, 0))
+        a = Job.objects.create(site=site, name="A", primary_contact=j1.primary_contact, stage=j1.stage)
+        b = Job.objects.create(site=site, name="B", primary_contact=j1.primary_contact, stage=j1.stage)
+        Job.objects.filter(pk=j1.pk).update(created_at=day(1))      # 5 days before the estimate
+        Job.objects.filter(pk=a.pk).update(created_at=day(20))
+        Job.objects.filter(pk=b.pk).update(created_at=day(20), contract_total_cents=5000)
+        theirs = list(Job.objects.filter(primary_contact=j1.primary_contact))
+        when = timezone.datetime(2021, 1, 6).date()
+        job, why = hcp_docs.pick_job(theirs, when, 5000)
+        self.assertEqual(job, b)                                   # tied on the 20th: the one priced at the estimate's total
+        job, why = hcp_docs.pick_job(theirs, when, 9999)
+        self.assertIsNone(job)
+        self.assertIn("same day", why)
+        job, why = hcp_docs.pick_job([j for j in theirs if j.pk == j1.pk], when, 1)
+        self.assertEqual(job, j1)                                  # nothing after: the job just before it
+
     def test_estimate_far_from_any_job_is_listed_not_guessed(self):
         j1, _ = make_jobs()
         Job.objects.filter(pk=j1.pk).update(created_at=timezone.now() - timedelta(days=4000))

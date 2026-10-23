@@ -73,11 +73,12 @@ def hcp_docs_import(request):
                 messages.error(request, "I couldn't read that file as text. Save the report as CSV and try again.")
             else:
                 packed = hcp_docs.compact(plan)
+                reasons = sorted(__import__("collections").Counter(r["why"] for r in plan if r["status"] == "unmatched").items(), key=lambda t: -t[1])
                 request.session[KEY] = {"kind": kind, "data": hcp.pack(packed)}
                 for r in packed["sample"] + packed["ready"][:15]:
                     r["dollars"] = f"{r.get('total', r.get('owed', 0)) / 100:,.2f}"
                 return render(request, "core/hcp_docs.html", {**admin.site.each_context(request), "title": "Import HCP estimates & invoices", "preview": True, "kind": kind,
-                                                              "summary": summary, "skipped": skipped, "unmatched": packed["sample"], "sample": packed["ready"][:15],
+                                                              "summary": summary, "skipped": skipped, "reasons": reasons, "unmatched": packed["sample"], "sample": packed["ready"][:15],
                                                               "dollars": f"{(summary.get('cents') or summary.get('owed_cents') or 0) / 100:,.2f}"})
         return HttpResponseRedirect(here)
     state, _last = backup.status()
