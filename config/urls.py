@@ -95,6 +95,7 @@ urlpatterns = [
     path("app/tasks/<int:pk>/done/", admin.site.admin_view(task_views.task_done), name="task_done"),
     path("app/tasks/<int:pk>/delete/", admin.site.admin_view(task_views.task_delete), name="task_delete"),
     path("app/myday/", admin.site.admin_view(views.my_day), name="myday"),
+    path("app/myday/note/", admin.site.admin_view(views.my_day_note), name="myday_note"),
     path("app/myday/clock/", admin.site.admin_view(views.my_day_clock), name="myday_clock"),
     path("app/myday/correction/", admin.site.admin_view(views.my_day_correction), name="myday_correction"),
     path("app/time-corrections/", admin.site.admin_view(views.time_corrections_page), name="time_corrections"),

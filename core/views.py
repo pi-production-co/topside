@@ -643,6 +643,18 @@ def _customer_visit_url(contact, jobs, user):
     return f"{reverse('visit_pick_job')}?{urlencode({'q': contact.name})}"
 
 
+def _customer_estimate_url(contact, jobs, user):
+    """Customer page > "+ New estimate": the estimate form for their one job (next version number), or the find-the-job page when they have several.
+    Empty when they have no job yet (an estimate belongs to a job) or the person may not add estimates."""
+    jobs = list(jobs)
+    if not jobs or not user.has_perm("core.add_estimate"):
+        return ""
+    if len(jobs) == 1:
+        last = jobs[0].estimates.order_by("-version").values_list("version", flat=True).first() or 0
+        return f"{reverse('admin:core_estimate_add')}?job={jobs[0].pk}&version={last + 1}"
+    return f"{reverse('estimate_pick_job')}?{urlencode({'q': contact.name})}"
+
+
 def _availability_card(user, contact=None, job=None, jobs=()):
     """The open-days strip for the customer / job page; None when the person may not see the schedule."""
     from . import availability as av
@@ -694,6 +706,7 @@ def customer_page(request, pk):
         "new_invoice_url": _customer_invoice_url(contact, data["jobs"]),
         "schedule_url": _customer_visit_url(contact, data["jobs"], request.user),
         "avail": _availability_card(request.user, contact=contact, jobs=data["jobs"]),
+        "new_estimate_url": _customer_estimate_url(contact, data["jobs"], request.user),
         "log_cfg": log_cfg_for(request.user),
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }
@@ -1065,7 +1078,7 @@ def field_mode(request):
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
-            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"),
+            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"),
         )
     return render(request, "core/field_mode.html", context)
 
@@ -1088,6 +1101,21 @@ def _myday_post(request):
         return emp, _json_body(request)
     except moves.MoveError as exc:
         return _fail(str(exc))
+
+
+def my_day_note(request):
+    """Field page > Add a note: a short note on a job, written as the signed-in crew member."""
+    got = _myday_post(request)
+    if isinstance(got, JsonResponse):
+        return got
+    emp, data = got
+    try:
+        res = myday.add_note(emp, request.user, data.get("job"), data.get("body"))
+    except myday.ClockError as exc:
+        return _fail(str(exc))
+    from .models import Note
+    admin.site._registry[Note].log_addition(request, res["obj"], [{"added": {}}])
+    return JsonResponse({"ok": True, "summary": res["summary"]})
 
 
 def my_day_clock(request):

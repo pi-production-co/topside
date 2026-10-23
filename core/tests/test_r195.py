@@ -111,3 +111,54 @@ class AvailabilityTests(R195Base):
     def test_picker_keeps_day(self):
         r = self.client.get(reverse("visit_pick_job"), {"q": "", "day": "2026-11-02", "employees": "3"})
         self.assertContains(r, "day=2026-11-02")
+
+
+class R196Tests(R195Base):
+    def test_customer_new_estimate_button(self):
+        c = self.job1.primary_contact
+        r = self.client.get(reverse("customer_page", args=[c.pk]))
+        self.assertContains(r, 'id="cp-new-estimate"')
+        self.assertContains(r, f"job={self.job1.pk}&amp;version=")
+
+    def test_customer_new_estimate_hidden_without_permission(self):
+        u = get_user_model().objects.create_user("noest", "n@x.com", "pw", is_staff=True)
+        from django.contrib.auth.models import Permission
+        u.user_permissions.add(*Permission.objects.filter(codename__in=["view_contact", "view_job"]))
+        self.client.force_login(u)
+        r = self.client.get(reverse("customer_page", args=[self.job1.primary_contact.pk]))
+        self.assertNotContains(r, 'id="cp-new-estimate"')
+
+    def test_deliveries_under_materials(self):
+        from django.conf import settings
+        groups = {g["title"]: [i["title"] for i in g["items"]] for g in settings.UNFOLD["SIDEBAR"]["navigation"]}
+        self.assertIn("Deliveries", groups["Materials"])
+        self.assertNotIn("Deliveries", groups["Schedule & deliveries"])
+
+    def _crew(self):
+        u = get_user_model().objects.create_user("fieldcrew", "f@x.com", "pw", is_staff=True)
+        emp = Employee.objects.create(name="Field Fred", role="laborer", user=u)
+        self.client.force_login(u)
+        return u, emp
+
+    def test_crew_can_add_note_from_field_page(self):
+        import json
+        from ..models import Note
+        u, emp = self._crew()
+        r = self.client.post(reverse("myday_note"), json.dumps({"job": self.job1.pk, "body": "Gate code 4412"}), content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        n = Note.objects.get(job=self.job1, body="Gate code 4412")
+        self.assertEqual(n.author, u)
+
+    def test_note_needs_text_and_employee(self):
+        import json
+        u, emp = self._crew()
+        r = self.client.post(reverse("myday_note"), json.dumps({"job": self.job1.pk, "body": "  "}), content_type="application/json")
+        self.assertEqual(r.json()["ok"], False)
+        self.client.force_login(self.boss)       # a login not linked to an employee
+        r = self.client.post(reverse("myday_note"), json.dumps({"job": self.job1.pk, "body": "x"}), content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_field_page_shows_note_button(self):
+        u, emp = self._crew()
+        self.book(self.job1, emp, 0)
+        self.assertContains(self.client.get(reverse("field_mode")), "fm-notebtn")

@@ -1278,3 +1278,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Week by the hour** (`/app/schedule/week-hours/`, `core/week_hours.py`): one person or crew at a time (picker), or tick up to three to compare - each day splits into narrow colored columns. Time column and day headers stay put while scrolling. Clicking a visit opens the same side panel as the day view (`core/templates/core/_visit_panel.html`, now shared). Clicking an empty slot starts a new visit at that time.
 - **Availability strip** (`core/availability.py`, `_availability.html`) on the customer page and the job page: next 10 days as green/amber/red tiles for the job's usual crew or person (from its latest visit), a red warning triangle on double-booked days, and the whole-company visit count when there is no usual crew. Each tile opens the new-visit form for that day with the crew/person filled in (customers with several jobs go through the find-the-job page, which keeps the day). Hidden from people who may not see the schedule.
 - Tests: `core/tests/test_r195.py`.
+
+## r196 - Three coworker suggestions
+
+- Customer page: **+ New estimate** next to + New job (their one job, next version number; several jobs go through the find-the-job page). Hidden with no job yet or without estimate permission.
+- Sidebar: **Deliveries** moved under **Materials** (next to Material orders).
+- Field page: **Add a note** on each of today's visits and on search results. Crew roles have no note permission in the office screens, so `myday.add_note` / `my_day_note` (`app/myday/note/`) is a narrow door: any open job, written as the signed-in crew member, lands on today's visit like other notes.

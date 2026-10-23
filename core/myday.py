@@ -227,6 +227,19 @@ def search_jobs(q, limit=8):
     return out
 
 
+def add_note(emp, user, job_id, body):
+    """A crew member's note on an open job from the field page (r196). Crew roles have no note permission in the office screens, so this one narrow door
+    stands in: any open job (the same ones they can find and clock in on), written as them. Returns logs.add_entry's result."""
+    from . import logs
+    job = Job.objects.exclude(stage__key__in=CLOSED_KEYS).filter(pk=job_id).first() if isinstance(job_id, int) and not isinstance(job_id, bool) else None
+    if not job:
+        raise ClockError("That job isn't open any more. Refresh the page.")
+    try:
+        return logs.add_entry(user, "note", body, job.pk)
+    except logs.LogError as exc:
+        raise ClockError(str(exc))
+
+
 # --------------------------------------------------------------------------
 # The time clock
 # --------------------------------------------------------------------------

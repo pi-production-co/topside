@@ -51,7 +51,7 @@ class MenuLayoutTests(EstimateBase):
         self.assertEqual(where["Job numbers"], "Imports & cleanup")
         self.assertEqual(where["Failed sign-ins"], "Setup")
         self.assertEqual(where["Pipeline"], "Jobs")
-        self.assertEqual(where["Deliveries"], "Schedule & deliveries")
+        self.assertEqual(where["Deliveries"], "Materials")
         self.assertEqual(where["Mentions"], "Home")
         self.assertEqual(where["Job profit"], "Reports")
         self.assertEqual(where["Payroll hours"], "Time & payroll")
