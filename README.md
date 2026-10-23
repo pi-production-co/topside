@@ -1255,3 +1255,5 @@ History-only import of the Housecall Pro estimate and invoice reports (`core/hcp
 - Every row is stamped `HCP-<number>` in `source_ref`; re-running skips stamped numbers. The later QuickBooks invoice import should link to these (customer + job + balance) rather than duplicate.
 
 (r188) Same-day ties with no price match now go to the job made first; estimates with no job in range stay in the not-imported list.
+
+(r189) HCP invoices on a job segment (29000871-5) now find the merged job: exact number, else any job sharing the base number, else the one whose customer name matches.

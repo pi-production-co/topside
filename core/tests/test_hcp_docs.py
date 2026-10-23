@@ -120,6 +120,36 @@ class Importing(TestCase):
         self.assertEqual(Invoice.objects.count(), 3)
 
 
+class Segments(TestCase):
+    def test_segment_invoice_finds_the_merged_job(self):
+        j1, j2 = make_jobs()
+        Job.objects.filter(pk=j1.pk).update(job_number="29000871-1", hcp_id="29000871-1")
+        Job.objects.filter(pk=j2.pk).update(job_number="555", hcp_id="555")
+        rows = [{"num": "29000871-5", "name": "Breonda Hodges", "result": "open", "owed": 1000, "due": "", "sent": ""},
+                {"num": "29000871", "name": "Breonda Hodges", "result": "open", "owed": 1000, "due": "", "sent": ""},
+                {"num": "555-3", "name": "Ken Stogsdill", "result": "open", "owed": 1000, "due": "", "sent": ""}]
+        plan = hcp_docs.make_invoice_plan(rows)
+        self.assertEqual([(r["status"], r["job"]) for r in plan], [("ready", j1.pk), ("ready", j1.pk), ("ready", j2.pk)])
+
+    def test_two_jobs_with_the_same_base_use_the_customer_name(self):
+        j1, j2 = make_jobs()
+        Job.objects.filter(pk=j1.pk).update(job_number="77-1", hcp_id="77-1")
+        Job.objects.filter(pk=j2.pk).update(job_number="77-2", hcp_id="77-2~20210101")
+        rows = [{"num": "77-9", "name": "Ken Stogsdill", "result": "open", "owed": 1, "due": "", "sent": ""},
+                {"num": "77-9", "name": "Somebody Else", "result": "open", "owed": 1, "due": "", "sent": ""}]
+        plan = hcp_docs.make_invoice_plan(rows)
+        self.assertEqual((plan[0]["status"], plan[0]["job"]), ("ready", j2.pk))
+        self.assertEqual(plan[1]["status"], "unmatched")
+        self.assertIn("More than one job", plan[1]["why"])
+
+    def test_exact_number_still_wins(self):
+        j1, j2 = make_jobs()
+        Job.objects.filter(pk=j1.pk).update(job_number="88", hcp_id="88")
+        Job.objects.filter(pk=j2.pk).update(job_number="88-2", hcp_id="88-2")
+        plan = hcp_docs.make_invoice_plan([{"num": "88-2", "name": "x", "result": "open", "owed": 1, "due": "", "sent": ""}])
+        self.assertEqual(plan[0]["job"], j2.pk)
+
+
 class Page(TestCase):
     def setUp(self):
         self.owner = get_user_model().objects.create_superuser("own", "o@example.com", "pw")

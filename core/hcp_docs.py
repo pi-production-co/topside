@@ -232,12 +232,27 @@ def parse_invoices(stream):
     return rows, dict(counts)
 
 
+def _base(number):
+    """'29000871-5' -> '29000871' (a segment number's base); anything else is its own base."""
+    m = re.match(r"^(.*\S)-(\d{1,3})$", (number or "").strip())
+    return m.group(1) if m else (number or "").strip()
+
+
 def make_invoice_plan(rows):
+    """
+    Housecall Pro invoices belong to a job SEGMENT: 29000871-5 is an extra day of job 29000871, and Topside merged those segments into
+    one job (kept under the first segment's number, e.g. 29000871-1, or 29000871). So match: the exact number first (a segment that
+    stayed its own job); else every job sharing the invoice's base number; if several jobs share the base, the one whose customer name
+    matches; if still several, it is listed, not guessed.
+    """
     by_number, by_base = {}, {}
+    names = {pk: _norm_name(name) for pk, name in Contact.objects.values_list("id", "name")}
     for j in Job.objects.only("id", "job_number", "hcp_id", "primary_contact_id"):
-        for key in {j.job_number, (j.hcp_id or "").split("~")[0]}:
-            if key:
-                by_number.setdefault(key, []).append(j)
+        keys = {k for k in (j.job_number, (j.hcp_id or "").split("~")[0]) if k}
+        for key in keys:
+            by_number.setdefault(key, set()).add(j.pk)
+            by_base.setdefault(_base(key), set()).add(j.pk)
+    jobs_by_pk = {j.pk: j for j in Job.objects.only("id", "job_number", "primary_contact_id")}
     index, jobs = _contact_index()
     have = set(Invoice.objects.filter(source_ref__startswith=PREFIX).values_list("source_ref", flat=True))
     plan = []
@@ -247,12 +262,15 @@ def make_invoice_plan(rows):
             row.update(status="duplicate", why="Already imported.")
             plan.append(row)
             continue
-        base = r["num"].split("-")[0]
-        hits = by_number.get(r["num"]) or by_number.get(base) or []
+        hits = set(by_number.get(r["num"], ())) or set(by_base.get(_base(r["num"]), ()))
+        if len(hits) > 1:
+            mine = _norm_name(r["name"])
+            hits = {pk for pk in hits if names.get(jobs_by_pk[pk].primary_contact_id) == mine} or hits
         if len(hits) == 1:
-            row.update(job=hits[0].pk, job_number=hits[0].job_number or f"#{hits[0].pk}", how="number", status="ready")
+            job = jobs_by_pk[next(iter(hits))]
+            row.update(job=job.pk, job_number=job.job_number or f"#{job.pk}", how="number", status="ready")
         elif len(hits) > 1:
-            row["why"] = "More than one job has that number."
+            row["why"] = "More than one job shares that number and none is clearly this customer's."
         else:
             contacts = index.get(_norm_name(r["name"]), [])
             theirs = jobs.get(contacts[0], []) if len(contacts) == 1 else []
