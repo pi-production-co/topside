@@ -31,14 +31,14 @@
       <button type="button" class="cd-btn" data-cd="close">Collapse all</button>
     </div>
     {% if d.customers %}
-    <div class="cd-list">
+    <div class="cd-list cd-dir">
       {% for c in d.customers %}
-      <details class="cd-cust"{% if c.expanded %} open{% endif %}>
+      <details class="cd-cust{% if c.next_visit %} has-next{% endif %}{% if c.open_count %} has-open{% endif %}"{% if c.expanded %} open{% endif %}>
         <summary>
           <span class="cd-caret" aria-hidden="true">&#9656;</span>
           <span class="cd-name"><a href="{{ c.url }}">{{ c.name }}</a></span>
           <span class="cd-sub contact">{% if c.phone|tel_href %}<a href="{{ c.phone|tel_href }}" title="Call">{{ c.phone }}</a> <a href="{{ c.phone|sms_href }}" title="Send a text">Text</a>{% else %}{{ c.phone }}{% endif %}{% if c.phone and c.email %} &middot; {% endif %}{% if c.email|mail_href %}<a href="{{ c.email|mail_href }}" title="Email">{{ c.email }}</a>{% else %}{{ c.email }}{% endif %}</span>
-          <span class="cd-chip count">{{ c.jobs|length }} job{{ c.jobs|length|pluralize }}{% if c.open_count %} &middot; {{ c.open_count }} open{% endif %}</span>
+          <span class="cd-chip count{% if c.open_count %} open{% endif %}">{% if c.open_count %}{{ c.open_count }} open &middot; {% endif %}{{ c.jobs|length }} job{{ c.jobs|length|pluralize }}</span>
           {% if c.next_visit %}<span class="cd-chip next" title="Next visit">&#128197; {{ c.next_visit }}</span>{% else %}<span></span>{% endif %}
         </summary>
         <div class="cd-kids">

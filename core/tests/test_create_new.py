@@ -58,3 +58,12 @@ class SidebarScrollTests(PhotoBase):
         r = self.client.get(reverse("admin:index"))
         self.assertContains(r, "topside-sidebar-scroll")
         self.assertContains(r, 'id="nav-sidebar-apps"')
+
+
+class CustomerRowsTests(PhotoBase):
+    def test_rows_with_open_jobs_are_marked(self):
+        boss = get_user_model().objects.create_superuser("rowboss", "b@x.com", "pw")
+        self.client.force_login(boss)
+        r = self.client.get(reverse("customer_directory"))
+        self.assertContains(r, "cd-list cd-dir")
+        self.assertContains(r, "cd-cust has-open")

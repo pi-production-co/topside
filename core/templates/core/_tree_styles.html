@@ -58,7 +58,17 @@
   .cd-none { color: var(--muted); font-size: .85rem; padding: 6px 8px; }
   .cd-empty { padding: 28px 16px; text-align: center; color: var(--muted); }
   .cd-pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 14px; font-size: .88rem; color: var(--muted); }
+  /* Customers page only (.cd-dir): even rows with fixed chip columns, and customers with open jobs or an upcoming visit stand out. */
+  .cd-dir .cd-cust > summary { grid-template-columns: 22px minmax(0, 1.4fr) minmax(0, 1fr) 120px 150px; gap: 4px 16px; padding: 14px 16px; min-height: 58px; box-shadow: inset 4px 0 0 transparent; }
+  .cd-dir .cd-cust.has-open > summary { box-shadow: inset 4px 0 0 var(--accent); }                       /* open jobs: accent bar on the left */
+  .cd-dir .cd-cust.has-next > summary { background: color-mix(in srgb, var(--accent) 9%, var(--bg)); }    /* upcoming visit: tinted row too */
+  .cd-dir .cd-cust.has-next > summary:hover { background: color-mix(in srgb, var(--accent) 15%, var(--bg)); }
+  .cd-dir .cd-chip { text-align: center; }
+  .cd-dir .cd-chip.count.open { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .cd-dir .cd-chip.next { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .dark .cd-dir .cd-chip.next { color: #111827; }
   @media (max-width: 760px) {
+    .cd-dir .cd-cust > summary { grid-template-columns: 22px minmax(0, 1fr) auto; padding: 12px 14px; }
     .cd-cust > summary { grid-template-columns: 22px minmax(0, 1fr) auto; }
     .cd-cust > summary .cd-sub.contact, .cd-cust > summary .cd-chip.count { display: none; }
     .cd-kids { padding-left: 16px; }
