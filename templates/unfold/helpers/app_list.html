@@ -1,6 +1,19 @@
-{% load i18n unfold %}
+{% load i18n unfold newmenu %}
 
 {% if sidebar_navigation %}
+    {% create_new_items as create_items %}
+    {% if create_items %}
+    <div id="create-new" class="mx-6 mb-2 mt-1" x-data="{open: false}">
+        <button type="button" class="flex w-full items-center justify-center gap-2 rounded-default bg-primary-600 px-3 py-2 font-semibold text-white hover:bg-primary-700" x-on:click="open = !open" x-bind:aria-expanded="open">
+            <span class="material-symbols-outlined md-18">add</span> Create new
+        </button>
+        <ul class="mt-1 rounded-default border border-base-200 py-1 dark:border-base-800" x-show="open" x-cloak>
+            {% for it in create_items %}
+            <li><a href="{{ it.url }}" class="flex h-[36px] items-center px-3 hover:text-primary-600 dark:hover:text-primary-500"><span class="material-symbols-outlined md-18 mr-3 w-[18px]">{{ it.icon }}</span>{{ it.label }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
     <div id="nav-sidebar-apps" class="h-0 grow overflow-auto scrollbar-default-hover">
         {% for group in sidebar_navigation %}
             {% if group.items %}

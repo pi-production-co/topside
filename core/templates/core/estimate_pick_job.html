@@ -1,0 +1,13 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="estimate-pick-job">
+  <h1>Add an estimate</h1>
+  <p class="lead">Estimates belong to a job. Find the job (or add the customer and job first from the Create new menu):</p>
+  <form method="get" style="margin:0 0 14px"><input type="text" name="q" value="{{ q }}" placeholder="Job number, customer or address" autofocus style="min-width:260px;padding:6px 10px"> <button type="submit">Search</button></form>
+  <div class="hi-card">
+    {% if rows %}<ul class="plain">{% for r in rows %}<li style="margin:6px 0"><a href="{{ r.url }}"><b>{{ r.job.job_number|default:"Job" }}</b> &middot; {{ r.job.primary_contact.name }} &middot; {{ r.job.site.address }}</a></li>{% endfor %}</ul>
+    {% if more %}<p class="sm">Showing the newest 30. Type more of the name or address to narrow it down.</p>{% endif %}
+    {% else %}<p class="sm">No jobs match{% if q %} &ldquo;{{ q }}&rdquo;{% endif %}.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

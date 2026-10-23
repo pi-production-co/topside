@@ -102,6 +102,7 @@ urlpatterns = [
     path("app/saved-filters/", admin.site.admin_view(views.saved_filters_api), name="saved_filters"),
     path("app/profit/", admin.site.admin_view(views.profit_report), name="profit_report"),
     path("app/unpaid/", admin.site.admin_view(views.unpaid_invoices), name="unpaid_invoices"),
+    path("app/estimate/add/", admin.site.admin_view(invoice_new_views.estimate_pick_job), name="estimate_pick_job"),
     path("app/invoice/add/", admin.site.admin_view(invoice_new_views.invoice_pick_job), name="invoice_pick_job"),
     path("app/jobs/<int:job_pk>/invoice/new/", admin.site.admin_view(invoice_new_views.invoice_new), name="invoice_new"),
     path("app/jobs/<int:pk>/progress-billing/", admin.site.admin_view(pay_app_views.progress_setup), name="progress_setup"),

@@ -59,3 +59,20 @@ def invoice_new(request, job_pk):
            "left": _dollars(fig["left"]), "deposit_pct": new.DEFAULT_DEPOSIT_PCT, "contract_cents": fig["contract"], "progress_ready": pay_apps.is_set_up(job),
            "job_url": reverse("job_overview", args=[job.pk]) if request.user.has_perm("core.view_job") else ""}
     return render(request, "core/invoice_new.html", ctx)
+
+
+@never_cache
+def estimate_pick_job(request):
+    """Create new > Estimate: find the job first (an estimate always belongs to a job), then open the estimate form for it."""
+    if not request.user.has_perm("core.add_estimate"):
+        raise PermissionDenied
+    q = (request.GET.get("q") or "").strip()
+    jobs = Job.objects.select_related("site", "primary_contact").order_by("-created_at")
+    if q:
+        jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
+    rows = []
+    for j in jobs[:30]:
+        last = j.estimates.order_by("-version").values_list("version", flat=True).first() or 0
+        rows.append({"job": j, "url": reverse("admin:core_estimate_add") + f"?job={j.pk}&version={last + 1}"})
+    ctx = {**admin.site.each_context(request), "title": "Add an estimate", "q": q, "rows": rows, "more": jobs.count() > 30}
+    return render(request, "core/estimate_pick_job.html", ctx)

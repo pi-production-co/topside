@@ -1257,3 +1257,7 @@ History-only import of the Housecall Pro estimate and invoice reports (`core/hcp
 (r188) Same-day ties with no price match now go to the job made first; estimates with no job in range stay in the not-imported list.
 
 (r189) HCP invoices on a job segment (29000871-5) now find the merged job: exact number, else any job sharing the base number, else the one whose customer name matches.
+
+## r190: 'Create new' button
+Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newmenu.py): Customer, Prospect, Job, Estimate (find-a-job page app/estimate/add/), Invoice, Change order; each shown only if the user has the add permission.
+
