@@ -403,6 +403,7 @@ UNFOLD = {
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
                     {"title": "Import from Housecall Pro", "icon": "upload_file", "link": reverse_lazy("hcp_import"), "permission": "core.roles.sees_hcp_import"},
+                    {"title": "Import HCP estimates & invoices", "icon": "history_edu", "link": reverse_lazy("hcp_docs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Import from QuickBooks", "icon": "request_page", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "QuickBooks connection", "icon": "link", "link": reverse_lazy("qbo_connection"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},

@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -116,6 +116,7 @@ urlpatterns = [
     path("app/import/", admin.site.admin_view(hcp_views.hcp_import), name="hcp_import"),
     path("app/map-locations/", admin.site.admin_view(map_views.map_locations), name="map_locations"),
     path("app/map-locations/status/", admin.site.admin_view(map_views.map_locations_status), name="map_locations_status"),
+    path("app/import/hcp-documents/", admin.site.admin_view(hcp_docs_views.hcp_docs_import), name="hcp_docs"),
     path("app/import/quickbooks/", admin.site.admin_view(qbo_views.qbo_import), name="qbo_import"),
     path("app/quickbooks/", admin.site.admin_view(qbo_connect_views.qbo_connection), name="qbo_connection"),
     path("app/quickbooks/connect/", admin.site.admin_view(qbo_connect_views.qbo_connect), name="qbo_connect"),

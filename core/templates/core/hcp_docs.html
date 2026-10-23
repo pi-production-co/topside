@@ -1,0 +1,84 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:820px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .hi label { display:block; font-weight:650; font-size:.9rem; margin:10px 0 4px; }
+  .hi label small { display:block; font-weight:400; color:var(--muted); }
+  .hi input[type=file] { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  /* Unfold's script wants a hidden text box three levels above every file picker */
+  .hi-btn { margin-top:14px; min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .hi-msgs li.success { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .hi td { padding:6px 8px; border-top:1px solid var(--line); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="hi" id="hcp-docs">
+  <h1>Import HCP estimates &amp; invoices</h1>
+  <p class="lead">Bring the Housecall Pro estimate and invoice reports over as <b>history</b>. Neither report has line items, and the invoice report has no totals, so what comes across is limited (see each section). You look at exactly what would happen, then confirm. Running a file twice never duplicates anything.</p>
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if preview %}
+  <div class="hi-card"><h2>{% if kind == "estimates" %}Estimates: what would happen{% else %}Invoices: what would happen{% endif %}</h2>
+    {% if kind == "estimates" %}
+    <table>
+      <tr><td>Ready to import</td><td><b>{{ summary.ready|default:0 }}</b> (${{ dollars }} in all)</td></tr>
+      <tr><td>&nbsp;&nbsp;of those accepted / declined / no answer</td><td>{{ summary.ready_accepted|default:0 }} / {{ summary.ready_declined|default:0 }} / {{ summary.ready_no_answer|default:0 }}</td></tr>
+      <tr><td>Already imported</td><td>{{ summary.duplicate|default:0 }}</td></tr>
+      <tr><td>No job to attach to (listed below, not guessed)</td><td>{{ summary.unmatched|default:0 }}</td></tr>
+      {% for k, v in skipped.items %}<tr><td>Left out: {{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+    </table>
+    <p class="lead" style="margin-top:8px">Each estimate gets one line holding its total, and goes into history only: it never reaches the follow-up list or the customer portal. A won estimate is Accepted, a lost one Declined, an open or expired one No answer.</p>
+    {% else %}
+    <table>
+      <tr><td>Open invoices to import</td><td><b>{{ summary.ready_open|default:0 }}</b> owing ${{ dollars }}</td></tr>
+      <tr><td>Voided invoices to import</td><td>{{ summary.ready_void|default:0 }}</td></tr>
+      <tr><td>&nbsp;&nbsp;matched by job number</td><td>{{ summary.ready_number|default:0 }}</td></tr>
+      <tr><td>&nbsp;&nbsp;matched only by customer name (off unless you tick the box)</td><td>{{ summary.ready_customer|default:0 }}</td></tr>
+      <tr><td>Already imported</td><td>{{ summary.duplicate|default:0 }}</td></tr>
+      <tr><td>No matching job (listed below)</td><td>{{ summary.unmatched|default:0 }}</td></tr>
+      {% for k, v in skipped.items %}<tr><td>In the file: {{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+    </table>
+    <div class="hi-note" style="margin-top:10px">Open invoices will show up in Receivables and unpaid-invoice lists with the balance Housecall Pro reports. Paid and canceled invoices are not imported: this report has no totals for them, so the QuickBooks import supplies those.</div>
+    {% endif %}
+  </div>
+  {% if sample %}<div class="hi-card"><h2>A few that will be imported</h2><table>
+    {% for r in sample %}<tr><td>#{{ r.num }}</td><td>{{ r.name }}</td><td>job {{ r.job_number }}</td><td>${{ r.dollars }}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if unmatched %}<div class="hi-card"><h2>Not imported (first {{ unmatched|length }})</h2><table>
+    {% for r in unmatched %}<tr><td>#{{ r.num }}</td><td>{{ r.name }}</td><td>{{ r.why }}</td></tr>{% endfor %}</table></div>{% endif %}
+  <form class="hi-card" method="post">{% csrf_token %}<input type="hidden" name="do" value="import">
+    {% if kind == "invoices" and summary.ready_customer %}<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="customer_matches"> Also import the {{ summary.ready_customer }} matched only by customer name</label>{% endif %}
+    {% if summary.ready_open or summary.ready_void or summary.ready %}<button class="hi-btn" type="submit">Import</button>{% else %}<p class="lead">Nothing here can be imported.</p>{% endif %}
+    <a class="hi-btn" style="background:transparent;color:inherit;border-color:var(--line);margin-left:8px" href="{% url 'hcp_docs' %}">Start over</a></form>
+  {% else %}
+  {% if backup_state != "ok" %}<div class="hi-note"><b>Make a backup first.</b> <a href="{{ backups_url }}">Open Backups</a>, press the backup button, then come back here.</div>{% endif %}
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="kind" value="estimates">
+    <h2>1. Estimates</h2>
+    <p class="lead">The Housecall Pro estimates export (CSV). Matched to a customer by name, then to the customer's job created nearest the estimate's date.</p>
+    <label>Estimates report</label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
+    <button class="hi-btn" type="submit">Read it and show me what would happen</button>
+  </form>
+  <form class="hi-card" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="kind" value="invoices">
+    <h2>2. Invoices</h2>
+    <p class="lead">The Housecall Pro invoices export (CSV). Only open invoices (with the balance owed) and voided ones come across; matched by Housecall Pro job number.</p>
+    <label>Invoices report</label>
+    <div><input type="text" hidden tabindex="-1" aria-hidden="true"><div><div><input type="file" name="report" accept=".csv,text/csv" required></div></div></div>
+    <button class="hi-btn" type="submit">Read it and show me what would happen</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

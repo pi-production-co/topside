@@ -1247,3 +1247,9 @@ Inspections, Change orders, Sort employees and subs, and Merge job segments had 
 ## r185 - Find PMP jobs (one-time clean-up)
 
 **Imports & cleanup > Find PMP jobs** lists the Repair and Retail jobs whose name or notes say "PMP" or "gutter cleaning" (before r184 these came in from Housecall Pro as Repair). Everything is ticked to start; untick any that are not really gutter cleanings, then press **Switch to PMP**. Only the job type changes. Insurance, Commercial and jobs that are already PMP are never listed. It's safe to run more than once. No migration.
+
+## r186: Import HCP estimates & invoices (Imports & cleanup)
+History-only import of the Housecall Pro estimate and invoice reports (`core/hcp_docs.py`, page `app/import/hcp-documents/`).
+- Estimates: one estimate per HCP estimate, ONE line holding the total (reports have no line items). Won = Accepted, lost = Declined, open/expired = No answer. `sent_at` stays empty, so nothing reaches Estimate follow-ups or the customer portal. Estimates never priced ($0/blank) are left out. Matched by customer name, then the customer's job created nearest the estimate date (within 150 days); otherwise listed, never guessed.
+- Invoices: the report has no totals. Only OPEN invoices (balance owed) and VOIDED ones are created; paid/canceled are only counted. Matched by HCP job number (base number before `-2`), or by customer when the customer has a single job (needs a tick).
+- Every row is stamped `HCP-<number>` in `source_ref`; re-running skips stamped numbers. The later QuickBooks invoice import should link to these (customer + job + balance) rather than duplicate.
