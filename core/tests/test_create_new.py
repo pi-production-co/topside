@@ -84,3 +84,71 @@ class ScheduleDayPanelTests(PhotoBase):
             self.assertContains(r, 'id="sb-panel"')
             self.assertContains(r, reverse("schedule_entry_detail", args=[0]))
             self.assertContains(r, reverse("schedule_status"))
+
+
+class R194Tests(PhotoBase):
+    def setUp(self):
+        super().setUp()
+        from django.utils import timezone as tz
+        from ..models import Invoice, InvoiceLine, Payment, ScheduleEntry
+        self.boss = get_user_model().objects.create_superuser("r194boss", "b@x.com", "pw")
+        self.client.force_login(self.boss)
+        ScheduleEntry.objects.all().delete()
+        self.Invoice, self.InvoiceLine, self.Payment, self.ScheduleEntry, self.tz = Invoice, InvoiceLine, Payment, ScheduleEntry, tz
+
+    def book(self, job, days=3, status="planned"):
+        from datetime import timedelta
+        start = self.tz.now() + timedelta(days=days)
+        return self.ScheduleEntry.objects.create(job=job, kind="install", starts_at=start, ends_at=start + timedelta(hours=4), status=status)
+
+    def deposit(self, job, cents=50000, paid=0, status="sent", kind="deposit"):
+        inv = self.Invoice.objects.create(job=job, kind=kind, status=status)
+        self.InvoiceLine.objects.create(invoice=inv, description="Deposit", quantity=1, unit_price_cents=cents)
+        if paid:
+            self.Payment.objects.create(invoice=inv, method="check", amount_cents=paid, received_at=self.tz.localdate())
+        return inv
+
+    def test_deposit_list(self):
+        from .. import job_status as js
+        self.book(self.job1)
+        self.deposit(self.job1)
+        rows = js.deposit_report()
+        self.assertEqual([(r["job"], r["balance"]) for r in rows], [(self.job1, 50000)])
+        self.assertContains(self.client.get(reverse("stuck_jobs")), "Scheduled, deposit not paid")
+
+    def test_deposit_list_leaves_out_what_does_not_belong(self):
+        from .. import job_status as js
+        j = self.job1
+        self.deposit(j, paid=50000)                                  # paid in full
+        self.book(j)
+        self.assertEqual(js.deposit_report(), [])
+        self.deposit(self.job2, kind="final")                        # not a deposit invoice
+        self.book(self.job2)
+        self.assertEqual(js.deposit_report(), [])
+        inv = self.deposit(j, status="draft")                        # not sent yet
+        self.assertEqual(js.deposit_report(), [])
+        inv.status = "sent"
+        inv.save()
+        self.ScheduleEntry.objects.all().delete()                    # no visit ahead
+        self.assertEqual(js.deposit_report(), [])
+        self.book(j, status="cancelled")                            # a cancelled visit does not count
+        self.assertEqual(js.deposit_report(), [])
+
+    def test_part_paid_deposit_shows_the_balance(self):
+        from .. import job_status as js
+        self.book(self.job1)
+        self.deposit(self.job1, cents=50000, paid=20000)
+        self.assertEqual(js.deposit_report()[0]["balance"], 30000)
+
+    def test_customer_page_schedule_button(self):
+        contact = self.job1.primary_contact
+        r = self.client.get(reverse("customer_page", args=[contact.pk]))
+        self.assertContains(r, 'id="cp-schedule"')
+        self.assertContains(r, reverse("admin:core_scheduleentry_add") + f"?job={self.job1.pk}")
+
+    def test_visit_pick_job_and_permission(self):
+        r = self.client.get(reverse("visit_pick_job"), {"q": self.job1.primary_contact.name})
+        self.assertContains(r, f"?job={self.job1.pk}")
+        u = get_user_model().objects.create_user("nov", "n@x.com", "pw", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("visit_pick_job")).status_code, 403)

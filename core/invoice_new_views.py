@@ -76,3 +76,17 @@ def estimate_pick_job(request):
         rows.append({"job": j, "url": reverse("admin:core_estimate_add") + f"?job={j.pk}&version={last + 1}"})
     ctx = {**admin.site.each_context(request), "title": "Add an estimate", "q": q, "rows": rows, "more": jobs.count() > 30}
     return render(request, "core/estimate_pick_job.html", ctx)
+
+
+@never_cache
+def visit_pick_job(request):
+    """Customer page > Schedule a visit, for a customer with several jobs: find the job, then open the visit form for it."""
+    if not request.user.has_perm("core.add_scheduleentry"):
+        raise PermissionDenied
+    q = (request.GET.get("q") or "").strip()
+    jobs = Job.objects.select_related("site", "primary_contact").order_by("-created_at")
+    if q:
+        jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
+    rows = [{"job": j, "url": reverse("admin:core_scheduleentry_add") + f"?job={j.pk}"} for j in jobs[:30]]
+    ctx = {**admin.site.each_context(request), "title": "Schedule a visit", "q": q, "rows": rows, "more": jobs.count() > 30}
+    return render(request, "core/visit_pick_job.html", ctx)

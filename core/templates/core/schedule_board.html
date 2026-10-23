@@ -39,6 +39,7 @@
   .sb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
   .sb-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  @media (min-width: 701px) { .sb-scroll { overflow: auto; max-height: calc(100vh - 240px); min-height: 380px; } }   /* the day names stay on top while the lanes scroll */
   .sb-inner { min-width: calc(var(--label-w) + var(--days) * var(--day-min)); }
   .sb-head, .sb-lane { display: grid; grid-template-columns: var(--label-w) repeat(var(--days), minmax(0, 1fr)); }
   .sb-head { position: sticky; top: 0; z-index: 5; background: var(--bg-soft); border-bottom: 1px solid var(--line-strong); }

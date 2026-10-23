@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load money %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -7,7 +8,7 @@
   .sj h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .sj .muted { color:var(--m); font-size:.9rem; }
   .sj-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; overflow:hidden; }
   .sj-card h2 { margin:0; padding:10px 16px; font-size:1rem; font-weight:700; border-bottom:1px solid var(--l); }
-  .sj-card.late h2 { color:var(--bad); } .sj-card.waiting h2 { color:var(--warn); }
+  .sj-card.late h2 { color:var(--bad); } .sj-card.waiting h2 { color:var(--warn); } .sj-card.deposit h2 { color:var(--warn); }
   .sj table { border-collapse:collapse; width:100%; } .sj td, .sj th { padding:7px 14px; text-align:left; border-top:1px solid var(--l); font-size:.9rem; vertical-align:top; } .sj th { color:var(--m); font-weight:600; border-top:0; }
   .sj a { color:var(--acc); } .sj .bad { color:var(--bad); font-weight:650; } .sj small { color:var(--m); display:block; }
   .sj-bar { height:8px; width:90px; border-radius:99px; background:var(--l); overflow:hidden; display:inline-block; } .sj-bar i { display:block; height:100%; background:var(--acc); }
@@ -20,6 +21,17 @@
   <h1>Stuck and waiting</h1>
   <p class="muted">{{ total }} of {{ rep.open }} open job{{ rep.open|pluralize }} need a look. A job is "stuck" after {{ stale_days }} days in one stage with nothing waiting on it, and "waiting" when someone marked what it is waiting on.</p>
   {% if not total %}<p><b>All clear.</b> Nothing is stuck or waiting right now.</p>{% endif %}
+  {% if deposits %}
+  <section class="sj-card deposit" id="sj-deposit">
+    <h2>Scheduled, deposit not paid ({{ deposits|length }})</h2>
+    <table><thead><tr><th>Job</th><th>Next visit</th><th>Deposit invoice</th></tr></thead><tbody>
+    {% for r in deposits %}<tr>
+      <td><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small></td>
+      <td>{{ r.visit|date:"D, M j" }}<small>{% if r.days == 0 %}today{% elif r.days == 1 %}tomorrow{% else %}in {{ r.days }} days{% endif %}</small></td>
+      <td>{{ r.balance|cents_fmt }} still owed{% if r.balance != r.total %} <small>of {{ r.total|cents_fmt }}</small>{% endif %}<small><a href="{% url 'admin:core_invoice_change' r.invoice.pk %}">Open the invoice</a></small></td>
+    </tr>{% endfor %}
+    </tbody></table>
+  </section>{% endif %}
   {% for key, title, rows in sections %}{% if rows %}
   <section class="sj-card {{ key }}" id="sj-{{ key }}">
     <h2>{{ title }} ({{ rows|length }})</h2>

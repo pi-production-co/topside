@@ -11,12 +11,15 @@
   .sd-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .sd-btn { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px 12px; min-height: 36px; display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; }
   .sd-btn.on { background: var(--now); border-color: var(--now); color: #fff; }
-  .sd-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .sd-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  @media (min-width: 701px) { .sd-scroll { max-height: calc(100vh - 210px); min-height: 380px; } }       /* scrolls inside its own box, so the names stay on top and the hours stay at the left */
   .sd-grid { display: grid; grid-template-columns: 56px repeat(var(--cols), minmax(150px, 1fr)); min-width: min-content; }
-  .sd-head { position: sticky; top: 0; background: var(--soft); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px; font-weight: 600; font-size: .85rem; }
+  .sd-head { position: sticky; top: 0; z-index: 4; background: var(--soft); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px; font-weight: 600; font-size: .85rem; }
+  .sd-grid > .sd-head:first-child { left: 0; z-index: 6; }
   .sd-head small { display: block; color: var(--muted); font-weight: 400; }
   .sd-hours, .sd-col { position: relative; height: {{ rows_px }}px;
         background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% calc(100% / {{ hour_count }}); }
+  .sd-hours { position: sticky; left: 0; z-index: 3; background-color: var(--bg); }
   .sd-col { border-left: 1px solid var(--line); }
   .sd-hour { position: absolute; left: 6px; font-size: .7rem; color: var(--muted); transform: translateY(-50%); background: var(--bg); padding: 0 2px; }
   .sd-block { position: absolute; left: 3px; right: 3px; overflow: hidden; border-radius: 6px; padding: 3px 6px; font-size: .75rem; line-height: 1.25;

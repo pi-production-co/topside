@@ -1267,3 +1267,8 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 (r192) Customers page: fixed chip columns so rows line up; customers with open jobs get an accent bar and the open count in a highlighted chip; an upcoming visit tints the row and shows a filled date chip. Scoped to .cd-dir so the visits list is unchanged.
 
 (r193) Schedule by the hour (People and Crews): clicking a visit opens the same right-hand side panel as the week view (details, quick status buttons, tick work items, log a note, Edit visit, Open job). Rain-outs stay on the week view (a link in the panel). Ctrl/Cmd-click still opens the edit form.
+
+## r194 (from coworkers' scheduling suggestions)
+- By the hour and the week board now scroll inside their own box (wider than 700px), so the names stay on top and the hours/lane labels stay at the left.
+- Customer page > Schedule card: '+ Schedule a visit' button (their one job, or a find-a-job page, app/schedule/add/, when they have several).
+- Stuck and waiting: new first section 'Scheduled, deposit not paid' (open job, a visit still ahead, a SENT deposit-type invoice with a balance). core/job_status.deposit_report.

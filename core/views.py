@@ -583,6 +583,17 @@ def _customer_invoice_url(contact, jobs):
     return f"{reverse('invoice_pick_job')}?{urlencode({'q': contact.name})}"
 
 
+def _customer_visit_url(contact, jobs, user):
+    """Where this customer's "Schedule a visit" button goes: the visit form for their one job, or the find-the-job page when they have several.
+    Empty when they have no job yet or the person may not add visits."""
+    jobs = list(jobs)
+    if not jobs or not user.has_perm("core.add_scheduleentry"):
+        return ""
+    if len(jobs) == 1:
+        return f"{reverse('admin:core_scheduleentry_add')}?job={jobs[0].pk}"
+    return f"{reverse('visit_pick_job')}?{urlencode({'q': contact.name})}"
+
+
 def customer_page(request, pk):
     from django.http import Http404
     from . import customer_moves as cm
@@ -616,6 +627,7 @@ def customer_page(request, pk):
         "can_add_invoice": request.user.has_perm("core.add_invoice"),
         "signup_url": request.build_absolute_uri(reverse("texts_signup")),
         "new_invoice_url": _customer_invoice_url(contact, data["jobs"]),
+        "schedule_url": _customer_visit_url(contact, data["jobs"], request.user),
         "log_cfg": log_cfg_for(request.user),
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }

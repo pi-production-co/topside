@@ -267,6 +267,31 @@ def stuck_report(today=None):
     return out
 
 
+def deposit_report(today=None):
+    """Open jobs with a visit still ahead (not cancelled, rained out or done) and a DEPOSIT invoice that was sent but is not paid in full.
+    Rows: job, invoice, balance (cents), next visit, days until it. Soonest visit first: the one about to happen without its deposit is the worry."""
+    from django.db.models import Min
+    from .models import Invoice
+
+    today = today or timezone.localdate()
+    start = timezone.make_aware(timezone.datetime.combine(today, timezone.datetime.min.time()))
+    nxt = {r["job"]: r["first"] for r in ScheduleEntry.objects.filter(starts_at__gte=start).exclude(status__in=["cancelled", "rained_out", "done"])
+           .values("job").annotate(first=Min("starts_at"))}
+    if not nxt:
+        return []
+    invs = (Invoice.objects.filter(job_id__in=list(nxt), kind=Invoice.Kind.DEPOSIT, status=Invoice.Status.SENT)
+            .exclude(job__stage__key__in=CLOSED_KEYS).select_related("job__primary_contact", "job__site", "job__stage").prefetch_related("lines", "payments"))
+    rows, seen = [], set()
+    for inv in invs:
+        if inv.balance_cents <= 0:
+            continue
+        when = timezone.localtime(nxt[inv.job_id])
+        rows.append({"job": inv.job, "invoice": inv, "balance": inv.balance_cents, "total": inv.total_cents, "visit": when, "days": (when.date() - today).days})
+        seen.add(inv.job_id)
+    rows.sort(key=lambda r: (r["visit"], r["job"].pk))
+    return rows
+
+
 class _Held:
     """Lets health() reuse a hold_view dict that bulk() already built (it only needs the same fields a JobHold has)."""
     def __init__(self, v):

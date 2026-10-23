@@ -49,7 +49,8 @@ def stuck_page(request):
     if not (u.has_perm("core.view_job") or u.has_perm("core.change_job")):
         raise PermissionDenied
     rep = job_status.stuck_report()
+    deposits = job_status.deposit_report()
     return render(request, "core/stuck_jobs.html", {
-        **admin.site.each_context(request), "title": "Stuck and waiting", "rep": rep, "sections": [("waiting", "Waiting on something", rep["waiting"]), ("late", "Behind schedule", rep["late"]), ("stalled", "Stuck in a stage", rep["stalled"])], "stale_days": job_status.STALE_DAYS,
-        "total": len(rep["waiting"]) + len(rep["late"]) + len(rep["stalled"]),
+        **admin.site.each_context(request), "title": "Stuck and waiting", "rep": rep, "sections": [("waiting", "Waiting on something", rep["waiting"]), ("late", "Behind schedule", rep["late"]), ("stalled", "Stuck in a stage", rep["stalled"])], "stale_days": job_status.STALE_DAYS, "deposits": deposits,
+        "total": len(rep["waiting"]) + len(rep["late"]) + len(rep["stalled"]) + len(deposits),
     })

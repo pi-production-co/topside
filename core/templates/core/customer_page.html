@@ -185,6 +185,7 @@
       <section class="cp-card">
         <h2>Schedule</h2>
         <div class="body">
+          {% if schedule_url %}<p style="margin:0 0 10px"><a class="cp-btn" id="cp-schedule" href="{{ schedule_url }}">+ Schedule a visit</a></p>{% endif %}
           <ul class="plain">
             {% for v in upcoming %}<li><b>{{ v.get_kind_display }}</b> &middot; {{ v.job.job_number }}<small>{{ v.starts_at|localtime|date:"D, M j" }}, {{ v.starts_at|localtime|time:"g:i A" }} &middot; {{ v.get_status_display }}</small></li>
             {% empty %}<li class="cp-empty">Nothing upcoming.</li>{% endfor %}
