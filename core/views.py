@@ -164,6 +164,7 @@ def schedule_day(request):
         "has_blocks": any(c["blocks"] for c in columns),
         "picker": _lane_picker(board, request.user),
         "board_lanes": board.shown,
+        "detail_url": reverse("schedule_entry_detail", args=[0]), "status_url": reverse("schedule_status"), "item_url": reverse("visit_item"), "log_cfg": log_cfg_for(request.user),
         "nav": {
             "prev": link(date=(day - timedelta(days=1)).isoformat()),
             "next": link(date=(day + timedelta(days=1)).isoformat()),

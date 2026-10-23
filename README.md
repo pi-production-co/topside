@@ -1265,3 +1265,5 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 (r191) The sidebar remembers its scroll position between pages (sessionStorage, script at the end of templates/unfold/helpers/app_list.html).
 
 (r192) Customers page: fixed chip columns so rows line up; customers with open jobs get an accent bar and the open count in a highlighted chip; an upcoming visit tints the row and shows a filled date chip. Scoped to .cd-dir so the visits list is unchanged.
+
+(r193) Schedule by the hour (People and Crews): clicking a visit opens the same right-hand side panel as the week view (details, quick status buttons, tick work items, log a note, Edit visit, Open job). Rain-outs stay on the week view (a link in the panel). Ctrl/Cmd-click still opens the edit form.

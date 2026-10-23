@@ -67,3 +67,20 @@ class CustomerRowsTests(PhotoBase):
         r = self.client.get(reverse("customer_directory"))
         self.assertContains(r, "cd-list cd-dir")
         self.assertContains(r, "cd-cust has-open")
+
+
+class ScheduleDayPanelTests(PhotoBase):
+    def test_by_the_hour_blocks_open_the_side_panel(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from ..models import ScheduleEntry
+        boss = get_user_model().objects.create_superuser("dayboss", "b@x.com", "pw")
+        self.client.force_login(boss)
+        start = timezone.now().replace(hour=15, minute=0, second=0, microsecond=0)
+        e = ScheduleEntry.objects.create(job=self.job1, kind="install", starts_at=start, ends_at=start + timedelta(hours=2))
+        for mode in ("people", "crews"):
+            r = self.client.get(reverse("schedule_day"), {"date": timezone.localdate().isoformat(), "mode": mode})
+            self.assertContains(r, f'data-entry="{e.pk}"')
+            self.assertContains(r, 'id="sb-panel"')
+            self.assertContains(r, reverse("schedule_entry_detail", args=[0]))
+            self.assertContains(r, reverse("schedule_status"))
