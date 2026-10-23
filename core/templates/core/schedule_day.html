@@ -44,40 +44,6 @@
   .sd-chip { font-size: .8rem; color: var(--muted); margin: 0 0 8px; }
   @media (max-width: 700px) { .sd-pick-pop { position: fixed; left: 12px; right: 12px; top: 90px; width: auto; max-height: 75vh; } }
   .sd-empty { padding: 28px; text-align: center; color: var(--muted); }
-  /* visit side panel (same look as the week view) */
-  .sb-btn, .sb-seg a {
-    display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; font-size: .85rem; font-weight: 500;
-    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); text-decoration: none; cursor: pointer;
-  }
-  .sb-btn:hover, .sb-seg a:hover { background: var(--bg-soft); }
-  /* visit side panel */
-  .sb-panel-bg { position: fixed; inset: 0; z-index: 1150; background: rgba(15,23,42,.35); }
-  .sb-panel-bg[hidden] { display: none; }
-  .sb-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100%); background: var(--bg); color: var(--text); box-shadow: -12px 0 40px rgba(0,0,0,.3);
-              display: flex; flex-direction: column; animation: sb-slide .14s ease-out; }
-  @keyframes sb-slide { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
-  .sb-panel header { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); border-top: 5px solid var(--k, var(--k-install)); display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
-  .sb-panel h2 { margin: 0; font-size: 1.1rem; }
-  .sb-panel h2 small { display: block; font-size: .8rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
-  .sb-panel .close { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
-  .sb-panel .body { padding: 14px 18px; overflow-y: auto; flex: 1; font-size: .9rem; }
-  .sb-item { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; }
-  .sb-box { display: inline-block; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 2px solid #94a3b8; border-radius: 4px; margin-right: 6px; vertical-align: middle; font-size: .8rem; pointer-events: none; }
-  .sb-box.on { background: #16a34a; border-color: #16a34a; color: #fff; }
-  .sb-panel dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; }
-  .sb-panel dt { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
-  .sb-panel dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .sb-panel a { color: var(--today-line); }
-  .sb-panel .status { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line-strong); }
-  .sb-panel .notes { white-space: pre-wrap; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  .sb-panel footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; }
-  .sb-panel .quick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--line); }
-  .sb-panel .sb-sec { margin: 16px 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-  .sb-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--line-strong)); }
-  .sb-btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
-  .sb-btn.primary { background: var(--color-primary-600, #2563eb); border-color: var(--color-primary-600, #2563eb); color: #fff; }
-  .sb-btn.primary:hover { background: var(--color-primary-700, #1d4ed8); border-color: var(--color-primary-700, #1d4ed8); }
-  .headsup { background: #fff7d6; color: #7c2d12; border: 1.5px solid #d97706; border-left-width: 5px; border-radius: 6px; padding: 5px 9px; font-weight: 650; white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -115,7 +81,8 @@
           <div class="sd-pick-go"><button type="submit" class="sd-btn on">Show these</button></div>
         </form>
       </details>
-      <a class="sd-btn" href="{{ nav.week }}">Week view</a>
+      <a class="sd-btn" href="{{ nav.week_hours }}">Week by the hour</a>
+      <a class="sd-btn" href="{{ nav.week }}">Lane board</a>
     </div>
   </div>
   {% if picker.filtered %}<p class="sd-chip">Showing {{ picker.picked }} of {{ picker.total }} {% if mode == 'people' %}people &amp; subs{% else %}crews &amp; subs{% endif %} &middot; <a href="{{ nav.everyone }}" id="sd-everyone">Show everyone</a></p>{% endif %}
@@ -202,110 +169,5 @@
 })();
 </script>
 {% endif %}
-{% include "core/_board_toast.html" %}
-<div class="sd">{# the panel sits outside the page block but needs the same colour variables #}
-<div id="sb-panel-bg" class="sb-panel-bg" hidden>
-  <aside class="sb-panel" role="dialog" aria-modal="true" aria-labelledby="sb-panel-title" id="sb-panel"></aside>
-</div></div>
-<script>
-(function () {
-  var root = document.getElementById('sd-root'); if (!root) return;
-  var Kit = window.BoardKit; Kit.setCsrf(root.dataset.csrf);
-  var esc = Kit.esc, post = Kit.post, weekUrl = root.dataset.weekUrl;
-  var panelBg = document.getElementById('sb-panel-bg'), panel = document.getElementById('sb-panel'), panelOpener = null;
-  function closePanel() { panelBg.hidden = true; panel.innerHTML = ''; if (panelOpener) { try { panelOpener.focus(); } catch (e) {} } panelOpener = null; }
-  function row(label, html) { return html ? '<dt>' + label + '</dt><dd>' + html + '</dd>' : ''; }
-  function renderPanel(v) {
-    var who = [];
-    if (v.crew) who.push(esc(v.crew) + (v.crew_members.length ? '<br><small style="color:var(--muted)">' + v.crew_members.map(esc).join(', ') + '</small>' : ''));
-    if (v.sub) who.push(esc(v.sub) + ' <small style="color:var(--muted)">(subcontractor)</small>');
-    if (v.people.length) who.push(v.people.map(esc).join(', '));
-    var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.address);
-    var h = '<header style="--k: var(--k-' + esc(v.kind_key) + ')"><h2 id="sb-panel-title">' + esc(v.kind) + ' &middot; ' + esc(v.job_number) +
-            '<small>' + esc(v.client) + '</small></h2><button type="button" class="close" data-panel="close" aria-label="Close">&times;</button></header>';
-    h += '<div class="body"><dl>' +
-      (v.heads_up ? row('Heads-up', '<div class="headsup">&#9888; ' + esc(v.heads_up) + '</div>') : '') +
-      row('Status', '<span class="status">' + esc(v.status) + '</span>') +
-      row('When', esc(v.when)) +
-      row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small style="color:var(--muted)">' + esc(v.site_notes) + '</small>' : '')) +
-      row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '')) +
-      row('Assigned', who.length ? who.join('<br>') : '<span style="color:var(--warn);font-weight:600">Nobody yet</span>') +
-      row('Job', '<a href="' + esc(v.job_url) + '">' + esc(v.job_number) + '</a> &middot; ' + esc(v.job_type) + ' &middot; ' + esc(v.stage)) +
-      row('Sales rep', esc(v.rep)) +
-      row('Work', (v.items || []).map(function (i) {
-        var box = '<span class="sb-box' + (i.done ? ' on' : '') + '">' + (i.done ? '&#10003;' : '') + '</span> ' + esc(i.text);
-        return v.can_tick ? '<button type="button" class="sb-item" data-panel="item" data-item="' + i.id + '" data-done="' + (i.done ? 1 : 0) + '">' + box + '</button>' : '<div>' + box + '</div>';
-      }).join('')) +
-      row('Visit notes', v.notes ? '<div class="notes">' + esc(v.notes) + '</div>' : '') +
-      row('Activity', Kit.logItems(v.log || [])) +
-      (v.rescheduled_from ? row('History', 'Rescheduled after a rain-out') : '') +
-      '</dl>' + (Kit.canLog ? '<h3 class="sb-sec">Log a note or call</h3>' + Kit.logForm({ job: v.job_id, contact: v.contact_id }) : '') + '</div><footer>';
-    if (v.actions && v.actions.length) {
-      h += '<div class="quick">' + v.actions.map(function (a) {
-        return '<button type="button" class="sb-btn' + (a.danger ? ' danger' : '') + '" data-panel="status" data-status="' + esc(a.status) + '"' + (a.danger ? ' data-danger="1"' : '') + '>' + esc(a.label) + '</button>';
-      }).join('') + '</div>';
-    }
-    if (v.can_edit) h += '<a class="sb-btn primary" href="' + esc(v.edit_url) + '">Edit visit</a>';
-    h += '<a class="sb-btn" href="' + esc(v.job_url) + '">Open job</a>';
-    if (v.rainable) h += '<a class="sb-btn" href="' + weekUrl + '" title="Rain-outs are done on the week view">&#9730; Rain out (week view)</a>';
-    h += '</footer>';
-    panel.innerHTML = h;
-    panel.dataset.detail = root.dataset.detailUrl.replace(/0\/$/, v.id + '/') + '?qs=' + encodeURIComponent(root.dataset.boardQs); panel.dataset.entry = v.id;
-    panelBg.hidden = false;
-    panel.querySelector('.close').focus();
-  }
-  function detailUrl(id) { return root.dataset.detailUrl.replace(/0\/$/, id + '/') + '?qs=' + encodeURIComponent(root.dataset.boardQs); }
-  function openPanel(block) {
-    panelOpener = block;
-    fetch(detailUrl(block.dataset.entry), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (v) {
-      if (!v.ok) { Kit.show(v.error || 'Could not open that visit.', 'error'); return; }
-      renderPanel(v);
-    }).catch(function () { Kit.show('Could not reach the server.', 'error'); });
-  }
-  function reloadPanel() {
-    return fetch(panel.dataset.detail, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (v) { if (v.ok && !panelBg.hidden) renderPanel(v); });
-  }
-  Kit.wireLog(panel, function (res) {
-    reloadPanel().then(function () {
-      Kit.show(res.summary, 'ok', null, function () { Kit.undoLog(res.undo).then(function (r) { if (!r.ok) return Kit.show(r.error || 'Could not undo that.', 'error'); reloadPanel().then(function () { Kit.show('Removed.', 'ok'); }); }); });
-    });
-  });
-  root.addEventListener('click', function (e) {
-    var block = e.target.closest('.sd-block');
-    if (!block || !block.dataset.entry || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // modified clicks keep the normal link
-    e.preventDefault();
-    openPanel(block);
-  });
-  panelBg.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-panel]') : null;
-    if (e.target === panelBg) return closePanel();
-    if (!el) return;
-    var act = el.getAttribute('data-panel');
-    if (act === 'close') return closePanel();
-    if (act === 'item') {
-      el.disabled = true;
-      post(root.dataset.itemUrl, { item: +el.dataset.item, done: el.dataset.done !== '1' }).then(function (res) {
-        if (!res.ok) { el.disabled = false; Kit.show(res.error || 'Could not change that.', 'error'); return; }
-        reloadPanel();
-      }).catch(function () { el.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
-      return;
-    }
-    if (act === 'status') {
-      if (el.dataset.danger === '1' && !el.classList.contains('armed')) {            // destructive: ask once, inline
-        panel.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; });
-        el.dataset.label = el.textContent; el.classList.add('armed'); el.textContent = 'Really cancel? Click again';
-        return;
-      }
-      var id = +panel.dataset.entry;
-      post(root.dataset.statusUrl, { entry: id, status: el.dataset.status }).then(function (res) {
-        if (!res.ok) { Kit.show(res.error || 'Could not change the status.', 'error'); return; }
-        try { sessionStorage.setItem('sd-toast', res.summary || 'Saved.'); } catch (x) {}
-        location.reload();                                                           // the day is redrawn with the new status
-      }).catch(function () { Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
-    }
-  });
-  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panelBg.hidden) closePanel(); });
-  try { var t = sessionStorage.getItem('sd-toast'); if (t) { sessionStorage.removeItem('sd-toast'); Kit.show(t, 'ok'); } } catch (x) {}
-})();
-</script>
+{% include "core/_visit_panel.html" with root_id="sd-root" block_sel=".sd-block" %}
 {% endblock %}

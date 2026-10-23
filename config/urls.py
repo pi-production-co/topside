@@ -25,6 +25,7 @@ urlpatterns = [
     # Must come before admin.site.urls, which has a catch-all.
     path("app/jobs/<int:pk>/overview/", admin.site.admin_view(job_overview_views.job_overview_page), name="job_overview"),
     path("app/schedule/", admin.site.admin_view(views.schedule_board), name="schedule_board"),
+    path("app/schedule/week-hours/", admin.site.admin_view(views.schedule_week_hours), name="schedule_week_hours"),
     path("app/schedule/day/", admin.site.admin_view(views.schedule_day), name="schedule_day"),
     path("app/schedule/move/", admin.site.admin_view(views.schedule_move), name="schedule_move"),
     path("app/schedule/undo/", admin.site.admin_view(views.schedule_undo), name="schedule_undo"),

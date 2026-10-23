@@ -109,6 +109,54 @@ def schedule_board(request):
     return render(request, "core/schedule_board.html", context)
 
 
+def schedule_week_hours(request):
+    """One week by the hour for one person or crew (tick up to three to compare). See core/week_hours.py."""
+    if not _may(request.user, "scheduleentry"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    from . import week_hours
+    today = timezone.localdate()
+    start = sched.snap_to_monday(_parse_date(request.GET.get("date"), today))
+    mode = request.GET.get("mode", sched.PEOPLE)
+    mode = mode if mode in (sched.PEOPLE, sched.CREWS) else sched.PEOPLE
+    w = week_hours.build(start, mode, [k for k in request.GET.getlist("lane") if k], request.user)
+    lane_pairs = [("lane", k) for k in w["picked"]]
+
+    def link(keep_lanes=True, **kw):
+        params = {"date": start.isoformat(), "mode": mode}
+        params.update(kw)
+        return f"{reverse('schedule_week_hours')}?{urlencode(list(params.items()) + (lane_pairs if keep_lanes else []))}"
+
+    groups = []
+    for key, label, group in w["choices"]:
+        if not groups or groups[-1]["name"] != group:
+            groups.append({"name": group, "lanes": []})
+        groups[-1]["lanes"].append({"key": key, "label": label, "on": key in w["picked"]})
+    for day in w["days"]:
+        for col in day["cols"]:
+            lane = next(x for x in w["lanes"] if x.key == col["key"])
+            col["add_qs"] = urlencode(lane.add_params)
+            for b in col["blocks"]:
+                b["url"] = reverse("admin:core_scheduleentry_change", args=[b["entry"].pk])
+    end = start + timedelta(days=6)
+    context = {
+        **admin.site.each_context(request),
+        "title": "Schedule week by the hour",
+        "w": w, "mode": mode, "ncols": max(len(w["picked"]), 1), "groups": groups, "max_lanes": week_hours.MAX_LANES,
+        "range_label": f"{start:%b} {start.day} - {end:%b} {end.day}, {end.year}" if start.month != end.month else f"{start:%b} {start.day} - {end.day}, {end.year}",
+        "add_url": reverse("admin:core_scheduleentry_add"),
+        "board_qs": urlencode([("from_board", 1), ("board_start", start.isoformat()), ("board_days", 7), ("board_mode", mode)] + [("board_lane", k) for k in w["picked"]]),
+        "detail_url": reverse("schedule_entry_detail", args=[0]), "status_url": reverse("schedule_status"), "item_url": reverse("visit_item"), "log_cfg": log_cfg_for(request.user),
+        "nav": {
+            "prev": link(date=(start - timedelta(days=7)).isoformat()), "next": link(date=(start + timedelta(days=7)).isoformat()), "today": link(date=today.isoformat()),
+            "people": link(False, mode=sched.PEOPLE), "crews": link(False, mode=sched.CREWS),
+            "day": f"{reverse('schedule_day')}?{urlencode([('date', today.isoformat() if start <= today <= end else start.isoformat()), ('mode', mode)])}",
+            "week": f"{reverse('schedule_board')}?{urlencode([('start', start.isoformat()), ('mode', mode)])}",
+        },
+    }
+    return render(request, "core/schedule_week_hours.html", context)
+
+
 def schedule_day(request):
     """One day by the hour: a column per person or crew, hours down the side. Read-only; click a block to open the visit."""
     if not _may(request.user, "scheduleentry"):
@@ -172,6 +220,7 @@ def schedule_day(request):
             "people": link(False, mode=sched.PEOPLE), "crews": link(False, mode=sched.CREWS),
             "everyone": link(False, everyone=1),
             "week": f"{reverse('schedule_board')}?{urlencode([('start', day.isoformat()), ('mode', mode)] + lane_pairs)}",
+            "week_hours": f"{reverse('schedule_week_hours')}?{urlencode([('date', day.isoformat()), ('mode', mode)] + lane_pairs)}",
         },
     }
     return render(request, "core/schedule_day.html", context)
@@ -594,6 +643,22 @@ def _customer_visit_url(contact, jobs, user):
     return f"{reverse('visit_pick_job')}?{urlencode({'q': contact.name})}"
 
 
+def _availability_card(user, contact=None, job=None, jobs=()):
+    """The open-days strip for the customer / job page; None when the person may not see the schedule."""
+    from . import availability as av
+    if not (user.has_perm("core.view_scheduleentry") or user.has_perm("core.change_scheduleentry")):
+        return None
+    jobs = list(jobs)
+    card = av.build(job=job, jobs=jobs)
+    can_add = user.has_perm("core.add_scheduleentry")
+    add_url = reverse("admin:core_scheduleentry_add")
+    if job is not None:
+        return av.tile_urls(card, job=job, add_url=add_url if can_add else "")
+    if len(jobs) == 1:
+        return av.tile_urls(card, job=jobs[0], add_url=add_url if can_add else "")
+    return av.tile_urls(card, contact=contact, pick_url=reverse("visit_pick_job") if can_add and jobs else "")
+
+
 def customer_page(request, pk):
     from django.http import Http404
     from . import customer_moves as cm
@@ -628,6 +693,7 @@ def customer_page(request, pk):
         "signup_url": request.build_absolute_uri(reverse("texts_signup")),
         "new_invoice_url": _customer_invoice_url(contact, data["jobs"]),
         "schedule_url": _customer_visit_url(contact, data["jobs"], request.user),
+        "avail": _availability_card(request.user, contact=contact, jobs=data["jobs"]),
         "log_cfg": log_cfg_for(request.user),
         "log_jobs": [(j.pk, f"{j.job_number} - {j.site.address}") for j in data["jobs"]],
     }

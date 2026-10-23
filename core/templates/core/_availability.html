@@ -1,0 +1,30 @@
+{# The when-is-there-room strip (core/availability.py). Needs: avail (the card). #}
+{% if avail %}
+<style>
+  .av { margin: 0 0 12px; }
+  .av-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: .78rem; color: var(--muted, #6b7280); margin-bottom: 6px; }
+  .av-head a { color: var(--accent, var(--color-primary-600, #7c3aed)); }
+  .av-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  @media (min-width: 900px) { .av-row.wide { grid-template-columns: repeat(10, 1fr); } }
+  .av-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; border-radius: 8px; border: 1px solid var(--line, #e5e7eb); font-size: .72rem; line-height: 1.15; text-decoration: none; position: relative; color: inherit; }
+  .av-day b { font-size: .95rem; }
+  .av-day.open { background: color-mix(in srgb, #16a34a 14%, transparent); border-color: color-mix(in srgb, #16a34a 45%, var(--line, #e5e7eb)); }
+  .av-day.partly { background: color-mix(in srgb, #d97706 16%, transparent); border-color: color-mix(in srgb, #d97706 50%, var(--line, #e5e7eb)); }
+  .av-day.full { background: color-mix(in srgb, #dc2626 16%, transparent); border-color: color-mix(in srgb, #dc2626 50%, var(--line, #e5e7eb)); }
+  .av-day.weekend { opacity: .6; }
+  .av-day.today { outline: 2px solid var(--accent, #7c3aed); outline-offset: 1px; }
+  .av-day:hover { filter: brightness(.96); text-decoration: none; }
+  .av-day .warn { position: absolute; top: 1px; right: 3px; color: #dc2626; font-size: .8rem; }
+  .av-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .72rem; color: var(--muted, #6b7280); margin-top: 6px; }
+  .av-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+</style>
+<div class="av" id="availability">
+  <div class="av-head"><span>{% if avail.mode == 'lane' %}Room for <b>{{ avail.lane }}</b> &middot; next 10 days{% else %}Visits booked, whole company &middot; next 10 days{% endif %}</span><a href="{{ avail.week_url }}">Open the week</a></div>
+  <div class="av-row wide">
+    {% for t in avail.tiles %}<{% if t.url %}a href="{{ t.url }}"{% else %}div{% endif %} class="av-day {{ t.state }}{% if t.weekend %} weekend{% endif %}{% if t.today %} today{% endif %}" title="{{ t.title }}{% if t.url %}. Click to schedule a visit this day.{% endif %}">
+      <span>{{ t.date|date:"D" }}</span><b>{{ t.date|date:"j" }}</b>{% if avail.mode == 'company' and t.count %}<span>{{ t.count }}</span>{% endif %}{% if t.conflict %}<span class="warn" title="Double-booked">&#9888;</span>{% endif %}
+    </{% if t.url %}a{% else %}div{% endif %}>{% endfor %}
+  </div>
+  <div class="av-key"><span><i style="background:color-mix(in srgb,#16a34a 40%,transparent)"></i>Open</span><span><i style="background:color-mix(in srgb,#d97706 40%,transparent)"></i>Partly booked</span><span><i style="background:color-mix(in srgb,#dc2626 40%,transparent)"></i>Full</span><span><b style="color:#dc2626">&#9888;</b> Double-booked</span></div>
+</div>
+{% endif %}

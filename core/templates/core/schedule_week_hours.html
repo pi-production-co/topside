@@ -1,0 +1,145 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sd { --line: #e5e7eb; --muted: #6b7280; --text: #111827; --bg: #fff; --soft: #f9fafb; --now: #7c3aed; --bg-soft: #f9fafb; --line-strong: #d1d5db; --today-line: var(--color-primary-600, #7c3aed); --danger: #dc2626; --warn: #b45309;
+        --k-estimate: #e11d48; --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669; --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777;
+        --lane-0: #7c3aed; --lane-1: #0891b2; --lane-2: #d97706;
+        color: var(--text); }
+  .dark .sd { --bg-soft: #161e2e; --line-strong: #3a4150; --today-line: var(--color-primary-400, #a78bfa); --line: #374151; --muted: #9ca3af; --text: #f3f4f6; --bg: #111827; --soft: #1f2937; }
+  .sd-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sd-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  .sd-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sd-btn { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px 12px; min-height: 36px; display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; cursor: pointer; }
+  .sd-btn.on { background: var(--now); border-color: var(--now); color: #fff; }
+  .sd-chip { font-size: .85rem; color: var(--muted); margin: 0 0 8px; }
+  .wh-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  @media (min-width: 701px) { .wh-scroll { max-height: calc(100vh - 230px); min-height: 380px; } }
+  .wh-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(calc(var(--n) * 96px), 1fr)); min-width: min-content; }
+  .wh-corner, .wh-dayh { position: sticky; top: 0; z-index: 4; background: var(--soft); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 6px 8px; font-weight: 600; font-size: .85rem; }
+  .wh-corner { left: 0; z-index: 6; border-left: 0; }
+  .wh-dayh.today { background: color-mix(in srgb, var(--now) 14%, var(--soft)); color: var(--now); }
+  .wh-dayh.weekend { opacity: .85; }
+  .wh-dayh small { display: flex; gap: 0; font-weight: 600; font-size: .68rem; color: var(--muted); margin-top: 3px; }
+  .wh-dayh small span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 3px; border-top: 3px solid var(--c); }
+  .wh-hours, .wh-day { position: relative; height: {{ w.rows_px }}px; background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% calc(100% / {{ w.hour_count }}); }
+  .wh-hours { position: sticky; left: 0; z-index: 3; background-color: var(--bg); }
+  .wh-hour { position: absolute; left: 6px; font-size: .7rem; color: var(--muted); transform: translateY(-50%); background: var(--bg); padding: 0 2px; }
+  .wh-day { border-left: 1px solid var(--line); display: flex; }
+  .wh-day.today { background-color: color-mix(in srgb, var(--now) 5%, var(--bg)); }
+  .wh-day.weekend { background-color: color-mix(in srgb, var(--muted) 6%, var(--bg)); }
+  .wh-col { position: relative; flex: 1; min-width: 0; cursor: copy; }
+  .wh-col + .wh-col { border-left: 1px dashed var(--line); }
+  .sd-block { position: absolute; left: 2px; right: 2px; overflow: hidden; border-radius: 6px; padding: 2px 5px; font-size: .72rem; line-height: 1.2;
+              background: color-mix(in srgb, var(--k) 18%, var(--bg)); border-left: 4px solid var(--k); color: var(--text); text-decoration: none; cursor: pointer; }
+  .sd-block b { display: block; }
+  .sd-block span { color: var(--muted); }
+  .sd-block.off { opacity: .55; text-decoration: line-through; }
+  .sd-block.clash { box-shadow: inset 0 0 0 2px var(--danger); }
+  .sd-addmenu { position: fixed; z-index: 200; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.25); padding: 4px; display: flex; flex-direction: column; min-width: 200px; }
+  .sd-addmenu small { padding: 6px 12px 2px; color: var(--muted); }
+  .sd-addmenu a { padding: 10px 12px; border-radius: 8px; text-decoration: none; color: inherit; min-height: 40px; display: flex; align-items: center; }
+  .sd-addmenu a:hover { background: rgba(124,58,237,.12); }
+  .sd-pick { position: relative; }
+  .sd-pick > summary { list-style: none; cursor: pointer; }
+  .sd-pick > summary::-webkit-details-marker { display: none; }
+  .sd-pick-pop { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: min(340px, 92vw); max-height: 70vh; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+  .sd-pick-pop h4 { margin: 10px 0 4px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .sd-pick-pop label { display: flex; gap: 8px; align-items: center; padding: 5px 2px; min-height: 32px; cursor: pointer; }
+  .sd-pick-pop .hint { font-size: .8rem; color: var(--muted); margin: 0 0 6px; }
+  .sd-pick-go { position: sticky; bottom: -12px; background: var(--bg); padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--line); }
+  @media (max-width: 700px) { .sd-pick-pop { position: fixed; left: 12px; right: 12px; top: 90px; width: auto; max-height: 75vh; } }
+  .sd-empty { padding: 28px; text-align: center; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="sd" id="wh-root" data-csrf="{{ csrf_token }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-item-url="{{ item_url }}" data-board-qs="{{ board_qs }}" data-week-url="{{ nav.week }}">
+  <div class="sd-top">
+    <h1 class="sd-title">{{ range_label }}</h1>
+    <div class="sd-controls">
+      <a class="sd-btn" href="{{ nav.prev }}">&#8249; Prev</a>
+      <a class="sd-btn" href="{{ nav.today }}">This week</a>
+      <a class="sd-btn" href="{{ nav.next }}">Next &#8250;</a>
+      <a class="sd-btn{% if mode == 'people' %} on{% endif %}" href="{{ nav.people }}">People</a>
+      <a class="sd-btn{% if mode == 'crews' %} on{% endif %}" href="{{ nav.crews }}">Crews</a>
+      <details class="sd-pick" id="wh-pick">
+        <summary class="sd-btn">&#128101; {% if w.picked|length > 1 %}Comparing {{ w.picked|length }}{% else %}Who{% endif %} &#9662;</summary>
+        <form class="sd-pick-pop" method="get" id="wh-pick-form">
+          <input type="hidden" name="date" value="{{ w.start|date:'Y-m-d' }}"><input type="hidden" name="mode" value="{{ mode }}">
+          <p class="hint">Pick one to see their week. Tick up to {{ max_lanes }} to compare side by side.</p>
+          {% for g in groups %}<h4>{{ g.name }}</h4>
+          {% for l in g.lanes %}<label><input type="checkbox" name="lane" value="{{ l.key }}"{% if l.on %} checked{% endif %}> {{ l.label }}</label>{% endfor %}{% endfor %}
+          <div class="sd-pick-go"><button class="sd-btn on" type="submit">Show</button></div>
+        </form>
+      </details>
+      <a class="sd-btn" href="{{ nav.day }}">One day</a>
+      <a class="sd-btn" href="{{ nav.week }}">Lane board</a>
+    </div>
+  </div>
+  {% if w.picked %}
+  <p class="sd-chip">Showing {% for l in w.lanes %}<b style="color:var(--lane-{{ forloop.counter0 }})">{{ l.label }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}. Click a visit for details; click an empty time to add one.{% if w.picked|length > 1 %} Each day is split into one column per person, in the same order.{% endif %}</p>
+  <div class="wh-scroll">
+    <div class="wh-grid" style="--n: {{ ncols }};">
+      <div class="wh-corner"></div>
+      {% for day in w.days %}<div class="wh-dayh{% if day.is_today %} today{% endif %}{% if day.is_weekend %} weekend{% endif %}">{{ day.date|date:"D M j" }}
+        {% if ncols > 1 %}<small>{% for col in day.cols %}<span style="--c: var(--lane-{{ forloop.counter0 }})" title="{{ col.label }}">{{ col.label }}</span>{% endfor %}</small>{% endif %}</div>{% endfor %}
+      <div class="wh-hours">{% for h in w.hours %}<span class="wh-hour" style="top: {{ h.top }}%;">{{ h.label }}</span>{% endfor %}</div>
+      {% for day in w.days %}
+      <div class="wh-day{% if day.is_today %} today{% endif %}{% if day.is_weekend %} weekend{% endif %}">
+        {% for col in day.cols %}
+        <div class="wh-col" data-day="{{ day.iso }}" data-qs="{{ col.add_qs }}" title="Click an empty time to add a visit or estimate">
+          {% for b in col.blocks %}
+          <a class="sd-block{% if b.entry.status == 'rained_out' %} off{% endif %}{% if b.bar.conflict %} clash{% endif %}" style="--k: var(--k-{{ b.entry.kind }}); top: {{ b.top }}%; height: {{ b.height }}%;" href="{{ b.url }}" data-entry="{{ b.entry.pk }}" title="{{ b.bar.tooltip }}">
+            <b>{{ b.entry.get_kind_display }}</b>{{ b.entry.job.site }}<br><span>{{ b.bar.time_label }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if not w.has_blocks %}<p class="sd-empty">Nothing scheduled this week for {% for l in w.lanes %}{{ l.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% else %}
+  <div class="wh-scroll"><p class="sd-empty">There is nobody to show yet. Add people or crews first.</p></div>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var form = document.getElementById('wh-pick-form'), max = {{ max_lanes }};
+  if (form) {
+    form.addEventListener('change', function (e) {
+      if (e.target.name !== 'lane') return;
+      var on = form.querySelectorAll('input[name=lane]:checked');
+      if (on.length > max) { e.target.checked = false; alert('Compare up to ' + max + ' at a time.'); }
+    });
+    form.addEventListener('submit', function (e) { if (!form.querySelector('input[name=lane]:checked')) { e.preventDefault(); alert('Tick at least one person.'); } });
+  }
+  var firstHour = {{ w.first_hour }}, hours = {{ w.hour_count|default:1 }}, addUrl = "{{ add_url }}", boardQs = "{{ board_qs }}", menu = null;
+  function close() { if (menu) { menu.remove(); menu = null; } }
+  document.querySelectorAll('.wh-col').forEach(function (col) {
+    col.addEventListener('click', function (e) {
+      if (e.target.closest('.sd-block')) return;
+      close();
+      var r = col.getBoundingClientRect(), mins = Math.floor(((e.clientY - r.top) / r.height * hours * 60) / 30) * 30 + firstHour * 60;
+      mins = Math.max(0, Math.min(mins, 23 * 60 + 30));
+      var hh = ('0' + Math.floor(mins / 60)).slice(-2), mm = ('0' + (mins % 60)).slice(-2);
+      var href = addUrl + '?day=' + col.dataset.day + '&at=' + hh + ':' + mm + (col.dataset.qs ? '&' + col.dataset.qs : '') + '&' + boardQs;
+      var h12 = ((Math.floor(mins / 60) + 11) % 12) + 1, label = h12 + ':' + mm + (mins >= 720 ? ' pm' : ' am');
+      menu = document.createElement('div'); menu.className = 'sd-addmenu';
+      menu.innerHTML = '<small>Starting ' + label + '</small><a href="' + href + '">Schedule a visit</a><a href="' + href + '&kind=estimate">Estimate appointment</a>';
+      document.body.appendChild(menu);
+      menu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+      menu.style.top = Math.min(e.clientY + 8, window.innerHeight - menu.offsetHeight - 8) + 'px';
+      e.stopPropagation();
+    });
+  });
+  document.addEventListener('click', function (e) { if (menu && !e.target.closest('.sd-addmenu')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+{% include "core/_visit_panel.html" with root_id="wh-root" block_sel=".sd-block" %}
+{% endblock %}

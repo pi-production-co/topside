@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 """The New invoice page, opened from a job (rules in core/invoice_new.py)."""
 import json
 
@@ -87,6 +88,7 @@ def visit_pick_job(request):
     jobs = Job.objects.select_related("site", "primary_contact").order_by("-created_at")
     if q:
         jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
-    rows = [{"job": j, "url": reverse("admin:core_scheduleentry_add") + f"?job={j.pk}"} for j in jobs[:30]]
+    keep = {k: request.GET[k] for k in ("day", "at", "assigned_crew", "employees") if request.GET.get(k)}     # the day clicked on the availability strip
+    rows = [{"job": j, "url": reverse("admin:core_scheduleentry_add") + "?" + urlencode({"job": j.pk, **keep})} for j in jobs[:30]]
     ctx = {**admin.site.each_context(request), "title": "Schedule a visit", "q": q, "rows": rows, "more": jobs.count() > 30}
     return render(request, "core/visit_pick_job.html", ctx)

@@ -181,6 +181,7 @@
           <li><a href="{% url 'admin:core_scheduleentry_change' r.visit.pk %}">Day {{ r.n }} &middot; {{ r.visit.starts_at|localtime|date:"M j, Y" }}</a> &middot; {{ r.visit.get_kind_display }}<span class="st {{ r.visit.status }}">{{ r.visit.get_status_display }}</span>{% if r.ref %} <span class="sm">({{ r.ref }})</span>{% endif %}{% if r.who %}<div class="sm">{{ r.who }}</div>{% endif %}</li>{% endfor %}
         </ul>
       </details>{% endif %}
+      {% include "core/_availability.html" %}
       {% if add_visit_url %}<p style="margin:10px 0 0"><a href="{{ add_visit_url }}">+ Add a visit</a></p>{% endif %}
     </section>
 

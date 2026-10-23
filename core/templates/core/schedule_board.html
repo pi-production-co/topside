@@ -188,6 +188,7 @@
         <button class="sb-btn" type="submit">Go</button>
       </form>
       <a class="sb-btn" href="{% url 'schedule_day' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="One day, hour by hour">&#128337; By the hour</a>
+      <a class="sb-btn" href="{% url 'schedule_week_hours' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="A whole week, hour by hour, for one person or crew">&#128197; Week by the hour</a>
       <span class="sb-seg" role="group" aria-label="Range">
         <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}">1 week</a>
         <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}">2 weeks</a>

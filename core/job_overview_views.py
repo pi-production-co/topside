@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from . import portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
+from .views import _availability_card
 
 
 # The edit form's tabs (Unfold names a tab after its inline's prefix); a #name on the address opens that tab.
@@ -52,6 +53,7 @@ def job_overview_page(request, pk):
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),
         "customer_url": reverse("customer_page", args=[job.primary_contact_id]),
+        "avail": _availability_card(u, job=job),
         "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",
         "new_estimate_url": reverse("admin:core_estimate_add") + f"?job={job.pk}&version={info['next_estimate_version']}" if u.has_perm("core.add_estimate") else "",
         "new_invoice_url": reverse("invoice_new", args=[job.pk]) if u.has_perm("core.add_invoice") else "",

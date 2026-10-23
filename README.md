@@ -1272,3 +1272,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - By the hour and the week board now scroll inside their own box (wider than 700px), so the names stay on top and the hours/lane labels stay at the left.
 - Customer page > Schedule card: '+ Schedule a visit' button (their one job, or a find-a-job page, app/schedule/add/, when they have several).
 - Stuck and waiting: new first section 'Scheduled, deposit not paid' (open job, a visit still ahead, a SENT deposit-type invoice with a balance). core/job_status.deposit_report.
+
+## r195 - Week by the hour, and "when is there room?"
+
+- **Week by the hour** (`/app/schedule/week-hours/`, `core/week_hours.py`): one person or crew at a time (picker), or tick up to three to compare - each day splits into narrow colored columns. Time column and day headers stay put while scrolling. Clicking a visit opens the same side panel as the day view (`core/templates/core/_visit_panel.html`, now shared). Clicking an empty slot starts a new visit at that time.
+- **Availability strip** (`core/availability.py`, `_availability.html`) on the customer page and the job page: next 10 days as green/amber/red tiles for the job's usual crew or person (from its latest visit), a red warning triangle on double-booked days, and the whole-company visit count when there is no usual crew. Each tile opens the new-visit form for that day with the crew/person filled in (customers with several jobs go through the find-the-job page, which keeps the day). Hidden from people who may not see the schedule.
+- Tests: `core/tests/test_r195.py`.
