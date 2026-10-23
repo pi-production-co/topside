@@ -118,7 +118,7 @@ def _contact_index():
 
 def pick_job(theirs, when, total):
     """(job, '') or (None, reason). An estimate comes BEFORE its job, so the earliest job created on or after it (within DAYS_AFTER) is the match;
-    only when there is none, the nearest job created shortly before it. Jobs tied on the same day: the one priced at the estimate's total, else none."""
+    only when there is none, the nearest job created shortly before it. Jobs tied on the same day: the one priced at the estimate's total, else the one made first."""
     if not theirs:
         return None, "The customer has no jobs to attach it to."
     if not when:
@@ -134,7 +134,7 @@ def pick_job(theirs, when, total):
         priced = [t for t in best if t[2].contract_total_cents == total]
         if len(priced) == 1:
             return priced[0][2], ""
-        return None, "Two of the customer's jobs were created the same day, and neither has this estimate's price."
+        return sorted(best, key=lambda t: (timezone.localtime(t[2].created_at), t[1]))[0][2], ""      # still tied: the job made first that day
     return pool[0][2], ""
 
 

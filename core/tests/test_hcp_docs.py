@@ -94,8 +94,7 @@ class Importing(TestCase):
         job, why = hcp_docs.pick_job(theirs, when, 5000)
         self.assertEqual(job, b)                                   # tied on the 20th: the one priced at the estimate's total
         job, why = hcp_docs.pick_job(theirs, when, 9999)
-        self.assertIsNone(job)
-        self.assertIn("same day", why)
+        self.assertEqual(job, min((a, b), key=lambda j: j.pk))        # no price match: the one made first
         job, why = hcp_docs.pick_job([j for j in theirs if j.pk == j1.pk], when, 1)
         self.assertEqual(job, j1)                                  # nothing after: the job just before it
 
