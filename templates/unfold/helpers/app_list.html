@@ -65,6 +65,27 @@
         {% endfor %}
     </div>
 
+    <script>
+    /* Keep the sidebar where it was scrolled: remembered for this tab, put back when the next page loads (or, the first time, the current page is scrolled into view). */
+    (function () {
+        var nav = document.getElementById("nav-sidebar-apps"), KEY = "topside-sidebar-scroll";
+        if (!nav) return;
+        function save() { try { sessionStorage.setItem(KEY, String(nav.scrollTop)); } catch (e) {} }
+        var saved = null;
+        try { saved = sessionStorage.getItem(KEY); } catch (e) {}
+        if (saved !== null && !isNaN(parseInt(saved, 10))) {
+            nav.scrollTop = parseInt(saved, 10);
+        } else {
+            var here = nav.querySelector("a.active");
+            if (here) { var top = here.offsetTop - nav.offsetTop; if (top > nav.clientHeight - 60) nav.scrollTop = Math.max(top - 80, 0); }
+        }
+        nav.addEventListener("scroll", save, {passive: true});
+        nav.addEventListener("click", save);
+        window.addEventListener("pagehide", save);
+        window.addEventListener("load", function () { if (saved !== null && !isNaN(parseInt(saved, 10))) nav.scrollTop = parseInt(saved, 10); });
+    })();
+    </script>
+
     {% include "unfold/helpers/app_list_all.html" %}
 {% else %}
     <p>

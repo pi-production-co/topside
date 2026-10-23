@@ -1261,3 +1261,5 @@ History-only import of the Housecall Pro estimate and invoice reports (`core/hcp
 ## r190: 'Create new' button
 Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newmenu.py): Customer, Prospect, Job, Estimate (find-a-job page app/estimate/add/), Invoice, Change order; each shown only if the user has the add permission.
 
+
+(r191) The sidebar remembers its scroll position between pages (sessionStorage, script at the end of templates/unfold/helpers/app_list.html).

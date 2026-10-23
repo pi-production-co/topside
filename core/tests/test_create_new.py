@@ -49,3 +49,12 @@ class CreateNewTests(PhotoBase):
         u = get_user_model().objects.create_user("noadd", "n@x.com", "pw", is_staff=True)
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("estimate_pick_job")).status_code, 403)
+
+
+class SidebarScrollTests(PhotoBase):
+    def test_sidebar_remembers_its_scroll_position(self):
+        boss = get_user_model().objects.create_superuser("scrollboss", "b@x.com", "pw")
+        self.client.force_login(boss)
+        r = self.client.get(reverse("admin:index"))
+        self.assertContains(r, "topside-sidebar-scroll")
+        self.assertContains(r, 'id="nav-sidebar-apps"')
