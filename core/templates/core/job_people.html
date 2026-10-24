@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jp { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --warn:#b45309; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .jp { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --warn:#fbbf24; --acc:var(--color-primary-400,#a78bfa); }
+  .jp h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .jp .muted { color:var(--m); font-size:.9rem; }
+  .jp-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; overflow-x:auto; }
+  .jp table { border-collapse:collapse; width:100%; min-width:520px; } .jp td, .jp th { padding:7px 14px; text-align:left; border-top:1px solid var(--l); font-size:.9rem; vertical-align:top; } .jp th { color:var(--m); font-weight:600; border-top:0; }
+  .jp a { color:var(--acc); } .jp small { color:var(--m); display:block; }
+  .jp .chip { display:inline-block; border:1px solid var(--warn); color:var(--warn); border-radius:99px; padding:1px 9px; font-size:.8rem; margin:0 4px 3px 0; }
+  .jp .chip.bad { border-color:var(--bad); color:var(--bad); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jp" id="people-page">
+  <h1>Jobs missing people</h1>
+  <p class="muted">Open jobs that have no estimator, no project manager once they are sold, or work booked with nobody on it (no crew, sub or named people). Paid, warranty, lost and PMP jobs are left out.</p>
+  {% if not total %}<p><b>All clear.</b> Every open job has the people it needs.</p>{% else %}
+  <p><b>{{ total }}</b> job{{ total|pluralize }} need{{ total|pluralize:"s," }} someone assigned.</p>
+  <section class="jp-card">
+    <table><thead><tr><th>Job</th><th>Stage</th><th>What is missing</th><th>Now</th></tr></thead><tbody>
+    {% for r in rows %}<tr>
+      <td><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small></td>
+      <td>{{ r.job.stage.label }}</td>
+      <td>{% for label in r.labels %}<span class="chip{% if forloop.first and r.missing|length > 1 %} bad{% endif %}">{{ label }}{% if label == "Work booked with nobody on it" and r.visits > 1 %} ({{ r.visits }} visits){% endif %}</span>{% endfor %}</td>
+      <td><small style="display:inline">Estimator: {{ r.job.sales_rep.name|default:"none" }}</small><small>Project manager: {{ r.job.project_manager.name|default:"none" }}</small>{% if can_change %}<small><a href="{% url 'admin:core_job_change' r.job.pk %}">Open the job to assign</a></small>{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody></table>
+  </section>{% endif %}
+</div>
+{% endblock %}

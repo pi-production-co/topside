@@ -108,7 +108,7 @@
         <option value="">All job types</option>
         {% for key, label in job_types %}<option value="{{ key }}"{% if f.type == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
-      <select name="rep" aria-label="Sales rep" data-auto>
+      <select name="rep" aria-label="Estimator" data-auto>
         <option value="">All reps</option>
         <option value="none"{% if f.rep == 'none' %} selected{% endif %}>No rep</option>
         {% for r in reps %}<option value="{{ r.pk }}"{% if f.rep == r.pk|stringformat:'d' %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
@@ -331,7 +331,7 @@
       row('Value', v.value ? '<b>$' + esc(v.value) + '</b>' + (v.sold_at ? ' <span class="sub">&middot; sold ' + esc(v.sold_at) + '</span>' : '') : '<span class="sub">No contract total yet</span>') +
       row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '') + (v.email ? '<br><a href="mailto:' + esc(v.email) + '">' + esc(v.email) + '</a>' : '')) +
       row('Where', '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(v.address) + '</a>' + (v.site_notes ? '<br><small>' + esc(v.site_notes) + '</small>' : '')) +
-      row('Sales rep', esc(v.rep)) + row('PM', esc(v.pm)) + row('Source', esc(v.lead_source)) +
+      row('Estimator', esc(v.rep)) + row('PM', esc(v.pm)) + row('Source', esc(v.lead_source)) +
       (v.claim ? row('Claim', esc(v.claim.carrier) + (v.claim.number ? ' #' + esc(v.claim.number) : '') + '<br><small>' + esc(v.claim.status) + (v.claim.adjuster ? ' &middot; adjuster ' + esc(v.claim.adjuster) : '') + '</small>') : '') +
       row('Schedule', v.visits.length ? '<ul>' + v.visits.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<span class="sub">Nothing upcoming</span>') +
       row('Activity', Kit.logItems(v.log || [])) +

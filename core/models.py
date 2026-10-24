@@ -155,6 +155,7 @@ class Employee(Timestamped):
         SALES = "sales", "Sales"
         PROJECT_MANAGER = "pm", "Project manager"
         WAREHOUSE = "warehouse", "Warehouse"
+        BOOKKEEPER = "bookkeeper", "Bookkeeper"
         CREW_LEAD = "crew_lead", "Crew lead"
         LABORER = "laborer", "Laborer"
 
@@ -235,7 +236,7 @@ class Job(Timestamped):
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
     needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
-    sales_rep = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
+    sales_rep = models.ForeignKey(Employee, verbose_name="Estimator", null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
     lead_source = models.CharField(max_length=100, blank=True)
     heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
@@ -328,6 +329,9 @@ class Job(Timestamped):
             or Decimal(0)
         )
         materials = int(Decimal(mat).quantize(Decimal(1)))
+        from . import job_bill_cost                        # bills replace what their purchase orders said, and unlinked job-coded bill lines add on top
+        materials += job_bill_cost.materials_delta(self)
+        other_costs = job_bill_cost.other_costs(self)
 
         entries = list(TimeEntry.objects.filter(job=self, clock_out__isnull=False))
         in_house = sum(e.cost_cents for e in entries)
@@ -338,7 +342,7 @@ class Job(Timestamped):
         sub_back = sub_rows.filter(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
         subs = sub_paid - sub_back
 
-        tracked_cost = materials + in_house + subs
+        tracked_cost = materials + in_house + subs + other_costs
         q = self.qbo_costs()
         total_cost = tracked_cost if q is None else q["total"]      # QuickBooks' figure already covers materials, subs, payroll and the rest
         if q and q["split"]:
@@ -349,6 +353,7 @@ class Job(Timestamped):
             "contract_total_cents": self.contract_total_cents,
             "collected_cents": collected,
             "materials_cents": materials,
+            "other_costs_cents": other_costs if q is None or not q["split"] else 0,
             "in_house_labor_cents": in_house,
             "sub_labor_cents": subs,
             "total_cost_cents": total_cost,
@@ -561,7 +566,7 @@ class TaskTemplate(Timestamped):
 class TaskTemplateItem(models.Model):
     class Assign(models.TextChoices):
         NOBODY = "", "Nobody (anyone can pick it up)"
-        SALES_REP = "sales_rep", "The job's sales rep"
+        SALES_REP = "sales_rep", "The job's estimator"
         PROJECT_MANAGER = "project_manager", "The job's project manager"
 
     template = models.ForeignKey(TaskTemplate, on_delete=models.CASCADE, related_name="items")
@@ -939,6 +944,31 @@ class ClaimAmount(models.Model):
 # --------------------------------------------------------------------------
 # Materials
 # --------------------------------------------------------------------------
+class ExpenseAccount(Timestamped):
+    """
+    One place money goes out: Materials, Fuel, Insurance... Every bill line (Phase A of accounting) is filed under one, and when the
+    general ledger arrives these become its expense accounts. Edit the list under Setup > Accounting setup; renaming never rewrites
+    history because bill lines point at the account, not at its name.
+    """
+
+    class Kind(models.TextChoices):
+        JOB_COST = "job_cost", "Job cost (materials, subs, labor on a job)"
+        OVERHEAD = "overhead", "Overhead (costs of running the company)"
+        OTHER = "other", "Other"
+
+    name = models.CharField(max_length=100, unique=True)
+    code = models.CharField(max_length=10, blank=True, help_text="Optional account number your accountant uses, like 5100.")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.OVERHEAD)
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it on new bills without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return f"{self.code} {self.name}".strip()
+
+
 class Supplier(Timestamped):
     name = models.CharField(max_length=200)
     contact_name = models.CharField(max_length=200, blank=True)
@@ -948,6 +978,116 @@ class Supplier(Timestamped):
 
     def __str__(self):
         return self.name
+
+
+class Bill(Timestamped):
+    """
+    A bill we owe: from a supplier or a subcontractor, optionally tied to one of our purchase orders. Lines say what it was for
+    (an expense account each, and the job if it belongs to one). Never edited into a different bill and never deleted: a mistake is
+    voided and entered again, so the books keep the trail. Voiding and entering are blocked in a locked month (core/books.py).
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        VOID = "void", "Void"
+
+    class Terms(models.TextChoices):
+        RECEIPT = "receipt", "Due on receipt"
+        NET15 = "net15", "Net 15"
+        NET30 = "net30", "Net 30"
+        NET45 = "net45", "Net 45"
+        NET60 = "net60", "Net 60"
+
+    TERM_DAYS = {"receipt": 0, "net15": 15, "net30": 30, "net45": 45, "net60": 60}
+
+    supplier = models.ForeignKey(Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name="bills")
+    subcontractor = models.ForeignKey(Subcontractor, null=True, blank=True, on_delete=models.PROTECT, related_name="bills")
+    purchase_order = models.ForeignKey("MaterialOrder", null=True, blank=True, on_delete=models.SET_NULL, related_name="bills")
+    bill_number = models.CharField("Vendor's invoice number", max_length=40, blank=True)
+    bill_date = models.DateField()
+    due_date = models.DateField()
+    terms = models.CharField(max_length=10, choices=Terms.choices, default=Terms.NET30)
+    memo = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=5, choices=Status.choices, default=Status.OPEN, db_index=True)
+    voided_at = models.DateTimeField(null=True, blank=True, editable=False)
+    voided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    void_reason = models.CharField(max_length=200, blank=True, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    receipt = models.FileField(upload_to="receipts/%Y/%m/", blank=True, editable=False, help_text="Photo of the receipt, kept by Quick expense. Served only to logins that may view bills.")
+
+    class Meta:
+        ordering = ["-bill_date", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(supplier__isnull=False, subcontractor__isnull=True) | models.Q(supplier__isnull=True, subcontractor__isnull=False)),
+                name="bill_one_vendor"),
+        ]
+
+    def __str__(self):
+        return f"Bill {self.bill_number or self.pk} from {self.vendor_name}"
+
+    @property
+    def vendor_name(self):
+        return str(self.supplier or self.subcontractor or "")
+
+    @property
+    def total_cents(self):
+        return sum(line.amount_cents for line in self.lines.all())
+
+    @property
+    def paid_cents(self):
+        return sum(p.amount_cents for p in self.payments.all() if p.status == BillPayment.Status.OK)
+
+    @property
+    def balance_cents(self):
+        return 0 if self.status == self.Status.VOID else self.total_cents - self.paid_cents
+
+
+class BillPayment(Timestamped):
+    """Money we paid toward a bill. Never edited or deleted: a mistake is voided (and the bill's balance comes back)."""
+
+    class Method(models.TextChoices):
+        CHECK = "check", "Check"
+        ACH = "ach", "ACH / bank transfer"
+        CARD = "card", "Card"
+        CASH = "cash", "Cash"
+
+    class Status(models.TextChoices):
+        OK = "ok", "Paid"
+        VOID = "void", "Void"
+
+    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name="payments")
+    method = models.CharField(max_length=5, choices=Method.choices)
+    amount_cents = models.PositiveBigIntegerField()
+    paid_on = models.DateField()
+    reference = models.CharField(max_length=100, blank=True, help_text="Check number, last 4 of the card, confirmation number.")
+    status = models.CharField(max_length=4, choices=Status.choices, default=Status.OK, db_index=True)
+    voided_at = models.DateTimeField(null=True, blank=True, editable=False)
+    voided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    void_reason = models.CharField(max_length=200, blank=True, editable=False)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["paid_on", "id"]
+
+    def __str__(self):
+        return f"{self.get_method_display()} ${self.amount_cents / 100:,.2f} on {self.paid_on}"
+
+
+class BillLine(models.Model):
+    bill = models.ForeignKey(Bill, on_delete=models.CASCADE, related_name="lines")
+    description = models.CharField(max_length=300, blank=True)
+    account = models.ForeignKey(ExpenseAccount, on_delete=models.PROTECT, related_name="bill_lines")
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.PROTECT, related_name="bill_lines")
+    work_order = models.ForeignKey("SubWorkOrder", null=True, blank=True, on_delete=models.PROTECT, related_name="bill_lines",
+                                   help_text="Subcontractor bills only: the work order this line pays for. Paying the bill then records a sub payment on it, so job cost stays right.")
+    amount_cents = models.PositiveBigIntegerField()
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.description or self.account} {self.amount_cents / 100:,.2f}"
 
 
 class MaterialOrder(Timestamped):
@@ -1356,6 +1496,9 @@ class SubPayment(Timestamped):
     amount_cents = cents(help_text="Always positive. Chargebacks are subtracted by kind.")
     paid_at = models.DateField()
     reference = models.CharField(max_length=100, blank=True)
+    bill_payment = models.ForeignKey("BillPayment", null=True, blank=True, on_delete=models.CASCADE, related_name="sub_payments", editable=False,
+                                     help_text="Set when this came from paying a subcontractor bill (core/bills.py). Voiding that payment removes this row.")
+    bill_line = models.ForeignKey("BillLine", null=True, blank=True, on_delete=models.CASCADE, related_name="sub_payments", editable=False)
 
     def __str__(self):
         return f"{self.get_kind_display()} ${self.amount_cents / 100:,.2f}"
@@ -1763,6 +1906,7 @@ class BrandSettings(models.Model):
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
     sub_po_terms = models.TextField("Subcontractor purchase order terms", blank=True, help_text="The contract terms printed after the job description on every subcontractor purchase order. Paste your standard agreement here.")
     next_po_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)    # set on Setup > Job numbers (purchase orders)
+    books_locked_through = models.DateField(null=True, blank=True, editable=False, help_text="Accounting entries dated on or before this day cannot be added, changed or voided. Set on Setup > Accounting setup (core/books.py).")
     updated_at = models.DateTimeField(auto_now=True)
 
     FILE_FIELDS = ("icon", "icon_dark", "logo", "logo_dark", "favicon", "login_image")

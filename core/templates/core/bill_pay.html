@@ -1,0 +1,20 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="bill-pay">
+  <h1>Pay a bill</h1>
+  <p class="lead">{{ bill.vendor_name }}{% if bill.bill_number %}, invoice {{ bill.bill_number }}{% endif %}. Still owed: <b>{{ balance }}</b>.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}.{% endif %} <a href="{% url 'bill_detail' bill.pk %}">Back to the bill</a></p>
+  {% if error %}<div class="hi-note" id="pay-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  {% if bill.status == "open" and bill.balance_cents > 0 %}
+  <form method="post" class="hi-card" id="pay-form">{% csrf_token %}
+    <label for="method">How did you pay?</label>
+    <select name="method" id="method">{% for value, label in methods %}<option value="{{ value }}"{% if form.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="amount">Amount ($)</label>
+    <input type="text" name="amount" id="amount" value="{{ form.amount }}" inputmode="decimal" style="width:160px">
+    <label for="date">Date paid</label>
+    <input type="date" name="date" id="date" value="{{ form.date }}">
+    <label for="reference">Reference <small>Check number, confirmation number (optional)</small></label>
+    <input type="text" name="reference" id="reference" value="{{ form.reference }}" maxlength="100" style="width:100%">
+    <button class="hi-btn" type="submit">Save payment</button>
+  </form>{% endif %}
+</div>
+{% endblock %}

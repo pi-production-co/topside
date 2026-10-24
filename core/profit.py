@@ -124,7 +124,7 @@ def build(params, today=None):
     key, rev = keys[f["sort"]]
     rows.sort(key=key, reverse=rev)
     return {
-        "filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", blank="No sales rep"),
+        "filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", blank="No estimator"),
         "range": (lo, hi), "field": field, "today": today,
     }
 
@@ -161,7 +161,7 @@ def _safe(text):
 def as_csv(report):
     out = StringIO()
     w = csv.writer(out)
-    w.writerow(["Job", "Customer", "Address", "Type", "Stage", "Sales rep", "Sold", "Completed", "Contract", "Collected", "Materials",
+    w.writerow(["Job", "Customer", "Address", "Type", "Stage", "Estimator", "Sold", "Completed", "Contract", "Collected", "Materials",
                 "In-house labor", "Subcontractors", "Total cost", "Margin", "Margin %", "Time entries not approved"])
     d = lambda c: f"{c / 100:.2f}"      # noqa: E731
     for r in report["rows"]:

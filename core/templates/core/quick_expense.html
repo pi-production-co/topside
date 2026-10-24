@@ -1,0 +1,32 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="quick-expense">
+  <h1>Quick expense</h1>
+  <p class="lead">Something you already paid for: gas, a supply run, a permit. It is recorded as a bill and its payment together.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}.{% endif %} <a href="{% url 'payables' %}">Back to bills owed</a></p>
+  {% if error %}<div class="hi-note" id="quick-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="hi-card" id="quick-form">{% csrf_token %}
+    <label for="vendor">Paid to</label>
+    <select name="vendor" id="vendor" style="width:100%"><option value="">A new vendor (type the name below)</option>{% for s in suppliers %}<option value="{{ s.pk }}"{% if f.vendor == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+    <label for="new_vendor">New vendor's name <small>Only if it is not in the list above.</small></label>
+    <input type="text" name="new_vendor" id="new_vendor" value="{{ f.new_vendor }}" maxlength="200" style="width:100%">
+    <label for="date">Date</label>
+    <input type="date" name="date" id="date" value="{{ f.date }}">
+    <label for="amount">Amount ($)</label>
+    <input type="text" name="amount" id="amount" value="{{ f.amount }}" inputmode="decimal" style="width:160px">
+    <label for="account">What kind of expense</label>
+    <select name="account" id="account"><option value="">Choose</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if f.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+    <label for="job">Job # <small>Optional. Fill in if it was for one job.</small></label>
+    <datalist id="job-list">{% for j in jobs %}<option value="{{ j.job_number }}">{{ j.primary_contact.name }}</option>{% endfor %}</datalist>
+    <input type="text" name="job" id="job" value="{{ f.job }}" list="job-list" style="width:160px">
+    <label for="description">What was it</label>
+    <input type="text" name="description" id="description" value="{{ f.description }}" maxlength="300" style="width:100%">
+    <label for="method">How did you pay?</label>
+    <select name="method" id="method">{% for value, label in methods %}<option value="{{ value }}"{% if f.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="reference">Reference <small>Check number, last 4 of the card (optional)</small></label>
+    <input type="text" name="reference" id="reference" value="{{ f.reference }}" maxlength="100" style="width:100%">
+    <label for="receipt">Receipt photo <small>Optional. Take a picture or choose one.</small></label>
+    <input type="file" name="receipt" id="receipt" accept="image/*" capture="environment">
+    <button class="hi-btn" type="submit">Save expense</button>
+  </form>
+</div>
+{% endblock %}

@@ -31,13 +31,13 @@
 {% block content %}
 <div class="sr">
   <h1>Sales report</h1>
-  <p class="lead">Leads, estimates, jobs sold and closing ratios, {{ years.2 }} to {{ years.0 }}. Group them by sales rep, lead source, job type or month.</p>
+  <p class="lead">Leads, estimates, jobs sold and closing ratios, {{ years.2 }} to {{ years.0 }}. Group them by estimator, lead source, job type or month.</p>
   <form method="get" class="sr-filters">
     <label>Group by<select name="group" onchange="this.form.submit()">{% for k, v in groups %}<option value="{{ k }}"{% if rep.group == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Latest year<select name="year" onchange="this.form.submit()">{% for y in year_options %}<option value="{{ y }}"{% if y == cur %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
     <label>Compare<select name="ytd" onchange="this.form.submit()"><option value="0"{% if not ytd %} selected{% endif %}>Full years</option><option value="1"{% if ytd %} selected{% endif %}>Year to date</option></select></label>
     <label>Job type<select name="type" onchange="this.form.submit()"><option value="">All types</option>{% for k, v in job_types %}<option value="{{ k }}"{% if sel.type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <label>Sales rep<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for pk, n in reps %}<option value="{{ pk }}"{% if sel.rep == pk %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Estimator<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for pk, n in reps %}<option value="{{ pk }}"{% if sel.rep == pk %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
     <noscript><button class="sr-btn" type="submit">Show</button></noscript>
     <a class="sr-btn alt" href="{{ csv_url }}">Download CSV</a>
   </form>

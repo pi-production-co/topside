@@ -1,0 +1,32 @@
+{% extends "core/qbo_import.html" %}
+{% load money %}
+{% block content %}
+<div class="hi" id="bill-detail">
+  <h1>Bill from {{ bill.vendor_name }}{% if bill.status == "void" %} <small style="color:var(--bad)">VOID</small>{% endif %}</h1>
+  <p class="lead">{{ bill.get_terms_display }} &middot; dated {{ bill.bill_date|date:"M j, Y" }} &middot; due {{ bill.due_date|date:"M j, Y" }}
+    {% if bill.bill_number %}&middot; vendor invoice {{ bill.bill_number }}{% endif %}
+    {% if bill.purchase_order %}&middot; PO {{ bill.purchase_order.po_number|default:bill.purchase_order.pk }}{% endif %}
+    &middot; <a href="{% url 'payables' %}">Back to bills owed</a></p>
+  {% if bill.status == "void" %}<div class="hi-note" id="bill-void-note" style="border-color:var(--bad)">Voided {{ bill.voided_at|date:"M j, Y" }}{% if bill.voided_by %} by {{ bill.voided_by.get_username }}{% endif %}: {{ bill.void_reason }}</div>{% endif %}
+  <div class="stats"><div class="stat"><span>Total</span><b>{{ total }}</b></div><div class="stat"><span>Paid</span><b>{{ paid }}</b></div><div class="stat"><span>Still owed</span><b id="bill-balance">{{ balance }}</b></div></div>
+  <div class="hi-card"><table><thead><tr><th>What</th><th>Account</th><th>Job</th><th class="num">Amount</th></tr></thead><tbody>
+    {% for l in lines %}<tr><td>{{ l.description }}</td><td>{{ l.account }}</td><td>{% if l.job %}<a href="{% url 'job_overview' l.job.pk %}">{{ l.job.job_number }} {{ l.job.primary_contact.name }}</a>{% endif %}</td><td class="num">{{ l.amount_cents|dollars }}</td></tr>{% endfor %}
+  </tbody></table>{% if bill.memo %}<p class="lead" style="margin-top:8px">{{ bill.memo }}</p>{% endif %}</div>
+  {% if bill.receipt %}<div class="hi-card" id="bill-receipt"><h2>Receipt</h2><a href="{{ bill.receipt.url }}" target="_blank" rel="noopener"><img src="{{ bill.receipt.url }}" alt="Receipt" style="max-width:260px;border-radius:8px;border:1px solid var(--line)"></a></div>{% endif %}
+  <div class="hi-card" id="bill-payments"><h2>Payments</h2>
+    {% if payments %}<table><thead><tr><th>Date</th><th>How</th><th>Reference</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+    {% for p in payments %}<tr{% if p.status == "void" %} style="opacity:.6;text-decoration:line-through"{% endif %}><td>{{ p.paid_on|date:"M j, Y" }}</td><td>{{ p.get_method_display }}</td><td>{{ p.reference }}</td><td class="num">{{ p.amount_cents|dollars }}</td>
+      <td>{% if p.status == "void" %}<small style="text-decoration:none">Void: {{ p.void_reason }}</small>{% elif can_void_payment %}<form method="post" action="{% url 'bill_payment_void' p.pk %}" style="display:flex;gap:4px"><input type="text" name="reason" placeholder="Why void?" maxlength="200" required style="width:130px"><button type="submit">Void</button>{% csrf_token %}</form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="lead">No payments yet.</p>{% endif %}
+    {% if can_pay %}<a class="hi-btn" href="{% url 'bill_pay' bill.pk %}" id="bill-pay-btn">Pay this bill</a>{% endif %}
+  </div>
+  {% if can_void %}
+  <form method="post" action="{% url 'bill_void' bill.pk %}" class="hi-card" id="bill-void-form">{% csrf_token %}
+    <h2>Void this bill</h2>
+    {% if locked %}<p class="lead">This bill is dated in a locked month, so it cannot be voided until the owner reopens the month.</p>{% else %}
+    <label for="reason">Why? <small>Kept on file. Voiding does not delete anything.</small></label>
+    <input type="text" name="reason" id="reason" maxlength="200" style="width:100%">
+    <button class="hi-btn" type="submit">Void bill</button>{% endif %}
+  </form>{% endif %}
+</div>
+{% endblock %}

@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from .models import Employee, Estimate, Job
 
-GROUPS = {"rep": "Sales rep", "source": "Lead source", "type": "Job type", "month": "Month"}
+GROUPS = {"rep": "Estimator", "source": "Lead source", "type": "Job type", "month": "Month"}
 METRICS = {
     "leads": ("Leads", "n"), "est_sent": ("Estimates sent", "n"), "sold": ("Jobs sold", "n"), "revenue": ("Sold $", "$"),
     "lead_rate": ("Leads to sold %", "%"), "est_rate": ("Estimates to sold %", "%"), "avg_size": ("Average job $", "$"), "days": ("Days to sell", "d"),

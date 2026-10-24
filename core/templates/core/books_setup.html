@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bk { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --warn:#b45309; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .bk { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --warn:#fbbf24; --acc:var(--color-primary-400,#a78bfa); }
+  .bk h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .bk .muted { color:var(--m); font-size:.9rem; }
+  .bk-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; padding:14px 18px; }
+  .bk-card h2 { font-size:1.05rem; font-weight:700; margin:0 0 6px; }
+  .bk a { color:var(--acc); } .bk select, .bk button { font-size:.95rem; padding:6px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .bk button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; margin-left:6px; }
+  .bk .warn { border:1px solid var(--warn); color:var(--warn); border-radius:10px; padding:8px 12px; font-size:.9rem; }
+  .bk ul.accts { columns:2; padding-left:18px; margin:6px 0 0; font-size:.9rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bk" id="books-setup">
+  <h1>Accounting setup</h1>
+  <p class="muted">The month lock and the list of places money goes out.</p>
+  {% if two_step_needed %}<p class="warn" id="books-two-step">Accounting logins should use two-step sign-in. <a href="{% url 'two_step' %}">Switch it on</a>.</p>{% endif %}
+
+  <section class="bk-card" id="books-lock">
+    <h2>Month lock</h2>
+    <p class="muted">Once your accountant closes a month, lock it. Bills, payments and expenses dated on or before the lock cannot be added, changed or voided.
+      {% if through %}<br><b id="books-lock-now">Locked through {{ through|date:"M j, Y" }}.</b>{% else %}<br><b id="books-lock-now">Nothing is locked yet.</b>{% endif %}</p>
+    {% if can_change %}
+    <form method="post">{% csrf_token %}
+      <select name="through" aria-label="Lock through">
+        <option value="">No lock</option>
+        {% for d in options %}<option value="{{ d|date:'Y-m-d' }}"{% if d == through %} selected{% endif %}>Through {{ d|date:"M j, Y" }}</option>{% endfor %}
+      </select><button type="submit">Save</button>
+      {% if through and not can_reopen %}<p class="muted">Only the owner can move the lock earlier or remove it.</p>{% endif %}
+    </form>{% endif %}
+  </section>
+
+  <section class="bk-card" id="books-accounts">
+    <h2>Expense accounts</h2>
+    <p class="muted">{{ accounts|length }} active. <a href="{% url 'admin:core_expenseaccount_changelist' %}">{% if can_change %}Edit the list{% else %}See the list{% endif %}</a></p>
+    <ul class="accts">{% for a in accounts %}<li>{{ a }}</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

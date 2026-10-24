@@ -41,7 +41,7 @@ ALL_CORE = [
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
-    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect",
+    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
 ]
 
@@ -62,7 +62,7 @@ ROLE_TABLE = {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
-        "stagedefinition": "v", "checklists": "vacd",
+        "stagedefinition": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v",
         "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
     },
     "dispatcher": {
@@ -85,6 +85,14 @@ ROLE_TABLE = {
         "materiallist": "vac", "materiallistitem": "vacd", "materialorder": "vac", "materialorderline": "vacd", "supplier": "vac",
         "pricebookitem": "v", "materialtemplate": "v", "materialtemplateitem": "v",
         "job": "v", "contact": "v", "property": "v", "building": "v", "scheduleentry": "v", "stagedefinition": "v",
+    },
+    "bookkeeper": {
+        # Keeps the books: sees jobs, customers and what was ordered, hired and worked, may record payments (not delete them), adds vendors,
+        # and owns the list of expense accounts. Cannot delete expense accounts: only the owner can reopen a closed month or delete one (core/books.py).
+        "expenseaccount": "vac", "bill": "vac", "billline": "vac", "billpayment": "vac", "supplier": "vac", "payment": "vac", "invoice": "v", "invoiceline": "v", "contract": "v",
+        "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "pricebookitem": "v",
+        "subcontractor": "v", "subworkorder": "v", "subpayment": "v", "employee": "v", "timeentry": "v",
+        "materialorder": "v", "materialorderline": "v", "orderreceipt": "v", "orderreceiptline": "v",
     },
     "crew_lead": {},      # My day only
     "laborer": {},        # My day only
@@ -257,6 +265,8 @@ sees_sub = _sees("subcontractor")
 sees_workorder = _sees("subworkorder")
 sees_order = _sees("materialorder")
 sees_supplier = _sees("supplier")
+sees_books = _sees("expenseaccount")
+sees_bills = _sees("bill")
 sees_pricebook = _sees("pricebookitem")
 sees_stage = _sees("stagedefinition")
 sees_checklist_template = _sees("checklisttemplate")

@@ -1,0 +1,34 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="payables">
+  <h1>Bills owed</h1>
+  <p class="lead">What you owe suppliers and subcontractors, most overdue first. Voided bills are left out.{% if locked_through %} Books locked through {{ locked_through|date:"M j, Y" }}.{% endif %}
+    {% if can_add %}<a class="hi-btn" style="margin:0 0 0 8px" href="{% url 'bill_new' %}" id="bill-add">Enter a bill</a>{% endif %}{% if can_quick %}<a class="hi-btn" style="margin:0 0 0 8px;background:transparent;color:var(--accent)" href="{% url 'quick_expense' %}" id="quick-add">Quick expense</a>{% endif %}</p>
+  <div class="stats">
+    <div class="stat"><span>Total owed</span><b id="ap-owed">{{ p.owed_total }}</b></div>
+    <div class="stat"><span>Overdue</span><b id="ap-overdue">{{ p.overdue_total }}</b></div>
+    {% for a in p.aging %}<div class="stat"><span>{{ a.label }}</span><b>{{ a.total }}</b><small>{{ a.count }} bill{{ a.count|pluralize }}</small></div>{% endfor %}
+  </div>
+  {% if not p.owed_cents %}<div class="hi-card"><b>Nothing owed.</b> Every bill is paid or none have been entered yet.</div>{% endif %}
+  {% if p.overdue %}<div class="hi-card" id="ap-overdue-list"><h2>Overdue</h2>
+    <table><thead><tr><th>From</th><th>Bill #</th><th>PO</th><th>Due</th><th class="num">Days late</th><th class="num">Owed</th></tr></thead><tbody>
+    {% for r in p.overdue %}<tr><td><a href="{% url 'bill_detail' r.id %}">{{ r.vendor }}</a> <small>{{ r.kind }}</small></td><td>{{ r.number }}</td><td>{{ r.po }}</td><td>{{ r.due|date:"M j, Y" }}</td><td class="num">{{ r.days_late }}</td><td class="num">{{ r.balance }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  {% if p.upcoming %}<div class="hi-card" id="ap-upcoming-list"><h2>Due in the next 7 days</h2>
+    <table><thead><tr><th>From</th><th>Bill #</th><th>PO</th><th>Due</th><th class="num">In days</th><th class="num">Owed</th></tr></thead><tbody>
+    {% for r in p.upcoming %}<tr><td><a href="{% url 'bill_detail' r.id %}">{{ r.vendor }}</a> <small>{{ r.kind }}</small></td><td>{{ r.number }}</td><td>{{ r.po }}</td><td>{{ r.due|date:"M j, Y" }}</td><td class="num">{{ r.due_in }}</td><td class="num">{{ r.balance }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  {% if p.later %}<div class="hi-card" id="ap-later-list"><h2>Due later</h2>
+    <table><thead><tr><th>From</th><th>Bill #</th><th>PO</th><th>Due</th><th class="num">In days</th><th class="num">Owed</th></tr></thead><tbody>
+    {% for r in p.later %}<tr><td><a href="{% url 'bill_detail' r.id %}">{{ r.vendor }}</a> <small>{{ r.kind }}</small></td><td>{{ r.number }}</td><td>{{ r.po }}</td><td>{{ r.due|date:"M j, Y" }}</td><td class="num">{{ r.due_in }}</td><td class="num">{{ r.balance }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  {% if p.unbilled_subs %}<div class="hi-card" id="ap-unbilled-subs"><h2>Subs finished, no bill yet</h2>
+    <p class="lead">Completed work orders where the sub is owed money and no bill has been entered.</p>
+    <table><thead><tr><th>Sub</th><th>Job</th><th>Work</th><th class="num">Owed</th><th></th></tr></thead><tbody>
+    {% for r in p.unbilled_subs %}<tr><td>{{ r.sub }}</td><td>{{ r.job }} {{ r.customer }}</td><td>{{ r.scope }}</td><td class="num">{{ r.owed }}</td>
+      <td>{% if can_add %}<a href="{% url 'bill_new' %}?wo={{ r.wo.pk }}">Enter their bill</a>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  {% if p.by_vendor %}<div class="hi-card" id="ap-by-vendor"><h2>By vendor</h2>
+    <table><tbody>{% for v in p.by_vendor %}<tr><td>{{ v.vendor }}</td><td class="num">{{ v.total }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</div>
+{% endblock %}

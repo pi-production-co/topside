@@ -941,8 +941,9 @@ def dashboard(request):
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
-        tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u),
+        tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u), people=show["pipeline"] and _may(u, "job"),
         urls={
+            "job_people": reverse("job_people"),
             "deliveries": reverse("deliveries"), "gantt": reverse("gantt"),
             "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
@@ -1564,6 +1565,8 @@ def media_file(request, path):
     public = path.startswith("brand/")
     if not public and not (request.user.is_authenticated and request.user.is_staff):
         raise Http404
+    if path.startswith("receipts/") and not (request.user.has_perm("core.view_bill") or request.user.has_perm("core.change_bill")):
+        raise Http404                       # bill receipts: only logins that may see bills
     if "\\" in path or "\x00" in path or path.startswith("/") or ".." in path.split("/") or posixpath.normpath(path) != path:
         raise Http404
     ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
