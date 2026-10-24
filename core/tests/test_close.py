@@ -196,3 +196,18 @@ class GeneralLedgerAndExportTests(CloseBase):
         self.assertTrue(ChangeLog.objects.filter(model="books", label="Accounting package").exists())
         self.client.force_login(self.staffer("laborer"))
         self.assertEqual(self.client.get(reverse("accountant_export"), {"download": 1}).status_code, 403)
+
+
+class MatcherTests(CloseBase):
+    def test_quickbooks_style_names(self):
+        a1 = Account.objects.create(name="Equipment", code="1250", kind="asset")
+        a2 = Account.objects.create(name="Fuel", kind="expense")
+        a3 = Account.objects.create(name="6115 Auto & Truck", kind="expense")
+        a4 = Account.objects.create(name="COC - Auto & Truck", code="5370", kind="expense")
+        m = opening.Matcher()
+        self.assertEqual(m.find("1200-A All Assets:1250 Equipment"), a1)       # path, number matched to the chart's number
+        self.assertEqual(m.find("6000 Stuff:6050 Fuel"), a2)                   # number unknown, name matches
+        self.assertEqual(m.find("6115 Auto & Truck"), a3)
+        self.assertEqual(m.find("5370 COC - Auto & Truck"), a4)
+        self.assertIsNone(m.find("9999 Nothing Here"))
+        self.assertEqual(m.find("Arvest Checking"), self.bank)                 # plain exact names still work

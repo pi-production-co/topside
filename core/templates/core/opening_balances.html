@@ -28,11 +28,12 @@
   {% if preview %}
   <div id="ob-result">
     {% if preview.unknown %}<p class="warn" style="color:var(--bad)" id="ob-unknown">Not in your chart of accounts: {{ preview.unknown|join:", " }}</p>{% endif %}
+    {% if preview.duplicates %}<p class="warn" style="color:var(--bad)" id="ob-dupes">Two rows landed on the same account: {% for a in preview.duplicates %}{{ a }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     <p id="ob-totals" style="color:var({% if preview.balanced %}--ok{% else %}--bad{% endif %})"><b>Debits {{ preview.debit_total|cents_fmt }} · Credits {{ preview.credit_total|cents_fmt }}{% if preview.balanced %} · Balanced{% else %} · Not balanced{% endif %}</b></p>
     {% if preview.records %}<table><thead><tr><th>Compared with Topside's records</th><th class="n">Opening</th><th class="n">Records</th></tr></thead><tbody>
       {% for r in preview.records %}<tr><td>{{ r.label }}{% if not r.ok %} <span style="color:var(--bad)">(differs)</span>{% endif %}</td><td class="n">{{ r.opening|cents_fmt }}</td><td class="n">{{ r.records|cents_fmt }}</td></tr>{% endfor %}</tbody></table>{% endif %}
-    <table><thead><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
-      {% for l in preview.lines %}<tr><td>{{ l.account }}</td><td class="n">{% if l.debit %}{{ l.debit|cents_fmt }}{% endif %}</td><td class="n">{% if l.credit %}{{ l.credit|cents_fmt }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <table><thead><tr><th>Account in Topside</th><th>Trial balance says</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
+      {% for l in preview.lines %}<tr><td>{{ l.account }}</td><td class="muted">{{ l.name }}</td><td class="n">{% if l.debit %}{{ l.debit|cents_fmt }}{% endif %}</td><td class="n">{% if l.credit %}{{ l.credit|cents_fmt }}{% endif %}</td></tr>{% endfor %}</tbody></table>
   </div>{% endif %}{% endif %}
 </div>
 {% endblock %}

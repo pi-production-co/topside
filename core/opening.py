@@ -8,6 +8,7 @@ Accounts receivable and payable come in as plain balances: the invoices and bill
 the balances run down. The page compares those two balances with what Topside's own records say is open, as a check.
 """
 import csv
+import re
 import io
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -55,19 +56,74 @@ def parse(text):
     return out
 
 
+def _norm(s):
+    return " ".join(s.lower().replace("\u00a0", " ").split())
+
+
+def _split_number(seg):
+    """'1250 Equipment' -> ('1250', 'Equipment'); 'Equipment' -> ('', 'Equipment'). Numbers may carry a dash or dot: '1350.11', '1200-A'."""
+    m = re.match(r"^(\d[\w.\-]*)\s+(\S.*)$", seg.strip())
+    return (m.group(1), m.group(2).strip()) if m else ("", seg.strip())
+
+
+class Matcher:
+    """Finds the chart account for a name as QuickBooks' trial balance writes it: 'Parent:Child', often with account numbers in front of each part.
+    Tries, in order: the exact name; the account number against the chart's numbers; the last part with and without its number; the whole path without numbers."""
+
+    def __init__(self):
+        accts = list(Account.objects.all())
+        self.by_name, self.by_code = {}, {}
+        for a in accts:
+            self.by_name.setdefault(_norm(a.name), []).append(a)
+            if a.code:
+                self.by_code.setdefault(_norm(a.code), []).append(a)
+            num, rest = _split_number(a.name)                       # a chart that kept the number in the name: index the pieces too
+            if num:
+                self.by_code.setdefault(_norm(num), []).append(a)
+                self.by_name.setdefault(_norm(rest), []).append(a)
+
+    def _one(self, index, key):
+        found = {a.pk: a for a in index.get(_norm(key), [])}
+        return next(iter(found.values())) if len(found) == 1 else None
+
+    def find(self, name):
+        a = self._one(self.by_name, name)
+        if a:
+            return a
+        parts = [p.strip() for p in name.split(":") if p.strip()]
+        if not parts:
+            return None
+        last = parts[-1]
+        num, rest = _split_number(last)
+        tries = []
+        if num:
+            tries.append((self.by_code, num))
+        tries += [(self.by_name, last), (self.by_name, rest), (self.by_name, ":".join(_split_number(p)[1] for p in parts)), (self.by_name, ":".join(parts))]
+        for index, key in tries:
+            a = self._one(index, key)
+            if a:
+                return a
+        return None
+
+
 def preview(text):
-    """{"lines": [{"account", "debit", "credit"}], "unknown": [names], "debit_total", "credit_total", "balanced", "checks": {...}}."""
+    """{"lines": [{"account", "debit", "credit", "name"}], "unknown": [names], "debit_total", "credit_total", "balanced", "records": [...]}."""
     rows = parse(text)
-    by_name = {a.name.lower(): a for a in Account.objects.all()}
+    m = Matcher()
     lines, unknown = [], []
     for r in rows:
-        a = by_name.get(r["name"].lower())
+        a = m.find(r["name"])
         if a is None:
             unknown.append(r["name"])
         else:
-            lines.append({"account": a, "debit": r["debit"], "credit": r["credit"]})
+            lines.append({"account": a, "debit": r["debit"], "credit": r["credit"], "name": r["name"]})
     dt, ct = sum(x["debit"] for x in lines), sum(x["credit"] for x in lines)
-    return {"lines": lines, "unknown": unknown, "debit_total": dt, "credit_total": ct, "balanced": dt == ct and not unknown, "records": records_check(lines)}
+    clash = {}
+    for x in lines:
+        clash.setdefault(x["account"].pk, []).append(x)
+    # two trial balance rows landing on one chart account is a wrong match, not something to add up silently
+    dupes = [v[0]["account"] for v in clash.values() if len(v) > 1]
+    return {"lines": lines, "unknown": unknown, "duplicates": dupes, "debit_total": dt, "credit_total": ct, "balanced": dt == ct and not unknown and not dupes, "records": records_check(lines)}
 
 
 def records_check(lines):
@@ -109,6 +165,8 @@ def post(user, day, text):
     p = preview(text)
     if p["unknown"]:
         raise ValidationError("These accounts are not in your chart of accounts yet: " + ", ".join(p["unknown"][:8]) + ("..." if len(p["unknown"]) > 8 else "") + ". Import the account list again, then retry.")
+    if p["duplicates"]:
+        raise ValidationError("Two rows in the file matched the same account: " + ", ".join(str(a) for a in p["duplicates"][:5]) + ". Check the names in your chart of accounts.")
     if p["debit_total"] != p["credit_total"]:
         raise ValidationError(f"The balances do not balance: debits ${p['debit_total'] / 100:,.2f}, credits ${p['credit_total'] / 100:,.2f}.")
     lines = [{"account": x["account"], "debit": x["debit"], "credit": x["credit"], "memo": "Opening balance"} for x in p["lines"]]
