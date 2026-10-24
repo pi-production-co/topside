@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ca { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .ca { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --acc:var(--color-primary-400,#a78bfa); }
+  .ca h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .ca .muted { color:var(--m); font-size:.9rem; }
+  .ca-card { border:1px solid var(--l); border-radius:12px; background:var(--bg); margin:14px 0; padding:14px 18px; }
+  .ca-card h2 { font-size:1.05rem; font-weight:700; margin:0 0 6px; }
+  .ca select, .ca input, .ca button { font-size:.95rem; padding:6px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .ca button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .ca button.plain { background:transparent; color:var(--acc); padding:2px 8px; }
+  .ca table { width:100%; border-collapse:collapse; font-size:.92rem; } .ca td { padding:5px 6px; border-top:1px solid var(--l); }
+  .ca .off { color:var(--m); text-decoration:line-through; }
+  .ca .role { display:flex; gap:10px; align-items:center; margin:6px 0; flex-wrap:wrap; } .ca .role label { flex:1 1 320px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ca" id="chart-of-accounts">
+  <h1>Chart of accounts</h1>
+  <p class="muted">{{ total }} account{{ total|pluralize }}. Accounts are never deleted once used; switch them inactive instead.
+    <a href="{% url 'trial_balance' %}">Trial balance</a></p>
+
+  {% if can_change %}
+  <section class="ca-card" id="chart-import">
+    <h2>Import from QuickBooks</h2>
+    <p class="muted">In QuickBooks Online open Chart of accounts, use the export button, and save the file as CSV. Running this again updates accounts by name and adds new ones.</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="import">
+      <input type="file" name="file" accept=".csv,text/csv"> <button type="submit">Import</button></form>
+    {% if unmapped_expenses %}<p class="muted" id="chart-unmapped">{{ unmapped_expenses }} of your expense accounts do not have a matching ledger account yet.</p>{% endif %}
+  </section>
+
+  <section class="ca-card" id="chart-roles">
+    <h2>Automatic postings</h2>
+    <p class="muted">Which accounts bills, invoices and payments post to.{% if locked %} The ledger is switched on, so these are fixed.{% endif %}</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="map">
+      {% for r in roles %}<div class="role"><label for="role_{{ r.role }}">{{ r.label }}{% if r.optional %} (optional){% endif %}</label>
+        <select name="role_{{ r.role }}" id="role_{{ r.role }}"{% if locked %} disabled{% endif %}><option value="">{% if r.optional %}None{% else %}Choose...{% endif %}</option>
+          {% for a in r.options %}<option value="{{ a.pk }}"{% if a.pk == r.current %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>{% endfor %}
+      {% if not locked %}<button type="submit">Save</button>{% endif %}
+    </form>
+  </section>
+
+  <section class="ca-card" id="chart-add">
+    <h2>Add an account</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <input name="code" placeholder="Number" size="7"> <input name="name" placeholder="Name" required>
+      <select name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select> <button type="submit">Add</button></form>
+  </section>
+  {% endif %}
+
+  {% for g in groups %}
+  <section class="ca-card" id="chart-{{ g.label|lower }}">
+    <h2>{{ g.label }}</h2>
+    <table>{% for a in g.rows %}<tr><td style="width:80px">{{ a.code }}</td><td class="{% if not a.active %}off{% endif %}">{{ a.name }}</td><td class="muted">{{ a.detail }}</td>
+      <td style="text-align:right">{% if can_change %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="account" value="{{ a.pk }}">
+        <button class="plain" type="submit">{% if a.active %}Make inactive{% else %}Make active{% endif %}</button></form>{% endif %}</td></tr>{% endfor %}</table>
+  </section>
+  {% empty %}<p class="muted" id="chart-empty">No accounts yet. Import your QuickBooks list above.</p>{% endfor %}
+</div>
+{% endblock %}

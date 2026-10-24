@@ -329,18 +329,15 @@ class Job(Timestamped):
             or Decimal(0)
         )
         materials = int(Decimal(mat).quantize(Decimal(1)))
-        from . import job_bill_cost                        # bills replace what their purchase orders said, and unlinked job-coded bill lines add on top
-        materials += job_bill_cost.materials_delta(self)
-        other_costs = job_bill_cost.other_costs(self)
+        from . import job_bill_cost                        # bills replace what their purchase orders said, unlinked job-coded bill lines add on top,
+        bc = job_bill_cost.bulk([self.pk])[self.pk]        # and sub cost counts when a sub bills us (accrual), not when we pay
+        materials += bc["materials_delta"]
+        other_costs = bc["other"]
+        subs = bc["subs"]
 
         entries = list(TimeEntry.objects.filter(job=self, clock_out__isnull=False))
         in_house = sum(e.cost_cents for e in entries)
         unapproved = sum(1 for e in entries if not e.approved_at)
-
-        sub_rows = SubPayment.objects.filter(work_order__job=self)
-        sub_paid = sub_rows.exclude(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
-        sub_back = sub_rows.filter(kind=SubPayment.Kind.CHARGEBACK).aggregate(t=Sum("amount_cents"))["t"] or 0
-        subs = sub_paid - sub_back
 
         tracked_cost = materials + in_house + subs + other_costs
         q = self.qbo_costs()
@@ -961,12 +958,116 @@ class ExpenseAccount(Timestamped):
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.OVERHEAD)
     active = models.BooleanField(default=True, help_text="Untick to stop offering it on new bills without deleting it.")
     sort_order = models.PositiveSmallIntegerField(default=0)
+    ledger_account = models.ForeignKey("Account", null=True, blank=True, on_delete=models.PROTECT, related_name="expense_accounts",
+                                       help_text="The ledger account bills filed here post to. Set from Setup > Chart of accounts.")
 
     class Meta:
         ordering = ["sort_order", "name"]
 
     def __str__(self):
         return f"{self.code} {self.name}".strip()
+
+
+class Account(Timestamped):
+    """
+    A ledger account (the chart of accounts): Checking, Accounts Receivable, Sales, Materials expense... Every journal line points at one.
+    Imported from QuickBooks' account list (core/chart.py) or added by hand. Never deleted once used: switch it inactive instead.
+    """
+
+    class Kind(models.TextChoices):
+        ASSET = "asset", "Asset"
+        LIABILITY = "liability", "Liability"
+        EQUITY = "equity", "Equity"
+        INCOME = "income", "Income"
+        EXPENSE = "expense", "Expense"
+
+    code = models.CharField(max_length=20, blank=True, help_text="Account number, like 1000. Optional.")
+    name = models.CharField(max_length=150, unique=True, help_text="The full name. QuickBooks sub-accounts read Parent:Child.")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    detail = models.CharField("QuickBooks type", max_length=80, blank=True, help_text="The type as QuickBooks calls it (Bank, Accounts receivable, Expenses...). Kept for reference.")
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code", "name"]
+
+    def __str__(self):
+        return f"{self.code} {self.name}".strip()
+
+    @property
+    def debit_normal(self):
+        """Assets and expenses grow with debits; everything else grows with credits."""
+        return self.kind in (self.Kind.ASSET, self.Kind.EXPENSE)
+
+
+class AccountMap(models.Model):
+    """Which ledger account each automatic posting uses (accounts receivable, accounts payable, sales, the bank...). One row per role."""
+
+    class Role(models.TextChoices):
+        RECEIVABLE = "receivable", "Accounts receivable (what customers owe)"
+        PAYABLE = "payable", "Accounts payable (what we owe suppliers and subs)"
+        INCOME = "income", "Sales income (invoices)"
+        TAX = "tax", "Sales tax payable"
+        BANK = "bank", "Bank (where customer payments land and bills are paid from)"
+
+    role = models.CharField(max_length=12, choices=Role.choices, unique=True)
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+
+    def __str__(self):
+        return f"{self.get_role_display()} -> {self.account}"
+
+
+class JournalEntry(Timestamped):
+    """
+    One balanced entry in the ledger: the debits and credits on its lines are equal. Made by the system when a bill, payment, invoice or credit is
+    recorded (source says which), or by hand. Never edited or deleted: a mistake is reversed by a second entry that swaps every line.
+    """
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual entry"
+        BILL = "bill", "Bill"
+        BILL_PAYMENT = "bill_payment", "Bill payment"
+        INVOICE = "invoice", "Invoice"
+        PAYMENT = "payment", "Customer payment"
+        CREDIT = "credit", "Credit memo"
+        OPENING = "opening", "Opening balance"
+        REVERSAL = "reversal", "Reversal"
+
+    date = models.DateField(db_index=True)
+    memo = models.CharField(max_length=300, blank=True)
+    source = models.CharField(max_length=14, choices=Source.choices, default=Source.MANUAL, db_index=True)
+    source_key = models.CharField(max_length=40, blank=True, db_index=True, help_text="Which record made this entry (like bill:12), so one record never posts twice. Blank for manual entries.")
+    reversal_of = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversed_by")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name_plural = "journal entries"
+        constraints = [models.UniqueConstraint(fields=["source_key"], condition=~models.Q(source_key=""), name="journal_source_key_once")]
+
+    def __str__(self):
+        return f"{self.number} {self.date}"
+
+    @property
+    def number(self):
+        return f"JE-{self.pk:05d}" if self.pk else "JE-new"
+
+
+class JournalLine(models.Model):
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="lines")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="lines")
+    debit_cents = models.PositiveBigIntegerField(default=0)
+    credit_cents = models.PositiveBigIntegerField(default=0)
+    memo = models.CharField(max_length=300, blank=True)
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.PROTECT, related_name="journal_lines")
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(debit_cents__gt=0, credit_cents=0) | models.Q(credit_cents__gt=0, debit_cents=0)), name="journal_line_one_side"),
+        ]
+
+    def __str__(self):
+        return f"{self.account} Dr {self.debit_cents / 100:,.2f} Cr {self.credit_cents / 100:,.2f}"
 
 
 class Supplier(Timestamped):
@@ -1943,6 +2044,7 @@ class BrandSettings(models.Model):
     next_job_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)   # set on Setup > Job numbers
     sub_po_terms = models.TextField("Subcontractor purchase order terms", blank=True, help_text="The contract terms printed after the job description on every subcontractor purchase order. Paste your standard agreement here.")
     next_po_number = models.PositiveBigIntegerField(null=True, blank=True, editable=False)    # set on Setup > Job numbers (purchase orders)
+    ledger_start = models.DateField(null=True, blank=True, editable=False, help_text="Activity dated on or after this posts to the ledger automatically. Set when the ledger is switched on (core/ledger.py).")
     books_locked_through = models.DateField(null=True, blank=True, editable=False, help_text="Accounting entries dated on or before this day cannot be added, changed or voided. Set on Setup > Accounting setup (core/books.py).")
     updated_at = models.DateTimeField(auto_now=True)
 

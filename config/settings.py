@@ -399,6 +399,8 @@ UNFOLD = {
                     {"title": "Phase templates", "icon": "account_tree", "link": reverse_lazy("admin:core_phasetemplate_changelist"), "permission": "core.roles.sees_phase_template"},
                     {"title": "Material list templates", "icon": "inventory_2", "link": reverse_lazy("admin:core_materialtemplate_changelist"), "permission": "core.roles.sees_material_template"},
                     {"title": "Accounting setup", "icon": "account_balance", "link": reverse_lazy("books_setup"), "permission": "core.roles.sees_books"},
+                    {"title": "Chart of accounts", "icon": "menu_book", "link": reverse_lazy("chart_of_accounts"), "permission": "core.roles.sees_ledger"},
+                    {"title": "Trial balance", "icon": "balance", "link": reverse_lazy("trial_balance"), "permission": "core.roles.sees_ledger"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Error alerts", "icon": "notification_important", "link": reverse_lazy("error_alerts"), "permission": "core.roles.sees_user"},

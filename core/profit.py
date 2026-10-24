@@ -13,7 +13,7 @@ from io import StringIO
 
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
-from .models import Employee, Job, MaterialOrder, MaterialOrderLine, Payment, SubPayment, TimeEntry
+from .models import Employee, Job, MaterialOrder, MaterialOrderLine, Payment, TimeEntry
 
 BASES = (("completed", "Finished (completed date)"), ("sold", "Sold (sold date)"))
 PERIODS = (("30d", "Last 30 days"), ("90d", "Last 90 days"), ("ytd", "This year"), ("last_year", "Last year"), ("all", "All time"))
@@ -83,15 +83,14 @@ def build(params, today=None):
         labor[e.job_id] = labor.get(e.job_id, 0) + e.cost_cents
         if not e.approved_at:
             unapproved[e.job_id] = unapproved.get(e.job_id, 0) + 1
-    subs = {}
-    for r in SubPayment.objects.filter(work_order__job_id__in=ids).values("work_order__job_id", "kind").annotate(t=Sum("amount_cents")):
-        sign = -1 if r["kind"] == SubPayment.Kind.CHARGEBACK else 1
-        subs[r["work_order__job_id"]] = subs.get(r["work_order__job_id"], 0) + sign * r["t"]
+    from . import job_bill_cost                                      # the same bill rules as Job.cost_summary, so every report agrees
+    bc = job_bill_cost.bulk(ids)
+    subs = {i: v["subs"] for i, v in bc.items()}
 
     rows = []
     for j in jobs:
-        mat, lab, sub = materials.get(j.pk, 0), labor.get(j.pk, 0), subs.get(j.pk, 0)
-        cost = mat + lab + sub
+        mat, lab, sub = materials.get(j.pk, 0) + bc[j.pk]["materials_delta"], labor.get(j.pk, 0), subs.get(j.pk, 0)
+        cost = mat + lab + sub + bc[j.pk]["other"]
         q = j.qbo_costs()
         if q:                                 # QuickBooks' figure replaces the pieces; with the Detail report it also gives its own pieces
             mat, lab, sub = (q["materials"], q["labor"], q["subs"]) if q["split"] else (0, 0, 0)

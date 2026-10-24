@@ -437,40 +437,52 @@ class SubBillTests(BillBase):
         b = self.sub_bill()
         self.assertEqual(b.lines.get().job, self.job1)
 
-    def test_paying_writes_sub_payments_and_job_cost_counts_them_once(self):
+    def test_sub_cost_counts_when_billed_and_never_twice_when_paid(self):
         b = self.sub_bill(100000)
-        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 0)       # billed but not paid: cash basis, nothing yet
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 100000)    # accrual: owed as soon as the sub bills us
         bills.pay_bill(self.bookie, b, amount_cents=60000, method="check", paid_on=self.today, reference="2001")
         sp = SubPayment.objects.get()
         self.assertEqual((sp.work_order, sp.amount_cents, sp.kind, sp.reference), (self.wo, 60000, "draw", "2001"))
-        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 60000)
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 100000)    # paying does not add the same money again
         bills.pay_bill(self.bookie, Bill.objects.get(pk=b.pk), amount_cents=40000, method="check", paid_on=self.today)
-        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 100000)
-        self.assertEqual(self.job1.cost_summary()["other_costs_cents"], 0)       # not also counted as a bill line
+        s = self.job1.cost_summary()
+        self.assertEqual((s["sub_labor_cents"], s["other_costs_cents"]), (100000, 0))
 
-    def test_final_when_the_work_order_is_paid_up(self):
-        b = self.sub_bill(200000)                                                # 10 squares x $200 = $2,000
-        bills.pay_bill(self.bookie, b, amount_cents=200000, method="ach", paid_on=self.today)
-        self.assertEqual(SubPayment.objects.get().kind, "final")
+    def test_voiding_a_sub_bill_takes_its_cost_off_the_job(self):
+        b = self.sub_bill(100000)
+        bills.void_bill(b, self.bookie, "dup")
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 0)
 
-    def test_payment_is_spread_over_lines_in_order(self):
-        wo2 = SubWorkOrder.objects.create(job=self.job2, subcontractor=self.sub, scope="Gutters", agreed_squares=Decimal("1"), rate_per_square_cents=50000)
-        b = self.make(subcontractor=self.sub, lines=[self.line(30000, wo=self.wo), self.line(20000, wo=wo2)])
-        bills.pay_bill(self.bookie, b, amount_cents=40000, method="check", paid_on=self.today)
-        got = {sp.work_order_id: sp.amount_cents for sp in SubPayment.objects.all()}
-        self.assertEqual(got, {self.wo.pk: 30000, wo2.pk: 10000})
-        bills.pay_bill(self.bookie, Bill.objects.get(pk=b.pk), amount_cents=10000, method="check", paid_on=self.today)
-        got = {}
-        for sp in SubPayment.objects.all():
-            got[sp.work_order_id] = got.get(sp.work_order_id, 0) + sp.amount_cents
-        self.assertEqual(got, {self.wo.pk: 30000, wo2.pk: 20000})
+    def test_money_paid_to_subs_outside_bills_still_counts_as_paid(self):
+        SubPayment.objects.create(work_order=self.wo, kind="draw", amount_cents=50000, paid_at=self.today)
+        SubPayment.objects.create(work_order=self.wo, kind="chargeback", amount_cents=5000, paid_at=self.today)
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 45000)
+        self.sub_bill(20000)
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 65000)
+
+    def test_profit_report_uses_the_same_bill_rules(self):
+        from .. import profit
+        from ..models import MaterialOrderLine
+        self.job1.sold_at = self.today
+        self.job1.save()
+        o = MaterialOrder.objects.create(job=self.job1, supplier=self.supplier, status="placed")
+        MaterialOrderLine.objects.create(order=o, description="Shingles", quantity=Decimal("10"), unit_cost_cents=10000)
+        self.make(purchase_order=o, lines=[self.line(95000)], bill_number="m1")
+        self.make(lines=[self.line(2500, self.fuel, job=self.job1)], bill_number="f1")
+        self.sub_bill(40000)
+        rows = profit.build({"basis": "sold", "period": "all"})["rows"]
+        row = next(r for r in rows if r["id"] == self.job1.pk)
+        s = self.job1.cost_summary()
+        self.assertEqual(s["total_cost_cents"], 95000 + 2500 + 40000)
+        self.assertEqual(row["cost"], s["total_cost_cents"])
+        self.assertEqual((row["materials"], row["subs"]), (95000, 40000))
 
     def test_voiding_the_payment_removes_the_sub_payments(self):
         b = self.sub_bill(100000)
         p = bills.pay_bill(self.bookie, b, amount_cents=100000, method="check", paid_on=self.today)
         bills.void_payment(p, self.bookie, "wrong sub")
         self.assertEqual(SubPayment.objects.count(), 0)
-        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 0)
+        self.assertEqual(self.job1.cost_summary()["sub_labor_cents"], 100000)     # the bill is still owed, so the cost stays
 
     def test_unbilled_completed_work_shows_until_billed(self):
         self.wo.status = "complete"
