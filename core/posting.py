@@ -230,3 +230,53 @@ def sync_invoice_gone(invoice_pk, job, day):
     if start() is None:
         return None
     return _sync(f"invoice:{invoice_pk}", {}, day, f"Invoice #{invoice_pk} deleted", JournalEntry.Source.INVOICE, job, _user(None))
+
+
+# ---- manual journal entries (C4) --------------------------------------------------------------------------------
+def _control_ids():
+    return set(AccountMap.objects.filter(role__in=("receivable", "payable")).values_list("account_id", flat=True))
+
+
+def _log_entry(user, action, entry, text):
+    ChangeLog.objects.create(user=user, who=(user.get_full_name() or user.get_username())[:150], action=action, model="journalentry", label="Journal entry",
+                             object_id=entry.pk, object_repr=f"{entry.number} {entry.memo}"[:200], changes=[{"field": "Note", "old": "", "new": text}])
+
+
+def post_manual(user, day, memo, lines):
+    """A hand-made entry (an accountant's adjustment, a correction). lines as for ledger.post. Needs the ledger on, a date on or after its start, and a
+    memo. It cannot use Accounts payable or Accounts receivable: those move only with bills, invoices and payments, so the ledger check stays true."""
+    if not user.has_perm("core.add_journalentry"):
+        raise PermissionDenied
+    s = start()
+    if s is None:
+        raise ValidationError("Switch the ledger on first (Accounting > Chart of accounts).")
+    if day < s:
+        raise ValidationError(f"The date cannot be before the ledger start ({s:%b %d, %Y}).")
+    memo = (memo or "").strip()
+    if not memo:
+        raise ValidationError("Say what the entry is for.")
+    control = _control_ids()
+    if any(ln["account"].pk in control for ln in lines):
+        raise ValidationError("Accounts receivable and Accounts payable move only with invoices, bills and payments. Record the change there instead.")
+    with transaction.atomic():
+        entry = ledger.post(day, lines, memo=memo, source=JournalEntry.Source.MANUAL, user=user)
+        _log_entry(user, ChangeLog.Action.CREATED, entry, f"Posted {entry.number}: {memo[:200]}")
+    return entry
+
+
+def reverse_manual(entry, user, reason, day=None):
+    """Undo a hand-made entry. Entries made by bills, invoices and payments are undone by voiding the record they came from."""
+    if not user.has_perm("core.change_journalentry"):
+        raise PermissionDenied
+    if entry.source not in (JournalEntry.Source.MANUAL, JournalEntry.Source.OPENING):
+        raise ValidationError("This entry came from a bill, invoice or payment. Void that record instead and the ledger follows.")
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("Say why the entry is being reversed.")
+    with transaction.atomic():
+        when = day or entry.date
+        if books.is_locked(when):
+            when = timezone.localdate()
+        mirror = ledger.reverse(entry, user, date=when, reason=reason)
+        _log_entry(user, ChangeLog.Action.CHANGED, entry, f"Reversed by {mirror.number}: {reason[:200]}")
+    return mirror

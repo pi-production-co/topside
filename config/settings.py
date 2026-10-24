@@ -401,6 +401,8 @@ UNFOLD = {
                     {"title": "Accounting setup", "icon": "account_balance", "link": reverse_lazy("books_setup"), "permission": "core.roles.sees_books"},
                     {"title": "Chart of accounts", "icon": "menu_book", "link": reverse_lazy("chart_of_accounts"), "permission": "core.roles.sees_ledger"},
                     {"title": "Trial balance", "icon": "balance", "link": reverse_lazy("trial_balance"), "permission": "core.roles.sees_ledger"},
+                    {"title": "Journal entries", "icon": "edit_note", "link": reverse_lazy("journal_list"), "permission": "core.roles.sees_ledger"},
+                    {"title": "Ledger check", "icon": "verified", "link": reverse_lazy("ledger_check"), "permission": "core.roles.sees_ledger"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Error alerts", "icon": "notification_important", "link": reverse_lazy("error_alerts"), "permission": "core.roles.sees_user"},

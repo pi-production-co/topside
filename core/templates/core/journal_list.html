@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jn { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .jn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .jn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .jn .muted { color:var(--m); font-size:.9rem; } .jn a { color:var(--acc); }
+  .jn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .jn th, .jn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .jn .n { text-align:right; white-space:nowrap; } .jn tfoot td { font-weight:700; }
+  .jn input, .jn select, .jn button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .jn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .jn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .jn td input, .jn td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="jn" id="journal-list">
+  <h1>Journal entries</h1>
+  <p class="muted">Every entry in the ledger. Entries are never edited or deleted; a mistake is reversed by a new entry.
+    <a href="{% url 'trial_balance' %}">Trial balance</a> &middot; <a href="{% url 'ledger_check' %}">Ledger check</a>
+    {% if can_add and on %} &middot; <a href="{% url 'journal_new' %}" id="journal-add"><b>New entry</b></a>{% endif %}</p>
+  <form method="get">
+    <input name="q" value="{{ f.q }}" placeholder="Search memo or account"> <select name="source"><option value="">All kinds</option>
+      {% for k, l in sources %}<option value="{{ k }}"{% if k == f.source %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    From <input type="date" name="from" value="{{ f.from }}"> to <input type="date" name="to" value="{{ f.to }}"> <button type="submit">Filter</button></form>
+  <table><thead><tr><th>Entry</th><th>Date</th><th>Kind</th><th>Memo</th><th class="n">Amount</th></tr></thead><tbody>
+    {% for r in rows %}<tr><td><a href="{% url 'journal_detail' r.e.pk %}">{{ r.e.number }}</a></td><td>{{ r.e.date|date:"M j, Y" }}</td><td>{{ r.e.get_source_display }}</td>
+      <td>{{ r.e.memo }}</td><td class="n">{{ r.total|cents_fmt }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">No entries{% if not on %} yet. The ledger is not switched on{% endif %}.</td></tr>{% endfor %}</tbody></table>
+  <p class="muted">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ f.q|urlencode }}&source={{ f.source }}&from={{ f.from }}&to={{ f.to }}">Newer</a>{% endif %}
+    {% if page.has_next %} <a href="?page={{ page.next_page_number }}&q={{ f.q|urlencode }}&source={{ f.source }}&from={{ f.from }}&to={{ f.to }}">Older</a>{% endif %}</p>
+</div>
+{% endblock %}

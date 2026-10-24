@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jn { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .jn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .jn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .jn .muted { color:var(--m); font-size:.9rem; } .jn a { color:var(--acc); }
+  .jn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .jn th, .jn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .jn .n { text-align:right; white-space:nowrap; } .jn tfoot td { font-weight:700; }
+  .jn input, .jn select, .jn button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .jn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .jn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .jn td input, .jn td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="jn" id="journal-new">
+  <h1>New journal entry</h1>
+  {% if not on %}<p class="muted" id="je-off">Switch the ledger on first (Accounting &gt; Chart of accounts).</p>{% else %}
+  <p class="muted">For an accountant's adjustment or a correction. Debits must equal credits. Dates start at {{ start|date:"M j, Y" }}. Accounts receivable and payable cannot be used here;
+    they move with invoices, bills and payments.</p>
+  <form method="post">{% csrf_token %}
+    <input type="date" name="date" value="{{ form.date }}" required> <input name="memo" value="{{ form.memo }}" placeholder="What is this for?" size="50" required>
+    <table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Memo</th><th>Job #</th></tr></thead><tbody>
+    {% for r in rows %}<tr><td><select name="account_{{ forloop.counter0 }}"><option value=""></option>
+        {% for a in accounts %}<option value="{{ a.pk }}"{% if r.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></td>
+      <td><input name="debit_{{ forloop.counter0 }}" value="{{ r.debit }}" inputmode="decimal" size="10"></td><td><input name="credit_{{ forloop.counter0 }}" value="{{ r.credit }}" inputmode="decimal" size="10"></td>
+      <td><input name="memo_{{ forloop.counter0 }}" value="{{ r.memo }}"></td><td><input name="job_{{ forloop.counter0 }}" value="{{ r.job }}" size="8"></td></tr>{% endfor %}</tbody></table>
+    <p><button type="submit">Post entry</button> <a href="{% url 'journal_list' %}">Cancel</a></p>
+  </form>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jn { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .jn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .jn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .jn .muted { color:var(--m); font-size:.9rem; } .jn a { color:var(--acc); }
+  .jn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .jn th, .jn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .jn .n { text-align:right; white-space:nowrap; } .jn tfoot td { font-weight:700; }
+  .jn input, .jn select, .jn button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .jn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .jn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .jn td input, .jn td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="jn" id="ledger-check">
+  <h1>Ledger check</h1>
+  <p class="muted">Compares the ledger with the bills, invoices, payments and credits it came from. Everything dated on or after the ledger start should match to the cent.</p>
+  {% if not res.on %}<p id="lc-off" class="muted">The ledger is not switched on yet.</p>{% else %}
+  <p id="lc-status" style="color:var({% if res.differences or not res.balanced %}--bad{% else %}--ok{% endif %})"><b>
+    {% if res.differences %}{{ res.differences|length }} difference{{ res.differences|length|pluralize }}.{% elif not res.balanced %}The trial balance is out of balance.{% else %}Everything matches.{% endif %}</b></p>
+  <table><thead><tr><th></th><th class="n">Ledger</th><th class="n">Records say</th></tr></thead><tbody>
+    <tr><td>Owed to suppliers and subs (Accounts payable)</td><td class="n">{{ res.totals.ap_ledger|cents_fmt }}</td><td class="n">{{ res.totals.ap_should|cents_fmt }}</td></tr>
+    <tr><td>Owed by customers (Accounts receivable)</td><td class="n">{{ res.totals.ar_ledger|cents_fmt }}</td><td class="n">{{ res.totals.ar_should|cents_fmt }}</td></tr></tbody></table>
+  <p class="muted">Payable shows as a negative (we owe it); receivable as a positive.</p>
+  {% if res.differences %}
+  <table id="lc-diffs"><thead><tr><th>Record</th><th class="n">Ledger holds</th><th class="n">Should hold</th></tr></thead><tbody>
+    {% for d in res.differences %}<tr><td>{{ d.kind|capfirst }}: <a href="{% if d.url_name == 'bill_detail' %}{% url 'bill_detail' d.pk %}{% else %}{% url 'invoice_print' d.pk %}{% endif %}">{{ d.label }}</a></td>
+      <td class="n">{{ d.ledger|cents_fmt }}</td><td class="n">{{ d.should|cents_fmt }}</td></tr>{% endfor %}</tbody></table>
+  {% if can_fix %}<form method="post">{% csrf_token %}<p><button type="submit" id="lc-fix">Post the missing entries</button></p></form>{% endif %}{% endif %}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jn { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .jn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .jn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .jn .muted { color:var(--m); font-size:.9rem; } .jn a { color:var(--acc); }
+  .jn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .jn th, .jn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .jn .n { text-align:right; white-space:nowrap; } .jn tfoot td { font-weight:700; }
+  .jn input, .jn select, .jn button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .jn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .jn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .jn td input, .jn td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="jn" id="journal-detail">
+  <h1>{{ e.number }}</h1>
+  <p class="muted">{{ e.date|date:"M j, Y" }} &middot; {{ e.get_source_display }}{% if e.created_by %} &middot; by {{ e.created_by.get_full_name|default:e.created_by.get_username }}{% endif %}
+    &middot; <a href="{% url 'journal_list' %}">All entries</a></p>
+  <p>{{ e.memo }}</p>
+  {% if e.reversal_of %}<p id="je-reversal-of" class="muted">This reverses <a href="{% url 'journal_detail' e.reversal_of.pk %}">{{ e.reversal_of.number }}</a>.</p>{% endif %}
+  {% if reversed_by %}<p id="je-reversed-by" class="muted">Reversed by <a href="{% url 'journal_detail' reversed_by.pk %}">{{ reversed_by.number }}</a>.</p>{% endif %}
+  <table><thead><tr><th>Account</th><th>Memo</th><th>Job</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
+    {% for ln in lines %}<tr><td>{{ ln.account }}</td><td>{{ ln.memo }}</td><td>{% if ln.job %}{{ ln.job.job_number }}{% endif %}</td>
+      <td class="n">{% if ln.debit_cents %}{{ ln.debit_cents|cents_fmt }}{% endif %}</td><td class="n">{% if ln.credit_cents %}{{ ln.credit_cents|cents_fmt }}{% endif %}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="3">Total</td><td class="n">{{ debit|cents_fmt }}</td><td class="n">{{ credit|cents_fmt }}</td></tr></tfoot></table>
+  {% if can_reverse %}<section class="card" id="je-reverse"><b>Reverse this entry</b>
+    <form method="post">{% csrf_token %}<input name="reason" placeholder="Why" required size="40"> <input type="date" name="date" aria-label="Date of the reversal"> <button type="submit">Reverse</button></form>
+    <p class="muted">Posts a new entry that swaps every line. Leave the date empty to use the entry's own date.</p></section>
+  {% elif not reversed_by and e.source != "manual" and e.source != "opening" and e.source != "reversal" %}
+  <p class="muted" id="je-auto-note">This entry was made by a bill, invoice or payment. To undo it, void that record and the ledger follows.</p>{% endif %}
+</div>
+{% endblock %}
