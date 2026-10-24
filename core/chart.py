@@ -95,3 +95,27 @@ def match_expense_accounts():
             ea.save(update_fields=["ledger_account", "updated_at"])
             n += 1
     return n
+
+
+# What each starting expense account usually is called in a QuickBooks chart like P.I.'s. Only offered as a suggestion; the person confirms it.
+HINTS = {
+    "materials": ["COC - Materials"], "subcontractor labor": ["COC - Subcontractors"], "equipment and dumpster rental": ["COC - Equipment Rental"],
+    "permits and fees": ["COC - Permits/Licenses/Bonds"], "disposal": ["COC - Waste Removal"], "fuel": ["Auto & Truck", "COC - Auto & Truck"],
+    "vehicle repairs": ["Auto & Truck"], "insurance": ["Insurance Expense"], "tools and shop supplies": ["Hand Tools & Equipment"],
+    "office supplies": ["Office Expenses"], "software and subscriptions": ["Dues & Subscriptions"], "advertising": ["Advertising"],
+    "professional fees": ["Professional Fees"], "uniforms and safety gear": ["Uniforms & Protective"], "utilities and phone": ["Utilities"],
+    "rent": ["Rent"], "miscellaneous": ["Uncategorized Expense"],
+}
+
+
+def suggest(expense_account, accounts):
+    """The ledger expense account most likely meant for this expense account: its saved link, else a known hint, else the closest name. accounts: active expense Accounts."""
+    import difflib
+    if expense_account.ledger_account_id:
+        return expense_account.ledger_account
+    by_name = {a.name.lower(): a for a in accounts}
+    for hint in HINTS.get(expense_account.name.lower(), []):
+        if hint.lower() in by_name:
+            return by_name[hint.lower()]
+    close = difflib.get_close_matches(expense_account.name.lower(), list(by_name), n=1, cutoff=0.75)
+    return by_name[close[0]] if close else None

@@ -10,6 +10,7 @@ Entering and voiding bills (accounting A2). Pure rules, no HTML; the screens are
 * A subcontractor bill's lines each name one of that sub's work orders. Paying it writes sub payments on those work orders (and voiding the
   payment removes them), so Job.cost_summary() keeps counting what subs were paid without counting the bill twice (core/job_bill_cost.py).
 * Quick expense is a bill with one line plus its full payment, made in one step (a card swipe at the supply house, a receipt photo).
+* With the ledger on (core/posting.py) each bill and payment also posts a ledger entry in the same step, and voiding posts the reversal.
 * Voiding keeps the bill and its lines, says who and why, and is blocked in a locked month. Nothing is ever deleted.
 """
 from datetime import timedelta
@@ -19,7 +20,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from . import books
+from . import books, posting
 from .models import Bill, BillLine, BillPayment, ChangeLog, ExpenseAccount, Job, MaterialOrder, SubPayment, Supplier
 
 
@@ -92,6 +93,7 @@ def create_bill(user, *, supplier=None, subcontractor=None, purchase_order=None,
         jobs = {ln["job"].pk: ln["job"] for ln in lines if ln.get("job")}
         total = sum(ln["amount_cents"] for ln in lines)
         _log(user, ChangeLog.Action.CREATED, bill, f"Entered a ${total / 100:,.2f} bill from {bill.vendor_name}.", job=next(iter(jobs.values())) if len(jobs) == 1 else None)
+        posting.post_bill(bill, user)                       # the ledger entry (when the ledger is on); a refusal rolls the whole bill back
     return bill
 
 
@@ -114,6 +116,7 @@ def void_bill(bill, user, reason):
         bill.void_reason = reason[:200]
         bill.save(update_fields=["status", "voided_at", "voided_by", "void_reason", "updated_at"])
         _log(user, ChangeLog.Action.CHANGED, bill, f"Voided: {reason[:200]}")
+        posting.void_bill(bill, user)
     return bill
 
 
@@ -175,6 +178,7 @@ def pay_bill(user, bill, *, amount_cents, method, paid_on, reference=""):
             _write_sub_payments(bill, pay)
         _log(user, ChangeLog.Action.CREATED, bill, f"Paid ${amount_cents / 100:,.2f} by {pay.get_method_display().lower()}"
              + (f" ({pay.reference})" if pay.reference else "") + f" on {paid_on:%b %d, %Y}.", job=_bill_job(bill))
+        posting.post_bill_payment(pay, user)
     return pay
 
 
@@ -196,6 +200,7 @@ def void_payment(payment, user, reason):
         payment.sub_payments.all().delete()           # the sub payments this made go with it, so the work order's paid total (and job cost) drop back
         _log(user, ChangeLog.Action.CHANGED, payment.bill, f"Voided the ${payment.amount_cents / 100:,.2f} payment of {payment.paid_on:%b %d, %Y}: {reason[:200]}",
              job=_bill_job(payment.bill))
+        posting.void_bill_payment(payment, user)
     return payment
 
 

@@ -7,7 +7,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 
-from . import chart, ledger
+from . import chart, ledger, posting
 
 from .models import Account, AccountMap, ChangeLog, ExpenseAccount
 
@@ -87,6 +87,32 @@ def chart_page(request):
                     AccountMap.objects.update_or_create(role=role, defaults={"account": acct})
                     _log(request, "Account role", None, ChangeLog.Action.CHANGED, role, [{"field": role, "old": str(old.account) if old else "none", "new": str(acct)}])
                 messages.success(request, "Saved.")
+            elif act == "map_expense":
+                targets = {a.pk: a for a in Account.objects.filter(kind=Account.Kind.EXPENSE, active=True)}
+                changed = 0
+                for ea in ExpenseAccount.objects.all():
+                    raw = request.POST.get(f"ea_{ea.pk}") or ""
+                    if not raw:
+                        continue
+                    acct = targets.get(int(raw))
+                    if acct is None:
+                        raise ValidationError("Pick an expense account from the list.")
+                    if ea.ledger_account_id != acct.pk:
+                        old = str(ea.ledger_account) if ea.ledger_account_id else "none"
+                        ea.ledger_account = acct
+                        ea.save(update_fields=["ledger_account", "updated_at"])
+                        _log(request, "Expense account link", ea, ChangeLog.Action.CHANGED, ea.name, [{"field": ea.name, "old": old, "new": str(acct)}])
+                        changed += 1
+                messages.success(request, f"Linked {changed} expense account{'s' if changed != 1 else ''}.")
+            elif act == "enable":
+                if not request.user.has_perm("core.delete_account"):
+                    raise PermissionDenied
+                try:
+                    day = date.fromisoformat((request.POST.get("start") or "").strip())
+                except ValueError:
+                    raise ValidationError("Pick the date the ledger starts.")
+                done = posting.enable(day, request.user)
+                messages.success(request, f"The ledger is on from {day:%b %d, %Y}. Posted {done['bills']} bills and {done['payments']} payments.")
             else:
                 raise ValidationError("Unknown action.")
         except ValidationError as e:
@@ -100,7 +126,12 @@ def chart_page(request):
         cur = AccountMap.objects.filter(role=role).first()
         roles.append({"role": role, "label": label, "current": cur.account_id if cur else None,
                       "options": [a for a in accounts if a.active and a.kind in ROLE_KINDS[role]], "optional": role == "tax"})
+    expense_targets = [a for a in accounts if a.active and a.kind == Account.Kind.EXPENSE]
+    expense_rows = [{"ea": ea, "pick": getattr(chart.suggest(ea, expense_targets), "pk", None), "saved": ea.ledger_account_id is not None}
+                    for ea in ExpenseAccount.objects.filter(active=True)]
     return render(request, "core/chart_of_accounts.html", {
+        "expense_rows": expense_rows, "expense_targets": expense_targets, "start": posting.start(), "problems": posting.problems(),
+        "can_enable": request.user.has_perm("core.delete_account"),
         **admin.site.each_context(request), "title": "Chart of accounts", "groups": _grouped(accounts), "roles": roles, "can_change": _may_change(request.user),
         "kinds": Account.Kind.choices, "total": len(accounts), "unmapped_expenses": ExpenseAccount.objects.filter(active=True, ledger_account__isnull=True).count(),
         "locked": ledger_started(),

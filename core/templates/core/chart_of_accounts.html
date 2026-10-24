@@ -42,6 +42,28 @@
     </form>
   </section>
 
+  <section class="ca-card" id="chart-expenses">
+    <h2>Link your expense accounts</h2>
+    <p class="muted">Bills are filed under the simple expense names Topside uses. Say which QuickBooks account each one belongs to. Suggestions are filled in; check them and save.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="map_expense">
+      {% for r in expense_rows %}<div class="role"><label for="ea_{{ r.ea.pk }}">{{ r.ea.name }}{% if r.saved %} &#10003;{% endif %}</label>
+        <select name="ea_{{ r.ea.pk }}" id="ea_{{ r.ea.pk }}"><option value="">Choose...</option>
+          {% for a in expense_targets %}<option value="{{ a.pk }}"{% if a.pk == r.pick %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>{% endfor %}
+      <button type="submit">Save links</button>
+    </form>
+  </section>
+
+  <section class="ca-card" id="chart-ledger-switch">
+    <h2>The ledger</h2>
+    {% if start %}<p id="ledger-on"><b>On since {{ start|date:"M j, Y" }}.</b> Bills and payments dated on or after that day post automatically. Older ones come in with opening balances.</p>
+    {% else %}
+    <p class="muted">While the ledger is off nothing posts. Switching it on with a start date posts every bill and payment already recorded from that day, and everything after it automatically. It cannot be switched off again, so start with a clean month boundary, such as the first of the month you begin working side by side with QuickBooks.</p>
+    {% if problems %}<ul id="ledger-problems" class="muted">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% elif can_enable %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="enable">
+      Start date <input type="date" name="start" required> <button type="submit" id="ledger-enable">Switch on the ledger</button></form>
+    {% else %}<p class="muted">Only the owner can switch the ledger on.</p>{% endif %}{% endif %}
+  </section>
+
   <section class="ca-card" id="chart-add">
     <h2>Add an account</h2>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
