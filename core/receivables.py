@@ -32,8 +32,13 @@ def build(today=None, show="all"):
     qs = Invoice.objects.filter(status=Invoice.Status.SENT).select_related("job__primary_contact", "job__site").prefetch_related("lines", "payments")
     overdue, upcoming, undated = [], [], []
     owed = 0
+    customers = {}
+    refunds_due = []
     for inv in qs:
         balance = inv.balance_cents
+        if balance < 0:                                                    # credited or overpaid: we owe them money back
+            c = inv.job.primary_contact
+            refunds_due.append({"id": inv.pk, "number": invoices.number(inv), "customer": c.name, "contact_id": c.pk, "owed_back": money(-balance), "owed_back_cents": -balance})
         if balance <= 0:
             continue
         owed += balance
@@ -43,8 +48,13 @@ def build(today=None, show="all"):
         paid_dates = [p.received_at for p in inv.payments.all()]
         subject = f"Invoice {invoices.number(inv)}" + (f" from {company}" if company else "")
         text = _reminder(inv, balance, days_late, company)
+        cust = customers.setdefault(c.pk, {"contact_id": c.pk, "customer": c.name, "cents": 0, "overdue_cents": 0, "count": 0})
+        cust["cents"] += balance
+        cust["count"] += 1
+        if days_late:
+            cust["overdue_cents"] += balance
         row = {
-            "id": inv.pk, "number": invoices.number(inv), "job_id": inv.job_id, "job": inv.job.job_number or "", "customer": c.name,
+            "contact_id": c.pk, "id": inv.pk, "number": invoices.number(inv), "job_id": inv.job_id, "job": inv.job.job_number or "", "customer": c.name,
             "phone": c.phone, "email": c.email, "address": inv.job.site.address,
             "balance_cents": balance, "balance": money(balance), "total": money(inv.total_cents),
             "partly_paid": balance < inv.total_cents, "due": _date(due), "days_late": days_late, "kind": inv.get_kind_display(),
@@ -69,10 +79,15 @@ def build(today=None, show="all"):
         rows = [r for r in overdue if lo <= r["days_late"] <= hi]
         aging.append({"label": label, "count": len(rows), "total": money(sum(r["balance_cents"] for r in rows)), "cents": sum(r["balance_cents"] for r in rows)})
     total = sum(r["balance_cents"] for r in overdue)
+    by_customer = sorted(customers.values(), key=lambda x: (-x["overdue_cents"], -x["cents"]))
+    for x in by_customer:
+        x["total"], x["overdue"] = money(x["cents"]), money(x["overdue_cents"])
+    refunds_due.sort(key=lambda r: -r["owed_back_cents"])
     if show == "overdue":
         upcoming, undated = [], []
     return {
         "overdue": overdue, "upcoming": upcoming, "undated": undated, "aging": aging,
         "overdue_total": money(total), "overdue_count": len(overdue), "show": show, "today": today,
-        "owed_total": money(owed),
+        "owed_total": money(owed), "not_due_total": money(owed - total), "by_customer": by_customer, "refunds_due": refunds_due,
+        "refunds_due_total": money(sum(r["owed_back_cents"] for r in refunds_due)),
     }

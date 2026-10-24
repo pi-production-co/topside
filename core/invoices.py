@@ -42,6 +42,8 @@ def build(invoice, request=None, today=None):
     lines = [{"description": ln.description, "qty": _qty(ln.quantity), "unit": money(ln.unit_price_cents), "total": money(ln.total_cents)} for ln in invoice.lines.all()]
     payments = [{"date": _date(p.received_at), "method": p.get_method_display(), "reference": p.reference, "amount": money(p.amount_cents), "fee": money(p.fee_cents) if p.fee_cents else ""}
                 for p in sorted(invoice.payments.all(), key=lambda p: (p.received_at, p.pk))]
+    credit_rows = [{"id": c.pk, "number": c.number, "date": _date(c.issued_on), "reason": c.reason, "amount": money(c.amount_cents)}
+                   for c in invoice.credits.filter(status="ok").order_by("issued_on", "pk")]
     sub = invoice.subtotal_cents
     when = timezone.localdate(invoice.sent_at) if invoice.sent_at else timezone.localdate(invoice.created_at)
     st = state(invoice, today)
@@ -54,7 +56,7 @@ def build(invoice, request=None, today=None):
         "customer": job.primary_contact.name, "greeting": job.primary_contact.greeting_name, "customer_phone": job.primary_contact.phone, "customer_email": job.primary_contact.email,
         "address": ", ".join(x for x in [site.address, site.city, site.state, site.zip_code] if x), "job_label": job.job_number or "",
         "lines": lines, "subtotal": money(sub), "tax_pct": _pct(invoice.tax_rate) if invoice.tax_rate else "", "tax": money(invoice.total_cents - sub),
-        "total": money(invoice.total_cents), "payments": payments, "paid": money(invoice.paid_cents), "balance": money(invoice.balance_cents),
+        "total": money(invoice.total_cents), "payments": payments, "credits": credit_rows, "credit_total": money(invoice.credit_cents) if credit_rows else "", "paid": money(invoice.paid_cents), "balance": money(invoice.balance_cents),
         "state": st, "stamp": {"paid": "PAID", "void": "VOID", "draft": "DRAFT"}.get(st, ""),
         "invoice_id": invoice.pk,
         "app": pay_apps.display(invoice),

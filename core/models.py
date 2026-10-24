@@ -1560,9 +1560,46 @@ class Invoice(Timestamped):
         return self.payments.aggregate(t=Sum("amount_cents"))["t"] or 0
 
     @property
+    def credit_cents(self):
+        """Credit memos still standing (voided ones do not count)."""
+        return self.credits.filter(status=CreditMemo.Status.OK).aggregate(t=Sum("amount_cents"))["t"] or 0
+
+    @property
     def balance_cents(self):
-        """Always computed, never stored."""
-        return self.total_cents - self.paid_cents
+        """Always computed, never stored. Negative means the customer has overpaid or been credited more than they paid (we owe them a refund)."""
+        return self.total_cents - self.paid_cents - self.credit_cents
+
+
+class CreditMemo(Timestamped):
+    """
+    A credit against an invoice: a price cut after the fact, a returned deposit, a goodwill discount. It lowers the invoice's balance and is
+    numbered and dated. Never edited or deleted: a mistaken one is voided. Paying money back is a separate step (a negative Payment, core/credits.py).
+    Issuing and voiding are blocked in a locked month (core/books.py).
+    """
+
+    class Status(models.TextChoices):
+        OK = "ok", "Issued"
+        VOID = "void", "Void"
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="credits")
+    amount_cents = models.PositiveBigIntegerField()
+    issued_on = models.DateField()
+    reason = models.CharField(max_length=200)
+    status = models.CharField(max_length=4, choices=Status.choices, default=Status.OK, db_index=True)
+    voided_at = models.DateTimeField(null=True, blank=True, editable=False)
+    voided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    void_reason = models.CharField(max_length=200, blank=True, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["issued_on", "id"]
+
+    def __str__(self):
+        return f"{self.number} ${self.amount_cents / 100:,.2f}"
+
+    @property
+    def number(self):
+        return f"CM-{self.pk:05d}" if self.pk else "CM-new"
 
 
 class InvoiceLine(models.Model):

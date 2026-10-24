@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, bill_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -55,6 +55,10 @@ urlpatterns = [
     path("app/bills/<int:pk>/pay/", admin.site.admin_view(bill_views.bill_pay), name="bill_pay"),
     path("app/bill-payments/<int:pk>/void/", admin.site.admin_view(bill_views.payment_void), name="bill_payment_void"),
     path("app/bills/<int:pk>/void/", admin.site.admin_view(bill_views.bill_void), name="bill_void"),
+    path("app/invoice/<int:pk>/credit/", admin.site.admin_view(credit_views.credit_new), name="credit_new"),
+    path("app/invoice/<int:pk>/refund/", admin.site.admin_view(credit_views.refund_new), name="refund_new"),
+    path("app/credits/<int:pk>/void/", admin.site.admin_view(credit_views.credit_void), name="credit_void"),
+    path("app/customers/<int:pk>/statement/", admin.site.admin_view(statement_views.statement), name="statement"),
     path("app/books/", admin.site.admin_view(books_views.setup_page), name="books_setup"),
     path("app/jobs/missing-people/", admin.site.admin_view(job_people_views.people_page), name="job_people"),
     path("app/gantt/", admin.site.admin_view(phase_views.gantt_page), name="gantt"),

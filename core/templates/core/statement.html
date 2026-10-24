@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load links %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .st { max-width: 820px; --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --accent: {{ doc.color }}; color:var(--text); }
+  .dark .st { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; }
+  .st-bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .st-bar a, .st-bar button { padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-weight:650; font-size:.88rem; text-decoration:none; cursor:pointer; }
+  .st-sheet { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:26px 30px; }
+  .st h1 { margin:0; font-size:1.5rem; font-weight:800; } .st .muted { color:var(--muted); font-size:.88rem; }
+  .st-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; border-bottom:3px solid var(--accent); padding-bottom:10px; margin-bottom:14px; }
+  .st table { width:100%; border-collapse:collapse; font-size:.9rem; } .st th, .st td { padding:6px 8px; border-top:1px solid var(--line); text-align:left; vertical-align:top; } .st th { color:var(--muted); font-weight:650; border-top:0; }
+  .st .r { text-align:right; font-variant-numeric:tabular-nums; }
+  .st h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:20px 0 6px; }
+  .st-due { display:flex; justify-content:space-between; align-items:center; border:2px solid var(--accent); border-radius:10px; padding:10px 16px; margin:14px 0; font-size:1.15rem; font-weight:800; }
+  .st-age { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; } .st-age div { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:.82rem; color:var(--muted); } .st-age b { display:block; color:var(--text); font-size:1rem; }
+  @media print { .st-bar, #header, #nav-sidebar, .breadcrumbs, .sidebar { display:none !important; } .st-sheet { border:0; padding:0; } }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="st" id="statement">
+  <div class="st-bar">
+    <button type="button" onclick="window.print()">Print / save as PDF</button>
+    {% if doc.text_link %}<a href="{{ doc.text_link }}" id="statement-text">Text this to them</a>{% endif %}
+    {% if doc.mail_link %}<a href="{{ doc.mail_link }}" id="statement-email">Email this to them</a>{% endif %}
+    <a href="{{ back }}">&larr; Back to unpaid invoices</a>
+  </div>
+  <div class="st-sheet">
+    <div class="st-head"><div><h1>Statement</h1><div class="muted">{{ doc.today }}</div></div>
+      <div style="text-align:right"><b>{{ doc.company }}</b><div class="muted">{{ doc.company_address }}{% if doc.phone %}<br>{{ doc.phone }}{% endif %}{% if doc.company_email %}<br>{{ doc.company_email }}{% endif %}</div></div></div>
+    <div><b>{{ doc.customer }}</b></div>
+    <div class="st-due"><span>Amount due</span><span id="statement-due">{{ doc.due }}</span></div>
+    {% if doc.overdue_cents %}<p class="muted" id="statement-overdue">{{ doc.overdue }} of this is past due.</p>{% endif %}
+    {% if doc.credit_back %}<p class="muted" id="statement-credit">We owe you {{ doc.credit_back }} (credit balance).</p>{% endif %}
+    <div class="st-age">{% for a in doc.aging %}<div>{{ a.label }}<b>{{ a.total }}</b></div>{% endfor %}</div>
+    <h2>Open invoices</h2>
+    {% if doc.open %}<table><thead><tr><th>Invoice</th><th>Job</th><th>Dated</th><th>Due</th><th class="r">Total</th><th class="r">Balance</th></tr></thead><tbody>
+    {% for r in doc.open %}<tr><td>{{ r.number }} <span class="muted">{{ r.kind }}</span></td><td>{{ r.address }}</td><td>{{ r.date }}</td><td>{{ r.due }}{% if r.days_late %} <span class="muted">({{ r.days_late }} late)</span>{% endif %}</td><td class="r">{{ r.total }}</td><td class="r">{{ r.balance }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="muted">Nothing is owed. Thank you!</p>{% endif %}
+    {% if doc.recent %}<h2>Payments and credits, last 90 days</h2>
+    <table><tbody>{% for r in doc.recent %}<tr><td style="width:110px">{{ r.when }}</td><td>{{ r.text }}</td><td class="r">{{ r.amount }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if doc.terms %}<h2>How to pay</h2><p class="muted" style="white-space:pre-line">{{ doc.terms }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

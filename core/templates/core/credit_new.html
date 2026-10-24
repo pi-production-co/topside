@@ -1,0 +1,18 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="credit-new">
+  <h1>Issue a credit</h1>
+  <p class="lead">{{ inv.get_kind_display }} invoice for <b>{{ customer }}</b>. Currently owed: <b>{{ owed }}</b>. Most that can be credited: <b>{{ room }}</b>.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}.{% endif %} <a href="{{ back }}">Back to the invoice</a></p>
+  {% if error %}<div class="hi-note" id="credit-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  {% if ok %}
+  <form method="post" class="hi-card" id="credit-form">{% csrf_token %}
+    <label for="amount">Credit amount ($)</label>
+    <input type="text" name="amount" id="amount" value="{{ form.amount }}" inputmode="decimal" style="width:160px">
+    <label for="date">Date</label>
+    <input type="date" name="date" id="date" value="{{ form.date }}">
+    <label for="reason">What is it for? <small>Kept on file and shown on the invoice.</small></label>
+    <input type="text" name="reason" id="reason" value="{{ form.reason }}" maxlength="200" style="width:100%">
+    <button class="hi-btn" type="submit">Issue credit</button>
+  </form>{% endif %}
+</div>
+{% endblock %}

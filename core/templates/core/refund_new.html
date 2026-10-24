@@ -1,0 +1,20 @@
+{% extends "core/qbo_import.html" %}
+{% block content %}
+<div class="hi" id="refund-new">
+  <h1>Refund the customer</h1>
+  <p class="lead">{{ inv.get_kind_display }} invoice for <b>{{ customer }}</b>. Owed back to them: <b>{{ owed_back }}</b>.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}.{% endif %} <a href="{{ back }}">Back to the invoice</a></p>
+  {% if error %}<div class="hi-note" id="refund-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
+  {% if ok %}
+  <form method="post" class="hi-card" id="refund-form">{% csrf_token %}
+    <label for="method">How was it paid back?</label>
+    <select name="method" id="method">{% for value, label in methods %}<option value="{{ value }}"{% if form.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="amount">Amount ($)</label>
+    <input type="text" name="amount" id="amount" value="{{ form.amount }}" inputmode="decimal" style="width:160px">
+    <label for="date">Date paid back</label>
+    <input type="date" name="date" id="date" value="{{ form.date }}">
+    <label for="reference">Reference <small>Check number or confirmation (optional)</small></label>
+    <input type="text" name="reference" id="reference" value="{{ form.reference }}" maxlength="100" style="width:100%">
+    <button class="hi-btn" type="submit">Record refund</button>
+  </form>{% endif %}
+</div>
+{% endblock %}

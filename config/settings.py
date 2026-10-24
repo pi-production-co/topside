@@ -254,6 +254,11 @@ WEATHER_LAT = os.environ.get("WEATHER_LAT")
 WEATHER_LON = os.environ.get("WEATHER_LON")
 WEATHER_ENABLED = "test" not in sys.argv[1:2]
 
+# Tests make hundreds of logins. The real password hasher is slow on purpose (about a second each on a modest PC), which made the test suite take
+# hours. While running tests only, use a fast one. Real sign-ins are untouched: this never applies outside "manage.py test".
+if "test" in sys.argv[1:2]:
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
 
 UNFOLD = {
