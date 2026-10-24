@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bn { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .bn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .bn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .bn .muted { color:var(--m); font-size:.9rem; } .bn a { color:var(--acc); }
+  .bn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .bn th, .bn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .bn .n { text-align:right; white-space:nowrap; } .bn .neg { color:var(--bad); } .bn .pos { color:var(--ok); }
+  .bn input, .bn select, .bn button { font-size:.9rem; padding:4px 8px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .bn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; } .bn button.plain { background:transparent; color:var(--acc); border-color:var(--l); }
+  .bn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:12px 18px; } .bn .card h2 { font-size:1.05rem; margin:0 0 6px; }
+  .bn form.inline { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0; }
+  .bn .pill { display:inline-block; border:1px solid var(--l); border-radius:999px; padding:0 8px; font-size:.8rem; color:var(--m); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="bn" id="reconcile-work">
+  <h1>{{ rec.bank_account.name }}: statement ending {{ rec.statement_date|date:"M j, Y" }}{% if done %} <span class="pill">Finished</span>{% endif %}</h1>
+  <p class="muted"><a href="{% url 'reconcile_home' %}">All reconciliations</a></p>
+  <form method="post">{% csrf_token %}
+  <table><tbody>
+    <tr><td>Balance at the start of the statement</td><td class="n">{{ rec.beginning_cents|cents_fmt }}</td></tr>
+    <tr><td>Lines ticked below</td><td class="n" id="rec-total">{{ s.total|cents_fmt }}</td></tr>
+    <tr><td>Cleared balance</td><td class="n">{{ s.cleared|cents_fmt }}</td></tr>
+    <tr><td>Balance the statement says it ended with</td><td class="n">{{ rec.ending_cents|cents_fmt }}</td></tr>
+    <tr><td><b>Difference</b></td><td class="n" id="rec-diff" style="color:var({% if s.difference == 0 %}--ok{% else %}--bad{% endif %})"><b>{{ s.difference|cents_fmt }}</b></td></tr>
+    {% if ledger_bal is not None %}<tr><td class="muted">The ledger says this account holds, at that date</td><td class="n muted">{{ ledger_bal|cents_fmt }}</td></tr>{% endif %}
+  </tbody></table>
+  {% if s.new_left %}<p class="muted" id="rec-new-left">{{ s.new_left }} line{{ s.new_left|pluralize }} dated by then still need review and are not counted. <a href="{% url 'bank_review' %}?account={{ rec.bank_account_id }}">Review them</a></p>{% endif %}
+  <table><thead><tr>{% if not done %}<th></th>{% endif %}<th>Date</th><th>Description</th><th class="n">Amount</th></tr></thead><tbody>
+  {% for t in lines %}<tr>{% if not done %}<td><input type="checkbox" name="tick" value="{{ t.pk }}"{% if t.pk in ticked %} checked{% endif %}></td>{% endif %}
+    <td>{{ t.date|date:"M j, Y" }}</td><td>{{ t.description }}</td><td class="n {% if t.amount_cents < 0 %}neg{% else %}pos{% endif %}">{{ t.amount_cents|cents_fmt }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">No lines to reconcile.</td></tr>{% endfor %}</tbody></table>
+  {% if not done and can_change %}<p><button type="submit" name="action" value="check" class="plain">Recalculate</button>
+    <button type="submit" name="action" value="finish" id="rec-finish"{% if s.difference != 0 %} disabled{% endif %}>Finish</button>
+    <button type="submit" name="action" value="cancel" class="plain">Cancel this reconciliation</button></p>{% endif %}
+  {% if can_reopen %}<p><button type="submit" name="action" value="reopen" class="plain" id="rec-reopen">Reopen</button></p>{% endif %}
+  </form>
+</div>
+{% endblock %}

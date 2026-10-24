@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bn { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .bn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .bn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .bn .muted { color:var(--m); font-size:.9rem; } .bn a { color:var(--acc); }
+  .bn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .bn th, .bn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .bn .n { text-align:right; white-space:nowrap; } .bn .neg { color:var(--bad); } .bn .pos { color:var(--ok); }
+  .bn input, .bn select, .bn button { font-size:.9rem; padding:4px 8px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .bn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; } .bn button.plain { background:transparent; color:var(--acc); border-color:var(--l); }
+  .bn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:12px 18px; } .bn .card h2 { font-size:1.05rem; margin:0 0 6px; }
+  .bn form.inline { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0; }
+  .bn .pill { display:inline-block; border:1px solid var(--l); border-radius:999px; padding:0 8px; font-size:.8rem; color:var(--m); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="bn" id="reconcile-home">
+  <h1>Reconcile</h1>
+  <p class="muted">Check an account against its monthly statement. Enter what the statement says; tick the lines that appear on it; finish when it balances to the cent. <a href="{% url 'bank_home' %}">Accounts</a></p>
+  {% for a in accounts %}<section class="card" id="rec-{{ a.pk }}"><h2>{{ a.name }}</h2>
+    {% if a.open_rec %}<p>A reconciliation is in progress for the statement ending {{ a.open_rec.statement_date|date:"M j, Y" }}. <a href="{% url 'reconcile_work' a.open_rec.pk %}"><b>Continue</b></a></p>
+    {% elif can_add %}<form method="post">{% csrf_token %}<input type="hidden" name="account" value="{{ a.pk }}">
+      Statement ends <input type="date" name="statement_date" required>
+      {% if a.beginning is None %}Balance at its start <input name="beginning" size="10" required>{% else %}<span class="muted">starts at {{ a.beginning|cents_fmt }}</span>{% endif %}
+      Balance at its end <input name="ending" size="10" required> <button type="submit">Start</button></form>
+    <p class="muted">{% if a.account.kind == "liability" %}A card that owes money is a negative balance: owing $1,200 is -1200.{% endif %}</p>{% endif %}</section>
+  {% empty %}<p class="muted">Add a bank account first.</p>{% endfor %}
+  {% if done %}<section class="card"><h2>Finished</h2><table>{% for r in done %}<tr><td><a href="{% url 'reconcile_work' r.pk %}">{{ r.bank_account }}</a></td><td>Statement ending {{ r.statement_date|date:"M j, Y" }}</td>
+    <td class="n">{{ r.ending_cents|cents_fmt }}</td></tr>{% endfor %}</table></section>{% endif %}
+</div>
+{% endblock %}

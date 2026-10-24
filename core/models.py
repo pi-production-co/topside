@@ -1030,6 +1030,7 @@ class JournalEntry(Timestamped):
         PAYMENT = "payment", "Customer payment"
         CREDIT = "credit", "Credit memo"
         OPENING = "opening", "Opening balance"
+        BANK = "bank", "Bank entry"
         REVERSAL = "reversal", "Reversal"
 
     date = models.DateField(db_index=True)
@@ -1068,6 +1069,101 @@ class JournalLine(models.Model):
 
     def __str__(self):
         return f"{self.account} Dr {self.debit_cents / 100:,.2f} Cr {self.credit_cents / 100:,.2f}"
+
+
+class BankAccount(Timestamped):
+    """
+    A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
+    checking, a liability for a card). Rules in core/banking.py.
+    """
+
+    class Kind(models.TextChoices):
+        CHECKING = "checking", "Checking or savings"
+        CARD = "card", "Credit card"
+
+    name = models.CharField(max_length=100, unique=True)
+    account = models.OneToOneField(Account, on_delete=models.PROTECT, related_name="bank_account")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.CHECKING)
+    charges_positive = models.BooleanField("Charges are positive in the file", default=False,
+                                           help_text="Most card statements list purchases as positive amounts. Tick this for those; leave it off for statements that show purchases as negative.")
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class BankImport(Timestamped):
+    """One statement file that was imported (kept so you can see what came from where)."""
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="imports")
+    filename = models.CharField(max_length=200, blank=True)
+    imported_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    rows_in_file = models.PositiveIntegerField(default=0)
+    rows_added = models.PositiveIntegerField(default=0)
+    rows_skipped = models.PositiveIntegerField(default=0, help_text="Rows already imported earlier.")
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class Reconciliation(Timestamped):
+    """A month-end check of one account against its bank or card statement. Finished only when the cleared items add up to the statement exactly."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "In progress"
+        DONE = "done", "Finished"
+
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="reconciliations")
+    statement_date = models.DateField()
+    beginning_cents = models.BigIntegerField(help_text="What the account held at the start of the statement, in the account's own sign (a card owing money is negative).")
+    ending_cents = models.BigIntegerField(help_text="What the statement says the account holds at its end, same sign.")
+    status = models.CharField(max_length=5, choices=Status.choices, default=Status.OPEN, db_index=True)
+    completed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["-statement_date", "-id"]
+
+    def __str__(self):
+        return f"{self.bank_account} statement {self.statement_date}"
+
+
+class BankTransaction(Timestamped):
+    """
+    One line from a statement. amount_cents is the movement in the account's own sign: money into a bank account is positive; a card purchase is negative
+    (it grows what we owe). Statuses: new (needs a home), matched (a payment we already recorded), posted (entered here as a ledger entry), ignored.
+    Once a reconciliation includes it, it is locked.
+    """
+
+    class Status(models.TextChoices):
+        NEW = "new", "Needs review"
+        MATCHED = "matched", "Matched"
+        POSTED = "posted", "Entered"
+        IGNORED = "ignored", "Ignored"
+
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="transactions")
+    imported = models.ForeignKey(BankImport, on_delete=models.PROTECT, related_name="transactions")
+    date = models.DateField(db_index=True)
+    description = models.CharField(max_length=300, blank=True)
+    amount_cents = models.BigIntegerField()
+    balance_cents = models.BigIntegerField(null=True, blank=True)
+    fingerprint = models.CharField(max_length=64, editable=False)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.NEW, db_index=True)
+    customer_payment = models.ForeignKey("Payment", null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_transactions")
+    bill_payment = models.ForeignKey("BillPayment", null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_transactions")
+    entry = models.ForeignKey(JournalEntry, null=True, blank=True, on_delete=models.PROTECT, related_name="bank_transactions", help_text="The ledger entry this made (or its card/bank reclass).")
+    note = models.CharField(max_length=200, blank=True)
+    reconciliation = models.ForeignKey(Reconciliation, null=True, blank=True, on_delete=models.SET_NULL, related_name="transactions")
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        constraints = [models.UniqueConstraint(fields=["bank_account", "fingerprint"], name="bank_txn_once")]
+
+    def __str__(self):
+        return f"{self.date} {self.description[:40]} {self.amount_cents / 100:,.2f}"
 
 
 class Supplier(Timestamped):

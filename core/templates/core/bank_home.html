@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bn { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .bn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .bn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .bn .muted { color:var(--m); font-size:.9rem; } .bn a { color:var(--acc); }
+  .bn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .bn th, .bn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .bn .n { text-align:right; white-space:nowrap; } .bn .neg { color:var(--bad); } .bn .pos { color:var(--ok); }
+  .bn input, .bn select, .bn button { font-size:.9rem; padding:4px 8px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .bn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; } .bn button.plain { background:transparent; color:var(--acc); border-color:var(--l); }
+  .bn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:12px 18px; } .bn .card h2 { font-size:1.05rem; margin:0 0 6px; }
+  .bn form.inline { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0; }
+  .bn .pill { display:inline-block; border:1px solid var(--l); border-radius:999px; padding:0 8px; font-size:.8rem; color:var(--m); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="bn" id="bank-home">
+  <h1>Bank accounts</h1>
+  <p class="muted">The checking account and credit cards you import statements for. <a href="{% url 'bank_review' %}">Review lines</a> &middot; <a href="{% url 'reconcile_home' %}">Reconcile</a></p>
+  <table><thead><tr><th>Account</th><th>Ledger account</th><th>Kind</th><th class="n">Lines to review</th><th>Last import</th><th>Reconciled through</th></tr></thead><tbody>
+  {% for a in accounts %}<tr><td><a href="{% url 'bank_review' %}?account={{ a.pk }}">{{ a.name }}</a></td><td>{{ a.account }}</td><td>{{ a.get_kind_display }}</td>
+    <td class="n">{{ a.new }}</td><td>{{ a.last|date:"M j, Y"|default:"never" }}</td><td>{{ a.reconciled_to|date:"M j, Y"|default:"not yet" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No accounts yet. Add one below.</td></tr>{% endfor %}</tbody></table>
+
+  {% if can_import and accounts %}<section class="card" id="bank-import"><h2>Import a statement</h2>
+    <p class="muted">Download the transaction file (CSV) from your bank's website. Importing the same days twice is safe: only new lines are added.</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="import">
+      <select name="account">{% for a in accounts %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select> <input type="file" name="file" accept=".csv,text/csv"> <button type="submit">Import</button></form></section>{% endif %}
+
+  {% if can_add %}<section class="card" id="bank-add"><h2>Add an account</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <input name="name" placeholder="Name, like Arvest Checking" required> <select name="kind"><option value="checking">Checking or savings</option><option value="card">Credit card</option></select>
+      <select name="ledger"><option value="">Ledger account...</option>{% for a in ledger_accounts %}<option value="{{ a.pk }}">{{ a }} ({{ a.get_kind_display }})</option>{% endfor %}</select>
+      <label><input type="checkbox" name="charges_positive"> Card purchases are positive in the file</label> <button type="submit">Add</button></form>
+    <p class="muted">A checking account uses an asset account (like Arvest Checking); a card uses a liability account (like Arvest Purchasing Card).</p></section>{% endif %}
+
+  {% if imports %}<section class="card"><h2>Recent imports</h2><table>{% for i in imports %}<tr><td>{{ i.created_at|date:"M j, Y g:i a" }}</td><td>{{ i.bank_account }}</td><td>{{ i.filename }}</td>
+    <td class="n">{{ i.rows_added }} new, {{ i.rows_skipped }} already here</td></tr>{% endfor %}</table></section>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .bn { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .bn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .bn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .bn .muted { color:var(--m); font-size:.9rem; } .bn a { color:var(--acc); }
+  .bn table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .bn th, .bn td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .bn .n { text-align:right; white-space:nowrap; } .bn .neg { color:var(--bad); } .bn .pos { color:var(--ok); }
+  .bn input, .bn select, .bn button { font-size:.9rem; padding:4px 8px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .bn button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; } .bn button.plain { background:transparent; color:var(--acc); border-color:var(--l); }
+  .bn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:12px 18px; } .bn .card h2 { font-size:1.05rem; margin:0 0 6px; }
+  .bn form.inline { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0; }
+  .bn .pill { display:inline-block; border:1px solid var(--l); border-radius:999px; padding:0 8px; font-size:.8rem; color:var(--m); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="bn" id="bank-review">
+  <h1>Bank review</h1>
+  <p class="muted">Each line from your statements needs a home: a payment you already recorded, a transfer between your own accounts, an entry of its own, or ignored.
+    {% if not ledger_on %}<b>The ledger is off, so lines can be matched but not entered yet.</b>{% endif %} <a href="{% url 'bank_home' %}">Accounts and import</a></p>
+  <form method="get">
+    <select name="account"><option value="">All accounts</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if a.pk == f.account %} selected{% endif %}>{{ a.name }}</option>{% endfor %}</select>
+    <select name="status">{% for k, l in statuses %}<option value="{{ k }}"{% if k == f.status %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <input name="q" value="{{ f.q }}" placeholder="Search description"> <button type="submit">Filter</button>
+    {% if can_change %}<button type="submit" form="auto-form" class="plain" id="bank-auto">Match the obvious ones</button>{% endif %}</form>
+  {% if can_change %}<form id="auto-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="auto"><input type="hidden" name="account" value="{{ f.account }}"></form>{% endif %}
+  <table><thead><tr><th>Date</th><th>Description</th><th class="n">Amount</th><th>What to do</th></tr></thead><tbody>
+  {% for r in rows %}{% with t=r.t %}<tr id="txn-{{ t.pk }}"><td>{{ t.date|date:"M j, Y" }}<br><span class="pill">{{ t.bank_account.name }}</span></td><td>{{ t.description }}</td>
+    <td class="n {% if t.amount_cents < 0 %}neg{% else %}pos{% endif %}">{{ t.amount_cents|cents_fmt }}</td>
+    <td>
+    {% if t.status == "new" %}{% if can_change %}
+      {% for s in r.sugg %}<form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="match"><input type="hidden" name="txn" value="{{ t.pk }}">
+        <input type="hidden" name="kind" value="{{ s.kind }}"><input type="hidden" name="record" value="{{ s.id }}"><button type="submit">Match</button> {{ s.label }}, {{ s.date|date:"M j" }}</form><br>{% endfor %}
+      {% for o in r.pair %}<form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="transfer"><input type="hidden" name="txn" value="{{ t.pk }}"><input type="hidden" name="other" value="{{ o.pk }}">
+        <button type="submit" class="plain">Transfer</button> with {{ o.bank_account.name }} on {{ o.date|date:"M j" }}</form><br>{% endfor %}
+      {% if ledger_on %}<form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="categorize"><input type="hidden" name="txn" value="{{ t.pk }}">
+        <select name="account"><option value="">Enter against...</option>{% for a in targets %}<option value="{{ a.pk }}">{{ a }}</option>{% endfor %}</select><input name="memo" placeholder="Note"><button type="submit" class="plain">Enter</button></form><br>{% endif %}
+      <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="ignore"><input type="hidden" name="txn" value="{{ t.pk }}"><input name="memo" placeholder="Why ignore"><button type="submit" class="plain">Ignore</button></form>
+    {% endif %}
+    {% else %}
+      <span class="pill">{{ t.get_status_display }}</span>
+      {% if t.customer_payment %}{{ t.customer_payment.invoice.job.primary_contact.name }}{% elif t.bill_payment %}{{ t.bill_payment.bill.vendor_name }}{% elif t.entry %}<a href="{% url 'journal_detail' t.entry_id %}">{{ t.entry.number }}</a>{% endif %}
+      {% if t.note %}<span class="muted">{{ t.note }}</span>{% endif %}
+      {% if t.reconciliation_id %}<span class="pill">Reconciled</span>{% elif can_change %}<form class="inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="undo"><input type="hidden" name="txn" value="{{ t.pk }}"><button type="submit" class="plain">Put back</button></form>{% endif %}
+    {% endif %}
+    </td></tr>{% endwith %}
+  {% empty %}<tr><td colspan="4" class="muted">Nothing here.</td></tr>{% endfor %}</tbody></table>
+  <p class="muted">{% if page.has_previous %}<a href="?{{ query }}&page={{ page.previous_page_number }}">Newer</a>{% endif %} {% if page.has_next %}<a href="?{{ query }}&page={{ page.next_page_number }}">Older</a>{% endif %}</p>
+</div>
+{% endblock %}
