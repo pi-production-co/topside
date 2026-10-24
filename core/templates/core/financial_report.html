@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fr { max-width: 1000px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .fr { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .fr h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .fr .muted { color:var(--m); font-size:.9rem; } .fr a { color:var(--acc); }
+  .fr table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.93rem; } .fr td, .fr th { padding:4px 8px; border-top:1px solid var(--l); }
+  .fr .n { text-align:right; white-space:nowrap; } .fr tr.head td { font-weight:700; padding-top:12px; border-top:0; } .fr tr.head2 td { font-weight:650; color:var(--m); border-top:0; }
+  .fr tr.total td { font-weight:650; } .fr tr.grand td { font-weight:800; border-top:2px solid var(--l); } .fr tr.parent td { font-weight:600; }
+  .fr input, .fr select, .fr button { font-size:.9rem; padding:4px 8px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .fr button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .fr .nav a { margin-right:12px; } .fr .nav a.on { font-weight:700; text-decoration:none; color:var(--t); }
+  .fr .warn { border:1px solid var(--bad); color:var(--bad); border-radius:10px; padding:6px 12px; font-size:.9rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="fr" id="financial-report">
+  <p class="nav"><a href="{% url 'profit_loss' %}"{% if nav == "profit_loss" %} class="on"{% endif %}>Profit and loss</a><a href="{% url 'balance_sheet' %}"{% if nav == "balance_sheet" %} class="on"{% endif %}>Balance sheet</a><a href="{% url 'cash_flow' %}"{% if nav == "cash_flow" %} class="on"{% endif %}>Cash flow</a><a href="{% url 'job_profit' %}">Job profit</a></p>
+  <h1>{{ rep.title }}</h1>
+  <p class="muted">{{ rep.subtitle }}</p>
+  {% if not on %}<p class="muted" id="fr-off">The ledger is not switched on yet, so there is nothing to show. (Accounting &gt; Chart of accounts)</p>
+  {% elif start %}<p class="muted">The ledger starts {{ start|date:"M j, Y" }}. Anything dated earlier comes in with opening balances.</p>{% endif %}
+  <form method="get">
+    {% if as_of_only %}As of <input type="date" name="to" value="{{ last|date:'Y-m-d' }}">
+    {% else %}<select name="preset">{% for k, l in presets %}<option value="{{ k }}"{% if k == preset %} selected{% endif %}>{{ l }}</option>{% endfor %}<option value="custom"{% if preset == "custom" %} selected{% endif %}>Custom</option></select>
+    From <input type="date" name="from" value="{{ first|date:'Y-m-d' }}"> to <input type="date" name="to" value="{{ last|date:'Y-m-d' }}">
+    {% if has_view %}<select name="view"><option value="">One total</option><option value="months"{% if by_month %} selected{% endif %}>By month</option></select>{% endif %}{% endif %}
+    {% if job %}<input type="hidden" name="job" value="{{ job.pk }}">{% endif %}
+    <button type="submit">Show</button> <a href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}csv=1" id="fr-csv">Download CSV</a></form>
+  {% if job %}<p class="muted">Only lines tagged to job {{ job.job_number|default:job.pk }}. <a href="{% url 'profit_loss' %}">Show the whole company</a></p>{% endif %}
+  {% for c in rep.checks %}{% if not c.ok %}<p class="warn" id="fr-check-bad">{{ c.label }}: it does not. Off by {{ c.detail }}. Tell your developer.</p>{% endif %}{% endfor %}
+  <table><thead><tr><th></th>{% for c in rep.columns %}<th class="n">{{ c }}</th>{% endfor %}</tr></thead><tbody>
+  {% for ln in rep.lines %}<tr class="{{ ln.kind }}"><td style="padding-left:{{ ln.depth|add:0 }}rem">{{ ln.label }}</td>
+    {% for a in ln.amounts %}<td class="n">{% if a is not None %}{{ a|cents_fmt }}{% endif %}</td>{% endfor %}</tr>
+  {% empty %}<tr><td class="muted">Nothing to show.</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

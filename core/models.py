@@ -984,7 +984,8 @@ class Account(Timestamped):
     code = models.CharField(max_length=20, blank=True, help_text="Account number, like 1000. Optional.")
     name = models.CharField(max_length=150, unique=True, help_text="The full name. QuickBooks sub-accounts read Parent:Child.")
     kind = models.CharField(max_length=10, choices=Kind.choices)
-    detail = models.CharField("QuickBooks type", max_length=80, blank=True, help_text="The type as QuickBooks calls it (Bank, Accounts receivable, Expenses...). Kept for reference.")
+    detail = models.CharField("QuickBooks detail type", max_length=80, blank=True, help_text="The detail type as QuickBooks calls it. Kept for reference.")
+    qbo_type = models.CharField("QuickBooks type", max_length=40, blank=True, help_text="QuickBooks' account type (Bank, Cost of Goods Sold, Other Income...). Decides where the account sits on the statements. Filled by the import.")
     active = models.BooleanField(default=True)
 
     class Meta:

@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, bank_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -69,6 +69,10 @@ urlpatterns = [
     path("app/bank/review/", admin.site.admin_view(bank_views.bank_review), name="bank_review"),
     path("app/bank/reconcile/", admin.site.admin_view(bank_views.reconcile_home), name="reconcile_home"),
     path("app/bank/reconcile/<int:pk>/", admin.site.admin_view(bank_views.reconcile_work), name="reconcile_work"),
+    path("app/reports/profit-loss/", admin.site.admin_view(financial_views.profit_loss), name="profit_loss"),
+    path("app/reports/balance-sheet/", admin.site.admin_view(financial_views.balance_sheet), name="balance_sheet"),
+    path("app/reports/cash-flow/", admin.site.admin_view(financial_views.cash_flow), name="cash_flow"),
+    path("app/reports/job-profit/", admin.site.admin_view(financial_views.job_profit), name="job_profit"),
     path("app/books/trial-balance/", admin.site.admin_view(ledger_views.trial_balance_page), name="trial_balance"),
     path("app/jobs/missing-people/", admin.site.admin_view(job_people_views.people_page), name="job_people"),
     path("app/gantt/", admin.site.admin_view(phase_views.gantt_page), name="gantt"),

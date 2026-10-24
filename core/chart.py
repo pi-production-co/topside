@@ -70,12 +70,12 @@ def import_accounts(text):
             kind = KIND_OF_TYPE[r["type"].lower()]
             acct = Account.objects.filter(name=r["name"][:150]).first()
             if acct is None:
-                Account.objects.create(name=r["name"][:150], code=r["code"][:20], kind=kind, detail=r["detail"][:80] or r["type"][:80])
+                Account.objects.create(name=r["name"][:150], code=r["code"][:20], kind=kind, detail=r["detail"][:80] or r["type"][:80], qbo_type=r["type"][:40])
                 counts["added"] += 1
-            elif (acct.kind, acct.code or "", acct.detail) != (kind, r["code"][:20] or acct.code or "", r["detail"][:80] or r["type"][:80]):
+            elif (acct.kind, acct.code or "", acct.detail, acct.qbo_type) != (kind, r["code"][:20] or acct.code or "", r["detail"][:80] or r["type"][:80], r["type"][:40]):
                 if acct.lines.exists() and acct.kind != kind:
                     raise ValidationError(f"{acct.name} already has ledger entries, so its type cannot change from {acct.get_kind_display()} to {kind}. Nothing was imported.")
-                acct.kind, acct.code, acct.detail = kind, r["code"][:20] or acct.code, r["detail"][:80] or r["type"][:80]
+                acct.kind, acct.code, acct.detail, acct.qbo_type = kind, r["code"][:20] or acct.code, r["detail"][:80] or r["type"][:80], r["type"][:40]
                 acct.save()
                 counts["updated"] += 1
             else:
