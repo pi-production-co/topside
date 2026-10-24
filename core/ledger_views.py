@@ -112,7 +112,7 @@ def chart_page(request):
                 except ValueError:
                     raise ValidationError("Pick the date the ledger starts.")
                 done = posting.enable(day, request.user)
-                messages.success(request, f"The ledger is on from {day:%b %d, %Y}. Posted {done['bills']} bills and {done['payments']} payments.")
+                messages.success(request, f"The ledger is on from {day:%b %d, %Y}. Posted {done['bills']} bills, {done['payments']} bill payments, {done['invoices']} invoices, {done['customer_payments']} customer payments and {done['credits']} credits.")
             else:
                 raise ValidationError("Unknown action.")
         except ValidationError as e:

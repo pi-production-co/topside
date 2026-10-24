@@ -68,7 +68,7 @@ class EnableTests(PostingBase):
         voided = self.make(bill_date=self.today - timedelta(days=9))
         bills.void_bill(voided, self.owner, "dup")
         n = self.on(self.today - timedelta(days=30))
-        self.assertEqual(n, {"bills": 1, "payments": 1})
+        self.assertEqual((n["bills"], n["payments"]), (1, 1))
         self.assertFalse(JournalEntry.objects.filter(source_key=f"bill:{old.pk}").exists())
         self.assertFalse(JournalEntry.objects.filter(source_key=f"bill:{voided.pk}").exists())
         self.assertEqual(self.bal(self.ap), 3000)
