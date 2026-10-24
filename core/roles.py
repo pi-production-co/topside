@@ -41,7 +41,7 @@ ALL_CORE = [
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
-    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation",
+    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
 ]
 
@@ -62,7 +62,7 @@ ROLE_TABLE = {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
-        "stagedefinition": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v", "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v",
+        "stagedefinition": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v", "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "v",
         "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
     },
     "dispatcher": {
@@ -89,10 +89,17 @@ ROLE_TABLE = {
     "bookkeeper": {
         # Keeps the books: sees jobs, customers and what was ordered, hired and worked, may record payments (not delete them), adds vendors,
         # and owns the list of expense accounts. Cannot delete expense accounts: only the owner can reopen a closed month or delete one (core/books.py).
-        "expenseaccount": "vac", "bill": "vac", "billline": "vac", "billpayment": "vac", "creditmemo": "vac", "account": "vac", "accountmap": "vac", "journalentry": "vac", "journalline": "vac", "bankaccount": "vac", "bankimport": "vac", "banktransaction": "vac", "reconciliation": "vac", "supplier": "vac", "payment": "vac", "invoice": "v", "invoiceline": "v", "contract": "v",
+        "expenseaccount": "vac", "bill": "vac", "billline": "vac", "billpayment": "vac", "creditmemo": "vac", "account": "vac", "accountmap": "vac", "journalentry": "vac", "journalline": "vac", "bankaccount": "vac", "bankimport": "vac", "banktransaction": "vac", "reconciliation": "vac", "monthclose": "va", "supplier": "vac", "payment": "vac", "invoice": "v", "invoiceline": "v", "contract": "v",
         "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "pricebookitem": "v",
         "subcontractor": "v", "subworkorder": "v", "subpayment": "v", "employee": "v", "timeentry": "v",
         "materialorder": "v", "materialorderline": "v", "orderreceipt": "v", "orderreceiptline": "v",
+    },
+    "accountant": {
+        # The outside accountant: reads everything the books are made from, signs off a closed month, changes nothing else. Needs two-step sign-in (core/books.py).
+        "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v",
+        "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "vc",
+        "invoice": "v", "invoiceline": "v", "payment": "v", "contract": "v", "supplier": "v", "subcontractor": "v", "subworkorder": "v", "subpayment": "v",
+        "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "employee": "v", "timeentry": "v",
     },
     "crew_lead": {},      # My day only
     "laborer": {},        # My day only
@@ -269,6 +276,7 @@ sees_books = _sees("expenseaccount")
 sees_bills = _sees("bill")
 sees_ledger = _sees("account")
 sees_bank = _sees("bankaccount")
+sees_close = _sees("monthclose")
 sees_pricebook = _sees("pricebookitem")
 sees_stage = _sees("stagedefinition")
 sees_checklist_template = _sees("checklisttemplate")

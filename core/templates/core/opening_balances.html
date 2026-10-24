@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .cl th, .cl td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .cl .n { text-align:right; white-space:nowrap; } .cl tfoot td { font-weight:700; }
+  .cl input, .cl select, .cl button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl td input, .cl td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="opening">
+  <h1>Opening balances</h1>
+  <p class="muted">Bring the balances over from QuickBooks: run its Trial Balance report as of the day before the ledger starts{% if start %} ({{ start|date:"M j, Y" }}){% endif %}, export it to CSV, and upload it here. Account names must match the chart of accounts. The profit and loss accounts carry the year to date, so reports for the year stay whole.</p>
+  {% if not on %}<p class="muted" id="ob-off">Switch the ledger on first (Accounting &gt; Chart of accounts).</p>{% else %}
+  {% for e in standing %}<div class="card" id="ob-standing">Posted: <a href="{% url 'journal_detail' e.pk %}">{{ e.number }}</a> dated {{ e.date|date:"M j, Y" }}. To replace it, reverse that entry first.</div>{% endfor %}
+  {% if can_post and not standing %}
+  <form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+    <p>As of <input type="date" name="day" value="{{ day }}" required> &nbsp; <input type="file" name="file" accept=".csv,text/csv"></p>
+    <p class="muted">or paste the rows:</p><textarea name="text" rows="5" style="width:100%">{{ text }}</textarea>
+    <p><button type="submit" name="action" value="preview" id="ob-preview">Preview</button>{% if preview and preview.balanced %} <button type="submit" name="action" value="post" id="ob-post">Post opening balances</button>{% endif %}</p>
+  </form>{% endif %}
+  {% if preview %}
+  <div id="ob-result">
+    {% if preview.unknown %}<p class="warn" style="color:var(--bad)" id="ob-unknown">Not in your chart of accounts: {{ preview.unknown|join:", " }}</p>{% endif %}
+    <p id="ob-totals" style="color:var({% if preview.balanced %}--ok{% else %}--bad{% endif %})"><b>Debits {{ preview.debit_total|cents_fmt }} · Credits {{ preview.credit_total|cents_fmt }}{% if preview.balanced %} · Balanced{% else %} · Not balanced{% endif %}</b></p>
+    {% if preview.records %}<table><thead><tr><th>Compared with Topside's records</th><th class="n">Opening</th><th class="n">Records</th></tr></thead><tbody>
+      {% for r in preview.records %}<tr><td>{{ r.label }}{% if not r.ok %} <span style="color:var(--bad)">(differs)</span>{% endif %}</td><td class="n">{{ r.opening|cents_fmt }}</td><td class="n">{{ r.records|cents_fmt }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <table><thead><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
+      {% for l in preview.lines %}<tr><td>{{ l.account }}</td><td class="n">{% if l.debit %}{{ l.debit|cents_fmt }}{% endif %}</td><td class="n">{% if l.credit %}{{ l.credit|cents_fmt }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </div>{% endif %}{% endif %}
+</div>
+{% endblock %}

@@ -317,3 +317,42 @@ def job_csv(rep):
     t = rep["total"]
     w.writerow(["TOTAL", "", d(t["income"]), d(t["cost"]), d(t["margin"]), ""])
     return out.getvalue()
+
+
+# ---- general ledger -------------------------------------------------------------------------------------------------------
+def general_ledger(first, last, account=None):
+    """Every account with activity (or just `account`): opening balance, each line with a running balance, closing balance. Balances are in the account's
+    natural sign (debit for assets and expenses, credit for the rest). Returns {"accounts": [{account, opening, lines, closing}], "range"}."""
+    before = _net(None, first - timedelta(days=1))
+    q = JournalLine.objects.filter(entry__date__gte=first, entry__date__lte=last).select_related("entry", "account", "job").order_by("account__code", "account__name", "entry__date", "entry_id", "id")
+    if account is not None:
+        q = q.filter(account=account)
+    by = {}
+    for ln in q:
+        by.setdefault(ln.account_id, []).append(ln)
+    ids = set(by) | ({account.pk} if account is not None else {k for k, v in before.items() if v})
+    out = []
+    for a in Account.objects.filter(pk__in=ids).order_by("code", "name"):
+        sign = 1 if a.debit_normal else -1
+        bal = sign * before.get(a.pk, 0)
+        opening, rows = bal, []
+        for ln in by.get(a.pk, []):
+            bal += sign * (ln.debit_cents - ln.credit_cents)
+            rows.append({"date": ln.entry.date, "entry": ln.entry, "memo": ln.memo or ln.entry.memo, "job": ln.job, "debit": ln.debit_cents, "credit": ln.credit_cents, "balance": bal})
+        out.append({"account": a, "opening": opening, "lines": rows, "closing": bal})
+    return {"accounts": out, "range": (first, last)}
+
+
+def general_ledger_csv(rep):
+    out = StringIO()
+    w = csv.writer(out)
+    w.writerow(["Account", "Date", "Entry", "Kind", "Memo", "Job", "Debit", "Credit", "Balance"])
+    d = lambda c: f"{c / 100:.2f}"      # noqa: E731
+    for blk in rep["accounts"]:
+        a = blk["account"]
+        w.writerow([_safe(str(a)), "", "", "", "Opening balance", "", "", "", d(blk["opening"])])
+        for r in blk["lines"]:
+            w.writerow([_safe(str(a)), r["date"].isoformat(), r["entry"].number, r["entry"].get_source_display(), _safe(r["memo"]), r["job"].job_number if r["job"] else "",
+                        d(r["debit"]) if r["debit"] else "", d(r["credit"]) if r["credit"] else "", d(r["balance"])])
+        w.writerow([_safe(str(a)), "", "", "", "Closing balance", "", "", "", d(blk["closing"])])
+    return out.getvalue()

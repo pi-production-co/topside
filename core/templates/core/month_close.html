@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .cl th, .cl td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .cl .n { text-align:right; white-space:nowrap; } .cl tfoot td { font-weight:700; }
+  .cl input, .cl select, .cl button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl td input, .cl td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="month-close">
+  <h1>Month close</h1>
+  <p class="muted">Closing a month locks the books through its last day: nothing dated in it can be added, changed or voided. Months close in order. The accountant signs a month off after it is closed.</p>
+  {% if not on %}<p class="muted" id="mc-off">The ledger is not switched on yet.</p>{% else %}
+  <p class="muted" id="mc-locked">{% if locked %}Books are locked through <b>{{ locked|date:"M j, Y" }}</b>.{% else %}No month is closed yet.{% endif %}</p>
+  {% if next %}
+  <div class="card" id="mc-next"><h2 style="margin:0 0 6px;font-size:1.1rem">Ready to close: {{ next|date:"F Y" }}</h2>
+    <table><tbody>{% for c in checks %}<tr class="mc-check" data-key="{{ c.key }}"><td style="width:28px;color:var({% if c.ok %}--ok{% else %}--bad{% endif %})">{% if c.ok %}&#10003;{% else %}{% if c.hard %}&#10007;{% else %}!{% endif %}{% endif %}</td>
+      <td>{{ c.label }}{% if c.detail %}<div class="muted">{{ c.detail }}</div>{% endif %}</td><td class="n muted">{% if c.hard %}Required{% else %}Warning{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% if can_close %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="close"><input type="hidden" name="month" value="{{ next|date:'Y-m-d' }}">
+      <p><label><input type="checkbox" name="ack" value="1"> I have looked at the warnings</label></p>
+      <p><input type="text" name="note" maxlength="300" placeholder="Note (optional)" style="width:60%"> <button type="submit" id="mc-close">Close {{ next|date:"F Y" }}</button></p></form>{% endif %}
+  </div>
+  {% else %}<p class="muted" id="mc-none">No finished month is waiting to be closed.</p>{% endif %}
+  <table id="mc-months"><thead><tr><th>Month</th><th>Status</th><th>Closed</th><th>Accountant</th><th></th></tr></thead><tbody>
+  {% for m in months %}<tr><td>{{ m.label }}</td><td>{% if m.closed %}Closed{% else %}Open{% endif %}</td>
+    <td class="muted">{% if m.record and m.record.closed_at %}{{ m.record.closed_at|date:"M j, Y" }} by {{ m.record.closed_by|default:"" }}{% if m.record.note %}<br>{{ m.record.note }}{% endif %}{% endif %}</td>
+    <td class="muted">{% if m.record and m.record.signed_off_at %}Signed off {{ m.record.signed_off_at|date:"M j, Y" }} by {{ m.record.signed_off_by|default:"" }}{% if m.record.signoff_note %}<br>{{ m.record.signoff_note }}{% endif %}
+      {% elif m.closed and can_sign %}<form method="post" style="display:flex;gap:4px">{% csrf_token %}<input type="hidden" name="action" value="signoff"><input type="hidden" name="month" value="{{ m.end|date:'Y-m-d' }}"><input type="text" name="note" maxlength="300" placeholder="Note"><button type="submit" class="mc-sign">Sign off</button></form>
+      {% elif m.closed %}Waiting for sign-off{% endif %}</td>
+    <td class="n">{% if m.closed and can_reopen and m.end == locked %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reopen"><input type="hidden" name="month" value="{{ m.end|date:'Y-m-d' }}"><button type="submit" class="mc-reopen" style="background:transparent;color:var(--bad);border-color:var(--bad)">Reopen</button></form>{% endif %}</td></tr>
+  {% endfor %}</tbody></table>{% endif %}
+</div>
+{% endblock %}

@@ -156,6 +156,7 @@ class Employee(Timestamped):
         PROJECT_MANAGER = "pm", "Project manager"
         WAREHOUSE = "warehouse", "Warehouse"
         BOOKKEEPER = "bookkeeper", "Bookkeeper"
+        ACCOUNTANT = "accountant", "Accountant"
         CREW_LEAD = "crew_lead", "Crew lead"
         LABORER = "laborer", "Laborer"
 
@@ -1070,6 +1071,26 @@ class JournalLine(models.Model):
 
     def __str__(self):
         return f"{self.account} Dr {self.debit_cents / 100:,.2f} Cr {self.credit_cents / 100:,.2f}"
+
+
+class MonthClose(Timestamped):
+    """
+    The record of a closed month: who closed it (which also locked the books through it) and, later, the accountant's sign-off. Rules in core/close.py.
+    The lock itself lives in BrandSettings.books_locked_through; this row carries the who, when and notes.
+    """
+    month_end = models.DateField(unique=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    note = models.CharField(max_length=300, blank=True, help_text="What was acknowledged when the month was closed.")
+    signed_off_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    signed_off_at = models.DateTimeField(null=True, blank=True, editable=False)
+    signoff_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-month_end"]
+
+    def __str__(self):
+        return f"Books closed through {self.month_end}"
 
 
 class BankAccount(Timestamped):

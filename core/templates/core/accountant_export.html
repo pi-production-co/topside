@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .cl th, .cl td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .cl .n { text-align:right; white-space:nowrap; } .cl tfoot td { font-weight:700; }
+  .cl input, .cl select, .cl button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl td input, .cl td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="accountant-export">
+  <h1>Accountant package</h1>
+  <p class="muted">One zip of spreadsheets (CSV) for your accountant: chart of accounts, trial balance, general ledger, journal entries, profit and loss, balance sheet, cash flow, job profit, bills, invoices, payments, bank lines, reconciliations and the accounting activity log. Each download is recorded in the activity log.</p>
+  <form method="get"><input type="hidden" name="download" value="1"><select name="preset">{% for k, l in presets %}<option value="{{ k }}"{% if k == preset %} selected{% endif %}>{{ l }}</option>{% endfor %}<option value="custom"{% if preset == "custom" %} selected{% endif %}>Custom</option></select>
+    From <input type="date" name="from" value="{{ first|date:'Y-m-d' }}"> to <input type="date" name="to" value="{{ last|date:'Y-m-d' }}"> <button type="submit" id="ex-download">Download zip</button></form>
+</div>
+{% endblock %}

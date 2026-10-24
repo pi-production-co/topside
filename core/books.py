@@ -81,7 +81,8 @@ def needs_two_step(user):
         return False
     if two_step.is_on(user):
         return False
-    return user.has_perm("core.change_expenseaccount")
+    from . import roles
+    return user.has_perm("core.change_expenseaccount") or user.groups.filter(name=roles.group_name("accountant")).exists()
 
 
 def past_month_ends(n=18):
