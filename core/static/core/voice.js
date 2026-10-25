@@ -83,10 +83,12 @@
     function say(t, err) { st.className = 'vc-st' + (err ? ' err' : ''); st.textContent = t || ''; }
     function idle() { btn.disabled = false; btn.classList.remove('rec'); label.textContent = 'Dictate'; }
     function stopTracks() { if (rec && rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); }); }
-    function finish(blob) {
+    var SILENT = 'Your browser recorded silence. Check which microphone it is using (the microphone icon in the address bar), and that it is not muted.';
+    function finish(blob, peak) {
       btn.disabled = true; label.textContent = 'Writing it down...'; say('');
       send(o.url, blob, inst.ctx).then(function (r) {
         idle();
+        if (!r.ok && !r.retry && /No words/.test(r.error || '') && peak !== null && peak < 0.02) r.error = SILENT;
         if (r.ok) { addText(field, r.text); say(''); field.focus(); return; }
         if (r.retry && o.key) {
           Q.add({ key: o.key, uid: inst.uid, context: inst.ctx, blob: blob, url: o.url }).then(function () { say('Saved on this phone. It will be written down when you have signal.'); }, function () { say(r.error, true); });
@@ -101,19 +103,30 @@
           try { rc = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); }
           catch (e0) { rc = new MediaRecorder(stream); type = ''; }          // the browser's own format
         } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); return say('This phone cannot record here. Use the keyboard’s microphone button.', true); }
-        rec = { rc: rc, stream: stream, t0: Date.now() }; active = inst;
+        rec = { rc: rc, stream: stream, t0: Date.now(), peak: null }; active = inst;
+        var ac = null, an = null, lv = null;                              // listens to the level so a silent microphone can be named
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) { ac = new AC(); an = ac.createAnalyser(); ac.createMediaStreamSource(stream).connect(an); lv = new Uint8Array(an.fftSize); rec.peak = 0; }
+        } catch (e) { ac = an = lv = null; rec.peak = null; }
+        function sample() {
+          if (!an) return;
+          an.getByteTimeDomainData(lv);
+          for (var i = 0; i < lv.length; i++) { var d = Math.abs(lv[i] - 128) / 128; if (d > rec.peak) rec.peak = d; }
+        }
         rc.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
         rc.onstop = function () {
-          clearInterval(timer); stopTracks(); active = null;
+          clearInterval(timer); sample(); stopTracks(); active = null;
+          var peak = rec.peak; if (ac) { try { ac.close(); } catch (e) {} }
           var blob = new Blob(chunks, { type: (rc.mimeType || type || 'audio/webm').split(';')[0] });
-          if (blob.size < 800) { idle(); return say('Nothing was recorded' + ((Date.now() - rec.t0) < 1500 ? ' (too short: talk for a few seconds, then tap Stop)' : '') + '. Try again, or use the keyboard’s microphone button.', true); }
-          finish(blob);
+          if (blob.size < 800) { idle(); if (peak !== null && peak < 0.02 && (Date.now() - rec.t0) >= 1500) return say(SILENT, true); return say('Nothing was recorded' + ((Date.now() - rec.t0) < 1500 ? ' (too short: talk for a few seconds, then tap Stop)' : '') + '. Try again, or use the keyboard’s microphone button.', true); }
+          finish(blob, peak);
         };
         rc.onerror = function () { if (rc.state !== 'inactive') { try { rc.stop(); } catch (e) {} } };
         try { rc.start(1000); } catch (e) { stopTracks(); active = null; idle(); return say('This phone could not start recording. Use the keyboard’s microphone button.', true); }
         btn.classList.add('rec'); label.textContent = 'Stop 0:00'; say('');
         timer = setInterval(function () {
-          var s = Math.round((Date.now() - rec.t0) / 1000); label.textContent = 'Stop ' + fmt(s);
+          sample(); var s = Math.round((Date.now() - rec.t0) / 1000); label.textContent = 'Stop ' + fmt(s);
           if (s >= (o.max || 180)) rc.stop();
         }, 250);
       }, function (err) {
