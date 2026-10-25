@@ -38,7 +38,7 @@ def _find(header, options):
 def parse(text):
     """CSV text -> [{"name", "code", "type", "detail"}]. Raises ValidationError with a plain message when the file is not an account list."""
     text = text.lstrip("﻿")
-    rows = list(csv.reader(io.StringIO(text)))
+    rows = list(csv.reader(io.StringIO(text, newline="")))
     for n, row in enumerate(rows):                                           # exports often start with a title or blank lines before the headings
         if _find(row, NAME_HEADS) is not None and _find(row, TYPE_HEADS) is not None:
             head, body = row, rows[n + 1:]

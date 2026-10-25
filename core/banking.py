@@ -87,7 +87,7 @@ def parse_amount(text):
 
 def parse(text, bank_account):
     """CSV text -> [{"date", "description", "amount", "balance"}] in the account's sign. Raises ValidationError with a plain message."""
-    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline="")))
     for n, row in enumerate(rows):
         di = _find(row, DATE_HEADS)
         has_amt = _find(row, AMOUNT_HEADS) is not None or (_find(row, DEBIT_HEADS) is not None or _find(row, CREDIT_HEADS) is not None)

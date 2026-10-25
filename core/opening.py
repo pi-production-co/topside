@@ -32,7 +32,7 @@ def _find(header, options):
 
 def parse(text):
     """CSV text -> [{"name", "debit", "credit"}] in cents. Raises ValidationError with a plain message."""
-    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline="")))
     for n, row in enumerate(rows):
         if _find(row, NAME_HEADS) is not None and _find(row, DEBIT_HEADS) is not None and _find(row, CREDIT_HEADS) is not None:
             head, body = row, rows[n + 1:]

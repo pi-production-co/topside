@@ -298,3 +298,14 @@ class LockSqlTests(PhotoBase):
         from core import corrections, on_my_way, reminders, job_merge
         for mod in (corrections, on_my_way, reminders, job_merge):
             self.assertIn('select_for_update(of=("self",))', inspect.getsource(mod), mod.__name__)
+
+
+class OldMacCsvTests(PhotoBase):
+    """A spreadsheet saved as 'CSV (Macintosh)' ends lines with a bare carriage return; it used to crash the reader."""
+
+    def test_trial_balance_with_old_mac_line_endings(self):
+        from core import opening
+        text = "Account,Debit,Credit\rChecking,1000.00,\rLoan,,1000.00\r"
+        rows = opening.parse(text)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(opening.parse(text.replace("\r", "\n"))), 2)
