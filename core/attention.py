@@ -59,7 +59,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, materials=False, people=False, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, materials=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -135,12 +135,6 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         n, names = phases_mod.attention_counts()
         if n:
             items.append(_item("phases_late", "bad", n, f"{_plural(n, 'job has', 'jobs have')} a project phase behind schedule", urls.get("gantt", ""), names))
-
-    if people:
-        from . import job_people
-        n, names = job_people.attention_counts()
-        if n:
-            items.append(_item("jobs_missing_people", "warn", n, f"{_plural(n, 'job is', 'jobs are')} missing an estimator, a project manager or a crew", urls.get("job_people", ""), names))
 
     if tasks:
         late = list(Task.objects.filter(done_at__isnull=True, due_on__lt=timezone.localdate()).values_list("assigned_to__name", flat=True))

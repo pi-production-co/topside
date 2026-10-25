@@ -1,5 +1,5 @@
 """
-Sales report: leads, estimates sent, jobs sold and closing ratios, by sales rep, lead source, job type or month, for three years side by side.
+Sales report: leads, estimates sent, jobs sold and closing ratios, by sales rep, project manager, lead source, job type or month, for three years side by side.
 
 Definitions (all from the jobs and estimates already in Topside):
 * Lead: a job, counted in the year it was created (its first stage, usually Lead). Jobs brought in from Housecall Pro count on their Housecall Pro created date.
@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from .models import Employee, Estimate, Job
 
-GROUPS = {"rep": "Estimator", "source": "Lead source", "type": "Job type", "month": "Month"}
+GROUPS = {"rep": "Sales rep", "pm": "Project manager", "source": "Lead source", "type": "Job type", "month": "Month"}
 METRICS = {
     "leads": ("Leads", "n"), "est_sent": ("Estimates sent", "n"), "sold": ("Jobs sold", "n"), "revenue": ("Sold $", "$"),
     "lead_rate": ("Leads to sold %", "%"), "est_rate": ("Estimates to sold %", "%"), "avg_size": ("Average job $", "$"), "days": ("Days to sell", "d"),
@@ -44,9 +44,11 @@ def window(year, today, ytd):
     return date(year, 1, 1), last
 
 
-def _group_key(group, rep, source, jtype, when):
+def _group_key(group, rep, source, jtype, when, pm=None):
     if group == "rep":
         return rep or NO_REP
+    if group == "pm":
+        return pm or NO_REP
     if group == "source":
         return (source or "").strip() or NO_SOURCE
     if group == "type":
@@ -71,7 +73,7 @@ def _finish(c):
     return c
 
 
-def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=None):
+def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=None, pm_id=None):
     """{'years': [..], 'rows': [{'key','label','by_year': {year: metrics}}], 'totals': {year: metrics}, ...}. Newest year first."""
     today = today or timezone.localdate()
     group = group if group in GROUPS else "rep"
@@ -95,10 +97,12 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
         jobs = jobs.filter(job_type=job_type)
     if rep_id:
         jobs = jobs.filter(sales_rep_id=rep_id)
+    if pm_id:
+        jobs = jobs.filter(project_manager_id=pm_id)
     seen_labels = {}
 
-    def key_for(rep, source, jtype, when):
-        k = _group_key(group, rep, source, jtype, when)
+    def key_for(rep, source, jtype, when, pm=None):
+        k = _group_key(group, rep, source, jtype, when, pm)
         if group == "source":
             low = k.casefold()
             k = seen_labels.setdefault(low, k)                      # "referral" and "Referral" are one source
@@ -107,27 +111,27 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
     # leads (created in the window) and how many of them are sold now; jobs sold in the window
     first, last = min(w[0] for w in wins.values()), max(w[1] for w in wins.values())
     q = jobs.filter(Q(created_at__gte=lo, created_at__lt=hi) | Q(sold_at__gte=first, sold_at__lte=last))
-    for j in q.values("created_at", "sold_at", "stage__key", "sales_rep__name", "lead_source", "job_type", "contract_total_cents"):
+    for j in q.values("created_at", "sold_at", "stage__key", "sales_rep__name", "project_manager__name", "lead_source", "job_type", "contract_total_cents"):
         created = timezone.localtime(j["created_at"]).date()
         lost = j["stage__key"] == "lost"
         sold = j["sold_at"] and not lost
         y = year_of(created)
         if y is not None:
-            c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], created), y)
+            c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], created, j["project_manager__name"]), y)
             c["leads"] += 1
             if sold:
                 c["lead_sold"] += 1
         if sold:
             ys = year_of(j["sold_at"])
             if ys is not None:
-                c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], j["sold_at"]), ys)
+                c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], j["sold_at"], j["project_manager__name"]), ys)
                 c["sold"] += 1
                 c["revenue"] += j["contract_total_cents"] or 0
                 c["days_total"] += max((j["sold_at"] - created).days, 0)
                 c["days_n"] += 1
 
     # estimates: one proposal per job and version
-    ests = Estimate.objects.filter(job__in=jobs).values("job_id", "version", "status", "sent_at", "created_at", "job__sales_rep__name", "job__lead_source", "job__job_type")
+    ests = Estimate.objects.filter(job__in=jobs).values("job_id", "version", "status", "sent_at", "created_at", "job__sales_rep__name", "job__project_manager__name", "job__lead_source", "job__job_type")
     props = {}
     for e in ests.iterator(chunk_size=2000):
         p = props.setdefault((e["job_id"], e["version"]), {"sent": None, "won": False, "e": e})
@@ -145,7 +149,7 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
         if y is None:
             continue
         e = p["e"]
-        c = cell(key_for(e["job__sales_rep__name"], e["job__lead_source"], e["job__job_type"], d), y)
+        c = cell(key_for(e["job__sales_rep__name"], e["job__lead_source"], e["job__job_type"], d, e["job__project_manager__name"]), y)
         c["est_sent"] += 1
         if p["won"]:
             c["est_won"] += 1
@@ -195,6 +199,10 @@ def change(metric, new, old):
 
 def rep_choices():
     return list(Employee.objects.filter(sold_jobs__isnull=False).distinct().order_by("name").values_list("pk", "name"))
+
+
+def pm_choices():
+    return list(Employee.objects.filter(managed_jobs__isnull=False).distinct().order_by("name").values_list("pk", "name"))
 
 
 def to_csv(rep):

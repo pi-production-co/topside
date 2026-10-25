@@ -1,0 +1,136 @@
+import io
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from django.urls import reverse
+from django.utils import timezone as tz
+
+from .. import pricebook_import as pb
+from .. import sales_report
+from ..models import Employee, PriceBookItem, SubDocument, Subcontractor
+from .common import PhotoBase
+
+
+class R197Base(PhotoBase):
+    def setUp(self):
+        super().setUp()
+        self.boss = get_user_model().objects.create_superuser("r197boss", "b@x.com", "pw")
+        self.client.force_login(self.boss)
+
+
+class SubDocTests(R197Base):
+    def make(self, kind="w9", expires=None, name="w9.pdf"):
+        sub = Subcontractor.objects.first() or Subcontractor.objects.create(company="Ace Gutters")
+        return SubDocument.objects.create(subcontractor=sub, kind=kind, expires_on=expires, file=SimpleUploadedFile(name, b"%PDF-1.4 test"))
+
+    def test_w9_sets_flag_and_insurance_sets_expiry(self):
+        sub = Subcontractor.objects.create(company="Ace Gutters")
+        d = tz.localdate() + timedelta(days=200)
+        SubDocument.objects.create(subcontractor=sub, kind="w9", file=SimpleUploadedFile("w.pdf", b"x"))
+        SubDocument.objects.create(subcontractor=sub, kind="insurance", expires_on=d, file=SimpleUploadedFile("c.pdf", b"x"))
+        sub.refresh_from_db()
+        self.assertTrue(sub.w9_on_file)
+        self.assertEqual(sub.coi_expires_on, d)
+
+    def test_older_certificate_does_not_shorten_expiry(self):
+        sub = Subcontractor.objects.create(company="Ace Gutters")
+        late, early = tz.localdate() + timedelta(days=300), tz.localdate() + timedelta(days=30)
+        for d in (late, early):
+            SubDocument.objects.create(subcontractor=sub, kind="insurance", expires_on=d, file=SimpleUploadedFile("c.pdf", b"x"))
+        sub.refresh_from_db()
+        self.assertEqual(sub.coi_expires_on, late)
+
+    def test_sub_page_has_documents_section(self):
+        sub = Subcontractor.objects.create(company="Ace Gutters")
+        r = self.client.get(reverse("admin:core_subcontractor_change", args=[sub.pk]))
+        self.assertContains(r, "Documents (W-9")
+
+    def test_validator_rejects_odd_types(self):
+        from django.core.exceptions import ValidationError
+        from ..models import _check_sub_doc
+        _check_sub_doc(SimpleUploadedFile("a.pdf", b"x"))
+        with self.assertRaises(ValidationError):
+            _check_sub_doc(SimpleUploadedFile("a.exe", b"x"))
+
+    def test_files_locked_to_people_who_see_subs(self):
+        doc = self.make()
+        url = "/media/" + doc.file.name
+        self.assertNotEqual(self.client.get(url).status_code, 404)
+        crew = get_user_model().objects.create_user("crewx", "c@x.com", "pw", is_staff=True)
+        self.client.force_login(crew)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class PmReportTests(R197Base):
+    def test_group_by_pm(self):
+        pm = Employee.objects.create(name="Pam Manager", role="pm")
+        self.job1.project_manager = pm
+        self.job1.save()
+        rep = sales_report.build(group="pm")
+        labels = {r["label"] for r in rep["rows"]}
+        self.assertIn("Pam Manager", labels)
+        self.assertEqual(sales_report.build(group="pm", pm_id=pm.pk)["group_label"], "Project manager")
+
+    def test_page_and_csv_accept_pm(self):
+        pm = Employee.objects.create(name="Pam Manager", role="pm")
+        self.job1.project_manager = pm
+        self.job1.save()
+        r = self.client.get(reverse("sales_report"), {"group": "pm", "pm": pm.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Project manager")
+        self.assertEqual(self.client.get(reverse("sales_report_csv"), {"group": "pm"}).status_code, 200)
+
+
+class PriceBookImportTests(R197Base):
+    CSV = ("Item,Type,UOM,Our cost,Sell price\n"
+           "GAF Timberline HDZ,Shingles,Bundle,$38.50,52\n"
+           "Ridge vent,Ventilation,Each,9.25,15\n"
+           "Mystery thing,Gizmos,box of 6,1,2\n"
+           ",Other,Each,1,1\n"
+           "Bad price,Other,Each,abc,1\n")
+
+    def plan(self, text):
+        return pb.make_plan(pb.parse(io.StringIO(text, newline="")))
+
+    def test_plan_new_and_errors(self):
+        plan = self.plan(self.CSV)
+        self.assertEqual(pb.counts(plan), {"new": 3, "update": 0, "same": 0, "error": 2})
+        gaf = plan[0]
+        self.assertEqual((gaf["category"], gaf["unit"], gaf["cost"], gaf["price"]), ("shingle", "bundle", 3850, 5200))
+        self.assertTrue(plan[2]["warn"])
+
+    def test_update_only_present_columns_and_same(self):
+        PriceBookItem.objects.create(name="Ridge Vent", category="ventilation", unit="ea", cost_cents=900, price_cents=1500)
+        plan = self.plan("name,price\nridge vent,16\n")
+        self.assertEqual(plan[0]["action"], "update")
+        self.assertEqual(plan[0]["changes"], ["price"])
+        pb.apply(plan)
+        it = PriceBookItem.objects.get(name="Ridge Vent")
+        self.assertEqual((it.cost_cents, it.price_cents), (900, 1600))
+        self.assertEqual(self.plan("name,price\nridge vent,16\n")[0]["action"], "same")
+
+    def test_repeated_name_last_wins(self):
+        plan = self.plan("name,price\nTape,5\ntape,6\n")
+        self.assertEqual([r["action"] for r in plan], ["error", "new"])
+
+    def test_no_name_column(self):
+        with self.assertRaises(pb.FileError):
+            pb.parse(io.StringIO("sku,price\n1,2\n", newline=""))
+
+    def test_page_flow(self):
+        r = self.client.get(reverse("pricebook_import"))
+        self.assertContains(r, "Import price book")
+        self.assertContains(self.client.get(reverse("pricebook_import"), {"sample": 1}), "Timberline")
+        r = self.client.post(reverse("pricebook_import"), {"sheet": SimpleUploadedFile("p.csv", self.CSV.encode())})
+        self.assertContains(r, "pb-apply")
+        self.assertEqual(PriceBookItem.objects.filter(name="Ridge vent").count(), 0)      # nothing yet
+        r = self.client.post(reverse("pricebook_import"), {"do": "import"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(PriceBookItem.objects.filter(name="Ridge vent").exists())
+
+    def test_needs_permission(self):
+        crew = get_user_model().objects.create_user("crewy", "c@x.com", "pw", is_staff=True)
+        self.client.force_login(crew)
+        self.assertEqual(self.client.get(reverse("pricebook_import")).status_code, 403)

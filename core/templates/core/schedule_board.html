@@ -609,7 +609,7 @@
       row('Customer', '<a href="' + esc(v.customer_url) + '">' + esc(v.client) + '</a>' + (v.phone ? '<br><a href="tel:' + esc(v.phone) + '">' + esc(v.phone) + '</a>' : '')) +
       row('Assigned', who.length ? who.join('<br>') : '<span style="color:var(--warn);font-weight:600">Nobody yet</span>') +
       row('Job', '<a href="' + esc(v.job_url) + '">' + esc(v.job_number) + '</a> &middot; ' + esc(v.job_type) + ' &middot; ' + esc(v.stage)) +
-      row('Estimator', esc(v.rep)) +
+      row('Sales rep', esc(v.rep)) +
       row('Work', (v.items || []).map(function (i) {
         var box = '<span class="sb-box' + (i.done ? ' on' : '') + '">' + (i.done ? '&#10003;' : '') + '</span> ' + esc(i.text);
         return v.can_tick ? '<button type="button" class="sb-item" data-panel="item" data-item="' + i.id + '" data-done="' + (i.done ? 1 : 0) + '">' + box + '</button>' : '<div>' + box + '</div>';

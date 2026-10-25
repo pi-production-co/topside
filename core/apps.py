@@ -30,14 +30,6 @@ class CoreConfig(AppConfig):
         from .models import JobStageHistory
         post_save.connect(_stage_entered, sender=JobStageHistory, dispatch_uid="core_stage_entered")
         pre_delete.connect(_stage_undone, sender=JobStageHistory, dispatch_uid="core_stage_undone")
-        from .models import CreditMemo, Invoice, InvoiceLine, Payment
-        post_save.connect(_ledger_invoice, sender=Invoice, dispatch_uid="core_ledger_invoice")
-        post_delete.connect(_ledger_invoice_gone, sender=Invoice, dispatch_uid="core_ledger_invoice_gone")
-        post_save.connect(_ledger_line, sender=InvoiceLine, dispatch_uid="core_ledger_line")
-        post_delete.connect(_ledger_line, sender=InvoiceLine, dispatch_uid="core_ledger_line_gone")
-        post_save.connect(_ledger_payment, sender=Payment, dispatch_uid="core_ledger_payment")
-        post_delete.connect(_ledger_payment_gone, sender=Payment, dispatch_uid="core_ledger_payment_gone")
-        post_save.connect(_ledger_credit, sender=CreditMemo, dispatch_uid="core_ledger_credit")
         m2m_changed.connect(_match_new_visit, sender=ScheduleEntry.employees.through, dispatch_uid="core_visit_match")
 
 
@@ -123,43 +115,3 @@ def _stage_undone(sender, instance, **kwargs):
     """A stage move was undone (its history row deleted): remove the tasks it added that nobody has finished."""
     from . import tasks
     tasks.undo_for_history(instance)
-
-
-# ---- the ledger follows invoices, payments and credits (core/posting.py) ----------------------------------------
-def _ledger_invoice(sender, instance, **kwargs):
-    if not kwargs.get("raw"):
-        from . import posting
-        posting.sync_invoice(instance)
-
-
-def _ledger_invoice_gone(sender, instance, **kwargs):
-    from . import posting
-    from django.utils import timezone
-    posting.sync_invoice_gone(instance.pk, instance.job, timezone.localdate(instance.sent_at or instance.created_at))
-
-
-def _ledger_line(sender, instance, **kwargs):
-    if kwargs.get("raw"):
-        return
-    from . import posting
-    from .models import Invoice
-    inv = Invoice.objects.filter(pk=instance.invoice_id).select_related("job").first()      # gone when the whole invoice is being deleted
-    if inv is not None:
-        posting.sync_invoice(inv)
-
-
-def _ledger_payment(sender, instance, **kwargs):
-    if not kwargs.get("raw"):
-        from . import posting
-        posting.sync_payment(instance)
-
-
-def _ledger_payment_gone(sender, instance, **kwargs):
-    from . import posting
-    posting.sync_payment(instance, deleted=True)
-
-
-def _ledger_credit(sender, instance, **kwargs):
-    if not kwargs.get("raw"):
-        from . import posting
-        posting.sync_credit(instance)

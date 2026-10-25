@@ -219,7 +219,7 @@
       row('Job', '<a href="' + esc(d.job_url) + '">' + esc(d.job_number) + '</a> \u00b7 ' + esc(d.job_type) + ' \u00b7 ' + esc(d.stage)) +
       row('Who', esc(who) || '<span style="color:var(--warn)">Nobody assigned</span>') +
       row('Work', (d.items || []).map(function (i) { return '<div>' + (i.done ? '&#9745; ' : '&#9744; ') + esc(i.text) + '</div>'; }).join('')) +
-      row('Estimator', esc(d.rep)) + row('Visit notes', esc(d.notes)) + row('Site notes', esc(d.site_notes)) + '</dl><div class="btns">' +
+      row('Sales rep', esc(d.rep)) + row('Visit notes', esc(d.notes)) + row('Site notes', esc(d.site_notes)) + '</dl><div class="btns">' +
       (tel ? '<a href="tel:' + tel + '">Call</a><a href="sms:' + tel + '">Text</a>' : '') +
       (maps ? '<a href="' + maps + '" target="_blank" rel="noopener">Directions</a>' : '') +
       '<a href="' + esc(d.job_url) + '">Open job</a>' + (d.can_edit ? '<a href="' + esc(d.edit_url) + '">Edit visit</a>' : '') +

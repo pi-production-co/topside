@@ -119,7 +119,7 @@
         {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}</dd>{% endif %}
         {% if job.primary_contact.email %}<dt>Email</dt><dd>{{ email_link }}</dd>{% endif %}
         <dt>Address</dt><dd>{{ address_link }}</dd>
-        {% if job.sales_rep %}<dt>Estimator</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}
+        {% if job.sales_rep %}<dt>Sales rep</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}
         {% if job.project_manager %}<dt>Project manager</dt><dd>{{ job.project_manager.name }}</dd>{% endif %}
         {% if job.lead_source %}<dt>Lead source</dt><dd>{{ job.lead_source }}</dd>{% endif %}
         {% if job.sold_at %}<dt>Sold</dt><dd>{{ job.sold_at|date:"M j, Y" }}</dd>{% endif %}
@@ -146,9 +146,6 @@
       {% if can_see_costs %}<details><summary>Costs</summary>
         <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.{% if info.money.split %} <a href="{% url 'qbo_job_detail' job.pk %}">QuickBooks detail</a>{% endif %}</p>
         {% if info.money.split %}<p class="sm" style="margin:6px 0 0">From QuickBooks: materials {{ split_fmt.materials }}, subcontractors {{ split_fmt.subs }}, in-house payroll {{ split_fmt.labor }}{% if info.money.split.fees %}, card fees {{ split_fmt.fees }} ({% if info.money.split.fees_left_out %}left out{% else %}counted{% endif %}){% endif %}.</p>{% endif %}
-        {% if bill_cost %}<div id="jo-bill-cost" class="sm" style="margin:8px 0 0"><b>Billed vs ordered</b> (a bill replaces what its order said)
-          <table style="width:100%;border-collapse:collapse;margin-top:4px">{% for r in bill_cost.rows %}<tr><td>PO {{ r.po }} &middot; {{ r.supplier }}</td><td style="text-align:right">ordered {{ r.ordered }}</td><td style="text-align:right{% if r.differs %};font-weight:650{% endif %}">{{ r.billed }}</td></tr>{% endfor %}</table>
-          {% if bill_cost.other %}<div>Other bills charged to this job: {{ bill_cost.other }}</div>{% endif %}</div>{% endif %}
         {% if can_edit %}<p class="sm" style="margin:6px 0 0"><a href="{% url 'qbo_job_detail' job.pk %}">{% if info.money.split %}Replace{% else %}Add{% endif %} the QuickBooks detail report for this job</a></p>{% endif %}
       </details>{% endif %}
     </section>

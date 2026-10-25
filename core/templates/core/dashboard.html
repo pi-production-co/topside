@@ -263,7 +263,7 @@
     <div class="db-card" id="db-breakdown">
       <h3>Sold {{ d.label }}</h3>
       {% if d.reps %}
-      <div class="db-legend"><span>By estimator</span></div>
+      <div class="db-legend"><span>By salesperson</span></div>
       {% for r in d.reps %}<div class="db-row"><span class="nm">{{ r.name }}</span><span class="db-bar"><i style="width:{{ r.pct }}%"></i></span><span class="num">{{ r.value_cents|dollars }}</span></div>{% endfor %}
       {% endif %}
       {% if d.types %}

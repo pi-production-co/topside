@@ -651,8 +651,6 @@ class NeedsAttentionTests(DashboardBase):
         self.assertIn("unassigned=1", html)
 
     def test_dashboard_says_all_clear(self):
-        est = Employee.objects.create(name="Est Imator", role="sales")
-        Job.objects.update(sales_rep=est)                      # an open job with no estimator is its own Needs-attention item (core/job_people.py)
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn("All clear", html)
 

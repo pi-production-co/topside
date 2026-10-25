@@ -20,7 +20,7 @@
   <thead><tr><th>Type</th><th class="n">Jobs</th><th class="n">Contract</th><th class="n">Cost</th><th class="n">Margin</th><th class="n">Margin %</th></tr></thead>
   <tbody>{% for g in r.by_type %}<tr><td>{{ g.name }}</td><td class="n">{{ g.jobs }}</td><td class="n">{{ g.contract|cents_fmt }}</td><td class="n">{{ g.cost|cents_fmt }}</td><td class="n{% if g.margin < 0 %} neg{% endif %}">{{ g.margin|cents_fmt }}</td><td class="n">{% if g.pct is not None %}{{ g.pct }}%{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
-<h2 class="pr-h">By estimator</h2>
+<h2 class="pr-h">By sales rep</h2>
 <div class="pr-wrap"><table class="pr-t">
   <thead><tr><th>Rep</th><th class="n">Jobs</th><th class="n">Contract</th><th class="n">Cost</th><th class="n">Margin</th><th class="n">Margin %</th></tr></thead>
   <tbody>{% for g in r.by_rep %}<tr><td>{{ g.name }}</td><td class="n">{{ g.jobs }}</td><td class="n">{{ g.contract|cents_fmt }}</td><td class="n">{{ g.cost|cents_fmt }}</td><td class="n{% if g.margin < 0 %} neg{% endif %}">{{ g.margin|cents_fmt }}</td><td class="n">{% if g.pct is not None %}{{ g.pct }}%{% endif %}</td></tr>{% endfor %}</tbody>

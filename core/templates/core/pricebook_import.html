@@ -1,0 +1,63 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hi { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:900px; }
+  .dark .hi { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .hi * { box-sizing:border-box; }
+  .hi h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .hi .lead { color:var(--muted); margin:0 0 16px; font-size:.92rem; }
+  .hi-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .hi-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .hi input[type=file] { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  .hi-btn { margin-top:14px; min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .hi-btn.alt { background:transparent; color:var(--accent); }
+  .hi-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .hi-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .hi-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .hi-msgs li.success { border-color:var(--good); }
+  .hi table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .hi th { text-align:left; color:var(--muted); font-weight:650; padding:4px 8px; }
+  .hi td { padding:6px 8px; border-top:1px solid var(--line); }
+  .hi .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .hi .tag { font-size:.75rem; font-weight:700; padding:2px 8px; border-radius:99px; border:1px solid var(--line); }
+  .hi .tag.new { color:var(--good); border-color:var(--good); } .hi .tag.update { color:var(--warn); border-color:var(--warn); } .hi .tag.error { color:var(--bad); border-color:var(--bad); }
+  .hi-wrap { overflow-x:auto; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="hi" id="pricebook-import">
+  <h1>Import price book</h1>
+  <p class="lead">Fill the price book from a spreadsheet. Save it as CSV, upload it here, look over what would happen, then confirm. Nothing changes until you confirm.</p>
+  {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not preview %}
+  <div class="hi-card">
+    <h2>1. Get your spreadsheet ready</h2>
+    <p>The first row holds headings. Only <b>name</b> is required; the rest are optional: <b>category</b> (Shingles, Underlayment, Flashing, Ventilation, Decking, Accessories, Labor, Other), <b>unit</b> (Square, Linear ft, Each, Hour, Bundle), <b>cost</b> (what we pay), <b>price</b> (what we charge), <b>active</b> (yes / no).
+    An item whose name is already in the price book is updated instead of added twice.</p>
+    <a class="hi-btn alt" href="{{ sample_url }}" id="pb-sample">Download an example file</a>
+  </div>
+  <div class="hi-card">
+    <h2>2. Upload it</h2>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <input type="file" name="sheet" accept=".csv,text/csv" aria-label="Price book CSV file">
+      <button class="hi-btn" type="submit" id="pb-preview">Look it over</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="hi-card" id="pb-summary">
+    <h2>What would happen</h2>
+    <p><b>{{ n.new }}</b> new items &middot; <b>{{ n.update }}</b> updated &middot; <b>{{ n.same }}</b> unchanged &middot; <b>{{ n.error }}</b> skipped</p>
+    {% if n.new or n.update %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="import"><button class="hi-btn" type="submit" id="pb-apply">Import {{ n.new }} new and {{ n.update }} changed</button> <a class="hi-btn alt" href="{% url 'pricebook_import' %}">Start over</a></form>
+    {% else %}<p>Nothing to import.</p><a class="hi-btn alt" href="{% url 'pricebook_import' %}">Start over</a>{% endif %}
+  </div>
+  {% if warnings %}<div class="hi-card"><h2>Worth a look</h2><ul>{% for r in warnings %}<li>Row {{ r.line }} ({{ r.name }}): {{ r.warn|join:"; " }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="hi-card hi-wrap"><h2>Rows{% if shown|length == 300 %} (first 300){% endif %}</h2>
+    <table><thead><tr><th>Row</th><th></th><th>Name</th><th>Category</th><th>Unit</th><th class="num">Cost</th><th class="num">Price</th><th></th></tr></thead><tbody>
+    {% for r in shown %}<tr><td>{{ r.line }}</td><td><span class="tag {{ r.action }}">{% if r.action == "new" %}New{% elif r.action == "update" %}Update{% else %}Skipped{% endif %}</span></td><td>{{ r.name }}</td><td>{{ r.category|default:"" }}</td><td>{{ r.unit|default:"" }}</td><td class="num">{% if r.cost is not None %}{{ r.cost|cents_fmt }}{% endif %}</td><td class="num">{% if r.price is not None %}{{ r.price|cents_fmt }}{% endif %}</td><td>{% if r.error %}{{ r.error }}{% elif r.changes %}changes: {{ r.changes|join:", " }}{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

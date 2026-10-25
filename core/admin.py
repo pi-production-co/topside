@@ -771,25 +771,32 @@ class CrewAdmin(ModelAdmin):
     filter_horizontal = ("members",)
 
 
+class SubDocumentInline(TabularInline):
+    model = m.SubDocument
+    extra = 1
+    fields = ("kind", "file", "expires_on", "note")
+    verbose_name = "document"
+    verbose_name_plural = "Documents (W-9, insurance certificate, license...)"
+
+
 @admin.register(m.Subcontractor)
 class SubcontractorAdmin(ModelAdmin):
     list_display = ("company", "trade", "rate", "w9_on_file", "coi_expires_on", "active")
     list_filter = ("w9_on_file", "active")
+    inlines = [SubDocumentInline]
+
+    def save_formset(self, request, form, formset, change):
+        for obj in formset.save(commit=False):
+            if isinstance(obj, m.SubDocument) and not obj.uploaded_by_id:
+                obj.uploaded_by = request.user
+            obj.save()
+        for obj in formset.deleted_objects:
+            obj.delete()
+        formset.save_m2m()
 
     @admin.display(description="Default $/sq")
     def rate(self, obj):
         return dollars(obj.default_rate_per_square_cents)
-
-
-@admin.register(m.ExpenseAccount)
-class ExpenseAccountAdmin(ModelAdmin):
-    """Setup > Accounting setup > Expense accounts: where bill lines get filed (see core/books.py)."""
-    list_before_template = "core/_phone_generic.html"
-    list_display = ("sort_order", "code", "name", "kind", "active")
-    list_display_links = ("name",)
-    list_editable = ("sort_order", "active")
-    list_filter = ("kind", "active")
-    search_fields = ("name", "code")
 
 
 @admin.register(m.StageDefinition)

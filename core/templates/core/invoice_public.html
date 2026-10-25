@@ -89,11 +89,6 @@
       <tr class="grand"><td></td><td class="r">Total</td><td class="r">{{ doc.total }}</td></tr>
     </tbody></table>
 
-    {% if doc.credits %}
-    <div class="sub-h">Credits</div>
-    <table><tbody>{% for c in doc.credits %}<tr><td>{{ c.date }}</td><td>{{ c.number }} &middot; {{ c.reason }}</td><td class="r">-{{ c.amount }}</td></tr>{% endfor %}</tbody></table>
-    {% endif %}
-
     {% if doc.payments %}
     <div class="sub-h">Payments received</div>
     <table><tbody>{% for p in doc.payments %}<tr><td>{{ p.date }}</td><td>{{ p.method }}</td><td class="r">{{ p.amount }}</td></tr>{% endfor %}</tbody></table>

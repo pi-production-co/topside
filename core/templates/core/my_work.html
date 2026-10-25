@@ -31,9 +31,9 @@
 <div class="mw">
   <h1>My work</h1>
   {% if not emp %}
-    <p class="muted" id="mw-nolink">This login is not linked to an employee, so there is nothing to show here. Link it under Setup &gt; Users (or ask the owner), and the jobs where you are the estimator or project manager will appear.</p>
+    <p class="muted" id="mw-nolink">This login is not linked to an employee, so there is nothing to show here. Link it under Setup &gt; Users (or ask the owner), and the jobs where you are the sales rep or project manager will appear.</p>
   {% else %}
-    <p class="muted">{{ emp.name }} · the jobs where you are the estimator or the project manager.</p>
+    <p class="muted">{{ emp.name }} · the jobs where you are the sales rep or the project manager.</p>
 
     <div class="mw-tiles">
       {% if task_counts %}<div class="mw-tile" id="mw-t-tasks"><div class="lbl">Tasks due or late</div><div class="val">{{ task_counts.today|add:task_counts.overdue }}</div><div class="muted"><a href="{% url 'tasks' %}">{{ task_counts.overdue }} overdue &middot; open my tasks</a></div></div>{% endif %}

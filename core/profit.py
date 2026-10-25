@@ -13,7 +13,7 @@ from io import StringIO
 
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
-from .models import Employee, Job, MaterialOrder, MaterialOrderLine, Payment, TimeEntry
+from .models import Employee, Job, MaterialOrder, MaterialOrderLine, Payment, SubPayment, TimeEntry
 
 BASES = (("completed", "Finished (completed date)"), ("sold", "Sold (sold date)"))
 PERIODS = (("30d", "Last 30 days"), ("90d", "Last 90 days"), ("ytd", "This year"), ("last_year", "Last year"), ("all", "All time"))
@@ -83,14 +83,15 @@ def build(params, today=None):
         labor[e.job_id] = labor.get(e.job_id, 0) + e.cost_cents
         if not e.approved_at:
             unapproved[e.job_id] = unapproved.get(e.job_id, 0) + 1
-    from . import job_bill_cost                                      # the same bill rules as Job.cost_summary, so every report agrees
-    bc = job_bill_cost.bulk(ids)
-    subs = {i: v["subs"] for i, v in bc.items()}
+    subs = {}
+    for r in SubPayment.objects.filter(work_order__job_id__in=ids).values("work_order__job_id", "kind").annotate(t=Sum("amount_cents")):
+        sign = -1 if r["kind"] == SubPayment.Kind.CHARGEBACK else 1
+        subs[r["work_order__job_id"]] = subs.get(r["work_order__job_id"], 0) + sign * r["t"]
 
     rows = []
     for j in jobs:
-        mat, lab, sub = materials.get(j.pk, 0) + bc[j.pk]["materials_delta"], labor.get(j.pk, 0), subs.get(j.pk, 0)
-        cost = mat + lab + sub + bc[j.pk]["other"]
+        mat, lab, sub = materials.get(j.pk, 0), labor.get(j.pk, 0), subs.get(j.pk, 0)
+        cost = mat + lab + sub
         q = j.qbo_costs()
         if q:                                 # QuickBooks' figure replaces the pieces; with the Detail report it also gives its own pieces
             mat, lab, sub = (q["materials"], q["labor"], q["subs"]) if q["split"] else (0, 0, 0)
@@ -123,7 +124,7 @@ def build(params, today=None):
     key, rev = keys[f["sort"]]
     rows.sort(key=key, reverse=rev)
     return {
-        "filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", blank="No estimator"),
+        "filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", blank="No sales rep"),
         "range": (lo, hi), "field": field, "today": today,
     }
 
@@ -160,7 +161,7 @@ def _safe(text):
 def as_csv(report):
     out = StringIO()
     w = csv.writer(out)
-    w.writerow(["Job", "Customer", "Address", "Type", "Stage", "Estimator", "Sold", "Completed", "Contract", "Collected", "Materials",
+    w.writerow(["Job", "Customer", "Address", "Type", "Stage", "Sales rep", "Sold", "Completed", "Contract", "Collected", "Materials",
                 "In-house labor", "Subcontractors", "Total cost", "Margin", "Margin %", "Time entries not approved"])
     d = lambda c: f"{c / 100:.2f}"      # noqa: E731
     for r in report["rows"]:

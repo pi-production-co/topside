@@ -254,11 +254,6 @@ WEATHER_LAT = os.environ.get("WEATHER_LAT")
 WEATHER_LON = os.environ.get("WEATHER_LON")
 WEATHER_ENABLED = "test" not in sys.argv[1:2]
 
-# Tests make hundreds of logins. The real password hasher is slow on purpose (about a second each on a modest PC), which made the test suite take
-# hours. While running tests only, use a fast one. Real sign-ins are untouched: this never applies outside "manage.py test".
-if "test" in sys.argv[1:2]:
-    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
-
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
 
 UNFOLD = {
@@ -339,30 +334,6 @@ UNFOLD = {
                 ],
             },
             {
-                "title": "Accounting",
-                "separator": True,
-                "start_closed": True,      # folded until you open it (or are on one of its pages)
-                "items": [
-                    {"title": "Bills owed", "icon": "receipt", "link": reverse_lazy("payables"), "permission": "core.roles.sees_bills"},
-                    {"title": "Bank accounts", "icon": "account_balance_wallet", "link": reverse_lazy("bank_home"), "permission": "core.roles.sees_bank"},
-                    {"title": "Bank review", "icon": "content_paste_search", "link": reverse_lazy("bank_review"), "permission": "core.roles.sees_bank"},
-                    {"title": "Reconcile", "icon": "price_check", "link": reverse_lazy("reconcile_home"), "permission": "core.roles.sees_bank"},
-                    {"title": "Chart of accounts", "icon": "menu_book", "link": reverse_lazy("chart_of_accounts"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Journal entries", "icon": "edit_note", "link": reverse_lazy("journal_list"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Trial balance", "icon": "balance", "link": reverse_lazy("trial_balance"), "permission": "core.roles.sees_ledger"},
-                    {"title": "General ledger", "icon": "table_rows", "link": reverse_lazy("general_ledger"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Ledger check", "icon": "verified", "link": reverse_lazy("ledger_check"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Profit and loss", "icon": "finance_mode", "link": reverse_lazy("profit_loss"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Balance sheet", "icon": "assured_workload", "link": reverse_lazy("balance_sheet"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Cash flow", "icon": "waterfall_chart", "link": reverse_lazy("cash_flow"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Job profit (ledger)", "icon": "work_history", "link": reverse_lazy("job_profit"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Month close", "icon": "event_available", "link": reverse_lazy("month_close"), "permission": "core.roles.sees_close"},
-                    {"title": "Opening balances", "icon": "start", "link": reverse_lazy("opening_balances"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Accountant package", "icon": "folder_zip", "link": reverse_lazy("accountant_export"), "permission": "core.roles.sees_ledger"},
-                    {"title": "Accounting setup", "icon": "account_balance", "link": reverse_lazy("books_setup"), "permission": "core.roles.sees_books"},
-                ],
-            },
-            {
                 "title": "Reports",
                 "separator": True,
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
@@ -404,6 +375,7 @@ UNFOLD = {
                     {"title": "Deliveries", "icon": "pending_actions", "link": reverse_lazy("deliveries"), "permission": "core.roles.sees_order"},
                     {"title": "Suppliers", "icon": "store", "link": reverse_lazy("admin:core_supplier_changelist"), "permission": "core.roles.sees_supplier"},
                     {"title": "Price book", "icon": "sell", "link": reverse_lazy("admin:core_pricebookitem_changelist"), "permission": "core.roles.sees_pricebook"},
+                    {"title": "Import price book", "icon": "playlist_add", "link": reverse_lazy("pricebook_import"), "permission": "core.roles.sees_pricebook_import"},
                 ],
             },
             {

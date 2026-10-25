@@ -34,8 +34,12 @@ def _report(request):
         rep_id = int(q.get("rep")) if q.get("rep") else None
     except ValueError:
         rep_id = None
-    rep = sales_report.build(group=q.get("group", "rep"), years=years, ytd=q.get("ytd") == "1", today=today, job_type=jtype, rep_id=rep_id)
-    return rep, {"year": end_year, "type": jtype, "rep": rep_id}
+    try:
+        pm_id = int(q.get("pm")) if q.get("pm") else None
+    except ValueError:
+        pm_id = None
+    rep = sales_report.build(group=q.get("group", "rep"), years=years, ytd=q.get("ytd") == "1", today=today, job_type=jtype, rep_id=rep_id, pm_id=pm_id)
+    return rep, {"year": end_year, "type": jtype, "rep": rep_id, "pm": pm_id}
 
 
 @never_cache
@@ -65,7 +69,7 @@ def sales_report_page(request):
            "years": years, "cur": cur, "prev": prev, "full": full, "compare": compare,
            "total_cells": {k: sales_report.fmt(k, rep["totals"][cur][k]) for k in sales_report.METRICS},
            "total_compare": [sales_report.fmt(metric, v) for v in tot_vals], "total_vs": sales_report.change(metric, tot_vals[0], tot_vals[1]),
-           "job_types": list(Job.JobType.choices), "reps": sales_report.rep_choices(), "csv_url": reverse("sales_report_csv") + (f"?{csv_q}" if csv_q else ""),
+           "job_types": list(Job.JobType.choices), "reps": sales_report.rep_choices(), "pms": sales_report.pm_choices(), "csv_url": reverse("sales_report_csv") + (f"?{csv_q}" if csv_q else ""),
            "metric_label": sales_report.METRICS[metric][0], "ytd": rep["ytd"],
            "ytd_note": f"through {rep['today']:%B} {rep['today'].day}" if rep["ytd"] else "",
            "year_options": [timezone.localdate().year - i for i in range(7)]}

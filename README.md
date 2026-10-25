@@ -1284,3 +1284,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - Customer page: **+ New estimate** next to + New job (their one job, next version number; several jobs go through the find-the-job page). Hidden with no job yet or without estimate permission.
 - Sidebar: **Deliveries** moved under **Materials** (next to Material orders).
 - Field page: **Add a note** on each of today's visits and on search results. Crew roles have no note permission in the office screens, so `myday.add_note` / `my_day_note` (`app/myday/note/`) is a narrow door: any open job, written as the signed-in crew member, lands on today's visit like other notes.
+
+## r197 - Sub documents, project-manager report, price book import
+
+- **Sub documents:** each subcontractor gets a Documents section (W-9, certificate of insurance, license, agreement, other; PDF, photo or Word, up to 15 MB; optional expiry). A W-9 upload ticks "W-9 on file"; an insurance certificate with an expiry moves the sub's insurance date forward (never back). Files live under `sub_docs/` and `views.media_file` only opens them for people who may view subcontractors (W-9s hold tax IDs).
+- **Sales report:** new "Project manager" grouping and filter (alongside sales rep). "Estimator" is read as the job's sales rep.
+- **Price book import** (`/app/import/price-book/`, Materials > Import price book, `core/pricebook_import.py`): upload a CSV, see new / updated / unchanged / skipped rows, then confirm. Only `name` is required; category, unit, cost, price, active are optional and header names are forgiving (item, product, UOM, sell price...). A name already in the price book is updated (only the columns in the file). A sample file can be downloaded on the page.
+- Tests: `core/tests/test_r197.py`.

@@ -22,7 +22,6 @@ TRACKED = {
     "payment": ("Payment", {"id", "created_at", "updated_at"}),
     "estimate": ("Estimate", {"id", "created_at", "updated_at", "share_token", "first_viewed_at", "last_viewed_at", "view_count", "decided_ip"}),
     "estimateline": ("Estimate line", {"id"}),
-    "expenseaccount": ("Expense account", {"id", "created_at", "updated_at"}),
     "contract": ("Contract", {"id", "created_at", "updated_at"}),
 }
 
