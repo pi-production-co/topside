@@ -1,0 +1,108 @@
+{% extends "admin/base_site.html" %}
+{% load money %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rj { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1180px; }
+  .dark .rj { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .rj * { box-sizing:border-box; }
+  .rj h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .rj .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .rj-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .rj-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .rj-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .rj-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .rj-msgs li.success { border-color:var(--good); }
+  .rj-filters { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; align-items:end; }
+  .rj label { display:flex; flex-direction:column; gap:3px; font-size:.78rem; font-weight:650; color:var(--muted); }
+  .rj select, .rj input[type=text] { min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); font-size:.9rem; width:100%; }
+  .rj-btn { min-height:38px; padding:6px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .rj-btn.alt { background:transparent; color:var(--accent); }
+  .rj-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  .rj-bar label { min-width:150px; }
+  .rj-wrap { overflow-x:auto; }
+  .rj table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .rj th { text-align:left; color:var(--muted); font-weight:650; padding:4px 8px; white-space:nowrap; }
+  .rj td { padding:6px 8px; border-top:1px solid var(--line); vertical-align:top; }
+  .rj .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .rj .why { color:var(--muted); font-size:.78rem; }
+  .rj .tag { font-size:.72rem; font-weight:700; padding:1px 7px; border-radius:99px; border:1px solid var(--warn); color:var(--warn); }
+  .rj td select { min-width:128px; }
+  .rj-pager { display:flex; gap:12px; align-items:center; margin-top:10px; font-size:.9rem; }
+  .rj-pager a { color:var(--accent); font-weight:700; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="rj" id="review-job-types">
+  <h1>Review job types</h1>
+  <p class="lead">Give each job a <b>work type</b> (Re-roof, Repair, General construction, PMP) and a <b>customer type</b> (Residential, Commercial) for reports. The old Job type is not changed. Nothing is saved until you press a Save button. {{ counts.done }} of {{ counts.total }} jobs are done; {{ counts.left }} left.</p>
+  {% if messages %}<ul class="rj-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <form method="get" class="rj-card" id="rj-filter">
+    <div class="rj-filters">
+      <label>Show<select name="show"><option value="blank"{% if f.show == "blank" %} selected{% endif %}>Jobs still to do</option><option value="all"{% if f.show == "all" %} selected{% endif %}>All jobs</option></select></label>
+      <label>Old job type<select name="jtype"><option value="">Any</option>{% for k, v in job_types %}<option value="{{ k }}"{% if f.jtype == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Work type is<select name="work"><option value="">Any</option>{% for k, v in works %}<option value="{{ k }}"{% if f.work == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Customer type is<select name="customer"><option value="">Any</option>{% for k, v in customers %}<option value="{{ k }}"{% if f.customer == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Customer, address or job #<input type="text" name="q" value="{{ f.q }}"></label>
+      <label>Estimate says (comma = and)<input type="text" name="words" value="{{ f.words }}" placeholder="tear-off, squares"></label>
+      <label>Contract at least ($)<input type="text" name="min" value="{{ f.min }}" inputmode="decimal"></label>
+      <label>Contract at most ($)<input type="text" name="max" value="{{ f.max }}" inputmode="decimal"></label>
+      <label>Started in year<select name="year"><option value="">Any</option>{% for y in years %}<option value="{{ y }}"{% if f.year == y %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+      <button class="rj-btn" type="submit">Filter</button>
+    </div>
+  </form>
+
+  <form method="post" id="rj-form">
+    {% csrf_token %}
+    {% for k, v in q.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="page" value="{{ page.number }}">
+    <div class="rj-card">
+      <div class="rj-bar">
+        <label>Set the ticked jobs to work type<select name="bulk_work"><option value="">(leave as is)</option>{% for k, v in works %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>and customer type<select name="bulk_cust"><option value="">(leave as is)</option>{% for k, v in customers %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <button class="rj-btn" type="submit" name="do" value="bulk">Apply to ticked jobs</button>
+        <button class="rj-btn alt" type="submit" name="do" value="rows">Save each ticked row as shown</button>
+        <button class="rj-btn alt" type="submit" name="do" value="sure" onclick="return confirm('Fill in the blanks the old job type settles by itself (Repair, PMP, Commercial) on all {{ total }} matching jobs?');">Fill the sure ones ({{ total }} match)</button>
+      </div>
+      <p class="why" style="margin:8px 0 0">"Sure" means the old job type already says it: Repair is Repair work, PMP is PMP work, Commercial is a Commercial customer. Everything else is a suggestion you check first. At most {{ max_bulk }} jobs at a time.</p>
+    </div>
+
+    <div class="rj-card rj-wrap">
+      <table>
+        <thead><tr><th><input type="checkbox" id="rj-all" aria-label="Tick every job on this page"></th><th>Job</th><th>Customer</th><th>Old type</th><th class="num">Contract</th><th>Work type</th><th>Customer type</th><th>Why</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><input type="checkbox" name="pick" value="{{ r.job.pk }}" class="rj-pick" aria-label="Tick {{ r.job.job_number }}"></td>
+            <td><a href="{% url 'admin:core_job_change' r.job.pk %}">{{ r.job.job_number }}</a><div class="why">{{ r.job.site }}</div></td>
+            <td>{{ r.job.primary_contact.name }}</td>
+            <td>{{ r.job.get_job_type_display }}</td>
+            <td class="num">{{ r.job.contract_total_cents|dollars }}</td>
+            <td><select name="work_{{ r.job.pk }}"><option value="">-</option>{% for k, v in works %}<option value="{{ k }}"{% if r.work == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+            <td><select name="cust_{{ r.job.pk }}"><option value="">-</option>{% for k, v in customers %}<option value="{{ k }}"{% if r.cust == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+            <td>{% if r.why %}<span class="tag">Suggested</span> <span class="why">{{ r.why }}</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8">No jobs match. Change the filters.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="rj-pager">
+        {% if page.has_previous %}<a href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ total }} job{{ total|pluralize }}</span>
+        {% if page.has_next %}<a href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+      </div>
+    </div>
+  </form>
+</div>
+<script>
+  (function () {
+    var all = document.getElementById("rj-all");
+    if (!all) return;
+    all.addEventListener("change", function () {
+      document.querySelectorAll(".rj-pick").forEach(function (b) { b.checked = all.checked; });
+    });
+  })();
+</script>
+{% endblock %}
