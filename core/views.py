@@ -645,10 +645,14 @@ def _customer_visit_url(contact, jobs, user):
 
 def _customer_estimate_url(contact, jobs, user):
     """Customer page > "+ New estimate": the estimate form for their one job (next version number), or the find-the-job page when they have several.
-    Empty when they have no job yet (an estimate belongs to a job) or the person may not add estimates."""
+    With no job yet it opens the new-job form (then=estimate) and saving the job carries on to the estimate form. Empty when the person may not add estimates."""
     jobs = list(jobs)
-    if not jobs or not user.has_perm("core.add_estimate"):
+    if not user.has_perm("core.add_estimate"):
         return ""
+    if not jobs:           # brand new customer: start the job (their name filled in); saving it carries on to the estimate form
+        if not user.has_perm("core.add_job"):
+            return ""
+        return f"{reverse('admin:core_job_add')}?{urlencode({'primary_contact': contact.pk, 'then': 'estimate'})}"
     if len(jobs) == 1:
         last = jobs[0].estimates.order_by("-version").values_list("version", flat=True).first() or 0
         return f"{reverse('admin:core_estimate_add')}?job={jobs[0].pk}&version={last + 1}"
@@ -1074,12 +1078,19 @@ def field_mode(request):
         phone = (branding.current(request).company_phone or "").strip()
         for v in day.today_visits:
             v["photo_url"] = f"{reverse('job_photos', args=[v['job_id']])}?camera=1&visit={v['id']}"
+        if not read_only:           # r198: can this visit's customer be texted "on my way" right now?
+            from . import on_my_way
+            from .models import ScheduleEntry
+            entries = ScheduleEntry.objects.select_related("job__primary_contact", "job__site").in_bulk([v["id"] for v in day.today_visits])
+            for v in day.today_visits:
+                v["omw"] = on_my_way.status(entries[v["id"]]) if v["id"] in entries else None
         context.update(
             weather_note=weather.today_note(day.today) if not read_only else "",
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
-            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"),
+            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"), omw_url=reverse("myday_on_my_way"),
+            omw_minutes=on_my_way_minutes(),
         )
     return render(request, "core/field_mode.html", context)
 
@@ -1102,6 +1113,25 @@ def _myday_post(request):
         return emp, _json_body(request)
     except moves.MoveError as exc:
         return _fail(str(exc))
+
+
+def on_my_way_minutes():
+    from . import on_my_way
+    return on_my_way.MINUTES
+
+
+def my_day_on_my_way(request):
+    """Field page > On my way: text today's customer that the crew is heading over."""
+    got = _myday_post(request)
+    if isinstance(got, JsonResponse):
+        return got
+    emp, data = got
+    from . import on_my_way
+    try:
+        row = on_my_way.send(emp, data.get("visit"), data.get("minutes"))
+    except on_my_way.OnMyWayError as exc:
+        return _fail(str(exc))
+    return JsonResponse({"ok": True, "summary": f"Texted {row.schedule_entry.job.primary_contact.name}."})
 
 
 def my_day_note(request):

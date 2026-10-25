@@ -1291,3 +1291,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Sales report:** new "Project manager" grouping and filter (alongside sales rep). "Estimator" is read as the job's sales rep.
 - **Price book import** (`/app/import/price-book/`, Materials > Import price book, `core/pricebook_import.py`): upload a CSV, see new / updated / unchanged / skipped rows, then confirm. Only `name` is required; category, unit, cost, price, active are optional and header names are forgiving (item, product, UOM, sell price...). A name already in the price book is updated (only the columns in the file). A sample file can be downloaded on the page.
 - Tests: `core/tests/test_r197.py`.
+
+## r198 - On-my-way texts, and "+ New estimate" for brand-new customers
+
+- **On my way** (`core/on_my_way.py`, field page): each of today's visits gets a button; the crew member picks 10 / 20 / 30 / 45 minutes or "Just heading there" and the job's customer gets "Hi Sarah, this is Dale from P.I. Roofing. We're on our way to 123 Main St and should be there in about 20 minutes. Reply STOP to opt out." Only the crew's own visits, today, not deliveries; same consent / Do-not-text / number rules as reminders; one text per visit per day (`OnMyWaySent`, migration 0084); each text is saved in the customer's and job's communications. When it cannot be sent the button is replaced by the reason (call instead).
+- **+ New estimate on a customer with no jobs:** opens the new-job form with the customer filled in; saving the job carries on to its estimate form (`JobAdmin.response_add`, `?then=estimate`).
+- Tests: `core/tests/test_r197.py` (OnMyWayTests, NewCustomerEstimateTests). Sidebar count unchanged.

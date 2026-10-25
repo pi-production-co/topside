@@ -428,6 +428,14 @@ class JobAdmin(ModelAdmin):
         finally:
             _request_here.request = None
 
+    def response_add(self, request, obj, post_url_continue=None):
+        """From a brand-new customer's "+ New estimate": after the job is saved, carry on to the estimate form for it."""
+        if (request.GET.get("then") == "estimate" and "_save" in request.POST and "_popup" not in request.POST
+                and request.user.has_perm("core.add_estimate")):
+            super().response_add(request, obj, post_url_continue)        # keeps the usual "job saved" message
+            return HttpResponseRedirect(f"{reverse('admin:core_estimate_add')}?job={obj.pk}&version=1")
+        return super().response_add(request, obj, post_url_continue)
+
     def response_change(self, request, obj):
         """After saving, go back to the overview (or stay in the form for 'Save and continue editing')."""
         response = super().response_change(request, obj)

@@ -134,3 +134,107 @@ class PriceBookImportTests(R197Base):
         crew = get_user_model().objects.create_user("crewy", "c@x.com", "pw", is_staff=True)
         self.client.force_login(crew)
         self.assertEqual(self.client.get(reverse("pricebook_import")).status_code, 403)
+
+
+class NewCustomerEstimateTests(R197Base):
+    def test_button_for_customer_without_jobs(self):
+        from ..models import Contact
+        c = Contact.objects.create(name="Brand New Customer")
+        r = self.client.get(reverse("customer_page", args=[c.pk]))
+        self.assertContains(r, 'id="cp-new-estimate"')
+        self.assertContains(r, "then=estimate")
+
+    def _add_response(self, query, post):
+        from django.contrib import admin
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.test import RequestFactory
+        from ..models import Contact, Job, Property, StageDefinition
+        c = Contact.objects.create(name="Brand New Customer")
+        site = Property.objects.create(contact=c, address="1 Main St", city="NLR", state="AR", zip_code="72114")
+        job = Job.objects.create(primary_contact=c, site=site, stage=StageDefinition.objects.first())
+        req = RequestFactory().post(reverse("admin:core_job_add") + query, post)
+        req.user = self.boss
+        req.session = {}
+        req._messages = FallbackStorage(req)
+        return job, admin.site._registry[Job].response_add(req, job)
+
+    def test_saving_the_job_carries_on_to_estimate(self):
+        job, r = self._add_response("?then=estimate", {"_save": "Save"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r["Location"], f"{reverse('admin:core_estimate_add')}?job={job.pk}&version=1")
+
+    def test_normal_job_save_is_unchanged(self):
+        job, r = self._add_response("", {"_save": "Save"})
+        self.assertNotIn(reverse("admin:core_estimate_add"), r["Location"])
+
+
+class OnMyWayTests(R197Base):
+    def setUp(self):
+        super().setUp()
+        from datetime import datetime, time
+        from .. import sms
+        from ..models import Employee, ScheduleEntry
+        self.sent = []
+        self._send, sms.send = sms.send, lambda to, body: self.sent.append((to, body)) or "SM1"
+        self._conf, sms.configured = sms.configured, lambda: True
+        self.addCleanup(lambda: setattr(sms, "send", self._send))
+        self.addCleanup(lambda: setattr(sms, "configured", self._conf))
+        self.lead = Employee.objects.create(name="Dale Lead", role="crew_lead")
+        now = tz.now()
+        self.visit = ScheduleEntry.objects.create(job=self.job1, kind="install", starts_at=now, ends_at=now + timedelta(hours=6))
+        self.visit.employees.add(self.lead)
+        c = self.job1.primary_contact
+        c.phone, c.sms_consent_at, c.sms_opt_out = "5015550123", now, False
+        c.save()
+        self.contact = c
+
+    def test_sends_once_and_logs(self):
+        from .. import on_my_way
+        row = on_my_way.send(self.lead, self.visit.pk, 20)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("about 20 minutes", self.sent[0][1])
+        self.assertIn("Dale", self.sent[0][1])
+        self.assertTrue(self.contact.communications.filter(channel="sms", direction="out").exists())
+        with self.assertRaises(on_my_way.OnMyWayError):
+            on_my_way.send(self.lead, self.visit.pk, 20)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(on_my_way.status(self.visit)["sent_at"], row.created_at)
+
+    def test_just_heading_there_has_no_minutes(self):
+        from .. import on_my_way
+        on_my_way.send(self.lead, self.visit.pk, 0)
+        self.assertNotIn("minutes", self.sent[0][1])
+
+    def test_blocked_cases(self):
+        from .. import on_my_way
+        from ..models import Employee
+        other = Employee.objects.create(name="Not Mine", role="laborer")
+        with self.assertRaises(on_my_way.OnMyWayError):
+            on_my_way.send(other, self.visit.pk, 10)                    # not their visit
+        with self.assertRaises(on_my_way.OnMyWayError):
+            on_my_way.send(self.lead, self.visit.pk, 7)                 # not one of the offered choices
+        self.contact.sms_opt_out = True
+        self.contact.save()
+        with self.assertRaises(on_my_way.OnMyWayError):
+            on_my_way.send(self.lead, self.visit.pk, 10)
+        self.assertEqual(self.sent, [])
+        self.assertIn("asked not to get texts", on_my_way.status(self.visit)["why"])
+
+    def test_delivery_and_old_visits_are_skipped(self):
+        from .. import on_my_way
+        self.visit.kind = "delivery"
+        self.visit.save()
+        self.assertTrue(on_my_way.status(self.visit)["why"])
+
+    def test_field_page_shows_button_and_endpoint_works(self):
+        import json
+        self.lead.user = get_user_model().objects.create_user("lead1", "l@x.com", "pw", is_staff=True)
+        self.lead.save()
+        self.client.force_login(self.lead.user)
+        page = self.client.get(reverse("field_mode"))
+        self.assertContains(page, "fm-omwbtn")
+        r = self.client.post(reverse("myday_on_my_way"), json.dumps({"visit": self.visit.pk, "minutes": 30}), content_type="application/json")
+        self.assertEqual(r.json()["ok"], True)
+        self.assertContains(self.client.get(reverse("field_mode")), "texted at")
+        r = self.client.post(reverse("myday_on_my_way"), json.dumps({"visit": self.visit.pk, "minutes": 30}), content_type="application/json")
+        self.assertEqual(r.json()["ok"], False)

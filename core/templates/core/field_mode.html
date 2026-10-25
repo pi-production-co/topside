@@ -39,7 +39,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="fm" id="fm-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-note-url="{{ note_url }}" data-search-url="{{ search_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
+<div class="fm" id="fm-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-note-url="{{ note_url }}" data-omw-url="{{ omw_url }}" data-search-url="{{ search_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
   {% if can_peek %}
   <form method="get" class="fm-peek"><label for="fm-as">View as:</label>
     <select id="fm-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == emp.pk %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
@@ -78,6 +78,12 @@
     {% if not read_only and not day.clock.open and v.can_clock_in %}<button type="button" class="fm-big primary" data-clock="in" data-job="{{ v.job_id }}" data-visit="{{ v.id }}">Clock in here<small>{{ v.customer }}</small></button>{% endif %}
     {% if day.clock.open and day.clock.job_id == v.job_id %}<div class="fm-status on">&#10003; Clocked in on this job</div>{% endif %}
     <a class="fm-big go" href="{{ v.photo_url }}">&#128247; Take photos<small>{{ v.customer }}</small></a>
+    {% if v.omw %}{% if v.omw.sent_at %}<div class="fm-status on">&#10003; {{ v.customer }} texted at {{ v.omw.sent_at|time:"g:i A" }}</div>
+    {% elif v.omw.ok %}<button type="button" class="fm-big go fm-omwbtn">&#128663; On my way<small>Text {{ v.customer }}</small></button>
+    <div class="fm-omw" hidden><div class="sub">How long until you get there?</div>
+      <div class="fm-two">{% for m in omw_minutes %}<button type="button" class="fm-big" data-omw-visit="{{ v.id }}" data-omw-min="{{ m }}">{{ m }} min</button>{% endfor %}</div>
+      <button type="button" class="fm-big" data-omw-visit="{{ v.id }}" data-omw-min="0">Just heading there</button></div>
+    {% elif v.omw.why %}<div class="fm-status">{{ v.omw.why }}</div>{% endif %}{% endif %}
     {% if not read_only %}<button type="button" class="fm-big fm-notebtn" data-note-job="{{ v.job_id }}">&#9998; Add a note<small>{{ v.customer }}</small></button>{% endif %}
     <div class="fm-two">
       {% if v.maps_url %}<a class="fm-big" href="{{ v.maps_url }}" target="_blank" rel="noopener">Directions</a>{% endif %}
@@ -130,6 +136,18 @@
   function disarm() { root.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
   // Add a note: a box opens under the button; Save posts it to the job.
   root.addEventListener('click', function (e) {
+    var ob = e.target.closest('.fm-omwbtn');
+    if (ob) { var pick = ob.nextElementSibling; pick.hidden = !pick.hidden; return; }
+    var om = e.target.closest('button[data-omw-min]');
+    if (om) {
+      om.disabled = true;
+      Kit.post(root.dataset.omwUrl, { visit: +om.dataset.omwVisit, minutes: +om.dataset.omwMin }).then(function (res) {
+        if (!res.ok) { om.disabled = false; Kit.show(res.error || 'That did not send.', 'error'); return; }
+        try { sessionStorage.setItem('fm-msg', res.summary); } catch (e2) {}
+        location.reload();
+      }).catch(function () { om.disabled = false; Kit.show('Could not reach the server. Nothing was sent.', 'error'); });
+      return;
+    }
     var nb = e.target.closest('.fm-notebtn');
     if (nb) {
       var box = nb.nextElementSibling;

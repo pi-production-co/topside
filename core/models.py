@@ -2091,6 +2091,22 @@ class Communication(Timestamped):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
 
 
+class OnMyWaySent(Timestamped):
+    """One "on my way" text from a crew member for a visit on a day (core/on_my_way.py). One per visit per day."""
+    schedule_entry = models.ForeignKey(ScheduleEntry, on_delete=models.CASCADE, related_name="on_my_way_texts")
+    day = models.DateField()
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="on_my_way_texts")
+    minutes = models.PositiveSmallIntegerField(default=0, help_text="0 means no arrival time was given.")
+    to_number = models.CharField(max_length=20, blank=True)
+    body = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["schedule_entry", "day"], name="one_on_my_way_per_visit_day")]
+
+    def __str__(self):
+        return f"On my way: {self.schedule_entry_id} on {self.day}"
+
+
 class ReminderSent(Timestamped):
     """One appointment-reminder text, sent or tried. Stops the same visit being texted twice (see core/reminders.py)."""
 
