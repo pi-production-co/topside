@@ -106,8 +106,10 @@
         rec = { rc: rc, stream: stream, t0: Date.now(), peak: null }; active = inst;
         var ac = null, an = null, lv = null;                              // listens to the level so a silent microphone can be named
         try {
-          var AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) { ac = new AC(); an = ac.createAnalyser(); ac.createMediaStreamSource(stream).connect(an); lv = new Uint8Array(an.fftSize); rec.peak = 0; }
+          var AC = window.AudioContext || window.webkitAudioContext, ua = navigator.userAgent;
+          var apple = /iPad|iPhone|iPod/.test(ua) || (/safari/i.test(ua) && !/chrome|chromium|android|firefox|fxios|crios|edg/i.test(ua));
+          /* never touch the audio system on Safari / iPhone: it must just record */
+          if (AC && !apple) { ac = new AC(); an = ac.createAnalyser(); ac.createMediaStreamSource(stream).connect(an); lv = new Uint8Array(an.fftSize); rec.peak = 0; }
         } catch (e) { ac = an = lv = null; rec.peak = null; }
         function sample() {
           if (!an) return;
