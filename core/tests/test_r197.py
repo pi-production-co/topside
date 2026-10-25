@@ -263,6 +263,13 @@ class CrewNoteOnMyDayTests(R197Base):
         self.assertContains(r, "cn-open")
         self.assertContains(r, 'id="cn-cfg"')
         self.assertContains(r, f'data-cn-visit="{self.est.pk}"')
+        self.assertNotContains(r, "Needs: note_cfg")                 # a multi-line {# #} comment once printed itself onto the page
+        self.assertNotContains(r, 'data-cn-visit="..">')
+        self.assertContains(r, 'data-cn-visit="')
+
+    def test_field_page_does_not_print_template_comments(self):
+        r = self.client.get(reverse("field_mode"))
+        self.assertNotContains(r, "Needs: note_cfg")
 
     def test_note_lands_on_the_chosen_estimate_visit_and_shows_back(self):
         from ..models import Note
@@ -309,3 +316,19 @@ class OldMacCsvTests(PhotoBase):
         rows = opening.parse(text)
         self.assertEqual(len(rows), 2)
         self.assertEqual(len(opening.parse(text.replace("\r", "\n"))), 2)
+
+
+class TemplateCommentTests(PhotoBase):
+    """Django's {# #} comment works on one line only; a longer one prints itself onto the page. Use {% comment %} for those."""
+
+    def test_no_template_has_a_multiline_hash_comment(self):
+        import re
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent / "templates"
+        bad = []
+        for f in root.rglob("*.html"):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"\{#((?:(?!#\}).)*)#\}", text, re.S):
+                if "\n" in m.group(1):
+                    bad.append(f"{f.relative_to(root)} line {text[:m.start()].count(chr(10)) + 1}")
+        self.assertEqual(bad, [])

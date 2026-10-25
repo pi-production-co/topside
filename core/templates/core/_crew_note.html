@@ -1,5 +1,6 @@
-{# "Add a note" for crew on My day and the field page (r199). Needs: note_cfg (url, voice, uid) and cn_root (id of the page's root element).
-   Buttons: <button class="cn-open" data-cn-job=".." data-cn-visit="..">. Pages listen for the 'crewnote:saved' event on their root. #}
+{% comment %}"Add a note" for crew on My day and the field page (r199). Needs: note_cfg (url, voice, uid) and cn_root (id of the page's root element).
+Buttons: a button with class cn-open and data-cn-job / data-cn-visit. Pages listen for the crewnote:saved event on their root.
+(Multi-line comments must use this tag: {# #} only works on one line.){% endcomment %}
 {{ note_cfg|json_script:"cn-cfg" }}
 <style>
   .cn-box { margin-top: 10px; padding: 10px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--bg-soft, #f9fafb); }

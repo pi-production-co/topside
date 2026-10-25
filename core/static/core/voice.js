@@ -101,10 +101,12 @@
         rc.onstop = function () {
           clearInterval(timer); stopTracks(); active = null;
           var blob = new Blob(chunks, { type: rc.mimeType || type || 'audio/webm' });
-          if (blob.size < 800) { idle(); return say('Nothing was recorded. Try again.', true); }
+          if (blob.size < 800) { idle(); return say('Nothing was recorded' + ((Date.now() - rec.t0) < 1500 ? ' (too short: talk for a few seconds, then tap Stop)' : '') + '. Try again, or use the keyboard’s microphone button.', true); }
           finish(blob);
         };
-        rc.start(); btn.classList.add('rec'); label.textContent = 'Stop 0:00'; say('');
+        rc.onerror = function () { if (rc.state !== 'inactive') { try { rc.stop(); } catch (e) {} } };
+        try { rc.start(1000); } catch (e) { stopTracks(); active = null; idle(); return say('This phone could not start recording. Use the keyboard’s microphone button.', true); }
+        btn.classList.add('rec'); label.textContent = 'Stop 0:00'; say('');
         timer = setInterval(function () {
           var s = Math.round((Date.now() - rec.t0) / 1000); label.textContent = 'Stop ' + fmt(s);
           if (s >= (o.max || 180)) rc.stop();
