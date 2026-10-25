@@ -238,3 +238,49 @@ class OnMyWayTests(R197Base):
         self.assertContains(self.client.get(reverse("field_mode")), "texted at")
         r = self.client.post(reverse("myday_on_my_way"), json.dumps({"visit": self.visit.pk, "minutes": 30}), content_type="application/json")
         self.assertEqual(r.json()["ok"], False)
+
+
+class CrewNoteOnMyDayTests(R197Base):
+    def setUp(self):
+        super().setUp()
+        from ..models import Employee, ScheduleEntry
+        self.lead = Employee.objects.create(name="Dale Lead", role="crew_lead")
+        self.lead.user = get_user_model().objects.create_user("lead2", "l2@x.com", "pw", is_staff=True)
+        self.lead.save()
+        now = tz.now()
+        self.est = ScheduleEntry.objects.create(job=self.job1, kind="estimate", starts_at=now, ends_at=now + timedelta(hours=1))
+        self.est.employees.add(self.lead)
+        self.other = ScheduleEntry.objects.create(job=self.job1, kind="install", starts_at=now + timedelta(hours=2), ends_at=now + timedelta(hours=8))
+        self.other.employees.add(self.lead)
+        self.client.force_login(self.lead.user)
+
+    def post(self, **data):
+        import json
+        return self.client.post(reverse("myday_note"), json.dumps(data), content_type="application/json")
+
+    def test_my_day_shows_note_button_and_dictation_settings(self):
+        r = self.client.get(reverse("myday"))
+        self.assertContains(r, "cn-open")
+        self.assertContains(r, 'id="cn-cfg"')
+        self.assertContains(r, f'data-cn-visit="{self.est.pk}"')
+
+    def test_note_lands_on_the_chosen_estimate_visit_and_shows_back(self):
+        from ..models import Note
+        r = self.post(job=self.job1.pk, visit=self.est.pk, body="Customer wants metal option")
+        self.assertTrue(r.json()["ok"])
+        n = Note.objects.get(body="Customer wants metal option")
+        self.assertEqual(n.visit_id, self.est.pk)                      # not the install visit that is also today
+        self.assertEqual(n.author, self.lead.user)
+        self.assertContains(self.client.get(reverse("myday")), "Customer wants metal option")
+
+    def test_someone_elses_visit_is_not_stamped(self):
+        from ..models import Employee, Note
+        other = Employee.objects.create(name="Else", role="laborer")
+        self.est.employees.set([other])
+        self.post(job=self.job1.pk, visit=self.est.pk, body="x note")
+        self.assertNotEqual(Note.objects.get(body="x note").visit_id, self.est.pk)
+
+    def test_read_only_view_has_no_note_button(self):
+        self.client.force_login(self.boss)
+        r = self.client.get(reverse("myday"), {"as": self.lead.pk})
+        self.assertNotContains(r, "cn-open")

@@ -1022,6 +1022,12 @@ def _peek_people(scope):
     return people if scope is None else people.filter(pk__in=scope)
 
 
+def _crew_note_cfg(user):
+    """What the shared crew "Add a note" box needs (core/templates/core/_crew_note.html): where to post, and the dictation settings."""
+    from . import voice
+    return {"url": reverse("myday_note"), "voice": voice.cfg(reverse("voice_transcribe")), "uid": user.pk}
+
+
 def my_day(request):
     backup.auto_backup_if_due()
     emp, read_only = _myday_target(request)
@@ -1046,6 +1052,13 @@ def my_day(request):
         context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
         if not read_only:
+            context["note_cfg"] = _crew_note_cfg(request.user)
+            from .models import Note
+            mine = {}
+            for n in Note.objects.filter(visit_id__in=[v["id"] for v in context["day"].today_visits], author=request.user).order_by("created_at"):
+                mine.setdefault(n.visit_id, []).append({"when": timezone.localtime(n.created_at).strftime("%I:%M %p").lstrip("0"), "body": n.body})
+            for v in context["day"].today_visits:
+                v["my_notes"] = mine.get(v["id"], [])
             from . import mentions as mentions_mod
             context["mention_rows"] = [{"id": m.pk, "who": (m.note.author.get_full_name() or m.note.author.get_username()) if m.note.author_id else "Someone", "job": m.note.job.job_number,
                                         "customer": m.note.job.primary_contact.name, "html": mentions_mod.render_html(m.note.body[:300])} for m in mentions_mod.for_employee(emp, unseen_only=True, limit=5)]
@@ -1089,7 +1102,7 @@ def field_mode(request):
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
-            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"), omw_url=reverse("myday_on_my_way"),
+            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"), omw_url=reverse("myday_on_my_way"), note_cfg=_crew_note_cfg(request.user) if not read_only else None,
             omw_minutes=on_my_way_minutes(),
         )
     return render(request, "core/field_mode.html", context)
@@ -1141,7 +1154,7 @@ def my_day_note(request):
         return got
     emp, data = got
     try:
-        res = myday.add_note(emp, request.user, data.get("job"), data.get("body"))
+        res = myday.add_note(emp, request.user, data.get("job"), data.get("body"), data.get("visit"))
     except myday.ClockError as exc:
         return _fail(str(exc))
     from .models import Note

@@ -227,7 +227,7 @@ def search_jobs(q, limit=8):
     return out
 
 
-def add_note(emp, user, job_id, body):
+def add_note(emp, user, job_id, body, visit_id=None):
     """A crew member's note on an open job from the field page (r196). Crew roles have no note permission in the office screens, so this one narrow door
     stands in: any open job (the same ones they can find and clock in on), written as them. Returns logs.add_entry's result."""
     from . import logs
@@ -235,9 +235,15 @@ def add_note(emp, user, job_id, body):
     if not job:
         raise ClockError("That job isn't open any more. Refresh the page.")
     try:
-        return logs.add_entry(user, "note", body, job.pk)
+        res = logs.add_entry(user, "note", body, job.pk)
     except logs.LogError as exc:
         raise ClockError(str(exc))
+    if isinstance(visit_id, int) and not isinstance(visit_id, bool):          # the visit it was written on (an estimate appointment, say)
+        visit = ScheduleEntry.objects.filter(pk=visit_id, job=job).first()
+        if visit and is_mine(emp, visit):
+            res["obj"].visit = visit
+            res["obj"].save(update_fields=["visit"])
+    return res
 
 
 # --------------------------------------------------------------------------

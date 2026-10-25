@@ -1,0 +1,61 @@
+{# "Add a note" for crew on My day and the field page (r199). Needs: note_cfg (url, voice, uid) and cn_root (id of the page's root element).
+   Buttons: <button class="cn-open" data-cn-job=".." data-cn-visit="..">. Pages listen for the 'crewnote:saved' event on their root. #}
+{{ note_cfg|json_script:"cn-cfg" }}
+<style>
+  .cn-box { margin-top: 10px; padding: 10px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--bg-soft, #f9fafb); }
+  .cn-box textarea { width: 100%; box-sizing: border-box; min-height: 96px; font-size: 1.05rem; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #e5e7eb); background: var(--bg, #fff); color: var(--text, inherit); margin: 0 0 8px; }
+  .cn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .cn-row button { min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--line, #d1d5db); background: var(--bg, #fff); color: var(--text, inherit); font-weight: 700; font-size: 1rem; cursor: pointer; }
+  .cn-row .cn-save { background: var(--accent, #7c3aed); border-color: var(--accent, #7c3aed); color: #fff; margin-left: auto; }
+  .cn-hint { font-size: .8rem; color: var(--muted, #6b7280); margin: 6px 0 0; }
+</style>
+<script>
+(function () {
+  var root = document.getElementById('{{ cn_root }}'), Kit = window.BoardKit;
+  if (!root || !Kit || root.dataset.readOnly === '1') return;
+  var cfg = JSON.parse(document.getElementById('cn-cfg').textContent), voiceOn = !!(cfg.voice && cfg.voice.on);
+  function cardOf(btn) { return btn.closest('.fm-hit, .md-visit, .fm-visit') || btn.parentNode; }
+  function openBox(btn, text) {
+    var card = cardOf(btn), have = card.querySelector('.cn-box');
+    if (have) { if (text == null) { have.remove(); return; } }
+    var box = document.createElement('div'); box.className = 'cn-box';
+    box.dataset.job = btn.dataset.cnJob; box.dataset.visit = btn.dataset.cnVisit || '';
+    var mic = voiceOn && window.TopsideVoice && TopsideVoice.supported() ? '<button type="button" class="cn-mic">Dictate</button>' : '';
+    box.innerHTML = '<textarea maxlength="5000" aria-label="Note" placeholder="What did you see or do? Anything the office should know."></textarea>' +
+      '<div class="cn-row">' + mic + '<button type="button" class="cn-save">Save note</button></div>' +
+      (mic ? '' : '<p class="cn-hint">Tip: the microphone key on your phone&rsquo;s keyboard types what you say.</p>');
+    card.appendChild(box);
+    var ta = box.querySelector('textarea'); if (text) ta.value = text; ta.focus();
+  }
+  root.addEventListener('click', function (e) {
+    var ob = e.target.closest('.cn-open');
+    if (ob) { e.preventDefault(); openBox(ob, null); return; }
+    var mic = e.target.closest('.cn-mic');
+    if (mic && !mic._v) {                                    // the first tap wires the recorder up, then starts it
+      var box = mic.closest('.cn-box');
+      mic._v = window.TopsideVoice.attach(mic, box.querySelector('textarea'), { url: cfg.voice.url, max: cfg.voice.max, key: 'cnote-' + box.dataset.job, context: 'note', uid: cfg.uid });
+      if (mic._v) mic.click();
+      return;
+    }
+    var sv = e.target.closest('.cn-save');
+    if (!sv) return;
+    var b = sv.closest('.cn-box'), ta = b.querySelector('textarea');
+    if (!ta.value.trim()) { Kit.show('Write something first.', 'error'); return; }
+    sv.disabled = true;
+    Kit.post(cfg.url, { job: +b.dataset.job, visit: b.dataset.visit ? +b.dataset.visit : null, body: ta.value }).then(function (res) {
+      if (!res.ok) { sv.disabled = false; Kit.show(res.error || 'That did not save.', 'error'); return; }
+      b.remove(); Kit.show(res.summary, 'ok'); root.dispatchEvent(new CustomEvent('crewnote:saved'));
+    }).catch(function () { sv.disabled = false; Kit.show('Could not reach the server. The note was not saved.', 'error'); });
+  });
+  /* the page refreshes itself after other taps; keep a half-written note through that */
+  window.CrewNote = {
+    snapshot: function () { return Array.prototype.map.call(root.querySelectorAll('.cn-box'), function (b) { return { visit: b.dataset.visit, job: b.dataset.job, text: b.querySelector('textarea').value }; }); },
+    restore: function (list) {
+      (list || []).forEach(function (s) {
+        var btn = root.querySelector('.cn-open[data-cn-visit="' + s.visit + '"]');
+        if (btn && !cardOf(btn).querySelector('.cn-box')) openBox(btn, s.text || ' ');
+      });
+    }
+  };
+})();
+</script>

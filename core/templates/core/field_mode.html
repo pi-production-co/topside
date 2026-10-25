@@ -10,7 +10,6 @@
   .fm-big { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 96px; margin: 0 0 12px; padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: var(--bg); color: var(--text) !important; font-size: 1.5rem; font-weight: 800; text-decoration: none !important; }
   .fm-big.primary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
   .fm-big.go { border-color: var(--good); }
-  .fm-notebox textarea { width: 100%; box-sizing: border-box; font-size: 1.15rem; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); color: var(--text); margin: 0 0 10px; }
   .fm-big small { display: block; font-size: .95rem; font-weight: 600; opacity: .85; }
   .fm-status { border: 2px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; font-size: 1.15rem; font-weight: 700; }
   .fm-status.on { border-color: var(--good); }
@@ -39,7 +38,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
-<div class="fm" id="fm-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-note-url="{{ note_url }}" data-omw-url="{{ omw_url }}" data-search-url="{{ search_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
+<div class="fm" id="fm-root" data-csrf="{{ csrf_token }}" data-clock-url="{{ clock_url }}" data-omw-url="{{ omw_url }}" data-search-url="{{ search_url }}" data-read-only="{% if read_only %}1{% else %}0{% endif %}">
   {% if can_peek %}
   <form method="get" class="fm-peek"><label for="fm-as">View as:</label>
     <select id="fm-as" name="as" onchange="this.form.submit()"><option value="">{% if emp and not read_only %}Me ({{ emp.name }}){% else %}Pick a person{% endif %}</option>{% for p in people %}<option value="{{ p.pk }}"{% if read_only and p.pk == emp.pk %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
@@ -84,7 +83,7 @@
       <div class="fm-two">{% for m in omw_minutes %}<button type="button" class="fm-big" data-omw-visit="{{ v.id }}" data-omw-min="{{ m }}">{{ m }} min</button>{% endfor %}</div>
       <button type="button" class="fm-big" data-omw-visit="{{ v.id }}" data-omw-min="0">Just heading there</button></div>
     {% elif v.omw.why %}<div class="fm-status">{{ v.omw.why }}</div>{% endif %}{% endif %}
-    {% if not read_only %}<button type="button" class="fm-big fm-notebtn" data-note-job="{{ v.job_id }}">&#9998; Add a note<small>{{ v.customer }}</small></button>{% endif %}
+    {% if not read_only %}<button type="button" class="fm-big cn-open" data-cn-job="{{ v.job_id }}" data-cn-visit="{{ v.id }}">&#9998; Add a note<small>{{ v.customer }}</small></button>{% endif %}
     <div class="fm-two">
       {% if v.maps_url %}<a class="fm-big" href="{{ v.maps_url }}" target="_blank" rel="noopener">Directions</a>{% endif %}
       {% if v.tel %}<a class="fm-big" href="tel:{{ v.tel }}">Call customer</a>{% endif %}
@@ -119,6 +118,7 @@
   {% endif %}
 </div>
 {% include "core/_board_toast.html" %}
+{% if note_cfg %}{% include "core/_crew_note.html" with cn_root="fm-root" %}{% endif %}
 <script>
 (function () {
   var root = document.getElementById('fm-root'), Kit = window.BoardKit;
@@ -134,7 +134,6 @@
     }).catch(function () { if (btn) btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); return null; });
   }
   function disarm() { root.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; }); }
-  // Add a note: a box opens under the button; Save posts it to the job.
   root.addEventListener('click', function (e) {
     var ob = e.target.closest('.fm-omwbtn');
     if (ob) { var pick = ob.nextElementSibling; pick.hidden = !pick.hidden; return; }
@@ -146,25 +145,6 @@
         try { sessionStorage.setItem('fm-msg', res.summary); } catch (e2) {}
         location.reload();
       }).catch(function () { om.disabled = false; Kit.show('Could not reach the server. Nothing was sent.', 'error'); });
-      return;
-    }
-    var nb = e.target.closest('.fm-notebtn');
-    if (nb) {
-      var box = nb.nextElementSibling;
-      if (box && box.classList.contains('fm-notebox')) { box.remove(); return; }
-      box = document.createElement('div'); box.className = 'fm-notebox';
-      box.innerHTML = '<textarea rows="4" maxlength="5000" placeholder="What did you see or do? Gate code, damage, anything the office should know." aria-label="Note"></textarea><button type="button" class="fm-big primary fm-notesave" style="min-height:64px;font-size:1.2rem">Save note</button>';
-      nb.after(box); box.querySelector('textarea').focus(); return;
-    }
-    var sv = e.target.closest('.fm-notesave');
-    if (sv) {
-      var area = sv.parentNode.querySelector('textarea'), jobId = +sv.parentNode.previousElementSibling.dataset.noteJob;
-      if (!area.value.trim()) { Kit.show('Write something first.', 'error'); return; }
-      sv.disabled = true;
-      Kit.post(root.dataset.noteUrl, { job: jobId, body: area.value }).then(function (res) {
-        if (!res.ok) { sv.disabled = false; Kit.show(res.error || 'That did not save.', 'error'); return; }
-        sv.parentNode.remove(); Kit.show(res.summary, 'ok');
-      }).catch(function () { sv.disabled = false; Kit.show('Could not reach the server. The note was not saved.', 'error'); });
       return;
     }
     var b = e.target.closest('button[data-clock]'); if (!b) return;
@@ -182,7 +162,7 @@
   function show(list) {
     hits.innerHTML = list.length ? list.map(function (j) {
       return '<div class="fm-hit"><b>' + esc(j.number) + ' &middot; ' + esc(j.customer) + '</b><span>' + esc(j.address) + '</span>' +
-        '<button type="button" class="fm-big fm-notebtn" data-note-job="' + j.id + '" style="min-height:56px;font-size:1.1rem;margin-bottom:8px">&#9998; Add a note</button>' +
+        '<button type="button" class="fm-big cn-open" data-cn-job="' + j.id + '" style="min-height:56px;font-size:1.1rem;margin-bottom:8px">&#9998; Add a note</button>' +
         '<div class="fm-two">' + (clockedIn ? '' : '<button type="button" class="fm-big primary" data-clock="in" data-job="' + j.id + '">Clock in</button>') +
         '<a class="fm-big" href="' + esc(j.maps_url) + '" target="_blank" rel="noopener">Directions</a></div></div>';
     }).join('') : '<div class="fm-status" style="margin-top:10px">No open job matches.</div>';

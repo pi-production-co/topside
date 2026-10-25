@@ -161,4 +161,4 @@ class R196Tests(R195Base):
     def test_field_page_shows_note_button(self):
         u, emp = self._crew()
         self.book(self.job1, emp, 0)
-        self.assertContains(self.client.get(reverse("field_mode")), "fm-notebtn")
+        self.assertContains(self.client.get(reverse("field_mode")), "cn-open")

@@ -1297,3 +1297,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **On my way** (`core/on_my_way.py`, field page): each of today's visits gets a button; the crew member picks 10 / 20 / 30 / 45 minutes or "Just heading there" and the job's customer gets "Hi Sarah, this is Dale from P.I. Roofing. We're on our way to 123 Main St and should be there in about 20 minutes. Reply STOP to opt out." Only the crew's own visits, today, not deliveries; same consent / Do-not-text / number rules as reminders; one text per visit per day (`OnMyWaySent`, migration 0084); each text is saved in the customer's and job's communications. When it cannot be sent the button is replaced by the reason (call instead).
 - **+ New estimate on a customer with no jobs:** opens the new-job form with the customer filled in; saving the job carries on to its estimate form (`JobAdmin.response_add`, `?then=estimate`).
 - Tests: `core/tests/test_r197.py` (OnMyWayTests, NewCustomerEstimateTests). Sidebar count unchanged.
+
+## r199 - Notes (and dictation) on My day
+
+- **Add a note** on every visit on My day, estimate appointments included, and on the field page (`core/templates/core/_crew_note.html`, shared). The note goes on the job, written as the crew member, and is stamped on the visit they tapped (so an estimate appointment and an install on the same day keep their own notes). Notes you wrote on a visit show on that visit's card.
+- **Dictate:** when voice to text is turned on (`TRANSCRIBE_API_KEY` on Render) a Dictate button records and writes the words into the note; otherwise a tip points to the phone keyboard's microphone key. A half-written note survives My day's refresh.
+- `myday.add_note(..., visit_id)`; tests in `core/tests/test_r197.py` (CrewNoteOnMyDayTests).
