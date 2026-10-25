@@ -47,7 +47,9 @@
   <div class="up-tiles">
     <div class="up-tile{% if r.overdue_count %} bad{% endif %}"><div class="lbl">Overdue</div><div class="val">{{ r.overdue_total }}</div><div class="sub">{{ r.overdue_count }} invoice{{ r.overdue_count|pluralize }}</div></div>
     {% for a in r.aging %}{% if a.count %}<div class="up-tile"><div class="lbl">{{ a.label }}</div><div class="val">{{ a.total }}</div><div class="sub">{{ a.count }} invoice{{ a.count|pluralize }}</div></div>{% endif %}{% endfor %}
+    <div class="up-tile"><div class="lbl">Not yet due</div><div class="val">{{ r.not_due_total }}</div><div class="sub">still inside terms</div></div>
     <div class="up-tile"><div class="lbl">All owed to you</div><div class="val">{{ r.owed_total }}</div><div class="sub">including not yet due</div></div>
+    {% if r.refunds_due %}<div class="up-tile bad" id="refunds-due-tile"><div class="lbl">Owed back to customers</div><div class="val">{{ r.refunds_due_total }}</div><div class="sub">{{ r.refunds_due|length }} invoice{{ r.refunds_due|length|pluralize }}</div></div>{% endif %}
   </div>
 {% include "core/_saved_filters.html" %}
   <div class="up-tabs"><a href="?show=all" class="{% if r.show == 'all' %}on{% endif %}">Overdue and coming due</a><a href="?show=overdue" class="{% if r.show == 'overdue' %}on{% endif %}">Overdue only</a></div>
@@ -58,6 +60,12 @@
 
   {% if r.upcoming %}<h2>Due in the next week ({{ r.upcoming|length }})</h2>
   {% for row in r.upcoming %}{% include "core/_unpaid_row.html" with late=False %}{% endfor %}{% endif %}
+
+  {% if r.by_customer %}<h2 id="owed-by-customer">Owed, by customer ({{ r.by_customer|length }})</h2>
+  <div class="up-card"><table style="width:100%;border-collapse:collapse">{% for x in r.by_customer %}<tr><td><a href="{% url 'statement' x.contact_id %}">{{ x.customer }}</a> <span class="up-sub">&middot; {{ x.count }} invoice{{ x.count|pluralize }}</span></td><td style="text-align:right">{% if x.overdue_cents %}<span class="up-late">{{ x.overdue }} overdue</span>{% endif %}<b>{{ x.total }}</b></td><td style="text-align:right;width:90px"><a href="{% url 'statement' x.contact_id %}">Statement</a></td></tr>{% endfor %}</table></div>{% endif %}
+
+  {% if r.refunds_due %}<h2 id="refunds-due">Owed back to customers ({{ r.refunds_due|length }})</h2>
+  <div class="up-card"><table style="width:100%;border-collapse:collapse">{% for x in r.refunds_due %}<tr><td><a href="{% url 'invoice_print' x.id %}">{{ x.customer }} &middot; {{ x.number }}</a></td><td style="text-align:right"><b>{{ x.owed_back }}</b></td></tr>{% endfor %}</table></div>{% endif %}
 
   {% if r.undated %}<h2>No due date set ({{ r.undated|length }})</h2>
   {% for row in r.undated %}{% include "core/_unpaid_row.html" with late=False %}{% endfor %}{% endif %}

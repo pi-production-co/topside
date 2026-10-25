@@ -30,7 +30,7 @@ def mine(emp):
 
 def _role(job, emp):
     both = job.sales_rep_id == emp.pk and job.project_manager_id == emp.pk
-    return "Sales and PM" if both else "Sales" if job.sales_rep_id == emp.pk else "PM"
+    return "Estimator and PM" if both else "Estimator" if job.sales_rep_id == emp.pk else "PM"
 
 
 def build(emp, *, jobs=True, schedule=False, estimates_on=False, money=False, now=None):

@@ -38,7 +38,7 @@
     <label>Sold<select name="period" onchange="this.form.submit()">{% for k, v in periods %}<option value="{{ k }}"{% if f.period == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Jobs<select name="scope" onchange="this.form.submit()">{% for k, v in scopes %}<option value="{{ k }}"{% if f.scope == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Job type<select name="type" onchange="this.form.submit()"><option value="">All types</option>{% for k, v in types %}<option value="{{ k }}"{% if f.type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <label>Sales rep<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for x in reps %}<option value="{{ x.id }}"{% if f.rep == x.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <label>Estimator<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for x in reps %}<option value="{{ x.id }}"{% if f.rep == x.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
     <label>Sort<select name="sort" onchange="this.form.submit()">{% for k, v in sorts %}<option value="{{ k }}"{% if f.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Search<input name="q" value="{{ f.q }}" placeholder="Job, customer, address"></label>
     <button class="mr-btn" type="submit">Show</button>
@@ -53,8 +53,8 @@
     <div class="mr-card"><div class="k">Came in below quote</div><div class="v">{{ r.total.slipped }}</div><div class="p">{{ r.total.beat }} met or beat it</div></div>
   </div>
 
-  <h2>By sales rep</h2>
-  {% include "core/margin_group.html" with groups=r.by_rep label="Sales rep" %}
+  <h2>By estimator</h2>
+  {% include "core/margin_group.html" with groups=r.by_rep label="Estimator" %}
   <h2>By job type</h2>
   {% include "core/margin_group.html" with groups=r.by_type label="Job type" %}
 

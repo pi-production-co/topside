@@ -45,8 +45,9 @@ def job_overview_page(request, pk):
     money = {k: f"${info['money'][k] / 100:,.2f}" for k in ("contract", "invoiced", "collected", "to_collect", "cost", "margin")}
     sp = info["money"]["split"]
     split_fmt = {k: f"${sp[k] / 100:,.2f}" for k in ("materials", "subs", "labor", "fees")} if sp else {}
+    bill_cost = _bill_cost(job) if roles.may_profit(u) else None
     return render(request, "core/job_overview.html", {
-        "split_fmt": split_fmt,
+        "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
@@ -96,3 +97,16 @@ def _portal_card(request, job):
     on = bool(job.portal_token)
     return {"portal": {"on": on, "url": portal_mod.public_url(job, request), "shown": portal_mod.view(job) if on else None,
                        "sl": send_link.form_context("portal", job, request) if on else None}}
+
+
+def _bill_cost(job):
+    """Billed vs ordered for the Costs box (rules in core/job_bill_cost.py). None when no bills touch this job."""
+    from . import job_bill_cost
+    f = lambda c: f"${c / 100:,.2f}"
+    rows = [{"po": r["order"].po_number or r["order"].pk, "supplier": r["order"].supplier.name, "ordered": f(r["ordered_cents"]),
+             "billed": f(r["billed_cents"]) if r["billed"] else "not billed yet", "differs": r["billed"] and r["billed_cents"] != r["ordered_cents"]}
+            for r in job_bill_cost.po_rows(job)]
+    other = job_bill_cost.other_costs(job)
+    if not other and not any(r["billed"] != "not billed yet" for r in rows):
+        return None
+    return {"rows": rows, "other": f(other) if other else ""}

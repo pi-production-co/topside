@@ -799,6 +799,17 @@ class SubcontractorAdmin(ModelAdmin):
         return dollars(obj.default_rate_per_square_cents)
 
 
+@admin.register(m.ExpenseAccount)
+class ExpenseAccountAdmin(ModelAdmin):
+    """Setup > Accounting setup > Expense accounts: where bill lines get filed (see core/books.py)."""
+    list_before_template = "core/_phone_generic.html"
+    list_display = ("sort_order", "code", "name", "kind", "active")
+    list_display_links = ("name",)
+    list_editable = ("sort_order", "active")
+    list_filter = ("kind", "active")
+    search_fields = ("name", "code")
+
+
 @admin.register(m.StageDefinition)
 class StageDefinitionAdmin(ModelAdmin):
     list_before_template = "core/_phone_generic.html"

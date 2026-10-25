@@ -72,6 +72,8 @@
   <button type="button" class="primary" onclick="window.print()">Print / save as PDF</button>
   {% if edit_app_url %}<a href="{{ edit_app_url }}" id="edit-application-link">Edit this application</a>{% endif %}
   {% if pay_url %}<a href="{{ pay_url }}" id="record-payment-link">Record a payment</a>{% endif %}
+  {% if credit_url %}<a href="{{ credit_url }}" id="issue-credit-link">Issue a credit</a>{% endif %}
+  {% if refund_url %}<a href="{{ refund_url }}" id="refund-link">Refund the customer ({{ owed_back }})</a>{% endif %}
   {% if edit_url %}<a href="{{ edit_url }}">Edit invoice</a>{% endif %}
   {% if job_url %}<a href="{{ job_url }}">&larr; Back to the job</a>{% endif %}
 </div>
@@ -154,6 +156,12 @@
     {% if doc.tax_pct %}<tr><td></td><td class="r">Tax ({{ doc.tax_pct }}%)</td><td class="r">{{ doc.tax }}</td></tr>{% endif %}
     <tr class="grand"><td></td><td class="r">Total</td><td class="r">{{ doc.total }}</td></tr>
   </tbody></table>
+
+  {% if doc.credits %}
+  <div class="sub-h">Credits</div>
+  <table id="invoice-credits"><tbody>{% for c in doc.credits %}<tr><td>{{ c.date }}</td><td>{{ c.number }} &middot; {{ c.reason }}</td><td class="r">-{{ c.amount }}</td>
+    {% if can_void_credit %}<td class="xx"><form method="post" action="{% url 'credit_void' c.id %}" style="display:flex;gap:4px">{% csrf_token %}<input type="text" name="reason" placeholder="Why void?" maxlength="200" required style="width:120px"><button type="submit">Void</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table>
+  {% endif %}
 
   {% if doc.payments %}
   <div class="sub-h">Payments received</div>

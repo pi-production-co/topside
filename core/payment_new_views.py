@@ -3,14 +3,14 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import card_fee
+from . import books, card_fee
 from .models import Invoice, Payment
 
 
@@ -54,6 +54,7 @@ def payment_new(request, pk):
                 received = date.fromisoformat(form["date"])
             except ValueError:
                 raise ValueError("Choose the date the payment came in.")
+            books.check_open(received, "This payment")
             fee = 0
             if form["method"] == Payment.Method.CARD and percent:
                 fee = _money(form["fee"]) if form["fee"].strip() not in ("", "0", "0.00") else card_fee.fee_for(amount, percent)
@@ -61,6 +62,8 @@ def payment_new(request, pk):
                     raise ValueError("The card fee looks too big. Check the fee amount.")
         except ValueError as exc:
             error = str(exc)
+        except ValidationError as exc:
+            error = " ".join(exc.messages)
         else:
             pay = Payment.objects.create(invoice=inv, method=form["method"], amount_cents=amount, received_at=received,
                                          reference=form["reference"], recorded_by=request.user, fee_cents=fee)

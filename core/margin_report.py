@@ -72,7 +72,7 @@ def build(params, today=None):
     }
     key, rev = keys[f["sort"]]
     rows.sort(key=key, reverse=rev)
-    return {"filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", "No sales rep"),
+    return {"filters": f, "rows": rows, "total": _sum(rows), "by_type": _group(rows, "type"), "by_rep": _group(rows, "rep", "No estimator"),
             "range": base["range"], "today": base["today"]}
 
 
@@ -103,7 +103,7 @@ def _group(rows, key, blank=""):
 def as_csv(report):
     out = StringIO()
     w = csv.writer(out)
-    w.writerow(["Job", "Customer", "Type", "Sales rep", "Sold", "Completed", "Quoted price", "Quoted cost", "Quoted margin", "Quoted margin %",
+    w.writerow(["Job", "Customer", "Type", "Estimator", "Sold", "Completed", "Quoted price", "Quoted cost", "Quoted margin", "Quoted margin %",
                 "Contract now", "Actual cost", "Actual margin", "Actual margin %", "Gap (points)", "Gap ($)", "Notes"])
     d = lambda c: "" if c is None else f"{c / 100:.2f}"      # noqa: E731
     p = lambda v: "" if v is None else v      # noqa: E731

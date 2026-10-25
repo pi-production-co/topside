@@ -118,7 +118,7 @@ def add_prospects(today=None, seed=11):
 def add_saved_reports():
     """Shared saved reports in the Report builder. Returns how many were made."""
     plans = [("Prospects to customers by source", {"subject": ["prospects"], "group": ["source"]}),
-             ("Prospects to customers by sales rep", {"subject": ["prospects"], "group": ["rep"]}),
+             ("Prospects to customers by estimator", {"subject": ["prospects"], "group": ["rep"]}),
              ("Unpaid invoices", {"subject": ["invoices"], "ff": ["status", "balance"], "fo": ["is", "gte"], "fv": ["sent", "0.01"], "sort": ["due"], "dir": ["asc"]}),
              ("Lost jobs, newest first", {"subject": ["jobs"], "ff": ["stage"], "fo": ["is"], "fv": ["lost"]})]
     made = 0

@@ -20,7 +20,7 @@
     <select name="basis" aria-label="Which date">{% for k, label in bases %}<option value="{{ k }}"{% if f.basis == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <select name="period" aria-label="Period">{% for k, label in periods %}<option value="{{ k }}"{% if f.period == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <select name="type" aria-label="Job type"><option value="">All job types</option>{% for k, label in types %}<option value="{{ k }}"{% if f.type == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <select name="rep" aria-label="Sales rep"><option value="">All sales reps</option>{% for p in reps %}<option value="{{ p.id }}"{% if f.rep == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+    <select name="rep" aria-label="Estimator"><option value="">All estimators</option>{% for p in reps %}<option value="{{ p.id }}"{% if f.rep == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
     <select name="sort" aria-label="Sort">{% for k, label in sorts %}<option value="{{ k }}"{% if f.sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <input type="search" name="q" value="{{ f.q }}" placeholder="Job #, customer, address" aria-label="Search jobs">
     <button class="pr-btn primary" type="submit">Show</button>

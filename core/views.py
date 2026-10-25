@@ -9,7 +9,7 @@ from django.utils.safestring import mark_safe
 from django.urls import reverse
 from django.utils import timezone
 
-from . import weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
+from . import credits, weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
 from . import schedule as sched
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
@@ -941,8 +941,9 @@ def dashboard(request):
     sched_url, admin_url = reverse("schedule_board"), lambda n: reverse(f"admin:core_{n}_changelist")
     needs = attention.build_attention(
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
-        tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u),
+        tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u), people=show["pipeline"] and _may(u, "job"),
         urls={
+            "job_people": reverse("job_people"),
             "deliveries": reverse("deliveries"), "gantt": reverse("gantt"),
             "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
@@ -1376,6 +1377,9 @@ def invoice_print(request, pk):
         "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
         "pay_url": reverse("payment_new", args=[inv.pk]) if request.user.has_perm("core.add_payment") and inv.status != Invoice.Status.VOID else "",
+        "credit_url": reverse("credit_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and inv.status == Invoice.Status.SENT else "",
+        "refund_url": reverse("refund_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and credits.refundable_cents(inv) > 0 else "",
+        "owed_back": _est.money(credits.refundable_cents(inv)), "can_void_credit": request.user.has_perm("core.change_creditmemo"),
         "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
     }
     return render(request, "core/invoice_print.html", context)
@@ -1564,6 +1568,8 @@ def media_file(request, path):
     public = path.startswith("brand/")
     if not public and not (request.user.is_authenticated and request.user.is_staff):
         raise Http404
+    if path.startswith("receipts/") and not (request.user.has_perm("core.view_bill") or request.user.has_perm("core.change_bill")):
+        raise Http404                       # bill receipts: only logins that may see bills
     if path.startswith("sub_docs/") and not (request.user.has_perm("core.view_subcontractor") or request.user.has_perm("core.change_subcontractor")):
         raise Http404                                            # W-9s carry tax ID numbers: only people who may see subcontractors
     if "\\" in path or "\x00" in path or path.startswith("/") or ".." in path.split("/") or posixpath.normpath(path) != path:
