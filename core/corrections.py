@@ -155,7 +155,7 @@ def decide(correction_id, user, decision, note="", now=None):
         raise CorrectionError("The request was not understood. Refresh the page and try again.")
     note = " ".join((note or "").split())[:REASON_MAX] if isinstance(note, str) else ""
     with transaction.atomic():
-        c = TimeCorrection.objects.select_for_update().select_related("employee", "time_entry", "job").filter(pk=_int(correction_id, "request")).first()
+        c = TimeCorrection.objects.select_for_update(of=("self",)).select_related("employee", "time_entry", "job").filter(pk=_int(correction_id, "request")).first()
         if not c:
             raise CorrectionError("That request no longer exists. Refresh the page.")
         if c.status != TimeCorrection.Status.PENDING:

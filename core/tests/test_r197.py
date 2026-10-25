@@ -284,3 +284,17 @@ class CrewNoteOnMyDayTests(R197Base):
         self.client.force_login(self.boss)
         r = self.client.get(reverse("myday"), {"as": self.lead.pk})
         self.assertNotContains(r, "cn-open")
+
+
+class LockSqlTests(PhotoBase):
+    """Postgres refuses FOR UPDATE across a nullable join; `of=("self",)` keeps the lock on the one row. SQLite hides the mistake,
+    so check the generated SQL's lock clause instead."""
+
+    def test_correction_lock_is_limited_to_its_own_row(self):
+        from core.models import TimeCorrection
+        qs = TimeCorrection.objects.select_for_update(of=("self",)).select_related("employee", "time_entry", "job")
+        self.assertEqual(qs.query.select_for_update_of, ("self",))
+        import inspect
+        from core import corrections, on_my_way, reminders, job_merge
+        for mod in (corrections, on_my_way, reminders, job_merge):
+            self.assertIn('select_for_update(of=("self",))', inspect.getsource(mod), mod.__name__)

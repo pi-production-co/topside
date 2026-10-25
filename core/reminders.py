@@ -115,7 +115,7 @@ def send_one(entry_id, *, manual=False, now=None):
     now = now or timezone.now()
     brand = branding.current()
     with transaction.atomic():
-        entry = ScheduleEntry.objects.select_for_update().select_related("job__primary_contact", "job__site").get(pk=entry_id)
+        entry = ScheduleEntry.objects.select_for_update(of=("self",)).select_related("job__primary_contact", "job__site").get(pk=entry_id)
         contact = entry.job.primary_contact
         if entry.status not in LIVE_STATUSES or entry.starts_at <= now:
             raise sms.SmsError("That visit is not coming up any more.")

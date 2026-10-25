@@ -73,7 +73,7 @@ def send(emp, visit_id, minutes, now=None):
     brand = branding.current()
     failure = None
     with transaction.atomic():
-        entry = (ScheduleEntry.objects.select_for_update().select_related("job__primary_contact", "job__site", "assigned_crew")
+        entry = (ScheduleEntry.objects.select_for_update(of=("self",)).select_related("job__primary_contact", "job__site", "assigned_crew")
                  .filter(pk=visit_id if isinstance(visit_id, int) and not isinstance(visit_id, bool) else 0).first())
         if not entry or not myday.is_mine(emp, entry):
             raise OnMyWayError("That visit is not on your schedule. Refresh the page.")

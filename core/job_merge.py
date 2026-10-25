@@ -149,7 +149,7 @@ def merge(parent_id, child_ids):
     """Merge the given child jobs into the parent. Returns {"merged": n, "days": n, "kept": [numbers that could not be emptied]}."""
     kept, days = [], 0
     with transaction.atomic():
-        parent = Job.objects.select_related("stage").select_for_update().get(pk=parent_id)
+        parent = Job.objects.select_related("stage").select_for_update(of=("self",)).get(pk=parent_id)
         children = list(Job.objects.select_related("stage").filter(pk__in=child_ids).exclude(pk=parent.pk))
         children.sort(key=lambda j: ((split_number(number_of(j)) or ("", 0))[1], j.pk))
         parent_number = number_of(parent) or parent.job_number
