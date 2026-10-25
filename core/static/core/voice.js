@@ -48,7 +48,9 @@
   var MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
   function supported() { return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
   function pickType() {
-    var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
+    var firefox = /firefox/i.test(navigator.userAgent);           // Firefox records Ogg natively; ask for that first there
+    var c = firefox ? ['audio/ogg;codecs=opus', 'audio/ogg', 'audio/webm;codecs=opus', 'audio/webm']
+                    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
     for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
     return '';
   }
@@ -95,12 +97,15 @@
       if (active) return;
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
         var type = pickType(), chunks = [], rc;
-        try { rc = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); return say('This phone cannot record here. Use the keyboard’s microphone button.', true); }
+        try {
+          try { rc = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); }
+          catch (e0) { rc = new MediaRecorder(stream); type = ''; }          // the browser's own format
+        } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); return say('This phone cannot record here. Use the keyboard’s microphone button.', true); }
         rec = { rc: rc, stream: stream, t0: Date.now() }; active = inst;
         rc.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
         rc.onstop = function () {
           clearInterval(timer); stopTracks(); active = null;
-          var blob = new Blob(chunks, { type: rc.mimeType || type || 'audio/webm' });
+          var blob = new Blob(chunks, { type: (rc.mimeType || type || 'audio/webm').split(';')[0] });
           if (blob.size < 800) { idle(); return say('Nothing was recorded' + ((Date.now() - rec.t0) < 1500 ? ' (too short: talk for a few seconds, then tap Stop)' : '') + '. Try again, or use the keyboard’s microphone button.', true); }
           finish(blob);
         };
