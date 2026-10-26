@@ -1,7 +1,6 @@
-r208 - Phase B: messages to the customer when a job enters a stage. Migration 0089 (new tables + permissions). Everything is OFF until you turn it on.
-1. Unzip over your roofing_crm folder.
-2. In the roofing_crm folder run:  git apply --ignore-whitespace r208_shared.patch   then delete r208_shared.patch.
-   (It touches core/models.py, apps.py, roles.py, admin.py, config/settings.py and core/tests/test_sidebar.py.)
-3. python manage.py makemigrations --check --dry-run   -> should say "No changes detected"
-4. git add .  /  git commit -m "r208"  /  git push
-IMPORTANT: tell the accounting chat that migration 0089 is taken; its next migration is 0090.
+r209 - automatic estimate follow-up emails
+1. Unzip over roofing_crm (overwrite).
+2. In the roofing_crm folder:  git apply --ignore-whitespace r209_models.patch   then delete r209_models.patch
+3. git add .   git commit -m "r209"   git push
+Migration 0090_follow_up_plan runs on deploy. Check the accounting chat has not made its own 0090 first.
+Turn it on: Estimates > Follow-ups > "Follow up by itself".

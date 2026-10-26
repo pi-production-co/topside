@@ -23,6 +23,19 @@
 <div class="fu">
   <h1>Estimate follow-ups</h1>
   <p class="muted">Estimates that went out and have had no answer. The longer the quiet, the higher on the list. Sending a reminder emails the customer the link to their estimate and starts the count again.</p>
+  {% if can_plan %}
+  <form method="post" class="fu-card" id="fu-plan" style="flex-direction:column;align-items:stretch">{% csrf_token %}<input type="hidden" name="do" value="plan"><input type="hidden" name="days" value="{{ days }}">
+    <div><b>Follow up by itself</b> <span class="tag">{% if plan.enabled %}On{% else %}Off{% endif %}</span></div>
+    <div class="meta">When this is on, an estimate that has had no answer gets a short email with its link after the days below. A reminder you send by hand counts as one of them. Only estimates sent from the day you turn it on are included; older ones are never emailed. Emails go out between 8 AM and 6 PM, never on Sunday. It needs the hourly job from the setup notes.{% if plan.enabled_on %} On since {{ plan.enabled_on|date:"M j, Y" }}.{% endif %}</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+      <label><input type="checkbox" name="enabled" value="1"{% if plan.enabled %} checked{% endif %}> Follow up automatically</label>
+      <label>First email after <input type="number" name="first_days" value="{{ plan.first_days }}" min="1" max="90" style="width:4.5em"> days</label>
+      <label>Second <input type="number" name="second_days" value="{{ plan.second_days }}" min="0" max="90" style="width:4.5em"></label>
+      <label>Third <input type="number" name="third_days" value="{{ plan.third_days }}" min="0" max="90" style="width:4.5em"></label>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+  {% endif %}
   <div class="fu-days">Quiet for at least:
     {% for d in choices %}<a href="?days={{ d }}" class="{% if d == days %}on{% endif %}">{{ d }} days</a>{% endfor %}
   </div>

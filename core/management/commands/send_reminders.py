@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core import ninety_sync, reminders, task_reminders
+from core import follow_up_auto, ninety_sync, reminders, task_reminders
 
 
 class Command(BaseCommand):
@@ -12,6 +12,11 @@ class Command(BaseCommand):
         self.stdout.write(f"Reminders: {r['sent']} sent, {r['failed']} failed, {r['skipped']} skipped. {r['note']}".strip())
         t = task_reminders.run_auto()
         self.stdout.write(f"Task reminders: {t['emails']} emails, {t['texts']} texts, {t['failed']} failed, {t['skipped']} skipped. {t['note']}".strip())
+        try:
+            f = follow_up_auto.run_auto()
+            self.stdout.write(f"Estimate follow-ups: {f['sent']} sent, {f['failed']} failed, {f['skipped']} not due. {f['note']}".strip())
+        except Exception as exc:                                    # a follow-up problem must never stop the other jobs
+            self.stdout.write(f"Estimate follow-ups: not run ({exc.__class__.__name__}).")
         try:
             n = ninety_sync.auto_push()
         except Exception as exc:                                    # the Ninety push must never stop the reminders above

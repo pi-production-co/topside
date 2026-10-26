@@ -2150,6 +2150,18 @@ class Communication(Timestamped):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
 
 
+class FollowUpPlan(Timestamped):
+    """The automatic estimate follow-up emails (core/follow_up_auto.py). One row. Off until someone turns it on; only estimates sent after that day are followed up."""
+    enabled = models.BooleanField("Follow up automatically", default=False)
+    enabled_on = models.DateField(null=True, blank=True, editable=False, help_text="The day it was turned on. Estimates sent before it are left alone.")
+    first_days = models.PositiveSmallIntegerField("First email, days after the estimate went out", default=3)
+    second_days = models.PositiveSmallIntegerField("Second email (0 = none)", default=7)
+    third_days = models.PositiveSmallIntegerField("Third email (0 = none)", default=14)
+
+    def __str__(self):
+        return "Estimate follow-up plan"
+
+
 class StageMessage(Timestamped):
     """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
     stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")

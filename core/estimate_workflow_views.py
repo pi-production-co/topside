@@ -72,6 +72,11 @@ def pricebook_item(request, pk):
     return JsonResponse({"description": item.name, "price_cents": item.price_cents, "cost_cents": item.cost_cents})
 
 
+def follow_up_auto_plan():
+    from . import follow_up_auto
+    return follow_up_auto.plan()
+
+
 @require_http_methods(["GET", "POST"])
 def follow_ups(request):
     """Sent estimates with no answer yet, and a Remind button for each."""
@@ -86,6 +91,18 @@ def follow_ups(request):
     except ValueError:
         days = followups.DEFAULT_DAYS
     days = days if days in followups.CHOICES else followups.DEFAULT_DAYS
+    can_plan = u.has_perm("core.change_brandsettings")
+    if request.method == "POST" and request.POST.get("do") == "plan":
+        from . import follow_up_auto
+        if not can_plan:
+            raise PermissionDenied
+        try:
+            p = follow_up_auto.save_plan(request.POST.get("enabled") == "1", request.POST.get("first_days"), request.POST.get("second_days"), request.POST.get("third_days"))
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, ("Automatic follow-ups are on for estimates sent from today. " if p.enabled else "Automatic follow-ups are off. ") + "Saved.")
+        return HttpResponseRedirect(reverse("follow_ups") + f"?days={days}")
     if request.method == "POST":
         if not can_send:
             raise PermissionDenied
@@ -99,6 +116,6 @@ def follow_ups(request):
         return HttpResponseRedirect(reverse("follow_ups") + f"?days={days}")
     rows = followups.due(days)
     ctx = {**admin.site.each_context(request), "title": "Estimate follow-ups", "rows": rows, "days": days, "choices": followups.CHOICES,
-           "can_send": can_send, "mail_ready": estimates.email_ready(),
+           "can_send": can_send, "mail_ready": estimates.email_ready(), "can_plan": can_plan, "plan": follow_up_auto_plan(),
            "total": estimates.money(sum(r["total_cents"] for r in rows))}
     return render(request, "core/follow_ups.html", ctx)

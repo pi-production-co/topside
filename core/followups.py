@@ -34,12 +34,14 @@ def _reminders(job_ids):
     return out
 
 
-def due(days=DEFAULT_DAYS, now=None):
-    """Rows for proposals waiting on an answer, longest-waiting first."""
+def due(days=DEFAULT_DAYS, now=None, since=None):
+    """Rows for proposals waiting on an answer, longest-waiting first. `since` (a datetime) leaves out estimates sent before it."""
     now = now or timezone.now()
     cutoff = now - timedelta(days=days)
     groups = {}
-    qs = Estimate.objects.filter(sent_at__isnull=False).exclude(job__stage__key="lost").select_related("job__primary_contact", "job__site", "job__stage")
+    qs = Estimate.objects.filter(sent_at__isnull=False).exclude(job__stage__key="lost")
+    if since is not None:
+        qs = qs.filter(sent_at__gte=since).select_related("job__primary_contact", "job__site", "job__stage")
     for e in qs.order_by("id"):
         groups.setdefault((e.job_id, e.version), []).append(e)
     reminded = _reminders({k[0] for k in groups})
