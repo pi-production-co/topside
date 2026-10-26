@@ -322,7 +322,7 @@ class JobAdmin(ModelAdmin):
     list_display = ("job_number", "name", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
-    list_filter = (ActiveJobsFilter, "job_type", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
+    list_filter = (ActiveJobsFilter, "job_type", "work_type", "customer_type", "is_callback", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "name", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "building", "primary_contact")
 
@@ -371,6 +371,7 @@ class JobAdmin(ModelAdmin):
                 "fields": (
                     "heads_up",
                     ("job_number", "job_type", "stage"),
+                    ("work_type", "customer_type"),
                     "needs_materials",
                     "name",
                     "photos_link",
@@ -387,6 +388,7 @@ class JobAdmin(ModelAdmin):
                 "fields": (
                     "contract_total_cents",
                     ("sold_at", "completed_at"),
+                    ("is_callback", "callback_cost_cents"),
                     "cost_summary_display",
                 ),
             },

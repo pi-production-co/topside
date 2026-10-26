@@ -1,21 +1,22 @@
 """
-The numbers Topside can send to the Ninety scorecard, worked out for one week (Monday to Sunday, the company's time zone).
+The numbers Topside can send to the Ninety scorecards, worked out for one week (Monday to Sunday, the company's time zone).
+The names match the rows on the three scorecards (Revised 11, Weekly 9, Revised 6), so a row is matched to its number by title.
 
 Definitions agreed with the office (change them here and in the test file together):
-  revenue            money collected: payments received that week, refunds taken off
-  backlog            contract value of every job that is sold, not lost and not finished, started or not, AS OF the moment of sending
-  leads              jobs created that week
-  self_leads         leads whose lead source is "Prospect" (the salespeople brought them in themselves)
-  estimates_sent     proposals first sent that week (a job and a version count once, however many options)
-  jobs_sold          jobs sold that week (sold date), not lost
-  sold_dollars       contract value of those jobs
-  close_rate         jobs sold / estimates sent that week, as a percent (left out when no estimates went out)
-  jobs_completed     jobs finished that week (completed date)
-  missed_margin      jobs finished that week with a margin under MARGIN_FLOOR percent (jobs with no contract or no costs are left out)
-  callbacks          jobs flagged Callback that were created that week
-  callback_cost      what those callbacks cost us, in dollars
+  leads / self_leads          jobs created that week; "self generated" = lead source "Prospect" (the salespeople found it themselves)
+  sold_dollars                contract value of jobs sold that week (sold date), not lost ("Sold Jobs Weekly")
+  sales_<work type>           the same, for one work type (Re-roof, Repair, General construction)
+  revenue_<work type>         money collected that week (payments received, refunds taken off) on jobs of that work type
+  scheduled_<work type>       jobs of that work type with a tear-off or install visit that starts that week (cancelled and rained-out visits left out)
+  missed_margin               jobs finished that week with a margin under MARGIN_FLOOR percent (no contract or no costs yet: left out)
+  callbacks / callback_cost   jobs flagged Callback created that week, and what they cost us
+  backlog, ar, ap, cash       AS OF the moment of sending (they cannot be rebuilt for an old week):
+                              backlog = contract value of sold jobs not lost and not finished, started or not;
+                              ar = what customers still owe on sent invoices; ap = what we still owe on open bills;
+                              cash = bank account balances in the books
 
-A measure returns a number, or None when there is nothing honest to send (it is then skipped, never sent as zero).
+Work type numbers only count jobs that have a work type (Cleanup > Review job types). A measure returns a number, or None when there is
+nothing honest to send (it is then skipped, never sent as zero).
 Pure data layer (no HTML) so it can be unit-tested.
 """
 from datetime import datetime, time, timedelta
@@ -24,7 +25,7 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.utils import timezone
 
-from .models import Estimate, Job, Payment
+from .models import Bill, Invoice, Job, Payment, ScheduleEntry
 
 MARGIN_FLOOR = 35                  # percent; a finished job under this counts as a missed margin
 SELF_SOURCE = "prospect"           # lead source (any capitals) that means the salespeople found it themselves
@@ -55,8 +56,11 @@ def _not_lost(qs):
     return qs.exclude(stage__key="lost")
 
 
-def revenue(start, end):
-    return _dollars(Payment.objects.filter(received_at__gte=start, received_at__lte=end).aggregate(t=Sum("amount_cents"))["t"])
+WORK = (("reroof", "Re-Roof"), ("repair", "Repair"), ("construction", "General Construction"))
+
+
+def _by_work(work):
+    return Job.objects.filter(work_type=work)
 
 
 def backlog(start, end):
@@ -77,45 +81,33 @@ def self_leads(start, end):
     return Decimal(sum(1 for src in _leads(start, end).values_list("lead_source", flat=True) if (src or "").strip().casefold() == SELF_SOURCE))
 
 
-def _sent_proposals(start, end):
-    lo, hi = _bounds(start, end)
-    seen, ok = {}, set()
-    for e in Estimate.objects.exclude(status="draft").values("job_id", "version", "sent_at", "created_at"):
-        when = e["sent_at"] or e["created_at"]
-        key = (e["job_id"], e["version"])
-        if key not in seen or when < seen[key]:
-            seen[key] = when
-    for key, when in seen.items():
-        if lo <= when < hi:
-            ok.add(key)
-    return ok
-
-
-def estimates_sent(start, end):
-    return Decimal(len(_sent_proposals(start, end)))
-
-
 def _sold(start, end):
     return _not_lost(Job.objects.filter(sold_at__gte=start, sold_at__lte=end))
-
-
-def jobs_sold(start, end):
-    return Decimal(_sold(start, end).count())
 
 
 def sold_dollars(start, end):
     return _dollars(_sold(start, end).aggregate(t=Sum("contract_total_cents"))["t"])
 
 
-def close_rate(start, end):
-    sent = len(_sent_proposals(start, end))
-    if not sent:
-        return None
-    return (Decimal(_sold(start, end).count()) * 100 / sent).quantize(Decimal("0.1"))
+def sales_for(work):
+    def f(start, end):
+        return _dollars(_sold(start, end).filter(work_type=work).aggregate(t=Sum("contract_total_cents"))["t"])
+    return f
 
 
-def jobs_completed(start, end):
-    return Decimal(Job.objects.filter(completed_at__gte=start, completed_at__lte=end).count())
+def revenue_for(work):
+    def f(start, end):
+        q = Payment.objects.filter(received_at__gte=start, received_at__lte=end, invoice__job__work_type=work)
+        return _dollars(q.aggregate(t=Sum("amount_cents"))["t"])
+    return f
+
+
+def scheduled_for(work):
+    def f(start, end):
+        lo, hi = _bounds(start, end)
+        q = ScheduleEntry.objects.filter(job__work_type=work, kind__in=("tearoff", "install"), starts_at__gte=lo, starts_at__lt=hi).exclude(status__in=("cancelled", "rained_out"))
+        return Decimal(q.values("job_id").distinct().count())
+    return f
 
 
 def _finished_rows(start, end):
@@ -139,21 +131,57 @@ def callback_cost(start, end):
     return _dollars(_leads(start, end).filter(is_callback=True).aggregate(t=Sum("callback_cost_cents"))["t"])
 
 
-# key -> (label, Ninety unit it suits, how it is worked out, function)
+def ar(start, end):
+    total = 0
+    for inv in Invoice.objects.exclude(status__in=("draft", "void")).prefetch_related("lines", "payments", "credits"):
+        total += max(inv.balance_cents, 0)
+    return _dollars(total)
+
+
+def ap(start, end):
+    total = 0
+    for bill in Bill.objects.exclude(status="void").prefetch_related("lines", "payments"):
+        total += max(bill.balance_cents, 0)
+    return _dollars(total)
+
+
+def cash(start, end):
+    from . import financials
+    ids = financials.cash_ids()
+    if not ids:
+        return None                                   # no bank account in the books yet: nothing honest to say
+    net = financials._net(None, timezone.localdate())
+    return _dollars(sum(v for k, v in net.items() if k in ids))
+
+
+def unclassified(start, end):
+    """(jobs sold that week, payment dollars received that week) that belong to a job with no work type: they are in no work type row."""
+    sold = _sold(start, end).filter(work_type="").count()
+    pay = Payment.objects.filter(received_at__gte=start, received_at__lte=end, invoice__job__work_type="").aggregate(t=Sum("amount_cents"))["t"]
+    return sold, _dollars(pay)
+
+
+# key -> (title on the Ninety row, unit it suits, how it is worked out, function, as-of-now only)
 MEASURES = {
-    "revenue": ("Revenue (money collected)", "dollar", "Payments received that week, refunds taken off.", revenue),
-    "backlog": ("Backlog", "dollar", "Contract value of sold jobs that are not finished (started or not), as of the moment you send.", backlog),
-    "leads": ("New leads", "number", "Jobs created that week.", leads),
-    "self_leads": ("Self-generated leads", "number", 'New leads whose lead source is "Prospect".', self_leads),
-    "estimates_sent": ("Estimates sent", "number", "Proposals first sent that week (one per job and version).", estimates_sent),
-    "jobs_sold": ("Jobs sold", "number", "Jobs with a sold date that week, not lost.", jobs_sold),
-    "sold_dollars": ("Sold dollars", "dollar", "Contract value of the jobs sold that week.", sold_dollars),
-    "close_rate": ("Closing rate", "percentage", "Jobs sold divided by estimates sent that week. Skipped when no estimates went out.", close_rate),
-    "jobs_completed": ("Jobs completed", "number", "Jobs with a completed date that week.", jobs_completed),
-    "missed_margin": ("Missed margin jobs", "number", f"Jobs finished that week with a margin under {MARGIN_FLOOR}%. Jobs with no costs yet are left out.", missed_margin),
-    "callbacks": ("Callbacks", "number", "Jobs marked Callback that were created that week.", callbacks),
-    "callback_cost": ("Callback cost", "dollar", "What those callbacks cost us.", callback_cost),
+    "leads": ("New Leads", "number", "Jobs created that week.", leads, False),
+    "self_leads": ("New Self Generated Leads", "number", 'New leads whose lead source is "Prospect".', self_leads, False),
+    "sold_dollars": ("Sold Jobs Weekly", "dollar", "Contract value of the jobs sold that week (sold date), not lost.", sold_dollars, False),
 }
+for _k, _name in WORK:
+    MEASURES[f"sales_{_k}"] = (f"{_name} Sales", "dollar", f"Contract value of {_name.lower()} jobs sold that week.", sales_for(_k), False)
+for _k, _name in WORK:
+    MEASURES[f"revenue_{_k}"] = (f"{_name} Revenue", "dollar", f"Money collected that week on {_name.lower()} jobs, refunds taken off.", revenue_for(_k), False)
+MEASURES.update({
+    "backlog": ("Backlog", "dollar", "Contract value of sold jobs that are not finished (started or not), as of the moment you send.", backlog, True),
+    "ar": ("A/R", "dollar", "What customers still owe on sent invoices, as of the moment you send.", ar, True),
+    "ap": ("A/P", "dollar", "What we still owe on open bills, as of the moment you send.", ap, True),
+    "cash": ("Cash on Hand", "dollar", "Bank account balances in the books, as of the moment you send.", cash, True),
+    "scheduled_reroof": ("Re-Roofs Scheduled", "number", "Re-roof jobs with a tear-off or install visit starting that week.", scheduled_for("reroof"), False),
+    "scheduled_repair": ("Repairs Scheduled", "number", "Repair jobs with a tear-off or install visit starting that week.", scheduled_for("repair"), False),
+    "missed_margin": ("# Jobs that Missed Margin", "number", f"Jobs finished that week with a margin under {MARGIN_FLOOR}%. Jobs with no costs yet are left out.", missed_margin, False),
+    "callbacks": ("# of Callbacks", "number", "Jobs marked Callback that were created that week.", callbacks, False),
+    "callback_cost": ("Cost of Callbacks", "dollar", "What those callbacks cost us.", callback_cost, False),
+})
 
 
 def compute(key, start, end):
@@ -162,6 +190,23 @@ def compute(key, start, end):
 
 def label(key):
     return MEASURES[key][0] if key in MEASURES else key
+
+
+def as_of_now(key):
+    return bool(MEASURES[key][4])
+
+
+def _norm(text):
+    return "".join(ch for ch in (text or "").casefold() if ch.isalnum())
+
+
+def match_title(title):
+    """The measure whose title is the same as a Ninety row's title (capitals, spaces and punctuation ignored), or ''."""
+    t = _norm(title)
+    for key, (name, *_rest) in MEASURES.items():
+        if _norm(name) == t:
+            return key
+    return ""
 
 
 def lead_sources(days=90, today=None):

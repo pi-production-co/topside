@@ -5,8 +5,7 @@ Send the week's numbers to Ninety (core/ninety.py talks to Ninety, core/ninety_m
   push(week_start, user=None)   send them; every number is logged (NinetyPush) whether it worked or not
   auto_push(now=None)           what the hourly job calls: on or after Monday, once per week, only when switched on
 
-Only rows that have been linked to a Topside number are sent. A number with nothing honest to say (a closing rate in a week with no
-estimates) is skipped, never sent as zero. Topside never reads other scores, never deletes anything in Ninety.
+Only rows that have been linked to a Topside number are sent (one number may feed several rows). A number with nothing honest to say (cash with no bank account in the books) is skipped, never sent as zero. Topside never reads other scores, never deletes anything in Ninety.
 """
 from django.utils import timezone
 
@@ -22,51 +21,57 @@ def settings_row():
 
 
 def links():
-    return {l.measure_key: l for l in NinetyLink.objects.all() if l.measure_key in nm.MEASURES}
+    """{kpi_id: NinetyLink} for every linked Ninety row whose Topside number still exists."""
+    return {l.kpi_id: l for l in NinetyLink.objects.order_by("measure_key", "kpi_title") if l.measure_key in nm.MEASURES}
 
 
 def save_links(chosen, rows):
-    """chosen = {measure_key: kpi_id or ''}; rows = the Ninety rows just loaded ([{'id','title'}]) to remember titles. Returns how many are linked."""
+    """chosen = {kpi_id: measure_key or ''} for the rows shown; rows = Ninety rows just loaded ([{'id','title'}]) to remember titles.
+    Rows not mentioned keep their link. Returns how many rows are linked now."""
     titles = {r["id"]: r["title"] for r in rows}
-    n = 0
-    for key in nm.MEASURES:
-        kid = (chosen.get(key) or "").strip()
-        if not kid:
-            NinetyLink.objects.filter(measure_key=key).delete()
+    for kid, key in chosen.items():
+        if not key or key not in nm.MEASURES:
+            NinetyLink.objects.filter(kpi_id=kid).delete()
             continue
-        NinetyLink.objects.update_or_create(measure_key=key, defaults={"kpi_id": kid, "kpi_title": titles.get(kid, "")})
-        n += 1
-    return n
+        old = NinetyLink.objects.filter(kpi_id=kid).first()
+        NinetyLink.objects.update_or_create(kpi_id=kid, defaults={"measure_key": key, "kpi_title": titles.get(kid) or (old.kpi_title if old else "")})
+    return NinetyLink.objects.count()
+
+
+def auto_match(rows):
+    """{kpi_id: measure_key} for Ninety rows whose title is the same as a Topside number's (capitals and punctuation ignored)."""
+    return {r["id"]: k for r in rows for k in [nm.match_title(r["title"])] if k}
 
 
 def preview(week_start):
-    """[{'key','label','how','linked','row','value'}] for every measure, linked or not, for the week starting `week_start`."""
+    """[{'key','label','unit','how','asof','value','rows'}] for every Topside number; `rows` = titles of the Ninety rows it goes to."""
     start, end = nm.week_of(week_start)
-    have = links()
+    to = {}
+    for l in links().values():
+        to.setdefault(l.measure_key, []).append(l.kpi_title or l.kpi_id)
     out = []
-    for key, (label, unit, how, _fn) in nm.MEASURES.items():
-        link = have.get(key)
-        out.append({"key": key, "label": label, "unit": unit, "how": how, "linked": bool(link), "row": link.kpi_title if link else "", "value": nm.compute(key, start, end)})
+    for key, (label, unit, how, _fn, asof) in nm.MEASURES.items():
+        out.append({"key": key, "label": label, "unit": unit, "how": how, "asof": asof, "rows": to.get(key, []), "linked": key in to, "value": nm.compute(key, start, end)})
     return out
 
 
 def push(week_start, user=None, auto=False, keys=None):
-    """Send every linked number for the week. Returns [{'key','label','value','status','message'}]; status is sent, skipped or failed."""
+    """Send every linked row. Returns [{'key','label','value','status','message'}] (one per Ninety row); status is sent, skipped or failed."""
     start, end = nm.week_of(week_start)
-    have = links()
-    results, stop = [], None
-    for key in nm.MEASURES:
+    results, stop, cache = [], None, {}
+    who = user if getattr(user, "pk", None) else None
+    for link in links().values():
+        key = link.measure_key
         if keys is not None and key not in keys:
             continue
-        link = have.get(key)
-        if not link:
-            continue
-        res = {"key": key, "label": nm.label(key), "value": None, "status": "failed", "message": ""}
+        res = {"key": key, "label": nm.label(key), "row": link.kpi_title, "value": None, "status": "failed", "message": ""}
         results.append(res)
         if stop:
             res["message"] = "Not sent: " + stop
             continue
-        value = nm.compute(key, start, end)
+        if key not in cache:
+            cache[key] = nm.compute(key, start, end)
+        value = cache[key]
         res["value"] = value
         if value is None:
             res["status"], res["message"] = "skipped", "Nothing to send this week."
@@ -77,10 +82,10 @@ def push(week_start, user=None, auto=False, keys=None):
             res["message"], res["auth"] = str(exc), exc.auth
             if exc.auth:
                 stop = str(exc)
-            NinetyPush.objects.create(week_start=start, measure_key=key, kpi_id=link.kpi_id, value=value, ok=False, error=str(exc)[:200], auto=auto, by=user if getattr(user, "pk", None) else None)
+            NinetyPush.objects.create(week_start=start, measure_key=key, kpi_id=link.kpi_id, value=value, ok=False, error=str(exc)[:200], auto=auto, by=who)
             continue
         res["status"], res["message"] = "sent", f"Sent to {link.kpi_title or 'Ninety'}."
-        NinetyPush.objects.create(week_start=start, measure_key=key, kpi_id=link.kpi_id, value=value, ok=True, auto=auto, by=user if getattr(user, "pk", None) else None)
+        NinetyPush.objects.create(week_start=start, measure_key=key, kpi_id=link.kpi_id, value=value, ok=True, auto=auto, by=who)
     return results
 
 

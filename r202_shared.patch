@@ -1,0 +1,15 @@
+--- a/core/models.py	2026-10-25 14:49:10.864585442 -0500
++++ b/core/models.py	2026-10-25 14:49:10.851392306 -0500
+@@ -788,9 +788,9 @@
+ 
+ 
+ class NinetyLink(models.Model):
+-    """Which Ninety scorecard row (measurable) receives which Topside number."""
+-    measure_key = models.CharField(max_length=40, unique=True)
+-    kpi_id = models.CharField("Ninety row id", max_length=40)
++    """Which Ninety scorecard row (measurable) receives which Topside number. One number may feed several rows (the same title sits on more than one scorecard); a row takes only one number."""
++    measure_key = models.CharField(max_length=40)
++    kpi_id = models.CharField("Ninety row id", max_length=40, unique=True)
+     kpi_title = models.CharField("Ninety row title", max_length=200, blank=True)
+ 
+     def __str__(self):

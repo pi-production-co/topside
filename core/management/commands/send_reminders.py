@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core import reminders, task_reminders
+from core import ninety_sync, reminders, task_reminders
 
 
 class Command(BaseCommand):
@@ -12,3 +12,10 @@ class Command(BaseCommand):
         self.stdout.write(f"Reminders: {r['sent']} sent, {r['failed']} failed, {r['skipped']} skipped. {r['note']}".strip())
         t = task_reminders.run_auto()
         self.stdout.write(f"Task reminders: {t['emails']} emails, {t['texts']} texts, {t['failed']} failed, {t['skipped']} skipped. {t['note']}".strip())
+        try:
+            n = ninety_sync.auto_push()
+        except Exception as exc:                                    # the Ninety push must never stop the reminders above
+            self.stdout.write(f"Ninety: not sent ({exc.__class__.__name__}).")
+        else:
+            if n is not None:
+                self.stdout.write(f"Ninety: {sum(1 for r in n if r['status'] == 'sent')} sent, {sum(1 for r in n if r['status'] == 'failed')} failed.")

@@ -37,6 +37,8 @@
     <label>Latest year<select name="year" onchange="this.form.submit()">{% for y in year_options %}<option value="{{ y }}"{% if y == cur %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
     <label>Compare<select name="ytd" onchange="this.form.submit()"><option value="0"{% if not ytd %} selected{% endif %}>Full years</option><option value="1"{% if ytd %} selected{% endif %}>Year to date</option></select></label>
     <label>Job type<select name="type" onchange="this.form.submit()"><option value="">All types</option>{% for k, v in job_types %}<option value="{{ k }}"{% if sel.type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Work type<select name="work" onchange="this.form.submit()"><option value="">All work</option>{% for k, v in works %}<option value="{{ k }}"{% if sel.work == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Customer type<select name="customer" onchange="this.form.submit()"><option value="">All customers</option>{% for k, v in customers %}<option value="{{ k }}"{% if sel.customer == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Estimator<select name="rep" onchange="this.form.submit()"><option value="">All reps</option>{% for pk, n in reps %}<option value="{{ pk }}"{% if sel.rep == pk %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
     <label>Project manager<select name="pm" onchange="this.form.submit()"><option value="">All project managers</option>{% for pk, n in pms %}<option value="{{ pk }}"{% if sel.pm == pk %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
     <noscript><button class="sr-btn" type="submit">Show</button></noscript>

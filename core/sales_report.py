@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from .models import Employee, Estimate, Job
 
-GROUPS = {"rep": "Estimator", "pm": "Project manager", "source": "Lead source", "type": "Job type", "month": "Month"}
+GROUPS = {"rep": "Estimator", "pm": "Project manager", "source": "Lead source", "type": "Job type", "work": "Work type", "customer": "Customer type", "month": "Month"}
 METRICS = {
     "leads": ("Leads", "n"), "est_sent": ("Estimates sent", "n"), "sold": ("Jobs sold", "n"), "revenue": ("Sold $", "$"),
     "lead_rate": ("Leads to sold %", "%"), "est_rate": ("Estimates to sold %", "%"), "avg_size": ("Average job $", "$"), "days": ("Days to sell", "d"),
@@ -26,6 +26,7 @@ METRICS = {
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 NO_REP = "Nobody assigned"
 NO_SOURCE = "Not recorded"
+NO_CLASS = "Not filled in"
 YEARS = 3
 
 
@@ -44,7 +45,7 @@ def window(year, today, ytd):
     return date(year, 1, 1), last
 
 
-def _group_key(group, rep, source, jtype, when, pm=None):
+def _group_key(group, rep, source, jtype, when, pm=None, work="", cust=""):
     if group == "rep":
         return rep or NO_REP
     if group == "pm":
@@ -53,6 +54,10 @@ def _group_key(group, rep, source, jtype, when, pm=None):
         return (source or "").strip() or NO_SOURCE
     if group == "type":
         return dict(Job.JobType.choices).get(jtype, jtype)
+    if group == "work":
+        return dict(Job.WorkType.choices).get(work, NO_CLASS)
+    if group == "customer":
+        return dict(Job.CustomerType.choices).get(cust, NO_CLASS)
     return when.month
 
 
@@ -73,7 +78,7 @@ def _finish(c):
     return c
 
 
-def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=None, pm_id=None):
+def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=None, pm_id=None, work_type="", customer_type=""):
     """{'years': [..], 'rows': [{'key','label','by_year': {year: metrics}}], 'totals': {year: metrics}, ...}. Newest year first."""
     today = today or timezone.localdate()
     group = group if group in GROUPS else "rep"
@@ -95,14 +100,18 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
     jobs = Job.objects.all()
     if job_type:
         jobs = jobs.filter(job_type=job_type)
+    if work_type:
+        jobs = jobs.filter(work_type=work_type)
+    if customer_type:
+        jobs = jobs.filter(customer_type=customer_type)
     if rep_id:
         jobs = jobs.filter(sales_rep_id=rep_id)
     if pm_id:
         jobs = jobs.filter(project_manager_id=pm_id)
     seen_labels = {}
 
-    def key_for(rep, source, jtype, when, pm=None):
-        k = _group_key(group, rep, source, jtype, when, pm)
+    def key_for(rep, source, jtype, when, pm=None, work="", cust=""):
+        k = _group_key(group, rep, source, jtype, when, pm, work, cust)
         if group == "source":
             low = k.casefold()
             k = seen_labels.setdefault(low, k)                      # "referral" and "Referral" are one source
@@ -111,27 +120,27 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
     # leads (created in the window) and how many of them are sold now; jobs sold in the window
     first, last = min(w[0] for w in wins.values()), max(w[1] for w in wins.values())
     q = jobs.filter(Q(created_at__gte=lo, created_at__lt=hi) | Q(sold_at__gte=first, sold_at__lte=last))
-    for j in q.values("created_at", "sold_at", "stage__key", "sales_rep__name", "project_manager__name", "lead_source", "job_type", "contract_total_cents"):
+    for j in q.values("created_at", "sold_at", "stage__key", "sales_rep__name", "project_manager__name", "lead_source", "job_type", "work_type", "customer_type", "contract_total_cents"):
         created = timezone.localtime(j["created_at"]).date()
         lost = j["stage__key"] == "lost"
         sold = j["sold_at"] and not lost
         y = year_of(created)
         if y is not None:
-            c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], created, j["project_manager__name"]), y)
+            c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], created, j["project_manager__name"], j["work_type"], j["customer_type"]), y)
             c["leads"] += 1
             if sold:
                 c["lead_sold"] += 1
         if sold:
             ys = year_of(j["sold_at"])
             if ys is not None:
-                c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], j["sold_at"], j["project_manager__name"]), ys)
+                c = cell(key_for(j["sales_rep__name"], j["lead_source"], j["job_type"], j["sold_at"], j["project_manager__name"], j["work_type"], j["customer_type"]), ys)
                 c["sold"] += 1
                 c["revenue"] += j["contract_total_cents"] or 0
                 c["days_total"] += max((j["sold_at"] - created).days, 0)
                 c["days_n"] += 1
 
     # estimates: one proposal per job and version
-    ests = Estimate.objects.filter(job__in=jobs).values("job_id", "version", "status", "sent_at", "created_at", "job__sales_rep__name", "job__project_manager__name", "job__lead_source", "job__job_type")
+    ests = Estimate.objects.filter(job__in=jobs).values("job_id", "version", "status", "sent_at", "created_at", "job__sales_rep__name", "job__project_manager__name", "job__lead_source", "job__job_type", "job__work_type", "job__customer_type")
     props = {}
     for e in ests.iterator(chunk_size=2000):
         p = props.setdefault((e["job_id"], e["version"]), {"sent": None, "won": False, "e": e})
@@ -149,7 +158,7 @@ def build(group="rep", years=None, ytd=False, today=None, job_type="", rep_id=No
         if y is None:
             continue
         e = p["e"]
-        c = cell(key_for(e["job__sales_rep__name"], e["job__lead_source"], e["job__job_type"], d, e["job__project_manager__name"]), y)
+        c = cell(key_for(e["job__sales_rep__name"], e["job__lead_source"], e["job__job_type"], d, e["job__project_manager__name"], e["job__work_type"], e["job__customer_type"]), y)
         c["est_sent"] += 1
         if p["won"]:
             c["est_won"] += 1

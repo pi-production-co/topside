@@ -285,6 +285,22 @@ class Job(Timestamped):
     name = models.CharField("Job name", max_length=100, blank=True,
                             help_text="What this job is called, like \"Re-roof 2026.10.02\" or \"Repair 2025.02.14\" (what it is, then the day it started). Filled in for you on a new job; type over it if you like. QuickBooks files this job's invoices under the same name.")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
+    # Reporting labels, kept apart from Job type (which still drives stages, insurance steps and names). Blank until someone fills them in
+    # (Reports > Review job types helps do it in bulk).
+    class WorkType(models.TextChoices):
+        REROOF = "reroof", "Re-roof"
+        REPAIR = "repair", "Repair"
+        CONSTRUCTION = "construction", "General construction"
+        PMP = "pmp", "PMP"
+
+    class CustomerType(models.TextChoices):
+        RESIDENTIAL = "residential", "Residential"
+        COMMERCIAL = "commercial", "Commercial"
+
+    work_type = models.CharField("Work type", max_length=14, choices=WorkType.choices, blank=True, help_text="What the work is. Used for reports. Job type above still decides the stages.")
+    customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True, help_text="Who the work is for. Used for reports.")
+    is_callback = models.BooleanField("Callback", default=False, help_text="Tick when we had to come back to fix something on work we already did. Put what it cost us below.")
+    callback_cost_cents = cents(verbose_name="Callback cost", help_text="What the callback cost us (labor, material, anything we did not bill).")
     needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, verbose_name="Estimator", null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
@@ -342,6 +358,9 @@ class Job(Timestamped):
         if not self.pk and not (self.name or "").strip():
             from . import job_names
             self.name = job_names.suggest(self.job_type)            # a new job starts with the usual name; existing jobs are never renamed
+        if is_new:
+            from . import job_class
+            job_class.fill_new_job(self)                            # only what the old job type settles for sure
         super().save(*args, **kwargs)
         if not self.job_number:
             from . import job_numbers
@@ -754,6 +773,46 @@ class VoiceLog(Timestamped):
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {'ok' if self.ok else 'failed'}"
+
+
+class NinetySettings(models.Model):
+    """One row. Whether the weekly scorecard push runs by itself (core/ninety_sync.py)."""
+    auto_push = models.BooleanField("Send the scorecard every Monday", default=False)
+    last_auto_week = models.DateField(null=True, blank=True, editable=False, help_text="The week the automatic push last covered, so it never runs twice for one week.")
+
+    class Meta:
+        verbose_name_plural = "Ninety settings"
+
+    def __str__(self):
+        return "Ninety settings"
+
+
+class NinetyLink(models.Model):
+    """Which Ninety scorecard row (measurable) receives which Topside number. One number may feed several rows (the same title sits on more than one scorecard); a row takes only one number."""
+    measure_key = models.CharField(max_length=40)
+    kpi_id = models.CharField("Ninety row id", max_length=40, unique=True)
+    kpi_title = models.CharField("Ninety row title", max_length=200, blank=True)
+
+    def __str__(self):
+        return f"{self.measure_key} -> {self.kpi_title or self.kpi_id}"
+
+
+class NinetyPush(Timestamped):
+    """One number sent to Ninety (or refused). Kept so the page can show what went out and what failed."""
+    week_start = models.DateField()
+    measure_key = models.CharField(max_length=40)
+    kpi_id = models.CharField(max_length=40, blank=True)
+    value = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    ok = models.BooleanField(default=True)
+    error = models.CharField(max_length=200, blank=True)
+    auto = models.BooleanField(default=False)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.week_start} {self.measure_key} {'ok' if self.ok else 'failed'}"
 
 
 class MeasurementReport(Timestamped):

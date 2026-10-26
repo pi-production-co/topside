@@ -43,25 +43,28 @@
   </div>
 
   <div class="nn-card">
-    <h2>2. Which number goes in which Ninety row</h2>
-    <p>Press <b>Load my Ninety rows</b> to see your weekly scorecard rows, then pick one row for each Topside number you want to send. Leave a number on "Do not send" to skip it. Formula rows in Ninety are not offered, because Ninety works those out itself.</p>
-    <form method="post">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+    <h2>2. Which Topside number goes in which Ninety row</h2>
+    <p>Press <b>Load my Ninety rows</b> to list the weekly rows on your scorecards. <b>Match by title</b> links every row whose title is the same as a Topside number. For the rest, choose the number in the list, or leave "Do not send". One number can feed several rows. Formula rows in Ninety are not offered, because Ninety works those out itself.</p>
+    <form method="post" class="nn-row">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
       <button class="nn-btn alt" name="do" value="load" type="submit"{% if not configured %} disabled{% endif %}>Load my Ninety rows</button>
+      <button class="nn-btn alt" name="do" value="match" type="submit"{% if not loaded %} disabled{% endif %}>Match by title</button>
     </form>
     <form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
       <div class="nn-wrap"><table>
-        <thead><tr><th>Topside number</th><th>How it is worked out</th><th>Send it to this Ninety row</th></tr></thead>
+        <thead><tr><th>Ninety row</th><th>Scorecard</th><th>Gets this Topside number</th></tr></thead>
         <tbody>
-        {% for it in items %}
+        {% for r in rows %}
           <tr>
-            <td><b>{{ it.label }}</b></td>
-            <td class="why">{{ it.how }}</td>
-            <td><select name="link_{{ it.key }}"><option value="">Do not send</option>{% for r in rows %}<option value="{{ r.id }}"{% if it.chosen == r.id %} selected{% endif %}>{{ r.title }}{% if r.scorecards %} ({{ r.scorecards|join:", " }}){% endif %}</option>{% endfor %}</select></td>
+            <td><b>{{ r.title }}</b></td>
+            <td class="why">{{ r.scorecards|join:", " }}</td>
+            <td><select name="row_{{ r.id }}"><option value="">Do not send</option>{% for k, name in measures %}<option value="{{ k }}"{% if r.chosen == k %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
           </tr>
+        {% empty %}
+          <tr><td colspan="3" class="why">No rows yet. Press "Load my Ninety rows".</td></tr>
         {% endfor %}
         </tbody>
       </table></div>
-      <p style="margin-top:10px"><button class="nn-btn" name="do" value="links" type="submit">Save these links</button> <span class="why">{{ linked_count }} linked now.</span></p>
+      <p style="margin-top:10px"><button class="nn-btn" name="do" value="links" type="submit">Save these links</button> <span class="why">{{ linked_count }} row{{ linked_count|pluralize }} linked now.</span></p>
     </form>
   </div>
 
@@ -70,14 +73,15 @@
     <form method="get" class="nn-row">
       <label>Week starting<br><select name="week" onchange="this.form.submit()">{% for w, we in weeks %}<option value="{{ w|date:'Y-m-d' }}"{% if w == week %} selected{% endif %}>{{ w|date:"M j" }} to {{ we|date:"M j, Y" }}</option>{% endfor %}</select></label>
     </form>
-    <p class="why" style="margin-top:8px">Weeks run Monday to Sunday. Backlog is always as of the moment you send it. Missed margin counts finished jobs under {{ floor }}%.</p>
+    <p class="why" style="margin-top:8px">Weeks run Monday to Sunday. Backlog, A/R, A/P and cash are always as of the moment you send them. Missed margin counts finished jobs under {{ floor }}%.</p>
+    {% if no_type_sold or no_type_paid %}<p class="warn">That week, {{ no_type_sold }} sold job{{ no_type_sold|pluralize }} and ${{ no_type_paid|floatformat:"2g" }} of payments belong to jobs with no work type, so they are in no Re-Roof / Repair / General Construction row. Fix them in Cleanup &gt; Review job types.</p>{% endif %}
     <div class="nn-wrap"><table>
-      <thead><tr><th>Number</th><th class="num">This week</th><th>Goes to</th></tr></thead>
+      <thead><tr><th>Number</th><th class="num">This week</th><th>Goes to (Ninety rows)</th></tr></thead>
       <tbody>
       {% for it in items %}
-        <tr><td>{{ it.label }}</td>
+        <tr><td>{{ it.label }}{% if it.asof %} <span class="why">(as of now)</span>{% endif %}</td>
           <td class="num">{% if it.value is None %}<span class="why">nothing to send</span>{% elif it.unit == "dollar" %}${{ it.value|floatformat:"2g" }}{% elif it.unit == "percentage" %}{{ it.value }}%{% else %}{{ it.value|floatformat:"0g" }}{% endif %}</td>
-          <td>{% if it.linked %}{{ it.row|default:"(row chosen)" }}{% else %}<span class="why">not linked, will not be sent</span>{% endif %}</td></tr>
+          <td>{% if it.linked %}{{ it.rows|join:"; " }}{% else %}<span class="why">not linked, will not be sent</span>{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>

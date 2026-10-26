@@ -52,20 +52,22 @@ def ninety_page(request):
                 request.session[ROWS_KEY] = rows
                 messages.success(request, f"Found {len(rows)} weekly scorecard rows in Ninety. Pick which Topside number feeds each one below.")
             elif action == "links":
-                chosen = {k: request.POST.get(f"link_{k}", "") for k in nm.MEASURES}
-                known = {r["id"] for r in request.session.get(ROWS_KEY, [])} | {l.kpi_id for l in sync.links().values()}
-                bad = [k for k, v in chosen.items() if v and v not in known]
-                if bad:
-                    raise ninety.NinetyError("One of those rows is not in the list. Press \"Load my Ninety rows\" again, then choose.")
-                dup = {}
-                for k, v in chosen.items():
-                    if v:
-                        dup.setdefault(v, []).append(nm.label(k))
-                clash = [", ".join(v) for v in dup.values() if len(v) > 1]
-                if clash:
-                    raise ninety.NinetyError("A Ninety row can take only one number. These were sent to the same row: " + "; ".join(clash) + ".")
-                n = sync.save_links(chosen, request.session.get(ROWS_KEY, []))
-                messages.success(request, f"Saved. {n} number{'' if n == 1 else 's'} linked to Ninety rows.")
+                shown = request.session.get(ROWS_KEY, [])
+                ids = [r["id"] for r in shown] or list(sync.links())
+                chosen = {kid: request.POST.get(f"row_{kid}", "") for kid in ids if f"row_{kid}" in request.POST}
+                if any(v and v not in nm.MEASURES for v in chosen.values()):
+                    raise ninety.NinetyError("One of those numbers is not on the list. Refresh the page and choose again.")
+                n = sync.save_links(chosen, shown)
+                messages.success(request, f"Saved. {n} Ninety row{'' if n == 1 else 's'} linked to a Topside number.")
+            elif action == "match":
+                shown = request.session.get(ROWS_KEY, [])
+                if not shown:
+                    raise ninety.NinetyError('Press "Load my Ninety rows" first.')
+                have = sync.links()
+                pick = {k: v for k, v in sync.auto_match(shown).items() if k not in have}
+                sync.save_links(pick, shown)
+                left = sum(1 for r in shown if r["id"] not in have and r["id"] not in pick)
+                messages.success(request, f"Matched {len(pick)} row{'' if len(pick) == 1 else 's'} by title." + (f" {left} still need a choice below (or can stay unlinked)." if left else ""))
             elif action == "push":
                 if not ninety.configured():
                     raise ninety.NinetyError("The Ninety token is not set up yet. Add NINETY_API_TOKEN on Render.")
@@ -96,16 +98,18 @@ def ninety_page(request):
     week = _week(request.GET.get("week"))
     today = timezone.localdate()
     weeks = [nm.week_of(today - timedelta(days=7 * i)) for i in range(1, 9)]
-    rows = request.session.get(ROWS_KEY) or []
+    loaded = request.session.get(ROWS_KEY) or []
     have = sync.links()
-    if not rows:                                            # before loading, at least show the rows already linked
-        rows = [{"id": l.kpi_id, "title": l.kpi_title or l.kpi_id, "unit": "", "owner": "", "scorecards": []} for l in have.values()]
+    rows = loaded or [{"id": l.kpi_id, "title": l.kpi_title or l.kpi_id, "unit": "", "owner": "", "scorecards": []} for l in have.values()]
+    for r in rows:
+        r["chosen"] = have[r["id"]].measure_key if r["id"] in have else ""
     items = sync.preview(week)
-    for it in items:
-        it["chosen"] = have[it["key"]].kpi_id if it["key"] in have else ""
+    start, end = nm.week_of(week)
+    no_type_sold, no_type_paid = nm.unclassified(start, end)
+    measures = [(k, v[0]) for k, v in nm.MEASURES.items()]
     ctx = {
         **admin.site.each_context(request), "title": "Ninety scorecard", "configured": ninety.configured(), "week": week, "week_end": week + timedelta(days=6),
-        "weeks": weeks, "rows": rows, "loaded": bool(request.session.get(ROWS_KEY)), "items": items, "auto": sync.settings_row().auto_push,
-        "sources": nm.lead_sources(), "history": sync.recent(), "floor": nm.MARGIN_FLOOR, "linked_count": len(have),
+        "weeks": weeks, "rows": rows, "loaded": bool(loaded), "items": items, "measures": measures, "no_type_sold": no_type_sold, "no_type_paid": no_type_paid, "auto": sync.settings_row().auto_push,
+        "sources": nm.lead_sources(), "history": sync.recent(), "floor": nm.MARGIN_FLOOR, "linked_count": len(have), "unlinked_numbers": [i["label"] for i in items if not i["linked"]],
     }
     return render(request, "core/ninety.html", ctx)

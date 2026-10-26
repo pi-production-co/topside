@@ -307,6 +307,11 @@ def sees_insurance_scan(request):
     return may_insurance_scan(request.user)
 
 
+def sees_job_class_review(request):
+    """Cleanup > Review job types: anyone who can change jobs."""
+    return request.user.has_perm("core.change_job")
+
+
 def may_pmp_scan(user):
     return user.has_perm("core.change_job")
 
