@@ -1,0 +1,81 @@
+"""Phase A views: the public Request an estimate page, Log a call on a prospect, and Sales & money > Lead sources (rules in core/leads.py)."""
+from datetime import date
+
+from django.conf import settings
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+
+from . import branding, estimate_share, leads, text_consent
+from .models import Prospect
+from .roles import sees_sales_report
+
+
+def request_estimate_page(request):
+    """Public. Shows nothing private; the answer is the same whether or not the person is already in the system."""
+    b = branding.current(request)
+    company = branding.site_title(request)
+    ctx = {"name": company, "color": b.primary_color or branding.STOCK_COLOR, "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
+           "wording": text_consent.wording(company, b.text_sender_name), "email": b.company_email, "phone": b.company_phone, "needs": leads.NEEDS,
+           "form": {}, "error": "", "done": False, "texts": False}
+    if request.method == "POST":
+        p = request.POST
+        ctx["form"] = {k: p.get(k, "") for k in ("name", "phone", "email", "address", "city", "zip_code", "need", "message")}
+        ctx["form"]["consent"] = bool(p.get("consent"))
+        if p.get("website"):                                   # a hidden box only robots fill in
+            ctx["done"] = True
+        else:
+            try:
+                res = leads.request_estimate(p.get("name"), p.get("phone"), p.get("email"), p.get("address"), p.get("city"), p.get("zip_code"), p.get("need"),
+                                             p.get("message"), bool(p.get("consent")), estimate_share.client_ip(request), company, sender=b.text_sender_name)
+                ctx["done"], ctx["texts"] = True, res["texts"]
+                pr = res["prospect"]
+                link = request.build_absolute_uri(reverse("admin:core_prospect_change", args=[pr.pk]))
+                estimate_share.notify_staff(
+                    f"New website request: {pr.name[:80]}" + (" (asked again)" if res["repeat"] else ""),
+                    f"{pr.name} asked for an estimate on the website.\nPhone: {pr.phone or '(none)'}\nEmail: {pr.email or '(none)'}\n"
+                    f"{'They are already a customer. ' if res['customer'] else ''}{'They were already on the Prospects list; their request was added. ' if res['repeat'] else ''}\n"
+                    f"Open it: {link}")
+            except leads.LeadError as exc:
+                ctx["error"] = str(exc)
+    return render(request, "core/request_estimate.html", ctx)
+
+
+def prospect_log_call(request, pk):
+    if request.method != "POST":
+        raise Http404
+    if not request.user.has_perm("core.change_prospect"):
+        raise PermissionDenied
+    prospect = Prospect.objects.filter(pk=pk).first()
+    if not prospect:
+        raise Http404
+    back = reverse("admin:core_prospect_change", args=[pk])
+    try:
+        follow = (request.POST.get("follow_up") or "").strip()
+        try:
+            follow_up = date.fromisoformat(follow) if follow else None
+        except ValueError:
+            raise leads.LeadError("That follow-up date doesn't look right.")
+        leads.log_call(prospect, request.user, request.POST.get("outcome"), request.POST.get("text", ""), follow_up)
+        messages.success(request, "Call logged.")
+    except leads.LeadError as exc:
+        messages.error(request, str(exc))
+    return HttpResponseRedirect(back)
+
+
+@never_cache
+def lead_sources_page(request):
+    if not sees_sales_report(request):
+        raise PermissionDenied
+    today = timezone.localdate()
+    options = leads.periods(today)
+    key = request.GET.get("period") if request.GET.get("period") in {o[0] for o in options} else "90"
+    _k, label, start, end = next(o for o in options if o[0] == key)
+    rows, total = leads.source_report(start, end)
+    ctx = {**admin.site.each_context(request), "title": "Lead sources", "rows": rows, "total": total, "periods": [(o[0], o[1]) for o in options], "period": key,
+           "label": label, "start": start, "end": end, "form_url": request.build_absolute_uri(reverse("request_estimate"))}
+    return render(request, "core/lead_sources.html", ctx)

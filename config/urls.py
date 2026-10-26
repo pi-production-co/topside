@@ -3,13 +3,14 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, close_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("texts/", views.texts_signup, name="texts_signup"),
+    path("request/", lead_views.request_estimate_page, name="request_estimate"),
     path("e/<str:token>/", estimate_views.estimate_public, name="estimate_public"),
     path("i/<str:token>/", invoice_share_views.invoice_public, name="invoice_public"),
     path("t/<str:token>/", phase_views.timeline_public, name="timeline_public"),
@@ -212,6 +213,8 @@ urlpatterns = [
     path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),
     path("app/reports/<int:pk>/delete/", admin.site.admin_view(report_views.report_delete), name="report_delete"),
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
+    path("app/lead-sources/", admin.site.admin_view(lead_views.lead_sources_page), name="lead_sources"),
+    path("app/prospects/<int:pk>/log-call/", admin.site.admin_view(lead_views.prospect_log_call), name="prospect_log_call"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),
     path("app/sales-report.csv", admin.site.admin_view(sales_report_views.sales_report_csv), name="sales_report_csv"),
     path("app/materials/tick/", admin.site.admin_view(material_views.material_tick), name="material_tick"),

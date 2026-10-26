@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request an estimate - {{ name }}</title>
+<link rel="icon" href="{% url 'brand_favicon' %}">
+<style>
+  :root { --bg:#fff; --text:#111827; --muted:#6b7280; --line:#d1d5db; --bad:#b91c1c; --accent:{{ color }}; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --text:#f3f4f6; --muted:#9ca3af; --line:#374151; --bad:#f87171; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.5; padding:24px 16px 48px; }
+  main { max-width:520px; margin:0 auto; }
+  img.logo { max-width:180px; max-height:90px; display:block; margin:0 auto 12px; }
+  h1 { margin:0 0 6px; font-size:1.6rem; text-align:center; }
+  .lead { color:var(--muted); text-align:center; margin:0 0 22px; }
+  label.f { display:block; font-weight:650; margin:0 0 14px; }
+  input[type=text], input[type=tel], input[type=email], select, textarea { display:block; width:100%; margin-top:4px; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font-size:1rem; }
+  .agree { display:flex; gap:12px; align-items:flex-start; margin:6px 0 16px; padding:12px; border:1px solid var(--line); border-radius:10px; font-size:.92rem; }
+  .agree input { flex:0 0 24px; width:24px; height:24px; margin-top:2px; }
+  button { width:100%; min-height:50px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; font-size:1.05rem; cursor:pointer; }
+  .err { margin:0 0 14px; padding:10px 12px; border:1px solid var(--bad); border-radius:10px; color:var(--bad); font-weight:650; }
+  .ok { padding:16px; border:1px solid var(--accent); border-radius:12px; text-align:center; }
+  .opt { font-weight:400; color:var(--muted); font-size:.85rem; } .optnote { font-size:.9rem; color:var(--muted); margin:6px 0; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .legal { margin-top:22px; font-size:.85rem; color:var(--muted); text-align:center; } .legal a { color:var(--muted); }
+  .demo { display:inline-block; margin-bottom:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-size:.8rem; font-weight:700; }
+  textarea { min-height:110px; resize:vertical; font-family:inherit; }
+  .row2 { display:grid; grid-template-columns:2fr 1fr; gap:10px; }
+</style>
+</head>
+<body>
+<main id="lead-page">
+  {% if demo %}<div style="text-align:center"><span class="demo">DEMO - fictional data</span></div>{% endif %}
+  {% if logo %}<img class="logo" src="{{ logo }}" alt="{{ name }}">{% endif %}
+  <h1>Request an estimate</h1>
+  {% if done %}
+  <div class="ok" id="lead-done"><p style="margin:0 0 6px"><b>Thank you, we got your request.</b></p><p style="margin:0">Someone from {{ name }} will be in touch soon.{% if texts %} You'll also get appointment reminders and job updates by text. You can reply STOP at any time to opt out.{% endif %}</p></div>
+  {% else %}
+  <p class="lead">Tell us a little about your roof and we'll get back to you.</p>
+  {% if error %}<p class="err" id="lead-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{% url 'request_estimate' %}">{% csrf_token %}
+    <label class="f">Your name<input type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="120" required></label>
+    <label class="f">Phone number <span class="opt">(phone or email, one is enough)</span><input type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(501) 555-0123"></label>
+    <label class="f">Email<input type="email" name="email" value="{{ form.email }}" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+    <label class="f">Street address of the roof <span class="opt">(optional)</span><input type="text" name="address" value="{{ form.address }}" autocomplete="street-address" maxlength="200"></label>
+    <div class="row2">
+      <label class="f">City<input type="text" name="city" value="{{ form.city }}" autocomplete="address-level2" maxlength="100"></label>
+      <label class="f">ZIP<input type="text" name="zip_code" value="{{ form.zip_code }}" autocomplete="postal-code" inputmode="numeric" maxlength="10"></label>
+    </div>
+    <label class="f">What do you need?<select name="need">{% for k, v in needs %}<option value="{{ k }}"{% if form.need == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="f">Anything else we should know? <span class="opt">(optional)</span><textarea name="message" maxlength="2000">{{ form.message }}</textarea></label>
+    <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="optnote"><b>Text messages are optional.</b> You can send this form without agreeing to texts, and we'll still help you.</p>
+    <label class="agree"><input type="checkbox" name="consent" value="1"{% if form.consent %} checked{% endif %}><span><b>Optional:</b> {{ wording }}</span></label>
+    <button type="submit" id="lead-submit">Send my request</button>
+  </form>
+  {% endif %}
+  <p class="legal">{% if phone %}Questions? Call {{ phone }}.{% endif %}{% if email %} <a href="mailto:{{ email }}">{{ email }}</a>{% endif %}<br>
+    <a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a></p>
+</main>
+</body>
+</html>

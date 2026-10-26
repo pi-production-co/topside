@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ls { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); color:var(--text); max-width:1100px; }
+  .dark .ls { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); }
+  .ls h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .ls .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .ls-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .ls select { min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  .ls-wrap { overflow-x:auto; }
+  .ls table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .ls th { text-align:left; color:var(--muted); font-weight:650; padding:4px 8px; white-space:nowrap; }
+  .ls td { padding:7px 8px; border-top:1px solid var(--line); }
+  .ls .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ls tr.tot td { font-weight:750; background:var(--bg-soft); }
+  .ls .why { color:var(--muted); font-size:.8rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ls" id="lead-sources">
+  <h1>Lead sources</h1>
+  <p class="lead">Where leads come from, and what they turn into. A lead counts in the period it arrived; sales and money follow those same jobs afterwards.</p>
+  <form method="get" class="ls-card"><label>Period <select name="period" onchange="this.form.submit()">{% for k, name in periods %}<option value="{{ k }}"{% if k == period %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <span class="why">{{ start|date:"M j, Y" }} to {{ end|date:"M j, Y" }}</span></form>
+  <div class="ls-card ls-wrap">
+    <table>
+      <thead><tr><th>Source</th><th class="num">Prospects</th><th class="num">Became customers</th><th class="num">Jobs started</th><th class="num">Sold</th><th class="num">Close rate</th><th class="num">Sold $</th><th class="num">Money collected $</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr><td>{{ r.source }}</td><td class="num">{{ r.prospects }}</td><td class="num">{{ r.converted }}</td><td class="num">{{ r.jobs }}</td><td class="num">{{ r.sold }}</td>
+          <td class="num">{% if r.close_rate is None %}-{% else %}{{ r.close_rate }}%{% endif %}</td><td class="num">${{ r.sold_dollars|floatformat:"0g" }}</td><td class="num">${{ r.revenue_dollars|floatformat:"0g" }}</td></tr>
+      {% empty %}<tr><td colspan="8">No leads in this period.</td></tr>{% endfor %}
+      {% if rows %}<tr class="tot"><td>{{ total.source }}</td><td class="num">{{ total.prospects }}</td><td class="num">{{ total.converted }}</td><td class="num">{{ total.jobs }}</td><td class="num">{{ total.sold }}</td>
+          <td class="num">{% if total.close_rate is None %}-{% else %}{{ total.close_rate }}%{% endif %}</td><td class="num">${{ total.sold_dollars|floatformat:"0g" }}</td><td class="num">${{ total.revenue_dollars|floatformat:"0g" }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ls-card">
+    <b>Website request page</b>
+    <p class="why" style="margin:6px 0 0">Put this link on your website's "Get an estimate" button: <a href="{{ form_url }}">{{ form_url }}</a>. Each request lands on <b>Prospects</b> with the source "Website", and the office gets an email when mail is set up. Names of sources are matched without regard to capitals or extra spaces, so "Referral" and "referral " count together.</p>
+  </div>
+</div>
+{% endblock %}

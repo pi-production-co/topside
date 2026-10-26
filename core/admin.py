@@ -602,6 +602,7 @@ class ProspectAdmin(ModelAdmin):
     autocomplete_fields = ("assigned_to",)
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
+    change_form_before_template = "core/_prospect_log_call.html"
     fieldsets = (
         (None, {"fields": ("name", "phone", "email", "source", "interest")}),
         ("Property", {"fields": ("address", ("city", "state", "zip_code"))}),
@@ -611,6 +612,10 @@ class ProspectAdmin(ModelAdmin):
             "fields": ("contact_verified", "address_verified", "decision_maker"),
         }),
     )
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        from . import leads
+        return super().change_view(request, object_id, form_url, {**(extra_context or {}), "call_outcomes": leads.OUTCOMES})
 
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):

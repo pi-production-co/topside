@@ -1,2 +1,6 @@
-In this folder run: git apply --ignore-whitespace r206_admin.patch   then delete r206_admin.patch.
-Then git add . / git commit -m "r206" / git push
+r207 - Phase A: website request page, Log a call on prospects, Lead sources report. No migration.
+1. Unzip over your roofing_crm folder.
+2. In the roofing_crm folder run:  git apply --ignore-whitespace phaseA_shared.patch   then delete phaseA_shared.patch.
+   (It touches config/urls.py, config/settings.py, core/admin.py and core/tests/test_sidebar.py.)
+3. git add .  /  git commit -m "r207"  /  git push
+Then try: open yourdomain/request/ and send a test request; look for it under Prospects.
