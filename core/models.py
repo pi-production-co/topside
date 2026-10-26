@@ -2191,6 +2191,16 @@ class ApiKey(Timestamped):
         return f"{self.name} ({self.prefix}...)"
 
 
+class PublicFormHit(models.Model):
+    """One use of a public form, kept for a day or two so the form can limit how often one connection (and everyone together) may use it (core/rate_limit.py)."""
+    form = models.CharField(max_length=30, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    def __str__(self):
+        return f"{self.form} {self.ip_address} {self.created_at:%b %d %H:%M}"
+
+
 class StageMessage(Timestamped):
     """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
     stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")

@@ -10,10 +10,11 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import sms
+from . import rate_limit, sms
 from .models import Contact, TextSignup
 
 IP_LIMIT_PER_HOUR = 6          # sign-ups from one connection
+OVERALL_LIMIT_PER_HOUR = 60    # contact-form uses from everyone together (a bot that keeps changing address still stops here, and so does the staff email flood)
 CONFIRM_ONCE_PER = timedelta(hours=24)   # one confirmation text per number per day, so the page can't be used to pester someone
 
 
@@ -99,7 +100,6 @@ def contact_request(name, email, phone, consent, ip, company, sender="", now=Non
     Needs a name and at least one way to reach the person (email or phone). Ticking the box needs a mobile number.
     Returns {'texts': bool, 'confirmation': str}. Raises SignupError.
     """
-    from django.core.cache import cache
     from django.core.exceptions import ValidationError
     from django.core.validators import validate_email
     name = " ".join(str(name or "").split())[:120]
@@ -118,11 +118,12 @@ def contact_request(name, email, phone, consent, ip, company, sender="", now=Non
         raise SignupError("To get texts, enter a mobile number we can text, like (501) 555-0123. Or leave the text box unticked.")
     if phone and not consent and not sms.normalize(phone):
         raise SignupError("That phone number doesn't look right. Check it, or leave it blank and give an email address.")
-    key = f"contact-form:{ip or 'unknown'}"
-    n = cache.get(key, 0)
-    if n >= IP_LIMIT_PER_HOUR:
-        raise SignupError("There have been a lot of messages from this connection. Please try again in an hour, or call the office.")
-    cache.set(key, n + 1, 3600)
+    try:
+        rate_limit.hit("contact", ip, per_ip=IP_LIMIT_PER_HOUR, overall=OVERALL_LIMIT_PER_HOUR, now=now)
+    except rate_limit.Limited as exc:
+        if exc.scope == "ip":
+            raise SignupError("There have been a lot of messages from this connection. Please try again in an hour, or call the office.")
+        raise SignupError("There have been a lot of messages just now. Please try again in an hour, or call the office.")
     if consent:
         result = signup(name, phone, ip, company, now=now, sender=sender)
         c = _matches(sms.normalize(phone))[0]
