@@ -245,3 +245,12 @@ class SalesReportGroupTests(R200Base):
             self.assertEqual(r.status_code, 200)
             r = self.client.get(reverse("sales_report_csv"), {"group": g, "work": "reroof"})
             self.assertEqual(r.status_code, 200)
+
+
+class PasswordFrameTests(R200Base):
+    def test_reset_password_page_may_be_framed_by_our_own_site(self):
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_user("framed", password="pw12345!x")
+        r = self.client.get(reverse("admin:auth_user_password_change", args=[u.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("X-Frame-Options"), "SAMEORIGIN")

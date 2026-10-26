@@ -1396,6 +1396,8 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
 
     def user_change_password(self, request, id, form_url=""):
         response = super().user_change_password(request, id, form_url)
+        # The Employee page opens the login in a pop-up frame (same site). Without this the browser says "refused to connect" on Reset password.
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         if request.method == "POST" and response.status_code == 302 and str(request.user.pk) != str(id):
             from .middleware import require
             user = self.get_object(request, id)

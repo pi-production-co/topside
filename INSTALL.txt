@@ -1,5 +1,2 @@
-r203 - repair release (puts the Job work type / customer type / callback fields back, fixes the migration chain, includes r202).
-1. Unzip over your roofing_crm folder.
-2. DELETE core/migrations/0087_ninety_many_rows.py (it is replaced by 0088; leave 0086_remove..., 0087_merge... alone - Render already ran them).
-3. python manage.py makemigrations --check --dry-run   (should say: No changes detected)
-4. git add .  /  git commit -m "r203"  /  git push. Render's deploy then runs 0088.
+In this folder run: git apply --ignore-whitespace r206_admin.patch   then delete r206_admin.patch.
+Then git add . / git commit -m "r206" / git push
