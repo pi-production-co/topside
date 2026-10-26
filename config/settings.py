@@ -421,6 +421,7 @@ UNFOLD = {
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Customer messages", "icon": "mark_email_read", "link": reverse_lazy("admin:core_stagemessage_changelist"), "permission": "core.roles.sees_stagemessage"},
+                    {"title": "Online payments", "icon": "credit_card", "link": reverse_lazy("stripe_settings"), "permission": "core.stripe_views.can_manage"},
                     {"title": "API access", "icon": "vpn_key", "link": reverse_lazy("api_keys"), "permission": "core.api_views.can_see"},
                     {"title": "Customer message log", "icon": "mail_lock", "link": reverse_lazy("admin:core_stagemessagesent_changelist"), "permission": "core.roles.sees_stagemessagesent"},
                     {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},

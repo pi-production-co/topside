@@ -1,0 +1,10 @@
+Stripe, piece 1 (r213) - what Topside now records, for the accounting chat
+
+- A Stripe payment is saved as an ordinary Payment: method card or ach, amount_cents = the invoice amount paid, fee_cents = the card fee the CUSTOMER paid on top
+  (only if the company switched "add the card fee" on; always 0 for ACH), provider = "stripe", provider_ref = Stripe's payment id (pi_...), reference = "Stripe pi_...".
+  It posts through core/posting.sync_payment like any other payment (bank debit amount+fee, receivable credit amount, income credit fee).
+- NOT recorded yet: Stripe's OWN processing fee, and Stripe's payouts. Stripe deposits a lump sum net of its fees, so the bank line will not equal any one payment.
+  Needed from the ledger side: (1) a way for bank review to match one deposit to several Stripe payments minus Stripe's fee; (2) a Credit Card Fees expense account for Stripe's fee.
+  Topside can pull Stripe's real fee and payout ids per payment (balance transactions) in a later release; tell the main chat what shape you want.
+- Refunds/disputes are not handled yet (refunds are made in the Stripe dashboard). They should come in as negative payments / credit memos, never edits to old entries.
+- Bank transfers (ACH) are recorded only when Stripe confirms they cleared (a few days later), dated that day.

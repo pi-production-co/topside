@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sp { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:860px; }
+  .dark .sp { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .sp h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .sp .lead,.sp .why { color:var(--muted); font-size:.88rem; }
+  .sp-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .sp-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .sp label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .sp .btn { min-height:36px; padding:5px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; }
+  .sp code { font-size:.82rem; word-break:break-all; }
+  .sp .ok { color:#15803d; } .sp .no { color:#b45309; }
+  .sp li { margin:4px 0; font-size:.9rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="sp" id="stripe-settings">
+  <h1>Online payments</h1>
+  <p class="lead">Let customers pay an invoice by card or bank transfer on Stripe's own secure page. Card and bank numbers never pass through Topside.</p>
+  <div class="sp-card">
+    <h2>Connection</h2>
+    <ul>
+      <li>Secret key on the server: {% if has_key %}<b class="ok">found</b> ({% if mode == "live" %}<b>live mode: real money</b>{% else %}test mode: nobody is really charged{% endif %}){% else %}<b class="no">missing</b>{% endif %}</li>
+      <li>Webhook signing secret on the server: {% if has_hook %}<b class="ok">found</b>{% else %}<b class="no">missing</b>{% endif %}</li>
+      <li>Customers can see the Pay buttons: {% if ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}</li>
+    </ul>
+    <form method="post">{% csrf_token %}<input type="hidden" name="do" value="test"><button class="btn" type="submit">Test the connection</button></form>
+    <p class="why" style="margin-top:10px">The keys are set on the web host (Render, Environment) as <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code>, never here. In Stripe, add a webhook endpoint at:</p>
+    <p><code>{{ webhook }}</code></p>
+    <p class="why">and tick these events: <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, <code>checkout.session.async_payment_failed</code>. Stripe then shows a signing secret (starts with <code>whsec_</code>) to put in <code>STRIPE_WEBHOOK_SECRET</code>.</p>
+  </div>
+  <form method="post" class="sp-card">{% csrf_token %}<input type="hidden" name="do" value="save">
+    <h2>What customers see</h2>
+    <label class="opt"><input type="checkbox" name="enabled"{% if s.enabled %} checked{% endif %}><span><b>Let customers pay invoices online with Stripe</b><br><span class="why">Off until you are ready. Tip: finish a test payment first.</span></span></label>
+    <label class="opt"><input type="checkbox" name="allow_card"{% if s.allow_card %} checked{% endif %}><span>Pay by card</span></label>
+    <label class="opt"><input type="checkbox" name="allow_ach"{% if s.allow_ach %} checked{% endif %}><span>Pay by bank transfer (ACH)<br><span class="why">Takes a few days to clear. The payment is recorded when Stripe confirms it.</span></span></label>
+    <label class="opt"><input type="checkbox" name="pass_card_fee"{% if s.pass_card_fee %} checked{% endif %}><span>Add the card fee to card payments{% if pct %} ({{ pct }}){% else %} (set the Card fee percent in Branding first){% endif %}<br><span class="why">Shown to the customer as its own line before they pay. Bank transfers never carry it. Check the card surcharge rules for Arkansas before turning this on.</span></span></label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <div class="sp-card"><h2>Good to know</h2>
+    <ul>
+      <li>Customers pay the whole balance of an invoice. Part payments and deposits on an estimate come in the next releases.</li>
+      <li>Stripe pays you out in batches with its own fees taken off. Those fees and payouts are not in the books yet; see the notes for the accounting chat.</li>
+      <li>Refunds are made in the Stripe dashboard for now.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

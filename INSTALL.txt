@@ -1,5 +1,6 @@
-r212 - contact form rate limit fix
+r213 - Stripe online payments, piece 1
 1. Unzip over roofing_crm (overwrite).
-2. In the roofing_crm folder:  git apply --ignore-whitespace r212_shared.patch   then delete r212_shared.patch
-3. git add .   git commit -m "r212"   git push
-Migration 0093_public_form_hit runs on deploy (it follows 0092_api_keys). If the accounting chat has made its own 0093, tell me first.
+2. In the roofing_crm folder:  git apply --ignore-whitespace r213_shared.patch   then delete r213_shared.patch
+3. git add .   git commit -m "r213"   git push
+Migration 0094_stripe_settings runs on deploy (it follows 0093_public_form_hit). If the accounting chat has made its own 0094, tell me first.
+Nothing changes for customers until you set the Stripe keys on Render AND turn it on in Setup > Online payments.

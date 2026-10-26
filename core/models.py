@@ -2201,6 +2201,21 @@ class PublicFormHit(models.Model):
         return f"{self.form} {self.ip_address} {self.created_at:%b %d %H:%M}"
 
 
+class StripeSettings(models.Model):
+    """How online payments through Stripe behave (core/stripe_pay.py). The Stripe keys are NOT here: they are set on the web host (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)."""
+    enabled = models.BooleanField("Let customers pay invoices online with Stripe", default=False)
+    allow_card = models.BooleanField("Card", default=True)
+    allow_ach = models.BooleanField("Bank transfer (ACH)", default=True)
+    pass_card_fee = models.BooleanField("Add the card fee to card payments", default=False, help_text="Uses the Card fee percent in Branding. Bank transfers never carry it. Check the card surcharge rules where you work first.")
+
+    def __str__(self):
+        return "Stripe settings"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
 class StageMessage(Timestamped):
     """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
     stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")

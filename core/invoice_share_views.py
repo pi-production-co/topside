@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, invoices, qbo_invoices
+from . import branding, invoices, qbo_invoices, stripe_pay
 from . import invoice_share as share
 from .estimate_views import _public
 from .models import Invoice
@@ -113,7 +113,15 @@ def invoice_public(request, token):
         return _gone(request)
     if request.method == "POST":
         try:
-            if request.POST.get("action") == "pay" and share.pay_online_ready():
+            action = request.POST.get("action")
+            if action in ("stripe_card", "stripe_ach"):
+                try:
+                    url = stripe_pay.create_checkout(inv, action.split("_", 1)[1], request.build_absolute_uri(reverse("invoice_public", args=[token])))
+                except stripe_pay.StripeError as exc:
+                    messages.error(request, f"We could not start the payment: {exc} You can also call the office to pay.")
+                    return _public(request, HttpResponseRedirect(reverse("invoice_public", args=[token])))
+                return HttpResponseRedirect(url)
+            if action == "pay" and share.pay_online_ready():
                 share.demo_pay(inv)
                 messages.success(request, "Thank you! Your payment was received.")
             else:
@@ -128,7 +136,9 @@ def invoice_public(request, token):
         "doc": doc, "company": doc["company"], "phone": doc["phone"], "color": doc["color"], "token": token,
         "flash": list(messages.get_messages(request)),
         "can_pay": share.pay_online_ready() and doc["state"] in ("due", "overdue"),
-        "pay_url": share.pay_url(inv),
+        "pay_url": "" if stripe_pay.options(inv) else share.pay_url(inv),
+        "stripe_options": stripe_pay.options(inv) if doc["state"] in ("due", "overdue") else [],
+        "back_from_pay": request.GET.get("paid") == "1",
         "demo": bool(getattr(settings, "DEMO_MODE", False)),
     }
     return _public(request, render(request, "core/invoice_public.html", context))

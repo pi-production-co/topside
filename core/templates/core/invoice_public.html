@@ -61,6 +61,7 @@
     <p class="small">It may have been replaced with a newer link, or it hasn't been sent yet.{% if company %} Please contact {{ company }}{% if phone %} at <a href="tel:{{ phone }}">{{ phone }}</a>{% endif %}.{% endif %}</p>
   </div>
 {% else %}
+  {% if back_from_pay %}<div class="flash noprint"><div class="banner ok" role="status" id="inv-back-from-pay">Thank you! Your payment is being confirmed. If the balance below has not updated in a few minutes, or you paid by bank transfer (which takes a few days), you do not need to do anything.</div></div>{% endif %}
   {% if flash %}<div class="flash noprint">{% for m in flash %}<div class="banner {% if m.level_tag == 'success' %}ok{% else %}err{% endif %}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
 
   <div class="card" id="inv-card">
@@ -108,6 +109,17 @@
 
   {% if doc.state == "paid" %}
   <div class="banner ok noprint" style="margin-top:14px" id="inv-paid">&#10003; Paid in full. Thank you!</div>
+  {% elif stripe_options %}
+  <div class="card noprint" id="inv-pay-stripe">
+    <h2 class="act">Pay this invoice</h2>
+    {% for o in stripe_options %}
+    <form method="post" action="" data-once style="margin:0 0 10px">{% csrf_token %}
+      <input type="hidden" name="action" value="stripe_{{ o.method }}">
+      <button type="submit" class="btn block">{{ o.label }}: ${{ o.total_dollars }}{% if o.fee_cents %} (includes ${{ o.fee_dollars }} card fee){% endif %}</button>
+    </form>
+    {% endfor %}
+    <p class="small" style="margin:8px 0 0">You will go to Stripe's secure payment page. {% if phone %}Prefer to pay another way? Call <a href="tel:{{ phone }}">{{ phone }}</a>.{% endif %}</p>
+  </div>
   {% elif pay_url and doc.state == "due" or pay_url and doc.state == "overdue" %}
   <div class="card noprint" id="inv-pay-qbo">
     <h2 class="act">Pay this invoice</h2>
