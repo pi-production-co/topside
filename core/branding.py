@@ -5,8 +5,8 @@ Everything here is read at request time from one settings record
 (BrandSettings), so changing the branding in the admin changes the whole app at
 once: sidebar, buttons, links, boards, browser tab. Nothing is baked into files.
 
-Stock branding (what you get before anyone changes anything) is a roof icon in
-violet with the name "Topside". Uploading a logo, picking a color or
+Stock branding (what you get before anyone changes anything) is the Topside ridgeline
+mark (navy and orange) with violet app colors and the name "Topside". Uploading a logo, picking a color or
 renaming the company replaces that part only; clearing it brings the stock
 version back.
 
@@ -287,9 +287,15 @@ def can_edit(request):
 
 # ---- the stock favicon, drawn in the brand color -----------------------------
 def favicon_svg(color):
+    """The Topside ridgeline mark on a rounded square. Stock color: navy with an orange second chevron.
+    Any other brand color: that color with two white chevrons (the second a little softer)."""
+    stock = (color or "").lower() == STOCK_COLOR.lower()
+    bg = "#12263F" if stock else color
+    second = '<path d="M10 52 32 32l22 20" stroke="#FF8A4C"/>' if stock else '<path d="M10 52 32 32l22 20" stroke="#fff" opacity=".7"/>'
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-        f'<rect width="64" height="64" rx="14" fill="{color}"/>'
-        '<path d="M10 34 32 14l22 20M18 31v19h28V31" fill="none" stroke="#fff" stroke-width="6" '
-        'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        f'<rect width="64" height="64" rx="14" fill="{bg}"/>'
+        '<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M10 34 32 14l22 20" stroke="#fff"/>'
+        f'{second}</g></svg>'
     )

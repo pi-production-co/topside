@@ -1,13 +1,13 @@
 """
 The icon and name a phone uses when someone taps "Add to Home Screen".
 
-The icon is made from the company's icon (Setup -> Branding) when there is one, otherwise the stock roof drawn in the
+The icon is made from the company's icon (Setup -> Branding) when there is one, otherwise the Topside ridgeline mark drawn in the
 brand color. Phones want plain PNG squares, so the picture is resized here and cached by the browser, not stored.
 Pure data layer (no views) so it can be unit-tested.
 """
 import io
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 from . import branding
 
@@ -27,22 +27,30 @@ def short_name(brand):
 
 
 def _stock(color, size):
-    """The roof mark on a square of the brand color, drawn big and shrunk for smooth edges."""
+    """The Topside ridgeline mark (two chevrons) on a square, drawn big and shrunk for smooth edges.
+    Stock color: navy with an orange second chevron. Any other brand color: that color with white chevrons."""
+    stock = (color or "").lower() == branding.STOCK_COLOR.lower()
+    bg = "#12263F" if stock else color
     big = size * 3
-    img = Image.new("RGB", (big, big), color)
+    img = Image.new("RGB", (big, big), bg)
     d = ImageDraw.Draw(img)
-    k = big / 64 * 0.72                                   # keep the roof inside the safe area (Android may crop to a circle)
+    k = big / 64 * 0.72                                   # keep the mark inside the safe area (Android may crop to a circle)
     off = big * 0.14
 
     def pt(x, y):
         return (off + x * k, off + y * k)
 
-    w = max(2, int(6 * k))
-    for path in ([(10, 34), (32, 14), (54, 34)], [(18, 31), (18, 50), (46, 50), (46, 31)]):
+    if stock:
+        second = (255, 138, 76)
+    else:                                                 # white at 70% over the brand color
+        r, g, b = ImageColor.getrgb(bg)
+        second = tuple(round(v * 0.3 + 255 * 0.7) for v in (r, g, b))
+    w = max(2, int(7 * k))
+    for path, fill in (([(10, 34), (32, 14), (54, 34)], "white"), ([(10, 52), (32, 32), (54, 52)], second)):
         pts = [pt(*p) for p in path]
-        d.line(pts, fill="white", width=w, joint="curve")
+        d.line(pts, fill=fill, width=w, joint="curve")
         for x, y in pts:
-            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill="white")
+            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=fill)
     return img.resize((size, size), Image.LANCZOS)
 
 

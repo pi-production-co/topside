@@ -11,6 +11,7 @@ def login_brand(context):
     brand = branding.current(context.get("request"))
     return {
         "company": brand.company_name,
+        "stock": branding.is_stock_name(brand.company_name),
         "logo_light": branding._url(brand.logo) or "",
         "logo_dark": (branding._url(brand.logo_dark) or "") if brand.logo else "",
         "icon": (branding._url(brand.icon) or "") if not brand.logo else "",

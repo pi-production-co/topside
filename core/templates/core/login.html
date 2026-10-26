@@ -93,5 +93,14 @@
     {% block login_after %}
         {% login_brand as lb %}
         {% if lb.note %}<p class="mt-6 text-sm text-font-subtle-light dark:text-font-subtle-dark" style="white-space: pre-line;">{{ lb.note }}</p>{% endif %}
+        {% if not lb.stock %}
+        <p class="mt-6 text-xs text-font-subtle-light dark:text-font-subtle-dark" style="display: flex; align-items: center; gap: 6px;">
+            Powered by
+            <img src="{% static 'core/brand/topside-mark-color.svg' %}" alt="" class="topside-mark-light" style="width: 16px; height: 16px;">
+            <img src="{% static 'core/brand/topside-mark-reversed.svg' %}" alt="" class="topside-mark-dark" style="width: 16px; height: 16px; display: none;">
+            Topside
+        </p>
+        <style>.dark .topside-mark-light { display: none !important; } .dark .topside-mark-dark { display: inline-block !important; }</style>
+        {% endif %}
     {% endblock %}
 {% endblock %}

@@ -1,4 +1,4 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -16,6 +16,10 @@
   p { color:var(--muted); margin:0 0 22px; }
   .legal { margin-top:26px; font-size:.85rem; } .legal a { color:var(--muted); }
   a.go { display:inline-block; min-height:44px; padding:11px 28px; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; text-decoration:none; }
+  h1.lockup { margin:0 0 10px; } h1.lockup img { display:block; margin:0 auto; width:100%; max-width:260px; max-height:none; height:auto; }
+  .powered { margin:16px 0 0; font-size:.8rem; } .powered img { display:inline; width:16px; height:16px; max-width:none; max-height:none; margin:0 3px 0 4px; vertical-align:-3px; }
+  .t-dark { display:none !important; }
+  @media (prefers-color-scheme: dark) { .t-light { display:none !important; } .t-dark { display:inline-block !important; } h1.lockup .t-dark { display:block !important; } }
   .demo { display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-size:.8rem; font-weight:700; }
 </style>
 </head>
@@ -23,10 +27,11 @@
 <main>
   {% if demo %}<span class="demo">DEMO - fictional data</span><br>{% endif %}
   {% if logo %}<img src="{{ logo }}" alt="{{ name }}">{% endif %}
-  <h1>{{ name }}</h1>
+  {% if stock %}<h1 class="lockup"><img class="t-light" src="{% static 'core/brand/topside-lockup-color.svg' %}" alt="Topside"><img class="t-dark" src="{% static 'core/brand/topside-lockup-reversed.svg' %}" alt=""></h1>{% else %}<h1>{{ name }}</h1>{% endif %}
   <p>{% if demo %}A demonstration copy. Everything in it is made up.{% else %}Team sign-in.{% endif %}</p>
   <a class="go" href="{% url 'admin:index' %}">Sign in</a>
   <p class="legal"><a href="{% url 'privacy' %}">Privacy policy</a> &middot; <a href="{% url 'terms' %}">Terms of use</a></p>
+  {% if not stock %}<p class="powered">Powered by <img class="t-light" src="{% static 'core/brand/topside-mark-color.svg' %}" alt=""><img class="t-dark" src="{% static 'core/brand/topside-mark-reversed.svg' %}" alt="">Topside</p>{% endif %}
 </main>
 </body>
 </html>
