@@ -213,18 +213,46 @@ def apply_bulk(job_ids, work, customer):
     return changed
 
 
+def apply_bulk_all(f, work, customer, only_blank=True):
+    """The same work type / customer type for EVERY job that matches the filters, however many (no limit). With only_blank (the default),
+    a value already set is kept. Returns the number of jobs changed."""
+    work, customer = _clean(work, customer)
+    if not (work or customer):
+        raise ReviewError("Pick a work type or a customer type to apply.")
+    ids = matching(f).values("pk")
+    stamp = timezone.now()
+    todo = Q(pk__in=[])
+    if work:
+        todo |= Q(work_type="") if only_blank else ~Q(work_type=work)
+    if customer:
+        todo |= Q(customer_type="") if only_blank else ~Q(customer_type=customer)
+    qs = Job.objects.filter(pk__in=ids).filter(todo)
+    changed = qs.count()
+    if work:
+        (qs.filter(work_type="") if only_blank else qs).update(work_type=work, updated_at=stamp)
+    if customer:
+        (Job.objects.filter(pk__in=ids, customer_type="") if only_blank else Job.objects.filter(pk__in=ids)).update(customer_type=customer, updated_at=stamp)
+    return changed
+
+
 def apply_sure(f):
-    """Fill the blanks the old job type settles by itself (see SURE) on every job that matches the filters. Returns the count."""
-    jobs = list(matching(f)[:MAX_BULK + 1])
-    if len(jobs) > MAX_BULK:
-        raise ReviewError(f"That is more than {MAX_BULK} jobs at once. Narrow the filters first.")
-    changed = 0
-    for job in jobs:
-        before = (job.work_type, job.customer_type)
-        fill_new_job(job)
-        if (job.work_type, job.customer_type) != before:
-            job.save(update_fields=["work_type", "customer_type", "updated_at"])
-            changed += 1
+    """Fill the blanks the old job type settles by itself (see SURE) on every job that matches the filters, however many there are
+    (one update per old type, no 2000 limit). Returns the number of jobs changed."""
+    ids = matching(f).values("pk")
+    stamp = timezone.now()
+    todo = Q(pk__in=[])
+    for jtype, (work, cust) in SURE.items():
+        if work:
+            todo |= Q(job_type=jtype, work_type="")
+        if cust:
+            todo |= Q(job_type=jtype, customer_type="")
+    changed = Job.objects.filter(pk__in=ids).filter(todo).count()
+    for jtype, (work, cust) in SURE.items():
+        base = Job.objects.filter(pk__in=ids, job_type=jtype)
+        if work:
+            base.filter(work_type="").update(work_type=work, updated_at=stamp)
+        if cust:
+            base.filter(customer_type="").update(customer_type=cust, updated_at=stamp)
     return changed
 
 

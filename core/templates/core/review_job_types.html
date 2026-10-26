@@ -62,10 +62,12 @@
         <label>Set the ticked jobs to work type<select name="bulk_work"><option value="">(leave as is)</option>{% for k, v in works %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
         <label>and customer type<select name="bulk_cust"><option value="">(leave as is)</option>{% for k, v in customers %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
         <button class="rj-btn" type="submit" name="do" value="bulk">Apply to ticked jobs</button>
+        <button class="rj-btn alt" type="submit" name="do" value="bulk_all" onclick="return confirm('Set this on ALL {{ total }} jobs that match the filters (not just this page)? Jobs that already have a value keep it unless you tick the overwrite box.');">Apply to ALL {{ total }} matching</button>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="overwrite" value="1" style="width:auto;min-height:0"> overwrite values already set</label>
         <button class="rj-btn alt" type="submit" name="do" value="rows">Save each ticked row as shown</button>
         <button class="rj-btn alt" type="submit" name="do" value="sure" onclick="return confirm('Fill in the blanks the old job type settles by itself (Repair, PMP, Commercial) on all {{ total }} matching jobs?');">Fill the sure ones ({{ total }} match)</button>
       </div>
-      <p class="why" style="margin:8px 0 0">"Sure" means the old job type already says it: Repair is Repair work, PMP is PMP work, Commercial is a Commercial customer. Everything else is a suggestion you check first. At most {{ max_bulk }} jobs at a time.</p>
+      <p class="why" style="margin:8px 0 0">"Sure" means the old job type already says it: Repair is Repair work, PMP is PMP work, Commercial is a Commercial customer. Everything else is a suggestion you check first. The ticked-jobs buttons take at most {{ max_bulk }} jobs at a time; "Fill the sure ones" has no limit.</p>
     </div>
 
     <div class="rj-card rj-wrap">

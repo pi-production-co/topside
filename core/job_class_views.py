@@ -53,6 +53,9 @@ def review_job_types(request):
                     raise jc.ReviewError("Tick the jobs to change first.")
                 n = jc.apply_bulk(ids, request.POST.get("bulk_work"), request.POST.get("bulk_cust"))
                 messages.success(request, f"{n} job{'' if n == 1 else 's'} updated.")
+            elif action == "bulk_all":
+                n = jc.apply_bulk_all(jc.filters_from(q), request.POST.get("bulk_work"), request.POST.get("bulk_cust"), only_blank=request.POST.get("overwrite") != "1")
+                messages.success(request, f"{n} job{'' if n == 1 else 's'} updated (every job that matches the filters).")
             elif action == "sure":
                 n = jc.apply_sure(jc.filters_from(q))
                 messages.success(request, f"{n} job{'' if n == 1 else 's'} filled in from the job type.")

@@ -144,6 +144,35 @@ class ApplyTests(R200Base):
         with self.assertRaises(jc.ReviewError):
             jc.apply_bulk([self.job1.pk], "bogus", "")
 
+    def test_apply_sure_has_no_job_limit(self):
+        from unittest import mock
+        with mock.patch.object(jc, "MAX_BULK", 2):
+            for _ in range(4):
+                Job.objects.filter(pk=self.clone(Job.JobType.REPAIR).pk).update(work_type="")
+            n = jc.apply_sure(jc.filters_from({"show": "all"}))
+        self.assertGreaterEqual(n, 4)
+        self.assertFalse(Job.objects.filter(job_type="repair", work_type="").exists())
+
+    def test_apply_bulk_all_keeps_set_values_unless_told_to_overwrite(self):
+        a = self.clone(Job.JobType.RETAIL)
+        b = self.clone(Job.JobType.RETAIL)
+        Job.objects.filter(pk=a.pk).update(work_type="")
+        Job.objects.filter(pk=b.pk).update(work_type="repair")
+        f = jc.filters_from({"show": "all", "jtype": "retail"})
+        jc.apply_bulk_all(f, "reroof", "")
+        self.assertEqual(Job.objects.get(pk=a.pk).work_type, "reroof")
+        self.assertEqual(Job.objects.get(pk=b.pk).work_type, "repair")
+        jc.apply_bulk_all(f, "reroof", "", only_blank=False)
+        self.assertEqual(Job.objects.get(pk=b.pk).work_type, "reroof")
+        with self.assertRaises(jc.ReviewError):
+            jc.apply_bulk_all(f, "", "")
+
+    def test_post_bulk_all_from_the_page(self):
+        a = self.clone(Job.JobType.RETAIL)
+        Job.objects.filter(pk=a.pk).update(work_type="")
+        self.client.post(reverse("review_job_types"), {"do": "bulk_all", "show": "all", "jtype": "retail", "bulk_work": "reroof"}, follow=True)
+        self.assertEqual(Job.objects.get(pk=a.pk).work_type, "reroof")
+
     def test_apply_sure_fills_blanks_only(self):
         rep = self.clone(Job.JobType.REPAIR)
         Job.objects.filter(pk=rep.pk).update(work_type="")
