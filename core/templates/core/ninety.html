@@ -1,0 +1,121 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .nn { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1000px; }
+  .dark .nn { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  .nn * { box-sizing:border-box; }
+  .nn h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .nn .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .nn-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .nn-card h2 { margin:0 0 6px; font-size:1.02rem; font-weight:750; }
+  .nn-card p { margin:0 0 10px; font-size:.9rem; }
+  .nn-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .nn-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .nn-msgs li.error { border-color:var(--bad); color:var(--bad); }
+  .nn-msgs li.success { border-color:var(--good); }
+  .nn-btn { min-height:38px; padding:6px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .nn-btn.alt { background:transparent; color:var(--accent); }
+  .nn-row { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  .nn select { min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); font-size:.9rem; max-width:100%; }
+  .nn-wrap { overflow-x:auto; }
+  .nn table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .nn th { text-align:left; color:var(--muted); font-weight:650; padding:4px 8px; white-space:nowrap; }
+  .nn td { padding:6px 8px; border-top:1px solid var(--line); vertical-align:top; }
+  .nn .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .nn .why { color:var(--muted); font-size:.78rem; }
+  .nn .ok { color:var(--good); font-weight:700; } .nn .bad { color:var(--bad); font-weight:700; } .nn .warn { color:var(--warn); font-weight:700; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="nn" id="ninety-page">
+  <h1>Ninety scorecard</h1>
+  <p class="lead">Topside works out your weekly numbers and writes them into the matching rows of your Ninety scorecards. It only writes scores. It never reads, changes or deletes anything else in Ninety.</p>
+
+  <div class="nn-card">
+    <h2>1. Connection</h2>
+    {% if configured %}
+      <p><span class="ok">The Ninety token is set.</span> Press the button to test it.</p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}"><button class="nn-btn alt" name="do" value="check" type="submit">Test the connection</button></form>
+    {% else %}
+      <p><span class="bad">No token yet.</span> In Ninety, open User Settings, Developer Settings, make a token, and add it on Render as <b>NINETY_API_TOKEN</b>. Tokens expire (30 to 365 days) and then need replacing.</p>
+    {% endif %}
+  </div>
+
+  <div class="nn-card">
+    <h2>2. Which number goes in which Ninety row</h2>
+    <p>Press <b>Load my Ninety rows</b> to see your weekly scorecard rows, then pick one row for each Topside number you want to send. Leave a number on "Do not send" to skip it. Formula rows in Ninety are not offered, because Ninety works those out itself.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+      <button class="nn-btn alt" name="do" value="load" type="submit"{% if not configured %} disabled{% endif %}>Load my Ninety rows</button>
+    </form>
+    <form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+      <div class="nn-wrap"><table>
+        <thead><tr><th>Topside number</th><th>How it is worked out</th><th>Send it to this Ninety row</th></tr></thead>
+        <tbody>
+        {% for it in items %}
+          <tr>
+            <td><b>{{ it.label }}</b></td>
+            <td class="why">{{ it.how }}</td>
+            <td><select name="link_{{ it.key }}"><option value="">Do not send</option>{% for r in rows %}<option value="{{ r.id }}"{% if it.chosen == r.id %} selected{% endif %}>{{ r.title }}{% if r.scorecards %} ({{ r.scorecards|join:", " }}){% endif %}</option>{% endfor %}</select></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <p style="margin-top:10px"><button class="nn-btn" name="do" value="links" type="submit">Save these links</button> <span class="why">{{ linked_count }} linked now.</span></p>
+    </form>
+  </div>
+
+  <div class="nn-card">
+    <h2>3. Send a week</h2>
+    <form method="get" class="nn-row">
+      <label>Week starting<br><select name="week" onchange="this.form.submit()">{% for w, we in weeks %}<option value="{{ w|date:'Y-m-d' }}"{% if w == week %} selected{% endif %}>{{ w|date:"M j" }} to {{ we|date:"M j, Y" }}</option>{% endfor %}</select></label>
+    </form>
+    <p class="why" style="margin-top:8px">Weeks run Monday to Sunday. Backlog is always as of the moment you send it. Missed margin counts finished jobs under {{ floor }}%.</p>
+    <div class="nn-wrap"><table>
+      <thead><tr><th>Number</th><th class="num">This week</th><th>Goes to</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr><td>{{ it.label }}</td>
+          <td class="num">{% if it.value is None %}<span class="why">nothing to send</span>{% elif it.unit == "dollar" %}${{ it.value|floatformat:"2g" }}{% elif it.unit == "percentage" %}{{ it.value }}%{% else %}{{ it.value|floatformat:"0g" }}{% endif %}</td>
+          <td>{% if it.linked %}{{ it.row|default:"(row chosen)" }}{% else %}<span class="why">not linked, will not be sent</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+      <button class="nn-btn" name="do" value="push" type="submit"{% if not configured or not linked_count %} disabled{% endif %} onclick="return confirm('Send these numbers for the week of {{ week|date:'F j' }} to Ninety? A number already in Ninety for that week is replaced.');">Send this week to Ninety now</button>
+    </form>
+  </div>
+
+  <div class="nn-card">
+    <h2>4. Every Monday, by itself</h2>
+    <p>When this is on, the last full week is sent once each Monday morning (it needs the hourly job from the setup notes). The numbers match what Send now would send.</p>
+    <form method="post" class="nn-row">{% csrf_token %}<input type="hidden" name="week" value="{{ week|date:'Y-m-d' }}">
+      <label><input type="checkbox" name="auto_push" value="1"{% if auto %} checked{% endif %}> Send the scorecard every Monday</label>
+      <button class="nn-btn alt" name="do" value="auto" type="submit">Save</button>
+    </form>
+  </div>
+
+  <div class="nn-card">
+    <h2>Lead sources, last 90 days</h2>
+    <p>"Self-generated leads" counts leads whose lead source is exactly <b>Prospect</b> (capitals do not matter). Check that your salespeople type it that way.</p>
+    <div class="nn-wrap"><table>
+      <thead><tr><th>Lead source as typed</th><th class="num">Leads</th><th>Counts as self-generated?</th></tr></thead>
+      <tbody>{% for name, count, mine in sources %}<tr><td>{{ name }}</td><td class="num">{{ count }}</td><td>{% if mine %}<span class="ok">Yes</span>{% else %}No{% endif %}</td></tr>{% empty %}<tr><td colspan="3">No leads in the last 90 days.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="nn-card">
+    <h2>What was sent</h2>
+    <div class="nn-wrap"><table>
+      <thead><tr><th>When</th><th>Week</th><th>Number</th><th class="num">Value</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr><td>{{ h.created_at|date:"M j, g:i A" }}{% if h.auto %} <span class="why">(Monday job)</span>{% elif h.by %} <span class="why">({{ h.by.get_username }})</span>{% endif %}</td>
+          <td>{{ h.week_start|date:"M j" }}</td><td>{{ h.measure_key }}</td><td class="num">{{ h.value|default_if_none:"" }}</td>
+          <td>{% if h.ok %}<span class="ok">Sent</span>{% else %}<span class="bad">Failed</span> <span class="why">{{ h.error }}</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5">Nothing sent yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}
