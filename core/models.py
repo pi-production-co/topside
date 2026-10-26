@@ -2172,6 +2172,25 @@ class CalendarFeed(Timestamped):
         return f"Calendar feed for {self.user}"
 
 
+class ApiKey(Timestamped):
+    """A key for the read-only API (core/api.py). Only a fingerprint of the key is kept; the key itself is shown once, when it is made."""
+    name = models.CharField(max_length=100, help_text="What this key is for, like Zapier or Reporting sheet.")
+    prefix = models.CharField(max_length=16, editable=False, help_text="The first characters of the key, to tell keys apart.")
+    key_hash = models.CharField(max_length=64, unique=True, editable=False)
+    scopes = models.CharField(max_length=200, help_text="Comma-separated list of what it may read.")
+    active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    last_used_at = models.DateTimeField(null=True, blank=True, editable=False)
+    window_start = models.DateTimeField(null=True, blank=True, editable=False)
+    window_count = models.PositiveIntegerField(default=0, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.prefix}...)"
+
+
 class StageMessage(Timestamped):
     """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
     stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")

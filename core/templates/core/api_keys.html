@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ak { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:900px; }
+  .dark .ak { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .ak h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .ak .lead,.ak .why { color:var(--muted); font-size:.88rem; }
+  .ak-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .ak-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .ak input[type=text] { width:100%; min-height:38px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  .ak label.opt { display:inline-flex; gap:5px; margin:6px 14px 6px 0; align-items:center; }
+  .ak .btn { min-height:36px; padding:5px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; }
+  .ak table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  .ak th { text-align:left; color:var(--muted); padding:4px 8px; } .ak td { padding:7px 8px; border-top:1px solid var(--line); }
+  .ak .new { border-color:#16a34a; } .ak code { font-size:.82rem; word-break:break-all; } .ak .err { color:#b91c1c; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ak" id="api-keys">
+  <h1>API access</h1>
+  <p class="lead">Lets another tool (a spreadsheet, Zapier, a reporting dashboard) read Topside's data. It can only read, never change anything. Anyone holding a key can read what it allows, including customer names, phone numbers and money, so treat a key like a password.</p>
+  {% if new_key %}
+  <div class="ak-card new"><h2>Your new key</h2><p class="why">Copy it now. It is shown this one time and cannot be looked up again; if you lose it, make a new one.</p>
+    <input type="text" readonly value="{{ new_key }}" id="ak-new" onfocus="this.select()"></div>
+  {% endif %}
+  <div class="ak-card">
+    <h2>Make a key</h2>
+    {% if error %}<p class="err">{{ error }}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="do" value="create">
+      <label>Name (what it is for)<input type="text" name="name" maxlength="100" placeholder="Reporting sheet"></label>
+      <p class="why" style="margin:8px 0 0">It may read:</p>
+      {% for k, label in scopes %}<label class="opt"><input type="checkbox" name="scopes" value="{{ k }}"> {{ label }}</label>{% endfor %}
+      <div style="margin-top:8px"><button class="btn" type="submit">Make key</button></div>
+    </form>
+  </div>
+  <div class="ak-card">
+    <h2>Keys</h2>
+    {% if keys %}
+    <table><thead><tr><th>Name</th><th>Starts with</th><th>May read</th><th>Last used</th><th></th></tr></thead><tbody>
+    {% for r in keys %}<tr><td>{{ r.k.name }}{% if not r.k.active %} <span class="why">(off)</span>{% endif %}</td><td><code>{{ r.k.prefix }}</code></td><td>{{ r.scopes }}</td>
+      <td>{% if r.k.last_used_at %}{{ r.k.last_used_at|date:"M j, g:i a" }}{% else %}never{% endif %}</td>
+      <td>{% if r.k.active %}<form method="post" onsubmit="return confirm('Turn this key off? Anything using it stops working.')">{% csrf_token %}<input type="hidden" name="do" value="revoke"><input type="hidden" name="id" value="{{ r.k.pk }}"><button class="btn" type="submit">Turn off</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="why">No keys yet.</p>{% endif %}
+  </div>
+  <div class="ak-card">
+    <h2>How to use it</h2>
+    <p class="why">Send the key in a header, never in the address: <code>Authorization: Bearer tsk_...</code></p>
+    <p class="why">Start at <code>{{ base }}</code>. Lists: {% for k, label in scopes %}<code>{{ base }}{{ k }}/</code> {% endfor %}. One item: add its id, like <code>{{ base }}jobs/123/</code>.</p>
+    <p class="why">Add <code>?limit=200</code> (up to 500), <code>?after=ID</code> for the next page (the answer gives <code>next_after</code>), and <code>?updated_since=2026-10-01</code> to get only what changed. The schedule also takes <code>from</code> and <code>to</code> dates. Money is in cents. Up to {{ limit }} requests a minute per key.</p>
+  </div>
+</div>
+{% endblock %}
