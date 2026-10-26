@@ -1,6 +1,6 @@
-r209 - automatic estimate follow-up emails
+r210 - calendar feed (.ics)
 1. Unzip over roofing_crm (overwrite).
-2. In the roofing_crm folder:  git apply --ignore-whitespace r209_models.patch   then delete r209_models.patch
-3. git add .   git commit -m "r209"   git push
-Migration 0090_follow_up_plan runs on deploy. Check the accounting chat has not made its own 0090 first.
-Turn it on: Estimates > Follow-ups > "Follow up by itself".
+2. In the roofing_crm folder:  git apply --ignore-whitespace r210_shared.patch   then delete r210_shared.patch
+3. git add .   git commit -m "r210"   git push
+Migration 0091_calendar_feed runs on deploy (it follows 0090_follow_up_plan). If the accounting chat has made its own 0091, tell me first.
+Find it in the menu under My work: "Calendar feed".

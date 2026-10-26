@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cf { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:820px; }
+  .dark .cf { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .cf h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cf .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cf-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .cf-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .cf input[type=text] { width:100%; min-height:38px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); font-size:.82rem; }
+  .cf .row { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
+  .cf .btn { min-height:38px; padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; font-size:.9rem; display:inline-flex; align-items:center; }
+  .cf .why { color:var(--muted); font-size:.82rem; }
+  .cf ol { margin:6px 0 0 18px; padding:0; font-size:.9rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="cf" id="calendar-feed">
+  <h1>Calendar feed</h1>
+  <p class="lead">Put the schedule in your phone's own calendar. It updates by itself (most calendars refresh every few hours). It is read-only: changes are made in Topside.</p>
+  {% if has_emp %}
+  <div class="cf-card">
+    <h2>My schedule</h2>
+    <p class="why">The visits you are on.</p>
+    <input type="text" readonly value="{{ mine }}" id="cf-mine" onfocus="this.select()">
+    <div class="row"><button type="button" class="btn" onclick="cfCopy('cf-mine',this)">Copy link</button><a class="btn" href="{{ webcal_mine }}">Open in my calendar app</a></div>
+  </div>
+  {% endif %}
+  {% if everyone %}
+  <div class="cf-card">
+    <h2>Everyone's schedule</h2>
+    <p class="why">Every visit, with who is on it.</p>
+    <input type="text" readonly value="{{ everyone }}" id="cf-all" onfocus="this.select()">
+    <div class="row"><button type="button" class="btn" onclick="cfCopy('cf-all',this)">Copy link</button><a class="btn" href="{{ webcal_all }}">Open in my calendar app</a></div>
+  </div>
+  {% endif %}
+  {% if not has_emp and not everyone %}<div class="cf-card"><p class="why">Your login is not linked to an employee record yet, so there is no schedule of your own to show. Ask the office to link it.</p></div>{% endif %}
+  <div class="cf-card">
+    <h2>How to add it</h2>
+    <ol>
+      <li><b>iPhone:</b> tap "Open in my calendar app", then Subscribe. Or Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar, and paste the link.</li>
+      <li><b>Google Calendar (computer):</b> left side, "Other calendars" → + → From URL, and paste the link. It shows on Android too.</li>
+      <li><b>Outlook:</b> Add calendar → Subscribe from web, and paste the link.</li>
+    </ol>
+  </div>
+  <div class="cf-card">
+    <h2>Keep the link private</h2>
+    <p class="why">Anyone with the link can see your visits, including customer names, addresses and phone numbers, so do not share it or post it. If it gets out, or you lose a phone, replace it: the old link stops working at once and you subscribe again with the new one.{% if last %} Last used {{ last|date:"M j, g:i a" }}.{% else %} Not used yet.{% endif %}</p>
+    <form method="post" onsubmit="return confirm('Replace the link? Calendars using the old one will stop updating.')">{% csrf_token %}<input type="hidden" name="do" value="replace"><button class="btn" type="submit">Replace my link</button></form>
+  </div>
+</div>
+<script>
+function cfCopy(id, btn){var el=document.getElementById(id);el.select();try{navigator.clipboard.writeText(el.value);}catch(e){document.execCommand("copy");}var t=btn.textContent;btn.textContent="Copied";setTimeout(function(){btn.textContent=t;},1500);}
+</script>
+{% endblock %}

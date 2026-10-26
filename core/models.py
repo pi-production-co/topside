@@ -2162,6 +2162,16 @@ class FollowUpPlan(Timestamped):
         return "Estimate follow-up plan"
 
 
+class CalendarFeed(Timestamped):
+    """A person's private calendar subscription link (core/calendar_feed.py). The long random token in the link is the only key; a new one replaces the old."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="calendar_feed")
+    token = models.CharField(max_length=64, unique=True)
+    last_fetched_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Calendar feed for {self.user}"
+
+
 class StageMessage(Timestamped):
     """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
     stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")

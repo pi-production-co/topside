@@ -290,6 +290,7 @@ UNFOLD = {
                     {"title": "My day", "icon": "today", "link": reverse_lazy("myday"), "permission": "core.myday.has_employee"},
                     {"title": "Mentions", "icon": "alternate_email", "link": reverse_lazy("mentions"), "permission": "core.mentions.sees_mentions"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
+                    {"title": "Calendar feed", "icon": "event_repeat", "link": reverse_lazy("calendar_feed"), "permission": "core.calendar_feed.can_use"},
                     {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
