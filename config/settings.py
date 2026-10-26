@@ -419,6 +419,8 @@ UNFOLD = {
                     {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
+                    {"title": "Customer messages", "icon": "mark_email_read", "link": reverse_lazy("admin:core_stagemessage_changelist"), "permission": "core.roles.sees_stagemessage"},
+                    {"title": "Customer message log", "icon": "mail_lock", "link": reverse_lazy("admin:core_stagemessagesent_changelist"), "permission": "core.roles.sees_stagemessagesent"},
                     {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Checklist templates", "icon": "checklist", "link": reverse_lazy("admin:core_checklisttemplate_changelist"), "permission": "core.roles.sees_checklist_template"},
                     {"title": "Task templates", "icon": "playlist_add_check", "link": reverse_lazy("admin:core_tasktemplate_changelist"), "permission": "core.roles.sees_task_template"},

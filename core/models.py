@@ -2150,6 +2150,43 @@ class Communication(Timestamped):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
 
 
+class StageMessage(Timestamped):
+    """What the customer is told (text and/or email) when a job moves into this stage. Off until someone turns it on (core/stage_messages.py)."""
+    stage = models.OneToOneField(StageDefinition, on_delete=models.CASCADE, related_name="customer_message")
+    enabled = models.BooleanField("Send automatically", default=False, help_text="Nothing is sent until this is ticked.")
+    send_text = models.BooleanField("Send a text", default=True, help_text="Only to customers who may be texted (agreed to texts, not marked Do not text, with a mobile number).")
+    send_email = models.BooleanField("Send an email", default=False, help_text="Only when the customer has an email address and email is set up.")
+    text_body = models.TextField("Text wording", blank=True, default="Hi {first_name}, this is {company}. An update on your roof at {address}: {stage}. Reply STOP to opt out.",
+                                 help_text="You can use {first_name}, {company}, {address}, {job_number} and {stage}.")
+    email_subject = models.CharField("Email subject", max_length=150, blank=True, default="An update on your roof: {stage}")
+    email_body = models.TextField("Email wording", blank=True, default="Hi {first_name},\n\nAn update on your roof at {address}: {stage}.\n\nIf you have questions, just reply or call us.\n\n{company}",
+                                  help_text="Same fill-in words as the text.")
+
+    class Meta:
+        ordering = ["stage__sort_order"]
+
+    def __str__(self):
+        return f"Message when a job reaches {self.stage}"
+
+
+class StageMessageSent(Timestamped):
+    """Every attempt: sent, or why it was not (no consent, no number, not set up, failed). Also stops the same message going to the same job twice."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="stage_messages")
+    stage = models.ForeignKey(StageDefinition, on_delete=models.CASCADE, related_name="+")
+    channel = models.CharField(max_length=5, choices=[("sms", "Text"), ("email", "Email")])
+    ok = models.BooleanField(default=False)
+    note = models.CharField("Result", max_length=300, blank=True)
+    to = models.CharField(max_length=254, blank=True)
+    body = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=("job", "stage", "channel"), condition=models.Q(ok=True), name="one_stage_message_per_job_stage_channel")]
+
+    def __str__(self):
+        return f"{self.get_channel_display()} to {self.to or 'nobody'} for {self.job_id}: {'sent' if self.ok else self.note}"
+
+
 class OnMyWaySent(Timestamped):
     """One "on my way" text from a crew member for a visit on a day (core/on_my_way.py). One per visit per day."""
     schedule_entry = models.ForeignKey(ScheduleEntry, on_delete=models.CASCADE, related_name="on_my_way_texts")

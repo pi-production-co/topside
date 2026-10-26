@@ -833,6 +833,58 @@ class StageDefinitionAdmin(ModelAdmin):
     list_editable = ("sort_order",)
 
 
+@admin.register(m.StageMessage)
+class StageMessageAdmin(ModelAdmin):
+    """Setup > Customer messages: what the customer is told when a job moves into a stage. Everything starts off."""
+    list_display = ("stage", "enabled", "send_text", "send_email")
+    list_filter = ("enabled",)
+    readonly_fields = ("preview",)
+    fieldsets = (
+        (None, {"description": "Pick a stage, then say how the customer is told when a job moves into it. <b>Nothing is sent until you tick Send automatically.</b> "
+                               "A message goes out the moment the job is moved, and moving it back does not take it back. "
+                               "Texts follow your text rules: only customers who agreed, never ones marked Do not text. Each job gets each message once.",
+                "fields": ("stage", "enabled")}),
+        ("Text", {"fields": ("send_text", "text_body")}),
+        ("Email", {"fields": ("send_email", "email_subject", "email_body")}),
+        ("What it will say", {"description": "A sample using made-up customer details. Fill-in words: {first_name} {company} {address} {job_number} {stage}.", "fields": ("preview",)}),
+    )
+
+    @admin.display(description="Sample")
+    def preview(self, obj):
+        from django.utils.html import format_html
+        from . import stage_messages
+        if not obj or not obj.pk:
+            return "Save it first to see a sample."
+        ex = stage_messages.example(obj)
+        return format_html("<b>Text:</b> {}<br><b>Email subject:</b> {}<br><b>Email:</b><br><pre style=\"white-space:pre-wrap;margin:0\">{}</pre>", ex["text"], ex["subject"], ex["email"])
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*self.readonly_fields, "stage") if obj else self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        if obj.enabled and not (obj.send_text or obj.send_email):
+            messages.warning(request, "Send automatically is on, but neither Send a text nor Send an email is ticked, so nothing will go out.")
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(m.StageMessageSent)
+class StageMessageSentAdmin(ModelAdmin):
+    """Setup > Customer message log: every attempt, with the reason when nothing went out. Read only."""
+    list_display = ("created_at", "job", "stage", "channel", "ok", "note", "to")
+    list_filter = ("ok", "channel", "stage")
+    search_fields = ("job__job_number", "to", "note")
+    date_hierarchy = None
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class ChecklistTemplateItemInline(TabularInline):
     model = m.ChecklistTemplateItem
     extra = 3

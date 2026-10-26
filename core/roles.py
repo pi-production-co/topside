@@ -43,6 +43,7 @@ ALL_CORE = [
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
+    "stagemessage", "stagemessagesent",
 ]
 
 
@@ -62,7 +63,7 @@ ROLE_TABLE = {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
-        "stagedefinition": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v", "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "v",
+        "stagedefinition": "v", "stagemessage": "v", "stagemessagesent": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v", "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "v",
         "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
     },
     "dispatcher": {
@@ -285,6 +286,8 @@ sees_close = _sees("monthclose")
 sees_pricebook = _sees("pricebookitem")
 
 sees_stage = _sees("stagedefinition")
+sees_stagemessage = _sees("stagemessage")
+sees_stagemessagesent = _sees("stagemessagesent")
 sees_checklist_template = _sees("checklisttemplate")
 sees_material_template = _sees("materialtemplate")
 sees_user = _sees("user", app="auth")

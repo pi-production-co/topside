@@ -117,6 +117,9 @@ def _stage_entered(sender, instance, created, **kwargs):
         return
     from . import tasks
     tasks.create_from_templates(instance.job, instance.to_stage, history=instance)
+    from django.db import transaction
+    from . import stage_messages
+    transaction.on_commit(lambda: stage_messages.on_stage_change(instance.pk))        # tell the customer, if this stage has a message turned on
 
 
 def _stage_undone(sender, instance, **kwargs):
