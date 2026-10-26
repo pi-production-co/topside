@@ -41,19 +41,39 @@ services:
   # in the Render dashboard, add DJANGO_SECRET_KEY (same value as the web service), CRM_SMTP_HOST, CRM_SMTP_USER,
   # CRM_SMTP_PASSWORD, CRM_EMAIL_FROM, CRM_PUBLIC_URL (https://app.topsidecrm.com, for the link in the email) and, for texts,
   # TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM to this service too.
-   - type: cron
-     name: roofing-crm-reminders
-     runtime: python
-     schedule: "5 * * * *"           # five minutes past every hour
-     buildCommand: pip install -r requirements.txt
-     startCommand: python manage.py send_reminders
-     envVars:
-       - key: DJANGO_DEBUG
-         value: "0"
-       - key: DATABASE_URL
-         fromDatabase:
-           name: roofing-crm-db
-           property: connectionString
+  - type: cron
+    name: roofing-crm-reminders
+    runtime: python
+    schedule: "5 * * * *"           # five minutes past every hour
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py send_reminders
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: roofing-crm-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: CRM_SMTP_HOST
+        sync: false
+      - key: CRM_SMTP_USER
+        sync: false
+      - key: CRM_SMTP_PASSWORD
+        sync: false
+      - key: CRM_EMAIL_FROM
+        sync: false
+      - key: CRM_PUBLIC_URL
+        sync: false
+      - key: NINETY_API_TOKEN
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
 
 databases:
   - name: roofing-crm-db
