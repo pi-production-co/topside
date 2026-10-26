@@ -100,13 +100,22 @@ class MeasureTests(Base):
         self.assertEqual(sold, 1)
         self.assertEqual(paid, Decimal("123.00"))
 
-    def test_scheduled_counts_distinct_jobs_with_a_roof_visit_that_week(self):
-        j = self.mk(work_type="reroof")
-        for kind, day, status in (("tearoff", 13, "planned"), ("install", 14, "planned"), ("tearoff", 15, "cancelled"), ("delivery", 13, "planned"), ("install", 21, "planned")):
-            ScheduleEntry.objects.create(job=j, kind=kind, status=status, starts_at=at(date(2026, 10, day)), ends_at=at(date(2026, 10, day), 16))
-        r = self.mk(work_type="repair")
-        ScheduleEntry.objects.create(job=r, kind="install", status="confirmed", starts_at=at(date(2026, 10, 16)), ends_at=at(date(2026, 10, 16), 16))
-        ScheduleEntry.objects.create(job=self.mk(work_type="repair"), kind="install", status="rained_out", starts_at=at(date(2026, 10, 16)), ends_at=at(date(2026, 10, 16), 16))
+    def test_scheduled_means_planned_on_the_calendar_and_not_started(self):
+        def visit(job, kind, status, day=20):
+            ScheduleEntry.objects.create(job=job, kind=kind, status=status, starts_at=at(date(2026, 11, day)), ends_at=at(date(2026, 11, day), 16))
+        a = self.mk(work_type="reroof")
+        visit(a, "tearoff", "planned"); visit(a, "install", "confirmed", 21)         # one job, two visits: counts once
+        b = self.mk(work_type="reroof")
+        visit(b, "tearoff", "in_progress")                                          # started: not scheduled any more
+        visit(b, "install", "planned", 22)
+        c = self.mk(work_type="reroof")
+        visit(c, "delivery", "planned")                                             # only a delivery: no roof visit
+        d = self.mk(work_type="reroof")
+        visit(d, "install", "cancelled")
+        e = self.mk(work_type="repair")
+        visit(e, "install", "planned")
+        f = self.mk(work_type="pmp")
+        visit(f, "install", "planned")                                              # PMP is on no row
         self.assertEqual(nm.scheduled_for("reroof")(WEEK, END), Decimal(1))
         self.assertEqual(nm.scheduled_for("repair")(WEEK, END), Decimal(1))
 

@@ -7,10 +7,10 @@ Definitions agreed with the office (change them here and in the test file togeth
   sold_dollars                contract value of jobs sold that week (sold date), not lost ("Sold Jobs Weekly")
   sales_<work type>           the same, for one work type (Re-roof, Repair, General construction)
   revenue_<work type>         money collected that week (payments received, refunds taken off) on jobs of that work type
-  scheduled_<work type>       jobs of that work type with a tear-off or install visit that starts that week (cancelled and rained-out visits left out)
+  scheduled_<work type>       AS OF NOW: jobs of that work type on the calendar with a planned or confirmed tear-off or install visit and no roof visit started yet
   missed_margin               jobs finished that week with a margin under MARGIN_FLOOR percent (no contract or no costs yet: left out)
   callbacks / callback_cost   jobs flagged Callback created that week, and what they cost us
-  backlog, ar, ap, cash       AS OF the moment of sending (they cannot be rebuilt for an old week):
+  backlog, ar, ap, cash, scheduled   AS OF the moment of sending (they cannot be rebuilt for an old week):
                               backlog = contract value of sold jobs not lost and not finished, started or not;
                               ar = what customers still owe on sent invoices; ap = what we still owe on open bills;
                               cash = bank account balances in the books
@@ -103,10 +103,14 @@ def revenue_for(work):
 
 
 def scheduled_for(work):
+    """Jobs of this work type that are on the calendar with a roof visit (tear-off or install) planned or confirmed, and no roof visit started
+    or done yet, and not finished or lost. Right now: a queue, not a week."""
     def f(start, end):
-        lo, hi = _bounds(start, end)
-        q = ScheduleEntry.objects.filter(job__work_type=work, kind__in=("tearoff", "install"), starts_at__gte=lo, starts_at__lt=hi).exclude(status__in=("cancelled", "rained_out"))
-        return Decimal(q.values("job_id").distinct().count())
+        roof = ScheduleEntry.objects.filter(kind__in=("tearoff", "install"))
+        planned = roof.filter(status__in=("planned", "confirmed")).values("job_id")
+        started = roof.filter(status__in=("in_progress", "done")).values("job_id")
+        qs = _not_lost(Job.objects.filter(work_type=work, completed_at__isnull=True, pk__in=planned).exclude(pk__in=started))
+        return Decimal(qs.count())
     return f
 
 
@@ -176,8 +180,8 @@ MEASURES.update({
     "ar": ("A/R", "dollar", "What customers still owe on sent invoices, as of the moment you send.", ar, True),
     "ap": ("A/P", "dollar", "What we still owe on open bills, as of the moment you send.", ap, True),
     "cash": ("Cash on Hand", "dollar", "Bank account balances in the books, as of the moment you send.", cash, True),
-    "scheduled_reroof": ("Re-Roofs Scheduled", "number", "Re-roof jobs with a tear-off or install visit starting that week.", scheduled_for("reroof"), False),
-    "scheduled_repair": ("Repairs Scheduled", "number", "Repair jobs with a tear-off or install visit starting that week.", scheduled_for("repair"), False),
+    "scheduled_reroof": ("Re-Roofs Scheduled", "number", "Re-roof jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("reroof"), True),
+    "scheduled_repair": ("Repairs Scheduled", "number", "Repair jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("repair"), True),
     "missed_margin": ("# Jobs that Missed Margin", "number", f"Jobs finished that week with a margin under {MARGIN_FLOOR}%. Jobs with no costs yet are left out.", missed_margin, False),
     "callbacks": ("# of Callbacks", "number", "Jobs marked Callback that were created that week.", callbacks, False),
     "callback_cost": ("Cost of Callbacks", "dollar", "What those callbacks cost us.", callback_cost, False),
