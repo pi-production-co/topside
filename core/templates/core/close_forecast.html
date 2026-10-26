@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cf { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1100px; }
+  .dark .cf { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .cf h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .cf h2 { font-size:1.05rem; margin:0 0 6px; }
+  .cf .lead,.cf .why { color:var(--muted); font-size:.88rem; }
+  .cf-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .cf-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:12px; }
+  .cf-tile { border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:var(--bg); } .cf-tile b { display:block; font-size:1.5rem; font-variant-numeric:tabular-nums; }
+  .cf select { min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+  .cf-wrap { overflow-x:auto; } .cf table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .cf th { text-align:left; color:var(--muted); font-weight:650; padding:4px 8px; white-space:nowrap; } .cf td { padding:7px 8px; border-top:1px solid var(--line); }
+  .cf .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .cf tr.tot td { font-weight:750; background:var(--bg-soft); }
+  .cf .over { color:#b45309; } .cf .under { color:#15803d; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="cf" id="close-forecast">
+  <h1>Predicted vs actual</h1>
+  <p class="lead">Estimators say how likely a job is to be sold. This compares each job's <b>first</b> guess with what happened, so changing a guess later cannot flatter anyone. Only jobs that are sold or lost count toward accuracy; the rest are still open.</p>
+  <form method="get" class="cf-card"><label>Guesses first made in <select name="period" onchange="this.form.submit()">{% for k, name in periods %}<option value="{{ k }}"{% if k == period %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <span class="why">{{ start|date:"M j, Y" }} to {{ end|date:"M j, Y" }}</span></form>
+
+  <div class="cf-tiles">
+    <div class="cf-tile"><span class="why">Guesses made</span><b id="cf-n">{{ summary.n }}</b><span class="why">{{ summary.open }} still open</span></div>
+    <div class="cf-tile"><span class="why">Decided (sold or lost)</span><b>{{ summary.resolved }}</b></div>
+    <div class="cf-tile"><span class="why">Guessed would sell</span><b>{% if summary.expected_pct is not None %}{{ summary.expected_pct }}%{% else %}-{% endif %}</b><span class="why">{{ summary.expected }} of {{ summary.resolved }} expected</span></div>
+    <div class="cf-tile"><span class="why">Actually sold</span><b>{% if summary.actual_pct is not None %}{{ summary.actual_pct }}%{% else %}-{% endif %}</b><span class="why">{{ summary.sold }} of {{ summary.resolved }}</span></div>
+  </div>
+
+  <div class="cf-card cf-wrap"><h2>By estimator</h2>
+    <table id="cf-reps"><thead><tr><th>Estimator</th><th class="num">Guesses</th><th class="num">Decided</th><th class="num">Expected to sell</th><th class="num">Actually sold</th><th class="num">Expected %</th><th class="num">Actual %</th></tr></thead><tbody>
+    {% for r in reps %}<tr><td>{{ r.name }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.resolved }}</td><td class="num">{{ r.expected }}</td><td class="num">{{ r.sold }}</td>
+      <td class="num">{% if r.expected_pct is not None %}{{ r.expected_pct }}%{% else %}-{% endif %}</td>
+      <td class="num">{% if r.actual_pct is not None %}<span class="{% if r.actual_pct < r.expected_pct %}over{% elif r.actual_pct > r.expected_pct %}under{% endif %}">{{ r.actual_pct }}%</span>{% else %}-{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="why">No guesses in this period yet. Pick a chance on a job, or on the Estimate follow-ups page.</td></tr>{% endfor %}
+    {% if reps %}<tr class="tot"><td>Everyone</td><td class="num">{{ summary.n }}</td><td class="num">{{ summary.resolved }}</td><td class="num">{{ summary.expected }}</td><td class="num">{{ summary.sold }}</td><td class="num">{% if summary.expected_pct is not None %}{{ summary.expected_pct }}%{% else %}-{% endif %}</td><td class="num">{% if summary.actual_pct is not None %}{{ summary.actual_pct }}%{% else %}-{% endif %}</td></tr>{% endif %}
+    </tbody></table>
+    <p class="why">Orange means they closed fewer than they expected (over-confident); green means more (under-confident).</p>
+  </div>
+
+  <div class="cf-card cf-wrap"><h2>When they said 75%, how often did it sell?</h2>
+    <table id="cf-buckets"><thead><tr><th>Guess</th><th class="num">Guesses</th><th class="num">Decided</th><th class="num">Sold</th><th class="num">Actual %</th></tr></thead><tbody>
+    {% for b in buckets %}<tr><td>{{ b.level }}%</td><td class="num">{{ b.n }}</td><td class="num">{{ b.resolved }}</td><td class="num">{{ b.sold }}</td><td class="num">{% if b.actual_pct is not None %}{{ b.actual_pct }}%{% else %}-{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+
+  <div class="cf-card cf-wrap"><h2>Open pipeline, weighed by the guess</h2>
+    <p class="why">Right now, not just this period. Each job's latest guess times its value (contract total, or the best option of its latest sent estimate).</p>
+    <p><b id="cf-weighted">{{ weighted_fmt }}</b> expected from <b>{{ raw_fmt }}</b> of guessed jobs{% if unguessed %} &middot; <span class="why">{{ unguessed }} job{{ unguessed|pluralize }} with a sent estimate {{ unguessed|pluralize:"has,have" }} no guess yet</span>{% endif %}</p>
+    <table id="cf-pipe"><thead><tr><th>Customer</th><th>Estimator</th><th>Stage</th><th class="num">Chance</th><th class="num">Value</th><th class="num">Weighed</th></tr></thead><tbody>
+    {% for p in pipeline %}<tr><td><a href="{% url 'job_overview' p.job.pk %}">{{ p.customer }}</a><div class="why">{{ p.address }}</div></td><td>{{ p.estimator }}</td><td>{{ p.stage }}</td><td class="num">{{ p.percent }}%</td><td class="num">{{ p.value_fmt }}</td><td class="num">{{ p.weighted_fmt }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="why">No open jobs have a guess yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+{% endblock %}

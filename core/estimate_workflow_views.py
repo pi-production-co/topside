@@ -80,7 +80,7 @@ def follow_up_auto_plan():
 @require_http_methods(["GET", "POST"])
 def follow_ups(request):
     """Sent estimates with no answer yet, and a Remind button for each."""
-    from . import followups
+    from . import close_forecast, followups
 
     u = request.user
     if not (u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate")):
@@ -117,5 +117,6 @@ def follow_ups(request):
     rows = followups.due(days)
     ctx = {**admin.site.each_context(request), "title": "Estimate follow-ups", "rows": rows, "days": days, "choices": followups.CHOICES,
            "can_send": can_send, "mail_ready": estimates.email_ready(), "can_plan": can_plan, "plan": follow_up_auto_plan(),
+           "can_flag": u.has_perm("core.change_job"), "guess_levels": close_forecast.LEVELS, "request_path": request.get_full_path(),
            "total": estimates.money(sum(r["total_cents"] for r in rows))}
     return render(request, "core/follow_ups.html", ctx)

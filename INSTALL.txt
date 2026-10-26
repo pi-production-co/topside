@@ -1,6 +1,6 @@
-r213 - Stripe online payments, piece 1
+r214 - predicted vs actual (estimators' "chance this sells")
 1. Unzip over roofing_crm (overwrite).
-2. In the roofing_crm folder:  git apply --ignore-whitespace r213_shared.patch   then delete r213_shared.patch
-3. git add .   git commit -m "r213"   git push
-Migration 0094_stripe_settings runs on deploy (it follows 0093_public_form_hit). If the accounting chat has made its own 0094, tell me first.
-Nothing changes for customers until you set the Stripe keys on Render AND turn it on in Setup > Online payments.
+2. In the roofing_crm folder:  git apply --ignore-whitespace r214_shared.patch   then delete r214_shared.patch
+3. git add .   git commit -m "r214"   git push
+Migration 0095_close_predictions runs on deploy (it follows 0094_stripe_settings). If the accounting chat has made its own 0095, tell me first.
+Where: the picker is on each job's overview page and on Estimate follow-ups; the report is under Sales & money > "Predicted vs actual".

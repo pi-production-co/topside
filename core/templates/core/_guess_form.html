@@ -1,0 +1,9 @@
+{% comment %}A small "chance this sells" picker. Needs: gjob (a job), gnext (where to come back to).{% endcomment %}
+<form method="post" action="{% url 'close_guess' gjob.pk %}" class="guess-form" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="next" value="{{ gnext }}">
+  <label class="guess-l">Chance this sells
+    <select name="percent" onchange="this.form.submit()" aria-label="Chance this sells">
+      <option value="">No guess yet</option>
+      {% for lv in guess_levels %}<option value="{{ lv }}"{% if gjob.close_confidence == lv %} selected{% endif %}>{{ lv }}%</option>{% endfor %}
+    </select></label>
+  <noscript><button type="submit">Save</button></noscript>
+</form>

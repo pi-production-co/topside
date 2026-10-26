@@ -79,6 +79,12 @@
     </div>
   </div>
   {% if job.heads_up %}<div class="jo-heads">&#9888; {{ job.heads_up }}</div>{% endif %}
+  {% if guess.show %}<section class="jo-card" id="jo-guess">
+    <h2>Chance this sells</h2>
+    {% if guess.can_guess %}<p style="margin:0">{% with gjob=job gnext=guess_next %}{% include "core/_guess_form.html" %}{% endwith %}</p>
+      <p class="sm" style="margin:6px 0 0">Your honest guess. Topside keeps your first guess and later compares it with what happens.</p>
+    {% else %}<p style="margin:0">{% if guess.first %}First guess: <b>{{ guess.first }}%</b>. This job was {% if guess.state == "sold" %}sold{% else %}lost{% endif %}.{% endif %}</p>{% endif %}
+  </section>{% endif %}
   <section class="jo-card jo-st" id="jo-status">
     <h2>Where this job stands</h2>
     <p style="margin:0"><span class="jo-state {{ status.health.state }}">{% if status.health.state == "ok" %}On track{% elif status.health.state == "waiting" %}Waiting{% elif status.health.state == "late" %}Needs attention{% elif status.health.state == "stalled" %}Stuck{% else %}Closed{% endif %}</span>

@@ -301,6 +301,8 @@ class Job(Timestamped):
     customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True, help_text="Who the work is for. Used for reports.")
     is_callback = models.BooleanField("Callback", default=False, help_text="Tick when we had to come back to fix something on work we already did. Put what it cost us below.")
     callback_cost_cents = cents(verbose_name="Callback cost", help_text="What the callback cost us (labor, material, anything we did not bill).")
+    close_confidence = models.PositiveSmallIntegerField(null=True, blank=True, editable=False, help_text="The estimator's latest guess (percent) that this job will be sold. See core/close_forecast.py.")
+    close_confidence_at = models.DateTimeField(null=True, blank=True, editable=False)
     needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, verbose_name="Estimator", null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
@@ -2214,6 +2216,21 @@ class StripeSettings(models.Model):
     @classmethod
     def current(cls):
         return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class ClosePrediction(models.Model):
+    """One 'I think this will close' guess on a job (core/close_forecast.py). Never edited or deleted, so the first guess can be compared with what really happened."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="close_predictions")
+    percent = models.PositiveSmallIntegerField()
+    estimator = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="The job's estimator when the guess was made.")
+    set_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.job} {self.percent}%"
 
 
 class StageMessage(Timestamped):

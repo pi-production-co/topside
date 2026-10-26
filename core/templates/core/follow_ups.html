@@ -49,6 +49,7 @@
           <div class="meta">Sent {{ r.sent_days }} day{{ r.sent_days|pluralize }} ago ·
             {% if r.opened %}opened {{ r.opened }} time{{ r.opened|pluralize }}{% else %}not opened{% endif %} ·
             {% if r.reminders %}{{ r.reminders }} reminder{{ r.reminders|pluralize }} sent{% else %}no reminders yet{% endif %}</div>
+          {% if can_flag %}<div class="meta">{% with gjob=r.job gnext=request_path %}{% include "core/_guess_form.html" %}{% endwith %}</div>{% endif %}
           <div class="meta"><a href="{% url 'job_overview' r.job.pk %}">Open the job</a> · <a href="{% url 'admin:core_estimate_change' r.estimate.pk %}">Open the estimate</a>{% if r.phone %} · {{ r.phone }}{% endif %}</div>
         </div>
         {% if can_send %}
