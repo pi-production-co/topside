@@ -1,6 +1,6 @@
-r214 - predicted vs actual (estimators' "chance this sells")
+r215 - response timers
 1. Unzip over roofing_crm (overwrite).
-2. In the roofing_crm folder:  git apply --ignore-whitespace r214_shared.patch   then delete r214_shared.patch
-3. git add .   git commit -m "r214"   git push
-Migration 0095_close_predictions runs on deploy (it follows 0094_stripe_settings). If the accounting chat has made its own 0095, tell me first.
-Where: the picker is on each job's overview page and on Estimate follow-ups; the report is under Sales & money > "Predicted vs actual".
+2. In the roofing_crm folder:  git apply --ignore-whitespace r215_shared.patch   then delete r215_shared.patch
+3. git add .   git commit -m "r215"   git push
+Migration 0096_response_times runs on deploy (it follows 0095_close_predictions). If the accounting chat has made its own 0096, tell me first.
+Where: Sales & money > "Response times". Calls only count once they are logged (prospect "Log a call", or Log activity on a job).

@@ -69,7 +69,7 @@ def add_entry(user, entry_type, body, job_id=None, contact_id=None, for_quickboo
     if not contact:
         raise LogError("Pick a customer to log this against.")
     obj = Communication.objects.create(
-        contact=contact, job=job, channel=channel, direction=direction, body=body, sent_at=timezone.now()
+        contact=contact, job=job, channel=channel, direction=direction, body=body, sent_at=timezone.now(), by_staff=True
     )
     label = dict(ENTRY_TYPES)[entry_type].split(" - ")[0].lower()
     return {"kind": "comm", "id": obj.pk, "summary": f"Logged a {label} with {contact.name}.", "obj": obj}

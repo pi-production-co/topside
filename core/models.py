@@ -479,6 +479,7 @@ class Prospect(Timestamped):
     address_verified = models.BooleanField("Property confirmed", default=False, help_text="The address is a real property we can roof.")
     decision_maker = models.BooleanField("Decision maker", default=False, help_text="This person owns the property or can approve the work.")
     notes = models.TextField(blank=True, help_text="What they asked for, what you learned when vetting, why they are not a fit.")
+    first_contact_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the first call to this person was logged (Log a call). Used by the Response times report.")
     converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
     converted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
@@ -2144,6 +2145,7 @@ class Communication(Timestamped):
     direction = models.CharField(max_length=3, choices=Direction.choices)
     body = models.TextField(blank=True)
     sent_at = models.DateTimeField()
+    by_staff = models.BooleanField(default=False, editable=False, help_text="A person on the team did this (logged a call, sent a link, sent a reminder), not an automatic message. Used by the Response times report.")
 
     class Meta:
         ordering = ["-sent_at"]
@@ -2231,6 +2233,15 @@ class ClosePrediction(models.Model):
 
     def __str__(self):
         return f"{self.job} {self.percent}%"
+
+
+class TrackingStart(models.Model):
+    """When a kind of measurement began (the Response times report only counts what happened after it, so old estimates do not all look like 'never followed up')."""
+    name = models.CharField(max_length=40, unique=True)
+    started_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"{self.name} since {self.started_at:%b %d, %Y}"
 
 
 class StageMessage(Timestamped):

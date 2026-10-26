@@ -126,7 +126,11 @@ def log_call(prospect, user, outcome, text="", follow_up=None, now=None):
         prospect.follow_up_on = follow_up
     elif outcome in ("voicemail", "no_answer") and not prospect.follow_up_on:
         prospect.follow_up_on = timezone.localdate(now) + timedelta(days=1)
-    prospect.save(update_fields=["notes", "status", "follow_up_on", "updated_at"])
+    fields = ["notes", "status", "follow_up_on", "updated_at"]
+    if not prospect.first_contact_at:
+        prospect.first_contact_at = now or timezone.now()
+        fields.append("first_contact_at")
+    prospect.save(update_fields=fields)
     return line
 
 

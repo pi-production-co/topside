@@ -368,6 +368,7 @@ UNFOLD = {
                 "separator": True,
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
+                    {"title": "Response times", "icon": "timer", "link": reverse_lazy("response_times"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Predicted vs actual", "icon": "query_stats", "link": reverse_lazy("close_forecast"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Lead sources", "icon": "campaign", "link": reverse_lazy("lead_sources"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Sales report", "icon": "leaderboard", "link": reverse_lazy("sales_report"), "permission": "core.roles.sees_sales_report"},

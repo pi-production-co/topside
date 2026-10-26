@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, close_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -133,6 +133,7 @@ urlpatterns = [
     path("app/tasks/<int:pk>/done/", admin.site.admin_view(task_views.task_done), name="task_done"),
     path("app/tasks/<int:pk>/delete/", admin.site.admin_view(task_views.task_delete), name="task_delete"),
     path("app/myday/", admin.site.admin_view(views.my_day), name="myday"),
+    path("app/response-times/", admin.site.admin_view(response_times_views.response_times_page), name="response_times"),
     path("app/predicted-vs-actual/", admin.site.admin_view(close_forecast_views.forecast_page), name="close_forecast"),
     path("app/jobs/<int:pk>/guess/", admin.site.admin_view(close_forecast_views.set_guess), name="close_guess"),
     path("app/online-payments/", admin.site.admin_view(stripe_views.settings_page), name="stripe_settings"),

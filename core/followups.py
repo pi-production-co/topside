@@ -108,6 +108,6 @@ def send_reminder(estimate, user, request=None, message=""):
         raise FollowUpError(f"The email could not be sent ({estimates.mail_error_detail(exc)}). Nothing was changed.") from exc
     who = (user.get_full_name() or user.get_username()) if user else "Topside"
     Communication.objects.create(job=row["job"], contact=row["job"].primary_contact, channel=Communication.Channel.EMAIL,
-                                 direction=Communication.Direction.OUT, sent_at=timezone.now(),
+                                 direction=Communication.Direction.OUT, sent_at=timezone.now(), by_staff=user is not None,
                                  body=f"{PREFIX}{row['number']} sent to {row['email']} by {who}.\n\n{body}")
     return row

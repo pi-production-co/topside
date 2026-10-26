@@ -140,7 +140,7 @@ def _url(t, request):
 
 
 def _log(t, channel, to, body):
-    Communication.objects.create(job=t.job, contact=t.job.primary_contact, channel=channel, direction=Communication.Direction.OUT, sent_at=timezone.now(),
+    Communication.objects.create(job=t.job, contact=t.job.primary_contact, channel=channel, direction=Communication.Direction.OUT, sent_at=timezone.now(), by_staff=True,
                                  body=f"Sent the link to the {t.label} by {'email' if channel == 'email' else 'text'} to {to}.\n\n{body}")
 
 
