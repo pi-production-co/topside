@@ -1,0 +1,4 @@
+{% include "core/_phone_generic.html" %}
+{% include "core/_saved_filters.html" %}
+<p style="margin:0 0 12px"><a href="{% url 'call_queue' %}?list={{ request.GET.urlencode|urlencode }}" id="work-list" style="display:inline-flex;align-items:center;min-height:34px;padding:4px 14px;border-radius:8px;border:1px solid var(--color-primary-600,#7c3aed);color:var(--color-primary-600,#7c3aed);font-weight:650;text-decoration:none">Work this list in the call queue</a>
+<span style="color:#6b7280;font-size:.85rem;margin-left:8px">Opens the call queue with only the people these filters show.</span></p>

@@ -1,5 +1,6 @@
 """Phase A views: the public Request an estimate page, Log a call on a prospect, and Sales & money > Lead sources (rules in core/leads.py)."""
 from datetime import date
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import admin, messages
@@ -10,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import branding, call_queue, call_views, estimate_share, leads, text_consent
+from . import branding, call_queue, call_views, estimate_share, lead_lists, leads, text_consent
 from .models import Prospect
 from .roles import sees_sales_report
 
@@ -53,7 +54,7 @@ def prospect_log_call(request, pk):
     prospect = Prospect.objects.filter(pk=pk).first()
     if not prospect:
         raise Http404
-    back = reverse("call_queue") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
+    back = reverse("call_queue") + (("?list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
     try:
         follow = (request.POST.get("follow_up") or "").strip()
         try:
@@ -73,12 +74,17 @@ def call_queue_page(request):
         raise PermissionDenied
     scope = "all" if request.GET.get("scope") == "all" else "mine"
     order = "wait" if request.GET.get("order") == "wait" else "score"
+    listq = (request.GET.get("list") or "")[:1000]
     q = call_queue.build(request.user, scope, order=order)
+    if listq:                                                # work only the people a saved list shows
+        keep = lead_lists.ids(request.user, listq)
+        q["items"] = [i for i in q["items"] if i["prospect"].pk in keep]
+        q["total"] = len(q["items"])
     items = q["items"]
     pick = request.GET.get("p", "")
     current = next((i for i in items if str(i["prospect"].pk) == pick), items[0] if items else None)
     others = [i for i in items if i is not current][:call_queue.SHOWN]
-    ctx = {**admin.site.each_context(request), "title": "Call queue", "q": q, "current": current, "scope": scope, "order": order,
+    ctx = {**admin.site.each_context(request), "title": "Call queue", "listq": listq, "listq_enc": quote(listq), "q": q, "current": current, "scope": scope, "order": order,
            "others": others, "outcomes": leads.OUTCOMES,
            "more": max(0, q["total"] - 1 - len(others)), "can_call": call_views.can_call(request), "today": timezone.localdate()}
     return render(request, "core/call_queue.html", ctx)

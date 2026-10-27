@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from . import branding, changelog, geocoding, links, roles
+from . import branding, changelog, geocoding, lead_lists, links, roles
 from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
@@ -597,8 +597,10 @@ class ContactAdmin(ModelAdmin):
 class ProspectAdmin(ModelAdmin):
     """A lighter record than a customer: someone who might become one. Vet them, then convert."""
     list_display = ("name", "call_link", "score_mark", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
-    list_filter = ("status", "assigned_to", "source", "interest", ("created_at", DateFieldListFilter))
+    list_filter = ("status", "assigned_to", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
     search_fields = ("name", "phone", "email", "address", "source", "notes")
+    list_before_template = "core/_prospect_list_top.html"
+    actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "export_csv"]
     autocomplete_fields = ("assigned_to",)
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
@@ -621,6 +623,45 @@ class ProspectAdmin(ModelAdmin):
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):
         return links.phone_html(obj.phone) or "-"
+
+    @admin.action(description="Follow up today", permissions=["change"])
+    def follow_today(self, request, queryset):
+        n = queryset.update(follow_up_on=timezone.localdate(), updated_at=timezone.now())
+        self.message_user(request, f"{n} set to follow up today.")
+
+    @admin.action(description="Follow up tomorrow", permissions=["change"])
+    def follow_tomorrow(self, request, queryset):
+        n = queryset.update(follow_up_on=timezone.localdate() + timedelta(days=1), updated_at=timezone.now())
+        self.message_user(request, f"{n} set to follow up tomorrow.")
+
+    @admin.action(description="Assign to me", permissions=["change"])
+    def assign_to_me(self, request, queryset):
+        emp = getattr(request.user, "employee", None) if request.user.pk else None
+        if not emp or not emp.active:
+            self.message_user(request, "Your login is not linked to an employee record, so there is no one to assign them to.", messages.ERROR)
+            return
+        self.message_user(request, f"{queryset.update(assigned_to=emp, updated_at=timezone.now())} assigned to {emp.name}.")
+
+    @admin.action(description="Unassign", permissions=["change"])
+    def unassign(self, request, queryset):
+        self.message_user(request, f"{queryset.update(assigned_to=None, updated_at=timezone.now())} unassigned.")
+
+    @admin.action(description="Stop the automatic emails", permissions=["change"])
+    def stop_emails(self, request, queryset):
+        self.message_user(request, f"Automatic emails stopped for {queryset.update(sequence_stopped=True, updated_at=timezone.now())}.")
+
+    @admin.action(description="Allow the automatic emails again", permissions=["change"])
+    def resume_emails(self, request, queryset):
+        n = queryset.filter(email_opt_out=False).update(sequence_stopped=False, updated_at=timezone.now())
+        skipped = queryset.filter(email_opt_out=True).count()
+        self.message_user(request, f"Automatic emails allowed again for {n}." + (f" {skipped} unsubscribed and left alone." if skipped else ""))
+
+    @admin.action(description="Download as a spreadsheet (CSV)")
+    def export_csv(self, request, queryset):
+        from django.http import HttpResponse
+        resp = HttpResponse(lead_lists.export_csv(queryset), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="prospects.csv"'
+        return resp
 
     @admin.display(description="Score")
     def score_mark(self, obj):

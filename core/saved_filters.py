@@ -19,7 +19,7 @@ DROP = {"page", "p", "csrfmiddlewaretoken", "_changelist_filters", "_popup", "_t
 
 PAGES = (
     "schedule_board", "visit_list", "customer_directory", "pipeline_board", "unpaid_invoices", "profit_report",
-    "admin:core_job_changelist", "admin:core_contact_changelist", "admin:core_property_changelist",
+    "admin:core_job_changelist", "admin:core_contact_changelist", "admin:core_prospect_changelist", "admin:core_property_changelist",
     "admin:core_invoice_changelist", "admin:core_estimate_changelist", "admin:core_timeentry_changelist",
     "admin:core_insuranceclaim_changelist", "admin:core_scheduleentry_changelist",
 )

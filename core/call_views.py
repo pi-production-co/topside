@@ -1,6 +1,7 @@
 """Calling through Topside: Twilio's webhooks, the Call buttons, Setup > Calling, and the Calls page (rules in core/calls.py)."""
 import logging
 from datetime import timedelta
+from urllib.parse import quote
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -91,7 +92,7 @@ def start(request):
         prospect = get_object_or_404(Prospect, pk=request.POST["prospect"])
         if not request.user.has_perm("core.change_prospect"):
             raise PermissionDenied
-        back = reverse("call_queue") + f"?p={prospect.pk}" if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[prospect.pk])
+        back = reverse("call_queue") + f"?p={prospect.pk}" + (("&list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[prospect.pk])
     else:
         raise Http404
     try:
