@@ -91,7 +91,7 @@ def start(request):
         prospect = get_object_or_404(Prospect, pk=request.POST["prospect"])
         if not request.user.has_perm("core.change_prospect"):
             raise PermissionDenied
-        back = reverse("admin:core_prospect_change", args=[prospect.pk])
+        back = reverse("call_queue") + f"?p={prospect.pk}" if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[prospect.pk])
     else:
         raise Http404
     try:

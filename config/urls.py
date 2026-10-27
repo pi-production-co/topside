@@ -235,6 +235,7 @@ urlpatterns = [
     path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),
     path("app/reports/<int:pk>/delete/", admin.site.admin_view(report_views.report_delete), name="report_delete"),
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
+    path("app/call-queue/", admin.site.admin_view(lead_views.call_queue_page), name="call_queue"),
     path("app/lead-sources/", admin.site.admin_view(lead_views.lead_sources_page), name="lead_sources"),
     path("app/prospects/<int:pk>/log-call/", admin.site.admin_view(lead_views.prospect_log_call), name="prospect_log_call"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),

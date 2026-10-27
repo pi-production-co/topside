@@ -1,16 +1,5 @@
-r216: call recording through Topside
-
-1. Unzip this over your roofing_crm folder (core/ and config/ merge).
-2. In the roofing_crm folder run:  git apply --ignore-whitespace r216_shared.patch
-   Then delete r216_shared.patch.
-   (If it says a file does not match, tell me which one: it means another chat changed that file since r215.)
-3. git add .   /   git commit -m "r216"   /   git push
-   Migration 0097_calls is new. Check the accounting chat has not also taken 0097.
-
-After it deploys:
-4. Twilio: open your number, Voice Configuration, "A call comes in" = Webhook, HTTP POST,
-   address:  https://app.topsidecrm.com/voice/incoming/
-5. Topside: Setup > Calling. Tick the box, read the notice wording (have JT/leadership OK it), Save.
-6. Each estimator's employee record needs their own phone number.
-7. Test: open a job, tap Call beside the phone number. Your phone rings; answer; the customer rings.
-   Then open Calls (Reports) as an owner and press play.
+r217: call queue (no migration)
+1. Unzip over your roofing_crm folder.
+2. git apply --ignore-whitespace r217_shared.patch   (then delete the patch)
+3. git add .  /  git commit -m "r217"  /  git push
+Then open Sales > Call queue.

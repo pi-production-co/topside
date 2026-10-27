@@ -124,8 +124,13 @@ def log_call(prospect, user, outcome, text="", follow_up=None, now=None):
         follow_up = None
     if follow_up:
         prospect.follow_up_on = follow_up
-    elif outcome in ("voicemail", "no_answer") and not prospect.follow_up_on:
+    elif outcome in ("voicemail", "no_answer") and (not prospect.follow_up_on or prospect.follow_up_on <= timezone.localdate(now)):
         prospect.follow_up_on = timezone.localdate(now) + timedelta(days=1)
+    elif outcome in ("reached", "appointment") and prospect.follow_up_on and prospect.follow_up_on <= timezone.localdate(now):
+        prospect.follow_up_on = None                      # they were spoken to; it leaves the call queue until a new follow-up is set
+    if outcome == "wrong_number":
+        prospect.follow_up_on = None
+        prospect.status = S.CONTACTED if prospect.email else S.NOT_A_FIT
     fields = ["notes", "status", "follow_up_on", "updated_at"]
     if not prospect.first_contact_at:
         prospect.first_contact_at = now or timezone.now()

@@ -1,0 +1,59 @@
+"""
+The call queue: who to phone next. One ordered list of open prospects, worked from the top.
+
+Order: people who have never been called (longest wait first), then follow-ups that have come due (oldest first),
+then people who went quiet (no follow-up date and nothing for QUIET_DAYS). Only people with a phone number that can be dialled.
+Anyone just called leaves the list because Log a call pushes their follow-up to tomorrow.
+"""
+from datetime import datetime, time, timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+
+from . import sms
+from .models import Employee, Prospect
+
+QUIET_DAYS = 3
+SHOWN = 15
+
+
+def employee_for(user):
+    return Employee.objects.filter(user=user, active=True).first() if getattr(user, "pk", None) else None
+
+
+def _age(then, now):
+    secs = max(0, int((now - then).total_seconds()))
+    if secs < 3600:
+        return f"{max(1, secs // 60)} min"
+    if secs < 86400:
+        return f"{secs // 3600} h"
+    d = secs // 86400
+    return f"{d} day" + ("" if d == 1 else "s")
+
+
+def build(user, scope="mine", now=None):
+    """{'items': [...], 'total': n, 'no_phone': n}. Each item: prospect, bucket, reason, number."""
+    now = now or timezone.now()
+    today = timezone.localdate(now)
+    qs = Prospect.objects.exclude(status__in=(Prospect.Status.NOT_A_FIT, Prospect.Status.CONVERTED, Prospect.Status.QUALIFIED))
+    me = employee_for(user)
+    if scope == "mine" and me:
+        qs = qs.filter(Q(assigned_to=me) | Q(assigned_to__isnull=True))
+    items, no_phone = [], 0
+    for p in qs.select_related("assigned_to"):
+        due = bool(p.follow_up_on and p.follow_up_on <= today)
+        if not p.first_contact_at:
+            bucket, key, why = 0, p.created_at, f"Waiting {_age(p.created_at, now)} since they came in. Never called."
+        elif due:
+            bucket, key, why = 1, p.follow_up_on, f"Follow-up was due {p.follow_up_on:%b} {p.follow_up_on.day}."
+        elif not p.follow_up_on and p.updated_at <= now - timedelta(days=QUIET_DAYS):
+            bucket, key, why = 2, p.updated_at, f"Quiet for {_age(p.updated_at, now)}, no follow-up set."
+        else:
+            continue
+        number = sms.normalize(p.phone)
+        if not number:
+            no_phone += 1
+            continue
+        items.append({"prospect": p, "bucket": bucket, "key": key.timestamp() if bucket != 1 else datetime.combine(key, time.min).timestamp(), "reason": why, "number": number})
+    items.sort(key=lambda i: (i["bucket"], i["key"], i["prospect"].pk))
+    return {"items": items, "total": len(items), "no_phone": no_phone}

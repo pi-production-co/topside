@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import branding, estimate_share, leads, text_consent
+from . import branding, call_queue, call_views, estimate_share, leads, text_consent
 from .models import Prospect
 from .roles import sees_sales_report
 
@@ -53,7 +53,7 @@ def prospect_log_call(request, pk):
     prospect = Prospect.objects.filter(pk=pk).first()
     if not prospect:
         raise Http404
-    back = reverse("admin:core_prospect_change", args=[pk])
+    back = reverse("call_queue") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
     try:
         follow = (request.POST.get("follow_up") or "").strip()
         try:
@@ -65,6 +65,22 @@ def prospect_log_call(request, pk):
     except leads.LeadError as exc:
         messages.error(request, str(exc))
     return HttpResponseRedirect(back)
+
+
+@never_cache
+def call_queue_page(request):
+    if not request.user.has_perm("core.change_prospect"):
+        raise PermissionDenied
+    scope = "all" if request.GET.get("scope") == "all" else "mine"
+    q = call_queue.build(request.user, scope)
+    items = q["items"]
+    pick = request.GET.get("p", "")
+    current = next((i for i in items if str(i["prospect"].pk) == pick), items[0] if items else None)
+    others = [i for i in items if i is not current][:call_queue.SHOWN]
+    ctx = {**admin.site.each_context(request), "title": "Call queue", "q": q, "current": current, "scope": scope,
+           "others": others, "outcomes": leads.OUTCOMES,
+           "more": max(0, q["total"] - 1 - len(others)), "can_call": call_views.can_call(request), "today": timezone.localdate()}
+    return render(request, "core/call_queue.html", ctx)
 
 
 @never_cache
