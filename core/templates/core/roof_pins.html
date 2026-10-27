@@ -1,0 +1,84 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rp { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); color:var(--text); max-width:1100px; }
+  .dark .rp { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .rp * { box-sizing:border-box; }
+  .rp h1 { margin:0; font-size:1.5rem; font-weight:750; }
+  .rp .sub { color:var(--muted); margin:2px 0 12px; overflow-wrap:anywhere; } .rp .sub a { color:var(--accent); }
+  .rp-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .rp-tabs a { padding:6px 14px; border:1px solid var(--line); border-radius:99px; color:var(--text); text-decoration:none; font-size:.9rem; }
+  .rp-tabs a.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); font-weight:650; }
+  .rp-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .rp-btn { min-height:42px; padding:6px 16px; border-radius:10px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; font:inherit; font-weight:600; }
+  .rp-btn.go { background:var(--accent); border-color:var(--accent); color:#fff; } .rp-btn.bad { color:#b91c1c; }
+  .rp-btn[hidden] { display:none; }
+  .rp-msg { color:var(--muted); font-size:.9rem; min-height:1.2em; } .rp-msg.bad { color:#b91c1c; font-weight:650; }
+  .rp-stage { overflow:auto; border:1px solid var(--line); border-radius:12px; background:var(--bg-soft); max-height:75vh; -webkit-overflow-scrolling:touch; }
+  .rp-stage.adding { outline:3px solid var(--accent); cursor:crosshair; }
+  .rp-wrap { position:relative; width:100%; line-height:0; }
+  .rp-wrap img { width:100%; height:auto; display:block; user-select:none; -webkit-user-drag:none; }
+  .rp-markers { position:absolute; inset:0; pointer-events:none; }
+  .rp-m { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; width:30px; height:30px; border-radius:50%; border:3px solid #fff; background:#dc2626; color:#fff; font:700 .85rem/1 system-ui,sans-serif; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,.55); cursor:pointer; padding:0; }
+  .rp-m.small { position:static; transform:none; width:26px; height:26px; flex:none; font-size:.8rem; box-shadow:none; border-width:2px; }
+  .rp-m.k-damage { background:#ea580c; } .rp-m.k-flashing { background:#ca8a04; } .rp-m.k-penetration { background:#7c3aed; } .rp-m.k-drain { background:#0284c7; }
+  .rp-m.k-equipment { background:#475569; } .rp-m.k-seam { background:#be185d; } .rp-m.k-other { background:#0f766e; }
+  .rp-m.done { background:#16a34a; opacity:.8; } .rp-m.sel { outline:3px solid #111; outline-offset:2px; } .rp-m.draft { background:#fff; color:#111; border:3px dashed #111; pointer-events:none; }
+  .rp-panel { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 14px; margin:12px 0; }
+  .rp-phead { display:flex; gap:8px; align-items:center; } .rp-tag { padding:1px 9px; border-radius:99px; font-size:.78rem; background:#fee2e2; color:#991b1b; } .rp-tag.done { background:#dcfce7; color:#166534; }
+  .rp-by,.rp-hint,.rp-empty { color:var(--muted); font-size:.88rem; margin:6px 0; }
+  .rp-photo { max-width:220px; max-height:160px; border-radius:8px; margin:6px 0; }
+  .rp-fields { display:grid; gap:8px; margin:8px 0; } .rp-fields select,.rp-fields textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  .rp-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .rp-list { display:grid; gap:6px; margin-top:6px; } .rp-row { display:flex; gap:10px; align-items:flex-start; text-align:left; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); cursor:pointer; font:inherit; }
+  .rp-row.sel { border-color:var(--accent); } .rp-rt span { color:var(--muted); }
+  .rp-card { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:12px 0; background:var(--bg); }
+  .rp-card input[type=text],.rp-card select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; max-width:100%; }
+  .rp-note-print { display:none; }
+  @media print {
+    #header, #nav-sidebar, .sidebar, nav, .rp-bar, .rp-panel, .rp-card, .rp-tabs, .rp .sub a, .rp-msg, .breadcrumbs { display:none !important; }
+    .rp-stage { max-height:none; overflow:visible; border:0; } .rp-wrap { width:100% !important; } .rp-row { break-inside:avoid; } .rp-note-print { display:block; }
+    .rp-m { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="rp" id="roof-pins">
+  <h1>Roof pins</h1>
+  <p class="sub">{{ job_label }} &middot; {{ address }} {% if job_url %}&middot; <a href="{{ job_url }}">Job</a>{% endif %} &middot; <a href="{{ photos_url }}">Photos</a></p>
+  {% csrf_token %}
+  {% if has_plans %}
+  <div class="rp-tabs" id="rp-tabs">{% for p in config.plans %}<a href="?plan={{ p.id }}"{% if p.id == config.current %} class="on"{% endif %}>{{ p.name }}{% if p.building %} ({{ p.building }}){% endif %}</a>{% endfor %}</div>
+  <div class="rp-bar">
+    <button type="button" class="rp-btn go" id="rp-add"{% if not can_add %} hidden{% endif %}>Add a pin</button>
+    <button type="button" class="rp-btn" id="rp-zoom-out" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="rp-btn" id="rp-zoom-in" aria-label="Zoom in">&#43;</button>
+    <label class="rp-by"><input type="checkbox" id="rp-fixed" checked> Show fixed pins</label>
+    <button type="button" class="rp-btn" id="rp-print">Print</button>
+    <span class="rp-by" id="rp-count"></span>
+  </div>
+  <div class="rp-msg" id="rp-msg" role="status"></div>
+  <div class="rp-stage" id="rp-stage"><div class="rp-wrap" id="rp-wrap"><img id="rp-img" alt="Roof picture" src="{% for p in config.plans %}{% if p.id == config.current %}{{ p.image }}{% endif %}{% endfor %}"><div class="rp-markers" id="rp-markers"></div></div></div>
+  <div class="rp-panel" id="rp-panel" hidden></div>
+  <div class="rp-list" id="rp-list"></div>
+  {% else %}
+  <p class="rp-hint" id="rp-none">No roof picture on this job yet.{% if can_add %} Add one below: a measurement diagram, a drone photo, a sketch, or a photo already on the job.{% endif %}</p>
+  {% endif %}
+  {% if can_add %}
+  <form class="rp-card" id="rp-plan-form" method="post" action="{% url 'roof_plan_add' job.pk %}" enctype="multipart/form-data">{% csrf_token %}
+    <b>Add a roof picture</b>
+    <p style="margin:8px 0"><input type="text" name="name" placeholder="Name, like North building" maxlength="100" aria-label="Name"></p>
+    <p style="margin:8px 0"><label class="rp-by">Upload a picture<br><input type="file" name="image" accept="image/*"></label></p>
+    {% if job_photos %}<p style="margin:8px 0"><label class="rp-by">&hellip;or use a photo already on this job<br><select name="photo"><option value="">(none)</option>{% for f in job_photos %}<option value="{{ f.id }}">{{ f.label }}</option>{% endfor %}</select></label></p>{% endif %}
+    {% if buildings %}<p style="margin:8px 0"><label class="rp-by">Which building<br><select name="building"><option value="">Whole property</option>{% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label></p>{% endif %}
+    <button class="rp-btn" type="submit">Add picture</button>
+  </form>
+  {% endif %}
+  {% if has_plans and perms.core.delete_jobfile %}{% for p in config.plans %}{% if p.id == config.current %}
+  <form method="post" action="{% url 'roof_plan_delete' p.id %}" onsubmit="return confirm('Remove this roof picture and all its pins?')">{% csrf_token %}<button class="rp-btn bad" type="submit" id="rp-del">Remove this roof picture</button></form>{% endif %}{% endfor %}{% endif %}
+</div>
+{{ config|json_script:"roof-config" }}
+<script src="{% static 'core/roof_pins.js' %}"></script>
+{% endblock %}

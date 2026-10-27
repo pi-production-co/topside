@@ -1,5 +1,6 @@
-r220: lead lists (no migration)
+r221: roof pins (migration 0099_roof_pins)
 1. Unzip over your roofing_crm folder.
-2. git apply --ignore-whitespace r220_shared.patch   (then delete the patch)
-3. git add .  /  git commit -m "r220"  /  git push
-Then open Prospects: set some filters, "+ Save this view", and try "Work this list in the call queue".
+2. git apply --ignore-whitespace r221_shared.patch   (then delete the patch)
+3. git add .  /  git commit -m "r221"  /  git push
+After it deploys, open any job > "Roof pins" (job overview bar, or the Photos page).
+Add a roof picture, tap Add a pin, tap the roof. Test it on your phone, outdoors if you can, to see how close the GPS is.
