@@ -1,5 +1,4 @@
-r217: call queue (no migration)
+r218: lead scoring (no migration)
 1. Unzip over your roofing_crm folder.
-2. git apply --ignore-whitespace r217_shared.patch   (then delete the patch)
-3. git add .  /  git commit -m "r217"  /  git push
-Then open Sales > Call queue.
+2. git apply --ignore-whitespace r218_shared.patch   (then delete the patch)
+3. git add .  /  git commit -m "r218"  /  git push

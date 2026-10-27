@@ -596,7 +596,7 @@ class ContactAdmin(ModelAdmin):
 @admin.register(m.Prospect)
 class ProspectAdmin(ModelAdmin):
     """A lighter record than a customer: someone who might become one. Vet them, then convert."""
-    list_display = ("name", "call_link", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
+    list_display = ("name", "call_link", "score_mark", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
     list_filter = ("status", "assigned_to", "source", "interest", ("created_at", DateFieldListFilter))
     search_fields = ("name", "phone", "email", "address", "source", "notes")
     autocomplete_fields = ("assigned_to",)
@@ -621,6 +621,14 @@ class ProspectAdmin(ModelAdmin):
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):
         return links.phone_html(obj.phone) or "-"
+
+    @admin.display(description="Score")
+    def score_mark(self, obj):
+        from . import lead_score
+        if not obj.is_open:
+            return "-"
+        sc = lead_score.score(obj)
+        return f"{sc['label']} {sc['points']}"
 
     @admin.display(description="Vetted", boolean=True)
     def vetted_mark(self, obj):

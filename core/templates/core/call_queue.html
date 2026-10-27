@@ -17,6 +17,8 @@
   .cq table { width:100%; border-collapse:collapse; }
   .cq td { padding:8px 6px; border-bottom:1px solid var(--line); font-size:.88rem; }
   .cq .scope a { margin-right:12px; }
+  .cq-grade { display:inline-block; padding:2px 10px; border-radius:99px; font-size:.8rem; font-weight:700; margin-left:6px; }
+  .cq-grade.hot { background:#fee2e2; color:#991b1b; } .cq-grade.warm { background:#fef3c7; color:#92400e; } .cq-grade.cold { background:#e0f2fe; color:#075985; }
 </style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -24,12 +26,14 @@
 <div class="cq" id="call-queue">
   <h1>Call queue</h1>
   <p class="lead">Work from the top. New people who have never been called come first, then follow-ups that are due, then people who went quiet. <b>{{ q.total }}</b> to call{% if q.no_phone %}; {{ q.no_phone }} more have no usable phone number{% endif %}.</p>
-  <p class="scope why"><a href="?scope=mine"{% if scope == "mine" %} style="font-weight:700"{% endif %}>Mine and unassigned</a><a href="?scope=all"{% if scope == "all" %} style="font-weight:700"{% endif %}>Everyone's</a></p>
+  <p class="scope why"><a href="?scope=mine&order={{ order }}"{% if scope == "mine" %} style="font-weight:700"{% endif %}>Mine and unassigned</a><a href="?scope=all&order={{ order }}"{% if scope == "all" %} style="font-weight:700"{% endif %}>Everyone's</a> &middot; <a href="?scope={{ scope }}&order=score"{% if order == "score" %} style="font-weight:700"{% endif %}>Best score first</a><a href="?scope={{ scope }}&order=wait"{% if order == "wait" %} style="font-weight:700"{% endif %}>Longest waiting first</a></p>
   {% if current %}{% with p=current.prospect %}
   <div class="cq-card" id="cq-current">
     <p class="cq-name"><a href="{% url 'admin:core_prospect_change' p.pk %}">{{ p.name }}</a></p>
     <div class="cq-phone">{{ p.phone }}</div>
     <span class="cq-why">{{ current.reason }}</span>
+    <span class="cq-grade {{ current.score.grade }}" id="cq-score" title="Lead score out of 100">{{ current.score.label }} {{ current.score.points }}</span>
+    <details class="why"><summary>Why this score</summary><ul>{% for text, pts in current.score.reasons %}<li>{{ text }} ({% if pts > 0 %}+{% endif %}{{ pts }})</li>{% empty %}<li>Nothing known yet beyond the starting 40.</li>{% endfor %}</ul></details>
     <div class="why">{% if p.source %}Source: {{ p.source }}. {% endif %}{% if p.get_interest_display %}Looking for: {{ p.get_interest_display }}. {% endif %}{% if p.city %}{{ p.city }}. {% endif %}{% if p.assigned_to %}Assigned to {{ p.assigned_to.name }}.{% else %}Not assigned.{% endif %}</div>
     {% if p.notes %}<div class="cq-notes">{{ p.notes|truncatechars:900 }}</div>{% endif %}
     <div style="margin:10px 0">
@@ -46,7 +50,7 @@
     </form>
   </div>
   {% if others %}<div class="cq-card"><b>Up next</b>
-    <table>{% for i in others %}<tr><td><a href="?p={{ i.prospect.pk }}&scope={{ scope }}">{{ i.prospect.name }}</a></td><td>{{ i.prospect.phone }}</td><td class="why">{{ i.reason }}</td></tr>{% endfor %}</table>
+    <table>{% for i in others %}<tr><td><a href="?p={{ i.prospect.pk }}&scope={{ scope }}">{{ i.prospect.name }}</a></td><td>{{ i.prospect.phone }}</td><td><span class="cq-grade {{ i.score.grade }}">{{ i.score.label }} {{ i.score.points }}</span></td><td class="why">{{ i.reason }}</td></tr>{% endfor %}</table>
     {% if more %}<p class="why">and {{ more }} more</p>{% endif %}</div>{% endif %}
   {% endwith %}{% else %}<div class="cq-card" id="cq-empty"><b>Nobody to call right now.</b><p class="why">New website requests and follow-ups that come due will show up here.</p></div>{% endif %}
 </div>

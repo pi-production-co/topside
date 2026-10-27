@@ -1,7 +1,7 @@
 """
 The call queue: who to phone next. One ordered list of open prospects, worked from the top.
 
-Order: people who have never been called (longest wait first), then follow-ups that have come due (oldest first),
+Order (within each group, best lead score first unless 'longest waiting' is chosen): people who have never been called (longest wait first), then follow-ups that have come due (oldest first),
 then people who went quiet (no follow-up date and nothing for QUIET_DAYS). Only people with a phone number that can be dialled.
 Anyone just called leaves the list because Log a call pushes their follow-up to tomorrow.
 """
@@ -10,7 +10,7 @@ from datetime import datetime, time, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
-from . import sms
+from . import lead_score, sms
 from .models import Employee, Prospect
 
 QUIET_DAYS = 3
@@ -31,7 +31,7 @@ def _age(then, now):
     return f"{d} day" + ("" if d == 1 else "s")
 
 
-def build(user, scope="mine", now=None):
+def build(user, scope="mine", now=None, order="score"):
     """{'items': [...], 'total': n, 'no_phone': n}. Each item: prospect, bucket, reason, number."""
     now = now or timezone.now()
     today = timezone.localdate(now)
@@ -54,6 +54,10 @@ def build(user, scope="mine", now=None):
         if not number:
             no_phone += 1
             continue
-        items.append({"prospect": p, "bucket": bucket, "key": key.timestamp() if bucket != 1 else datetime.combine(key, time.min).timestamp(), "reason": why, "number": number})
-    items.sort(key=lambda i: (i["bucket"], i["key"], i["prospect"].pk))
+        sc = lead_score.score(p, now)
+        items.append({"prospect": p, "score": sc, "bucket": bucket, "key": key.timestamp() if bucket != 1 else datetime.combine(key, time.min).timestamp(), "reason": why, "number": number})
+    if order == "score":
+        items.sort(key=lambda i: (i["bucket"], -i["score"]["points"], i["key"], i["prospect"].pk))
+    else:
+        items.sort(key=lambda i: (i["bucket"], i["key"], i["prospect"].pk))
     return {"items": items, "total": len(items), "no_phone": no_phone}

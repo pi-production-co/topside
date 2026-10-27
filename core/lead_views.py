@@ -72,12 +72,13 @@ def call_queue_page(request):
     if not request.user.has_perm("core.change_prospect"):
         raise PermissionDenied
     scope = "all" if request.GET.get("scope") == "all" else "mine"
-    q = call_queue.build(request.user, scope)
+    order = "wait" if request.GET.get("order") == "wait" else "score"
+    q = call_queue.build(request.user, scope, order=order)
     items = q["items"]
     pick = request.GET.get("p", "")
     current = next((i for i in items if str(i["prospect"].pk) == pick), items[0] if items else None)
     others = [i for i in items if i is not current][:call_queue.SHOWN]
-    ctx = {**admin.site.each_context(request), "title": "Call queue", "q": q, "current": current, "scope": scope,
+    ctx = {**admin.site.each_context(request), "title": "Call queue", "q": q, "current": current, "scope": scope, "order": order,
            "others": others, "outcomes": leads.OUTCOMES,
            "more": max(0, q["total"] - 1 - len(others)), "can_call": call_views.can_call(request), "today": timezone.localdate()}
     return render(request, "core/call_queue.html", ctx)

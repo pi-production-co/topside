@@ -14,8 +14,8 @@ class Base(DashboardBase):
     def p(self, name, phone="(501) 555-0101", **kw):
         return Prospect.objects.create(name=name, phone=phone, **kw)
 
-    def names(self, scope="all"):
-        return [i["prospect"].name for i in call_queue.build(self.boss, scope)["items"]]
+    def names(self, scope="all", order="wait"):
+        return [i["prospect"].name for i in call_queue.build(self.boss, scope, order=order)["items"]]
 
     def age(self, p, **delta):
         Prospect.objects.filter(pk=p.pk).update(created_at=timezone.now() - timedelta(**delta), updated_at=timezone.now() - timedelta(**delta))
