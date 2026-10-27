@@ -480,6 +480,8 @@ class Prospect(Timestamped):
     decision_maker = models.BooleanField("Decision maker", default=False, help_text="This person owns the property or can approve the work.")
     notes = models.TextField(blank=True, help_text="What they asked for, what you learned when vetting, why they are not a fit.")
     first_contact_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the first call to this person was logged (Log a call). Used by the Response times report.")
+    email_opt_out = models.BooleanField("Do not email", default=False, help_text="They asked to stop (or you were asked to). The automatic emails never go to them.")
+    sequence_stopped = models.BooleanField("Stop the automatic emails", default=False, help_text="Ticked automatically once you speak with them; tick it yourself to stop the emails for this person.")
     converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
     converted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
@@ -2839,3 +2841,42 @@ class CallListen(models.Model):
 
     class Meta:
         ordering = ["-listened_at"]
+
+
+class LeadSequence(models.Model):
+    """The automatic emails to new leads (core/lead_sequence.py). One row. Off until someone turns it on; only prospects who arrive after that day are emailed."""
+    enabled = models.BooleanField("Email new leads automatically", default=False)
+    enabled_on = models.DateField(null=True, blank=True, editable=False, help_text="The day it was turned on. Prospects who arrived before it are left alone.")
+
+    def __str__(self):
+        return "New lead emails"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class LeadSequenceStep(models.Model):
+    sequence = models.ForeignKey(LeadSequence, on_delete=models.CASCADE, related_name="steps")
+    days_after = models.PositiveSmallIntegerField(help_text="Days after the person came in. 0 = at the next hourly run.")
+    subject = models.CharField(max_length=200)
+    body = models.TextField(help_text="You can use {first_name}, {company} and {phone}.")
+
+    class Meta:
+        ordering = ["days_after", "id"]
+
+    def __str__(self):
+        return f"Day {self.days_after}: {self.subject}"
+
+
+class SequenceSend(models.Model):
+    """One automatic email that went to a prospect. Never edited; its existence is what stops the same step being sent twice."""
+    prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="sequence_sends")
+    step = models.ForeignKey(LeadSequenceStep, null=True, on_delete=models.SET_NULL, related_name="sends")
+    step_number = models.PositiveSmallIntegerField(default=1)
+    sent_to = models.EmailField()
+    subject = models.CharField(max_length=200)
+    sent_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-sent_at", "-id"]

@@ -132,6 +132,9 @@ def log_call(prospect, user, outcome, text="", follow_up=None, now=None):
         prospect.follow_up_on = None
         prospect.status = S.CONTACTED if prospect.email else S.NOT_A_FIT
     fields = ["notes", "status", "follow_up_on", "updated_at"]
+    if outcome in ("reached", "appointment", "not_interested", "wrong_number") and not prospect.sequence_stopped:
+        prospect.sequence_stopped = True                  # a person is talking to them now: no more automatic emails
+        fields.append("sequence_stopped")
     if not prospect.first_contact_at:
         prospect.first_contact_at = now or timezone.now()
         fields.append("first_contact_at")

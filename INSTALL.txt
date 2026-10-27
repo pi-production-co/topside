@@ -1,4 +1,6 @@
-r218: lead scoring (no migration)
+r219: automatic emails to new leads (migration 0098_lead_emails)
 1. Unzip over your roofing_crm folder.
-2. git apply --ignore-whitespace r218_shared.patch   (then delete the patch)
-3. git add .  /  git commit -m "r218"  /  git push
+2. git apply --ignore-whitespace r219_shared.patch   (then delete the patch)
+3. git add .  /  git commit -m "r219"  /  git push
+   Check the accounting chat has not taken migration 0098.
+4. Setup > New lead emails: read the three starter emails, edit them, check your company address is set in Branding, then tick the box and Save.

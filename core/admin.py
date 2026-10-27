@@ -606,7 +606,7 @@ class ProspectAdmin(ModelAdmin):
     fieldsets = (
         (None, {"fields": ("name", "phone", "email", "source", "interest")}),
         ("Property", {"fields": ("address", ("city", "state", "zip_code"))}),
-        ("Following up", {"fields": ("status", "assigned_to", "follow_up_on", "notes")}),
+        ("Following up", {"fields": ("status", "assigned_to", "follow_up_on", "notes", "email_opt_out", "sequence_stopped")}),
         ("Vetting", {
             "description": "Tick these as you confirm them. When they are all ticked, set the status to Qualified and use Make customer to create the customer record.",
             "fields": ("contact_verified", "address_verified", "decision_maker"),

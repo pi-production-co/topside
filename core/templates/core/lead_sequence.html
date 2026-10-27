@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ls { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:900px; }
+  .dark .ls { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .ls h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .ls .lead,.ls .why { color:var(--muted); font-size:.88rem; }
+  .ls-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .ls-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .ls label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .ls input[type=text],.ls input[type=number],.ls textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  .ls input[type=number] { width:90px; }
+  .ls textarea { min-height:130px; }
+  .ls .btn { min-height:36px; padding:5px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .ls .step { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  .ls .pv { white-space:pre-wrap; background:var(--bg-soft); border-radius:8px; padding:8px 10px; font-size:.85rem; margin-top:6px; }
+  .ls .no { color:#b45309; } .ls .ok { color:#15803d; }
+  .ls td { padding:4px 10px 4px 0; font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ls" id="lead-sequence">
+  <h1>New lead emails</h1>
+  <p class="lead">A short series of emails that goes to each new lead who has an email address, and stops the moment someone talks to them, they become a customer, or they unsubscribe.</p>
+  <form method="post" class="ls-card">{% csrf_token %}
+    <label class="opt"><input type="checkbox" name="enabled"{% if seq.enabled %} checked{% endif %}><span><b>Email new leads automatically</b><br><span class="why">Off until you are ready. Only leads that arrive after you turn it on are emailed; nobody already in the list is touched. Emails go out 8 AM to 6 PM, never on Sunday.</span></span></label>
+    <ul class="why">
+      <li>Email is set up on the server: {% if ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}</li>
+      <li>Your company address (printed at the bottom of every email, which the law requires): {% if has_address %}<b class="ok">set</b>{% else %}<b class="no">missing</b>. Add it in Branding before turning this on.{% endif %}</li>
+    </ul>
+    {% for st in steps %}<div class="step"><b>Email {{ forloop.counter }}</b>
+      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ st.days_after }}" min="0" max="120"> days after they came in <span class="why">(0 = right away)</span></label></p>
+      <p style="margin:6px 0"><label>Subject<br><input type="text" name="subject" value="{{ st.subject }}" maxlength="200"></label></p>
+      <p style="margin:6px 0"><label>Message<br><textarea name="body">{{ st.body }}</textarea></label></p>
+      <details class="why"><summary>How it looks to Sam Rivera</summary><div class="pv"><b>{{ st.preview_subject }}</b>
+
+{{ st.preview_body }}</div></details>
+    </div>{% endfor %}
+    {% if blank %}<div class="step"><b>New email</b>
+      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ next_day }}" min="0" max="120"> days after they came in</label></p>
+      <p style="margin:6px 0"><label>Subject<br><input type="text" name="subject" maxlength="200"></label></p>
+      <p style="margin:6px 0"><label>Message<br><textarea name="body"></textarea></label></p></div>{% endif %}
+    <p class="why">You can use {first_name}, {company} and {phone} in the subject and message. Clear an email's subject, message and days to delete it. Every email gets your company name, address and an unsubscribe link added at the bottom.</p>
+    <button class="btn" type="submit">Save</button>
+    {% if not blank and steps|length < max_steps %}<a class="btn" href="?add=1" id="ls-add">Add an email</a>{% endif %}
+  </form>
+  <div class="ls-card"><h2>How it is going</h2>
+    <table><tr><td>Emails sent in the last 30 days</td><td><b>{{ stats.sent_30 }}</b></td></tr><tr><td>People who unsubscribed</td><td><b>{{ stats.unsubscribed }}</b></td></tr></table>
+    {% if stats.recent %}<p class="why" style="margin-top:8px">Latest sent:</p><table>{% for s in stats.recent %}<tr><td>{{ s.sent_at|date:"M j, g:i a" }}</td><td><a href="{% url 'admin:core_prospect_change' s.prospect_id %}">{{ s.prospect.name }}</a></td><td class="why">email {{ s.step_number }}: {{ s.subject }}</td></tr>{% endfor %}</table>{% endif %}
+  </div>
+  <div class="ls-card"><h2>Good to know</h2><ul class="why">
+    <li>Speaking with a lead (Log a call: spoke with them, visit set, not interested, bad number) stops the emails for that person. A missed call does not.</li>
+    <li>On any prospect you can tick "Do not email" or "Stop the automatic emails" yourself.</li>
+    <li>Replies go to the company email in Branding.</li>
+  </ul></div>
+</div>
+{% endblock %}
