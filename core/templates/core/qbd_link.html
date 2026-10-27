@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .cl th, .cl td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:top; }
+  .cl .n { text-align:right; white-space:nowrap; } .cl tfoot td { font-weight:700; }
+  .cl input, .cl select, .cl button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl td input, .cl td select { width:100%; box-sizing:border-box; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-link">
+  <h1>QuickBooks link</h1>
+  <p class="muted">Connects Topside to QuickBooks Desktop through the Web Connector on the office computer. This stage only <b>reads</b>: it pulls your accounts, customers and jobs, vendors and items so names can be matched before anything is sent.</p>
+  <div class="card" id="qbd-status">
+    <p><b>{% if lk.enabled %}On{% else %}Off{% endif %}</b>{% if lk.read_only %} · read-only{% else %} · may write{% endif %}
+      · last contact: {% if lk.last_contact %}{{ lk.last_contact|date:"M j, Y g:i a" }}{% else %}never{% endif %}</p>
+    {% if lk.qb_product or lk.qb_company %}<p class="muted">{{ lk.qb_product }}{% if lk.qb_company %} · {{ lk.qb_company }}{% endif %}{% if lk.qbxml_version %} · qbXML {{ lk.qbxml_version }}{% endif %}</p>{% endif %}
+    {% if lk.last_error %}<p style="color:var(--bad)" id="qbd-error">Last error: {{ lk.last_error }}</p>{% endif %}
+  </div>
+  {% if manage %}
+  <div class="card" id="qbd-setup">
+    <h2 style="margin:0 0 6px;font-size:1.1rem">Setup</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="settings">
+      <table><tbody>
+        <tr><td style="width:200px">Username</td><td><input type="text" name="username" value="{{ lk.username }}" maxlength="60"></td></tr>
+        <tr><td>Company file path</td><td><input type="text" name="company_file" value="{{ lk.company_file }}" maxlength="300" placeholder="Blank = the file that is open"></td></tr>
+        <tr><td>Link is on</td><td><input type="checkbox" name="enabled" value="1"{% if lk.enabled %} checked{% endif %} style="width:auto"></td></tr>
+        <tr><td>Read-only (recommended)</td><td><input type="checkbox" name="read_only" value="1"{% if lk.read_only %} checked{% endif %} style="width:auto"> <span class="muted">QuickBooks itself refuses changes from this link.</span></td></tr>
+      </tbody></table>
+      <p><button type="submit" id="qbd-save">Save</button></p></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="password"><p><button type="submit" id="qbd-password">{% if lk.password_hash %}Make a new password{% else %}Make a password{% endif %}</button>
+      <span class="muted">Shown once. You type it into the Web Connector the first time it asks.</span></p></form>
+  </div>{% endif %}
+  <div class="card" id="qbd-install">
+    <h2 style="margin:0 0 6px;font-size:1.1rem">On the office computer</h2>
+    <ol class="muted"><li>Download <a href="{% url 'qbd_qwc' %}" id="qbd-qwc">Topside.qwc</a> (it points the Web Connector at {{ base }}/qbd/service/).</li>
+      <li>In QuickBooks, open the <b>test copy</b> of the company file as an admin. Open the Web Connector (File &gt; App Management &gt; Update Web Services) and choose <b>Add an application</b>.</li>
+      <li>QuickBooks asks whether to allow Topside to access the file. Choose the dedicated user, and allow access.</li>
+      <li>Type the password above into the Web Connector, tick Topside, and press Update Selected.</li></ol>
+  </div>
+  {% if manage %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="check">
+    <p><button type="submit" id="qbd-check"{% if waiting %} disabled{% endif %}>Run the read-only check</button> <span class="muted">{% if waiting %}Work is already waiting for the Web Connector.{% else %}Reads company details, accounts, customers and jobs, vendors and items.{% endif %}</span></p></form>{% endif %}
+  <table id="qbd-counts"><thead><tr><th>Read from QuickBooks so far</th><th class="n">Records</th></tr></thead><tbody>
+    {% for label, n in counts %}<tr><td>{{ label }}</td><td class="n">{{ n }}</td></tr>{% endfor %}</tbody></table>
+  <table id="qbd-jobs"><thead><tr><th>#</th><th>Work</th><th>Status</th><th class="n">Records</th><th>Note</th></tr></thead><tbody>
+    {% for j in jobs %}<tr><td>{{ j.pk }}</td><td>{{ j.kind }}</td><td>{{ j.get_status_display }}</td><td class="n">{{ j.result_count }}</td><td class="muted">{{ j.error }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

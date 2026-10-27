@@ -358,6 +358,7 @@ UNFOLD = {
                     {"title": "Balance sheet", "icon": "assured_workload", "link": reverse_lazy("balance_sheet"), "permission": "core.roles.sees_ledger"},
                     {"title": "Cash flow", "icon": "waterfall_chart", "link": reverse_lazy("cash_flow"), "permission": "core.roles.sees_ledger"},
                     {"title": "Job profit (ledger)", "icon": "work_history", "link": reverse_lazy("job_profit"), "permission": "core.roles.sees_ledger"},
+                    {"title": "QuickBooks link", "icon": "cable", "link": reverse_lazy("qbd_link"), "permission": "core.roles.sees_qbd"},
                     {"title": "Month close", "icon": "event_available", "link": reverse_lazy("month_close"), "permission": "core.roles.sees_close"},
                     {"title": "Opening balances", "icon": "start", "link": reverse_lazy("opening_balances"), "permission": "core.roles.sees_ledger"},
                     {"title": "Accountant package", "icon": "folder_zip", "link": reverse_lazy("accountant_export"), "permission": "core.roles.sees_ledger"},

@@ -1,0 +1,69 @@
+"""Accounting > QuickBooks link: the Web Connector's door (/qbd/service/) and the owner's setup and status page. Rules in core/qbd.py."""
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count
+from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
+
+from . import qbd
+from .models import QbdJob, QbdRecord
+
+
+@csrf_exempt
+def service(request):
+    """Answers the Web Connector. No sign-in cookie here: it proves itself with its own username and password inside the conversation."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        out = qbd.soap_call(request.body)
+    except qbd.QbdError:
+        return HttpResponse("Bad request.", status=400, content_type="text/plain")
+    return HttpResponse(out, content_type="text/xml; charset=utf-8")
+
+
+def _base(request):
+    return "https://" + request.get_host()
+
+
+def qwc_download(request):
+    if not request.user.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    resp = HttpResponse(qbd.qwc_file(_base(request)), content_type="application/octet-stream")
+    resp["Content-Disposition"] = 'attachment; filename="Topside.qwc"'
+    return resp
+
+
+def link_page(request):
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        try:
+            if act == "password":
+                pw = qbd.reset_password(u)
+                messages.success(request, f"New Web Connector password (shown once, copy it now): {pw}")
+            elif act == "settings":
+                qbd.save_settings(u, username=request.POST.get("username", ""), enabled=bool(request.POST.get("enabled")), read_only=bool(request.POST.get("read_only")),
+                                  company_file=request.POST.get("company_file", ""))
+                messages.success(request, "Saved.")
+            elif act == "check":
+                qbd.enqueue_reads(u)
+                messages.success(request, "Queued. The Web Connector picks it up on its next run (or press Update Selected in the Web Connector).")
+            else:
+                raise ValidationError("Unknown action.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return HttpResponseRedirect(reverse("qbd_link"))
+    lk = qbd.link()
+    counts = dict(QbdRecord.objects.values_list("kind").annotate(n=Count("id")))
+    return render(request, "core/qbd_link.html", {
+        **admin.site.each_context(request), "title": "QuickBooks link", "lk": lk, "manage": manage, "jobs": QbdJob.objects.order_by("-id")[:25],
+        "counts": [(qbd.LABELS[k], counts.get(r, 0)) for k, r in (("accounts", "account"), ("customers", "customer"), ("vendors", "vendor"), ("items", "item"))],
+        "base": _base(request), "waiting": qbd.pending(),
+    })

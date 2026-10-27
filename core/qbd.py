@@ -1,0 +1,371 @@
+"""
+QuickBooks Desktop link (core, first stage: read-only).
+
+QuickBooks Desktop cannot be reached from the internet, so the office runs Intuit's Web Connector, which calls this app on a timer, asks "any work for me?",
+runs each request against the company file and sends the answer back. This module is Topside's half of that conversation (SOAP over HTTPS) plus the
+queue behind it. The first stage only READS: it pulls accounts, customers and jobs, vendors and items so we can match names before anything is posted.
+
+Rules that keep it safe:
+  * The Web Connector signs in with its own username and password (stored hashed here). Too many wrong tries and it is turned away for a while.
+  * Requests are plain text we build ourselves from a fixed list; nothing from the network is ever run or used to build a query.
+  * Responses are parsed with the standard XML parser after refusing any document type declaration (no entity tricks).
+  * A request is sent at most once. If a session dies mid-request the job goes back in the queue (reads) or is marked failed (anything that writes).
+"""
+import re
+import secrets
+import uuid
+from datetime import timedelta
+from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
+from django.utils import timezone
+
+from .models import ChangeLog, QbdJob, QbdLink, QbdRecord, QbdSession
+
+NS = "http://developer.intuit.com/"
+MAX_BODY = 25_000_000          # a full item list from a big company file can be several MB
+BATCH = 500
+LOCKOUT_AFTER, LOCKOUT_FOR = 8, timedelta(minutes=15)
+STALE = timedelta(minutes=20)
+DEFAULT_QBXML = "13.0"
+
+# kind -> (qbXML request element, record kind it fills, element name of each returned row)
+READS = {
+    "company": ("CompanyQuery", None, None),
+    "accounts": ("AccountQuery", "account", "AccountRet"),
+    "customers": ("CustomerQuery", "customer", "CustomerRet"),
+    "vendors": ("VendorQuery", "vendor", "VendorRet"),
+    "items": ("ItemQuery", "item", None),            # many row types: ItemServiceRet, ItemInventoryRet, ItemNonInventoryRet ...
+}
+READ_ORDER = ["company", "accounts", "customers", "vendors", "items"]
+LABELS = {"company": "Company details", "accounts": "Chart of accounts", "customers": "Customers and jobs", "vendors": "Vendors", "items": "Items and services"}
+
+
+class QbdError(Exception):
+    pass
+
+
+# ---- setup --------------------------------------------------------------------------------------------------------------------
+def link():
+    obj, _ = QbdLink.objects.get_or_create(pk=1, defaults={"owner_id": "{" + str(uuid.uuid4()).upper() + "}", "file_id": "{" + str(uuid.uuid4()).upper() + "}"})
+    return obj
+
+
+def _who(user):
+    return (user.get_full_name() or user.get_username())[:150]
+
+
+def _log(user, text):
+    ChangeLog.objects.create(user=user, who=_who(user), action=ChangeLog.Action.CHANGED, model="qbdlink", label="QuickBooks Desktop link", object_id=1, object_repr="QuickBooks Desktop link",
+                             changes=[{"field": "Note", "old": "", "new": text}])
+
+
+def reset_password(user):
+    """Owner only. Returns the new password, which is shown once and never stored in the clear."""
+    if not user.has_perm("core.change_qbdlink"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    pw = secrets.token_urlsafe(18)
+    lk = link()
+    lk.password_hash = make_password(pw)
+    lk.failed_signins = 0
+    lk.save(update_fields=["password_hash", "failed_signins", "updated_at"])
+    _log(user, "Made a new Web Connector password.")
+    return pw
+
+
+def save_settings(user, *, username, enabled, read_only, company_file):
+    from django.core.exceptions import PermissionDenied, ValidationError
+    if not user.has_perm("core.change_qbdlink"):
+        raise PermissionDenied
+    username = (username or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{3,60}", username):
+        raise ValidationError("The username can use letters, numbers, dots, dashes and underscores (3 to 60 characters).")
+    lk = link()
+    if enabled and not lk.password_hash:
+        raise ValidationError("Make a password first, then turn the link on.")
+    old = (lk.username, lk.enabled, lk.read_only, lk.company_file)
+    lk.username, lk.enabled, lk.read_only, lk.company_file = username, bool(enabled), bool(read_only), (company_file or "").strip()[:300]
+    lk.save()
+    if old != (lk.username, lk.enabled, lk.read_only, lk.company_file):
+        _log(user, f"Link {'on' if lk.enabled else 'off'}, {'read-only' if lk.read_only else 'may write'}.")
+    return lk
+
+
+def qwc_file(base_url):
+    """The little settings file the office installs into the Web Connector (File > Add an application). base_url like https://topside.example.com"""
+    lk = link()
+    url = base_url.rstrip("/") + "/qbd/service/"
+    return (
+        '<?xml version="1.0"?>\n<QBWCXML>\n'
+        "  <AppName>Topside</AppName>\n"
+        f"  <AppURL>{escape(url)}</AppURL>\n"
+        "  <AppDescription>Sends Topside's bills, invoices and payments to QuickBooks.</AppDescription>\n"
+        f"  <AppSupport>{escape(base_url.rstrip('/') + '/')}</AppSupport>\n"
+        f"  <UserName>{escape(lk.username)}</UserName>\n"
+        f"  <OwnerID>{lk.owner_id}</OwnerID>\n"
+        f"  <FileID>{lk.file_id}</FileID>\n"
+        "  <QBType>QBFS</QBType>\n"
+        + (f"  <IsReadOnly>true</IsReadOnly>\n" if lk.read_only else "")
+        + "  <Scheduler>\n    <RunEveryNMinutes>5</RunEveryNMinutes>\n  </Scheduler>\n"
+        "</QBWCXML>\n"
+    )
+
+
+# ---- the queue -----------------------------------------------------------------------------------------------------------------
+def enqueue_reads(user=None):
+    """Queue the read-only check. Refuses while earlier work is still waiting."""
+    from django.core.exceptions import ValidationError
+    if QbdJob.objects.filter(status__in=[QbdJob.Status.QUEUED, QbdJob.Status.SENT]).exists():
+        raise ValidationError("Earlier work is still waiting for the Web Connector.")
+    jobs = []
+    with transaction.atomic():
+        for kind in READ_ORDER:
+            j = QbdJob.objects.create(kind=kind, requested_by=user)
+            j.body = _query_body(kind, j.pk)
+            j.save(update_fields=["body", "updated_at"])
+            jobs.append(j)
+    return jobs
+
+
+def _query_body(kind, pk, iterator_id=""):
+    tag = READS[kind][0]
+    if kind == "company":
+        return f'<{tag}Rq requestID="{pk}"/>'
+    if iterator_id:
+        return f'<{tag}Rq requestID="{pk}" iterator="Continue" iteratorID="{escape(iterator_id)}"><MaxReturned>{BATCH}</MaxReturned></{tag}Rq>'
+    return f'<{tag}Rq requestID="{pk}" iterator="Start"><MaxReturned>{BATCH}</MaxReturned><ActiveStatus>All</ActiveStatus></{tag}Rq>'
+
+
+def pending():
+    return QbdJob.objects.filter(status=QbdJob.Status.QUEUED).exists()
+
+
+def _requeue_stale():
+    cutoff = timezone.now() - STALE
+    for j in QbdJob.objects.filter(status=QbdJob.Status.SENT, sent_at__lt=cutoff):
+        if j.kind in READS:
+            j.status, j.error = QbdJob.Status.QUEUED, "Sent again after the last try went quiet."
+        else:
+            j.status, j.error, j.finished_at = QbdJob.Status.FAILED, "QuickBooks never answered; check QuickBooks before sending this again.", timezone.now()
+        j.save(update_fields=["status", "error", "finished_at", "updated_at"])
+
+
+# ---- the Web Connector conversation ---------------------------------------------------------------------------------------------
+def authenticate(username, password):
+    """-> [ticket, company_file_or_flag]. Flags: 'nvu' not a valid user, 'none' no work, '' use whichever file is open."""
+    lk = link()
+    now = timezone.now()
+    if lk.failed_signins >= LOCKOUT_AFTER and lk.last_failed_signin and now - lk.last_failed_signin < LOCKOUT_FOR:
+        return ["", "nvu"]
+    ok = bool(lk.enabled and lk.password_hash and secrets.compare_digest((username or "").encode(), lk.username.encode()) and check_password(password or "", lk.password_hash))
+    if not ok:
+        lk.failed_signins += 1
+        lk.last_failed_signin = now
+        lk.save(update_fields=["failed_signins", "last_failed_signin", "updated_at"])
+        return ["", "nvu"]
+    lk.failed_signins, lk.last_contact = 0, now
+    lk.save(update_fields=["failed_signins", "last_contact", "updated_at"])
+    _requeue_stale()
+    QbdSession.objects.filter(created_at__lt=now - timedelta(days=2)).delete()
+    ticket = uuid.uuid4().hex
+    QbdSession.objects.create(ticket=ticket)
+    if not pending():
+        return [ticket, "none"]
+    return [ticket, lk.company_file]
+
+
+def _session(ticket):
+    return QbdSession.objects.filter(ticket=ticket or "").first()
+
+
+def _note_host(lk, hcp):
+    """The first request of a session carries QuickBooks' own description of itself."""
+    if not hcp:
+        return
+    try:
+        root = parse_xml(hcp)
+    except QbdError:
+        return
+    prod = root.find(".//ProductName")
+    major, minor = root.findtext(".//MajorVersion", ""), root.findtext(".//MinorVersion", "")
+    supported = [e.text for e in root.findall(".//SupportedQBXMLVersion") if e.text]
+    lk.qb_product = ((prod.text if prod is not None else "") + (f" {major}.{minor}" if major else ""))[:120]
+    lk.qbxml_supported = ",".join(supported)[:200]
+    lk.save(update_fields=["qb_product", "qbxml_supported", "updated_at"])
+
+
+def send_request(ticket, hcp="", company_file="", major="", minor=""):
+    """The next queued request, wrapped in qbXML, or '' when there is nothing more to do."""
+    s = _session(ticket)
+    if s is None:
+        return ""
+    lk = link()
+    version = f"{major}.{minor}" if re.fullmatch(r"\d+", major or "") and re.fullmatch(r"\d+", minor or "") else DEFAULT_QBXML
+    if lk.qbxml_version != version:
+        lk.qbxml_version = version
+        lk.save(update_fields=["qbxml_version", "updated_at"])
+    _note_host(lk, hcp)
+    with transaction.atomic():
+        queued = QbdJob.objects.select_for_update().filter(status=QbdJob.Status.QUEUED)
+        job = queued.filter(body__contains='iterator="Continue"').order_by("id").first() or queued.order_by("id").first()      # finish a long list before starting the next
+        if job is None:
+            return ""
+        job.status, job.sent_at = QbdJob.Status.SENT, timezone.now()
+        job.save(update_fields=["status", "sent_at", "updated_at"])
+        s.current_job = job
+        s.save(update_fields=["current_job"])
+    return f'<?xml version="1.0" encoding="utf-8"?>\n<?qbxml version="{version}"?>\n<QBXML><QBXMLMsgsRq onError="stopOnError">{job.body}</QBXMLMsgsRq></QBXML>'
+
+
+def receive_response(ticket, response, hresult="", message=""):
+    """-> percent done (0-100). Negative means the session failed and getLastError explains."""
+    s = _session(ticket)
+    if s is None:
+        return -1
+    job = s.current_job
+    if job is None:
+        return -1
+    if hresult:
+        _fail(job, f"QuickBooks stopped the request ({hresult}): {message}"[:500])
+        s.last_error = job.error
+        s.save(update_fields=["last_error"])
+        return -1
+    try:
+        _handle(job, response)
+    except QbdError as e:
+        _fail(job, str(e)[:500])
+    s.finished += 1
+    s.current_job = None
+    s.save(update_fields=["finished", "current_job"])
+    left = QbdJob.objects.filter(status=QbdJob.Status.QUEUED).count()
+    return 100 if left == 0 else max(1, min(99, round(100 * s.finished / (s.finished + left))))
+
+
+def last_error(ticket):
+    s = _session(ticket)
+    return (s.last_error if s else "Unknown session.") or "No error."
+
+
+def close_connection(ticket):
+    QbdSession.objects.filter(ticket=ticket or "").delete()
+    return "OK"
+
+
+def connection_error(ticket, hresult, message):
+    lk = link()
+    lk.last_error = f"{hresult}: {message}"[:500]
+    lk.save(update_fields=["last_error", "updated_at"])
+    return "done"
+
+
+# ---- reading answers -------------------------------------------------------------------------------------------------------------
+def parse_xml(text):
+    if not text or len(text) > MAX_BODY:
+        raise QbdError("Empty or oversized XML.")
+    head = text[:4000].upper()
+    if "<!DOCTYPE" in head or "<!ENTITY" in text.upper():
+        raise QbdError("XML with a document type declaration is refused.")
+    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
+    text = re.sub(r"<\?qbxml[^>]*\?>", "", text)
+    try:
+        return ET.fromstring(text.encode("utf-8"))
+    except ET.ParseError as e:
+        raise QbdError(f"Could not read the answer: {e}")
+
+
+def _fail(job, msg):
+    job.status, job.error, job.finished_at = QbdJob.Status.FAILED, msg, timezone.now()
+    job.save(update_fields=["status", "error", "finished_at", "updated_at"])
+
+
+def _handle(job, response):
+    root = parse_xml(response)
+    rs = next((e for e in root.iter() if e.tag.endswith("QueryRs")), None)
+    if rs is None:
+        raise QbdError("QuickBooks sent back something other than a query answer.")
+    code = rs.get("statusCode", "")
+    if code not in ("0", "1"):                  # 1 = no matches, which is fine for a list that is empty
+        raise QbdError(f"QuickBooks said {code}: {rs.get('statusMessage', '')}")
+    kind = job.kind
+    if kind == "company":
+        _note_company(root)
+        count = 1
+    else:
+        count = _store(kind, rs)
+    job.result_count += count
+    remaining, iterator = int(rs.get("iteratorRemainingCount", "0") or 0), rs.get("iteratorID", "")
+    if len(job.response) < 20000:
+        job.response = (job.response + response)[:20000]
+    if remaining > 0 and iterator:
+        nxt = QbdJob.objects.create(kind=kind, requested_by=job.requested_by)
+        nxt.body = _query_body(kind, nxt.pk, iterator)
+        nxt.save(update_fields=["body", "updated_at"])
+    job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
+    job.save()
+
+
+def _note_company(root):
+    name = root.findtext(".//CompanyName", "") or root.findtext(".//LegalCompanyName", "")
+    lk = link()
+    lk.qb_company = name[:200]
+    lk.save(update_fields=["qb_company", "updated_at"])
+
+
+def _store(kind, rs):
+    rec_kind, tag = READS[kind][1], READS[kind][2]
+    rows = [e for e in rs if (e.tag == tag if tag else e.tag.startswith("Item") and e.tag.endswith("Ret"))]
+    n = 0
+    for e in rows:
+        lid = e.findtext("ListID", "")
+        if not lid:
+            continue
+        full = e.findtext("FullName", "") or e.findtext("Name", "")
+        parent = e.findtext("ParentRef/FullName", "")
+        detail = {"account": e.findtext("AccountType", ""), "item": e.tag[4:-3]}.get(rec_kind, "")
+        QbdRecord.objects.update_or_create(kind=rec_kind, list_id=lid, defaults={
+            "full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": parent[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
+            "active": (e.findtext("IsActive", "true") or "true").lower() != "false", "detail": detail[:120], "number": e.findtext("AccountNumber", "")[:40]})
+        n += 1
+    return n
+
+
+# ---- SOAP envelope ---------------------------------------------------------------------------------------------------------------
+def soap_call(body_bytes):
+    """Parse one SOAP request and answer it. Returns the response envelope text."""
+    if len(body_bytes) > MAX_BODY:
+        raise QbdError("Too large.")
+    root = parse_xml(body_bytes.decode("utf-8", errors="replace"))
+    body = next((e for e in root if e.tag.endswith("Body")), None)
+    call = next(iter(body), None) if body is not None else None
+    if call is None:
+        raise QbdError("No call in the request.")
+    method = call.tag.split("}")[-1]
+    arg = lambda n: next((c.text or "" for c in call if c.tag.split("}")[-1] == n), "")      # noqa: E731
+    if method == "serverVersion":
+        out = "Topside QuickBooks link 1"
+    elif method == "clientVersion":
+        out = ""
+    elif method == "authenticate":
+        res = authenticate(arg("strUserName"), arg("strPassword"))
+        return _envelope(method, "".join(f"<string>{escape(x)}</string>" for x in res))
+    elif method == "sendRequestXML":
+        out = send_request(arg("ticket"), arg("strHCPResponse"), arg("strCompanyFileName"), arg("qbXMLMajorVers"), arg("qbXMLMinorVers"))
+    elif method == "receiveResponseXML":
+        out = str(receive_response(arg("ticket"), arg("response"), arg("hresult"), arg("message")))
+    elif method == "getLastError":
+        out = last_error(arg("ticket"))
+    elif method == "closeConnection":
+        out = close_connection(arg("ticket"))
+    elif method == "connectionError":
+        out = connection_error(arg("ticket"), arg("hresult"), arg("message"))
+    else:
+        raise QbdError("Unknown call.")
+    return _envelope(method, escape(out))
+
+
+def _envelope(method, inner):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
+            f'<{method}Response xmlns="{NS}"><{method}Result>{inner}</{method}Result></{method}Response></soap:Body></soap:Envelope>')

@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -83,6 +83,9 @@ urlpatterns = [
     path("app/books/opening/", admin.site.admin_view(close_views.opening_page), name="opening_balances"),
     path("app/books/export/", admin.site.admin_view(close_views.export_page), name="accountant_export"),
     path("app/reports/general-ledger/", admin.site.admin_view(close_views.general_ledger_page), name="general_ledger"),
+    path("qbd/service/", qbd_views.service, name="qbd_service"),
+    path("app/quickbooks-desktop/", admin.site.admin_view(qbd_views.link_page), name="qbd_link"),
+    path("app/quickbooks-desktop/Topside.qwc", admin.site.admin_view(qbd_views.qwc_download), name="qbd_qwc"),
     path("app/bank/", admin.site.admin_view(bank_views.bank_home), name="bank_home"),
     path("app/bank/review/", admin.site.admin_view(bank_views.bank_review), name="bank_review"),
     path("app/bank/reconcile/", admin.site.admin_view(bank_views.reconcile_home), name="reconcile_home"),

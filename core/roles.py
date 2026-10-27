@@ -41,7 +41,7 @@ ALL_CORE = [
     "claimamount", "supplier", "materialorder", "materialorderline", "scheduleentry", "visitline", "timeentry", "subworkorder", "subpayment",
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
-    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose",
+    "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
     "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend",
 ]
@@ -90,7 +90,7 @@ ROLE_TABLE = {
     "bookkeeper": {
         # Keeps the books: sees jobs, customers and what was ordered, hired and worked, may record payments (not delete them), adds vendors,
         # and owns the list of expense accounts. Cannot delete expense accounts: only the owner can reopen a closed month or delete one (core/books.py).
-        "expenseaccount": "vac", "bill": "vac", "billline": "vac", "billpayment": "vac", "creditmemo": "vac", "account": "vac", "accountmap": "vac", "journalentry": "vac", "journalline": "vac", "bankaccount": "vac", "bankimport": "vac", "banktransaction": "vac", "reconciliation": "vac", "monthclose": "va", "supplier": "vac", "payment": "vac", "invoice": "v", "invoiceline": "v", "contract": "v",
+        "expenseaccount": "vac", "bill": "vac", "billline": "vac", "billpayment": "vac", "creditmemo": "vac", "account": "vac", "accountmap": "vac", "journalentry": "vac", "journalline": "vac", "bankaccount": "vac", "bankimport": "vac", "banktransaction": "vac", "reconciliation": "vac", "monthclose": "va", "qbdjob": "v", "qbdrecord": "v", "supplier": "vac", "payment": "vac", "invoice": "v", "invoiceline": "v", "contract": "v",
         "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "pricebookitem": "v",
         "subcontractor": "v", "subworkorder": "v", "subpayment": "v", "employee": "v", "timeentry": "v",
         "materialorder": "v", "materialorderline": "v", "orderreceipt": "v", "orderreceiptline": "v",
@@ -98,7 +98,7 @@ ROLE_TABLE = {
     "accountant": {
         # The outside accountant: reads everything the books are made from, signs off a closed month, changes nothing else. Needs two-step sign-in (core/books.py).
         "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v",
-        "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "vc",
+        "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "vc", "qbdjob": "v", "qbdrecord": "v",
         "invoice": "v", "invoiceline": "v", "payment": "v", "contract": "v", "supplier": "v", "subcontractor": "v", "subworkorder": "v", "subpayment": "v",
         "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "employee": "v", "timeentry": "v",
     },
@@ -284,6 +284,7 @@ sees_bills = _sees("bill")
 sees_ledger = _sees("account")
 sees_bank = _sees("bankaccount")
 sees_close = _sees("monthclose")
+sees_qbd = _sees("qbdjob")
 sees_pricebook = _sees("pricebookitem")
 
 sees_stage = _sees("stagedefinition")

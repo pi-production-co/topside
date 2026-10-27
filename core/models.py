@@ -1207,6 +1207,83 @@ class MonthClose(Timestamped):
         return f"Books closed through {self.month_end}"
 
 
+# --------------------------------------------------------------------------
+# QuickBooks Desktop link (rules in core/qbd.py). Topside never reaches into the office: QuickBooks' Web Connector calls us, picks up queued work, and
+# reports back. QbdLink is the one-row setup, QbdJob is the queue (and the record of what happened), QbdRecord is what QuickBooks said it holds.
+# --------------------------------------------------------------------------
+class QbdLink(Timestamped):
+    username = models.CharField(max_length=60, default="topside")
+    password_hash = models.CharField(max_length=200, blank=True, editable=False)
+    enabled = models.BooleanField(default=False, help_text="When off, the Web Connector is turned away.")
+    read_only = models.BooleanField(default=True, help_text="Tells QuickBooks itself to refuse any change from this link. Leave on until the matching is checked.")
+    company_file = models.CharField(max_length=300, blank=True, help_text="Full path of the company file as the Web Connector computer sees it. Blank means whichever file is open.")
+    owner_id = models.CharField(max_length=40, editable=False)
+    file_id = models.CharField(max_length=40, editable=False)
+    last_contact = models.DateTimeField(null=True, blank=True, editable=False)
+    last_error = models.CharField(max_length=500, blank=True, editable=False)
+    failed_signins = models.PositiveIntegerField(default=0, editable=False)
+    last_failed_signin = models.DateTimeField(null=True, blank=True, editable=False)
+    qb_product = models.CharField(max_length=120, blank=True, editable=False)
+    qb_company = models.CharField(max_length=200, blank=True, editable=False)
+    qbxml_version = models.CharField(max_length=10, blank=True, editable=False)
+    qbxml_supported = models.CharField(max_length=200, blank=True, editable=False)
+
+    def __str__(self):
+        return "QuickBooks Desktop link"
+
+
+class QbdJob(Timestamped):
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Waiting"
+        SENT = "sent", "Sent to QuickBooks"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+
+    kind = models.CharField(max_length=30)
+    body = models.TextField(blank=True, help_text="The request, without the qbXML wrapper.")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.QUEUED, db_index=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    sent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    finished_at = models.DateTimeField(null=True, blank=True, editable=False)
+    result_count = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+    response = models.TextField(blank=True, editable=False)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.kind} #{self.pk}"
+
+
+class QbdSession(models.Model):
+    ticket = models.CharField(max_length=40, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    current_job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    finished = models.PositiveIntegerField(default=0)
+    last_error = models.CharField(max_length=500, blank=True)
+
+
+class QbdRecord(Timestamped):
+    """One list item as QuickBooks holds it: an account, customer or job, vendor, or item. The ListID is what later writes refer to."""
+    kind = models.CharField(max_length=12, db_index=True)
+    list_id = models.CharField(max_length=60)
+    full_name = models.CharField(max_length=300, db_index=True)
+    name = models.CharField(max_length=200, blank=True)
+    parent_name = models.CharField(max_length=300, blank=True)
+    edit_sequence = models.CharField(max_length=40, blank=True)
+    active = models.BooleanField(default=True)
+    detail = models.CharField(max_length=120, blank=True, help_text="Account type, item type, and the like.")
+    number = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["kind", "list_id"], name="qbd_record_unique")]
+        ordering = ["kind", "full_name"]
+
+    def __str__(self):
+        return self.full_name
+
+
 class BankAccount(Timestamped):
     """
     A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
