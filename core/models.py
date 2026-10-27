@@ -2778,3 +2778,64 @@ class ChangeOrderLine(models.Model):
     @property
     def total_cents(self):
         return int((self.quantity * self.unit_price_cents).quantize(Decimal(1)))
+
+
+class CallSettings(models.Model):
+    """How calling through Topside behaves (core/calls.py). One row. The Twilio keys are NOT here: they are set on the web host."""
+    enabled = models.BooleanField("Let people call customers through Topside", default=False)
+    notice = models.CharField("What the customer hears", max_length=300, default="This call may be recorded for quality and training.",
+                              help_text="Played to the customer at the start of every call, in and out. Check the recording rules where you work first.")
+    retention_months = models.PositiveSmallIntegerField("Keep recordings for (months, 0 = forever)", default=12)
+
+    def __str__(self):
+        return "Call settings"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class CallRecord(models.Model):
+    """One phone call placed or taken through Topside, with the recording kept at Twilio (core/calls.py)."""
+    class Direction(models.TextChoices):
+        OUT = "out", "Outbound"
+        IN = "in", "Inbound"
+
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.SET_NULL, related_name="calls")
+    prospect = models.ForeignKey(Prospect, null=True, blank=True, on_delete=models.SET_NULL, related_name="calls")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="calls")
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="calls")
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    customer_number = models.CharField(max_length=20, blank=True)
+    staff_number = models.CharField(max_length=20, blank=True)
+    call_sid = models.CharField(max_length=40, blank=True, db_index=True)
+    status = models.CharField(max_length=20, default="calling", help_text="calling, answered, no-answer, busy, failed, voicemail")
+    answered = models.BooleanField(default=False)
+    voicemail = models.BooleanField(default=False)
+    duration_seconds = models.PositiveIntegerField(default=0)
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    recording_sid = models.CharField(max_length=40, blank=True)
+    recording_seconds = models.PositiveIntegerField(default=0)
+    recording_deleted_at = models.DateTimeField(null=True, blank=True)
+    logged = models.BooleanField(default=False, editable=False, help_text="The call has been written to the job or prospect.")
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+
+    def __str__(self):
+        return f"{self.get_direction_display()} call {self.started_at:%b %d %H:%M}"
+
+    @property
+    def has_recording(self):
+        return bool(self.recording_sid) and not self.recording_deleted_at
+
+
+class CallListen(models.Model):
+    """Who played which recording, and when. Never edited."""
+    call = models.ForeignKey(CallRecord, on_delete=models.CASCADE, related_name="listens")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    listened_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-listened_at"]

@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cs { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:860px; }
+  .dark .cs { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .cs h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cs .lead,.cs .why { color:var(--muted); font-size:.88rem; }
+  .cs-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .cs-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .cs label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .cs input[type=text],.cs input[type=number] { min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .cs .btn { min-height:36px; padding:5px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; }
+  .cs code { font-size:.82rem; word-break:break-all; }
+  .cs .ok { color:#15803d; } .cs .no { color:#b45309; }
+  .cs li { margin:4px 0; font-size:.9rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="cs" id="call-settings">
+  <h1>Calling</h1>
+  <p class="lead">Call customers and prospects from Topside. Topside rings your own phone first, then connects the customer, and records the call so leadership can listen back on the Calls page.</p>
+  <div class="cs-card">
+    <h2>Connection</h2>
+    <ul>
+      <li>Twilio keys and number on the server: {% if ready %}<b class="ok">found</b> ({{ number }}){% else %}<b class="no">missing</b> (the same three Twilio settings texting uses; the number must be a phone number, not a messaging service){% endif %}</li>
+      <li>Company phone in Branding (where incoming calls ring): {% if company_phone %}<b class="ok">set</b>{% else %}<b class="no">not set</b>: callers will go straight to voicemail{% endif %}</li>
+    </ul>
+    <p class="why">In Twilio, open your number (Phone Numbers, Manage, Active numbers) and under <b>Voice Configuration</b> set <b>A call comes in</b> to <b>Webhook</b>, <b>HTTP POST</b>, with this address:</p>
+    <p><code>{{ webhook }}</code></p>
+    <p class="why">Nothing else needs setting in Twilio. Outgoing calls set themselves up each time.</p>
+  </div>
+  <form method="post" class="cs-card">{% csrf_token %}
+    <h2>How it behaves</h2>
+    <label class="opt"><input type="checkbox" name="enabled"{% if s.enabled %} checked{% endif %}><span><b>Let people call customers through Topside</b><br><span class="why">Shows a Call button on jobs and prospects, and answers calls to your Twilio number. Each estimator needs their own phone number on their employee record.</span></span></label>
+    <p><label>What the customer hears on every call<br><input type="text" name="notice" value="{{ s.notice }}" maxlength="300" style="width:100%"></label><br><span class="why">Recording rules differ by state and for calls across state lines. Have leadership check this wording.</span></p>
+    <p><label>Keep recordings for <input type="number" name="retention_months" value="{{ s.retention_months }}" min="0" max="120" style="width:80px"> months <span class="why">(0 keeps them forever). Older recordings are deleted for good.</span></label></p>
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <div class="cs-card"><h2>Good to know</h2>
+    <ul>
+      <li>Only people whose role can view recordings (owners) see the Calls page and can play them. Every play is written down.</li>
+      <li>Calls made from an estimator's own phone app, not the Call button, are not recorded here.</li>
+      <li>Each call becomes a line on the job (or the prospect's notes), and counts on Response times.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

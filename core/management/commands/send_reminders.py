@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core import follow_up_auto, ninety_sync, reminders, task_reminders
+from core import calls, follow_up_auto, ninety_sync, reminders, task_reminders
 
 
 class Command(BaseCommand):
@@ -24,3 +24,10 @@ class Command(BaseCommand):
         else:
             if n is not None:
                 self.stdout.write(f"Ninety: {sum(1 for r in n if r['status'] == 'sent')} sent, {sum(1 for r in n if r['status'] == 'failed')} failed.")
+        try:
+            swept, purged = calls.sweep(), calls.purge()
+        except Exception as exc:                                    # call housekeeping must never stop the jobs above
+            self.stdout.write(f"Calls: housekeeping not run ({exc.__class__.__name__}).")
+        else:
+            if swept or purged:
+                self.stdout.write(f"Calls: {swept} missed calls written down, {purged} old recordings deleted.")

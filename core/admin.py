@@ -615,7 +615,8 @@ class ProspectAdmin(ModelAdmin):
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         from . import leads
-        return super().change_view(request, object_id, form_url, {**(extra_context or {}), "call_outcomes": leads.OUTCOMES})
+        from . import call_views
+        return super().change_view(request, object_id, form_url, {**(extra_context or {}), "call_outcomes": leads.OUTCOMES, "can_call": call_views.can_call(request)})
 
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):

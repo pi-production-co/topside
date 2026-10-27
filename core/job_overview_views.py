@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
+from . import call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
 from .views import _availability_card
 
@@ -49,7 +49,7 @@ def job_overview_page(request, pk):
     return render(request, "core/job_overview.html", {
         "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
-        "address_link": links.maps_html(address), "address": address, "can_edit": can_edit,
+        "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),

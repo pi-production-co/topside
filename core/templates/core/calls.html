@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); }
+  .dark .cl { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .cl h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cl .lead,.cl .why { color:var(--muted); font-size:.88rem; }
+  .cl form.f { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin:12px 0; }
+  .cl select,.cl .btn { min-height:36px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .cl table { width:100%; border-collapse:collapse; }
+  .cl th,.cl td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:.88rem; vertical-align:middle; }
+  .cl th { color:var(--muted); font-weight:600; }
+  .cl audio { height:34px; max-width:260px; }
+  .cl .tag { display:inline-block; padding:1px 8px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); font-size:.78rem; }
+  .cl .wrap { overflow-x:auto; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="cl" id="calls-page">
+  <h1>Calls</h1>
+  <p class="lead">Calls made and taken through Topside. Press play to listen back; every listen is written down.{% if not enabled %} Calling is turned off in Setup &gt; Calling.{% endif %}</p>
+  <form class="f" method="get">
+    <label>Person<br><select name="who"><option value="">Everyone</option>{% for e in staff %}<option value="{{ e.pk }}"{% if who == e.pk|stringformat:"s" %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
+    <label>Direction<br><select name="way"><option value="">All</option><option value="out"{% if way == "out" %} selected{% endif %}>Outbound</option><option value="in"{% if way == "in" %} selected{% endif %}>Inbound</option></select></label>
+    <label>When<br><select name="days"><option value="7"{% if days == "7" %} selected{% endif %}>Last 7 days</option><option value="30"{% if days == "30" %} selected{% endif %}>Last 30 days</option><option value="90"{% if days == "90" %} selected{% endif %}>Last 90 days</option><option value="0"{% if days == "0" %} selected{% endif %}>All time</option></select></label>
+    <button class="btn" type="submit">Show</button>
+  </form>
+  {% if rows %}<div class="wrap"><table>
+    <thead><tr><th>When</th><th></th><th>Who</th><th>Customer</th><th>Result</th><th>Length</th><th>Recording</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td>{{ r.started_at|date:"M j, g:i a" }}</td>
+      <td><span class="tag">{{ r.get_direction_display }}</span></td>
+      <td>{{ r.employee.name|default:"Office line" }}</td>
+      <td>{% if r.job %}<a href="{% url 'job_overview' r.job.pk %}">{{ r.contact.name|default:r.job.job_number }}</a>{% elif r.prospect %}<a href="{% url 'admin:core_prospect_change' r.prospect.pk %}">{{ r.prospect.name }}</a>{% elif r.contact %}{{ r.contact.name }}{% else %}{{ r.customer_number }}{% endif %}</td>
+      <td>{% if r.voicemail %}Voicemail{% elif r.answered %}Answered{% elif r.status == "busy" %}Busy{% elif r.status == "failed" %}Did not connect{% else %}No answer{% endif %}</td>
+      <td>{% if r.answered %}{{ r.duration_seconds }} s{% elif r.voicemail and r.recording_seconds %}{{ r.recording_seconds }} s{% else %}&ndash;{% endif %}</td>
+      <td>{% if r.has_recording %}<audio controls preload="none" src="{% url 'call_audio' r.pk %}"></audio>{% elif r.recording_deleted_at %}<span class="why">Deleted {{ r.recording_deleted_at|date:"M j, Y" }}</span>{% else %}<span class="why">&ndash;</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="why">No calls in this period yet.</p>{% endif %}
+</div>
+{% endblock %}

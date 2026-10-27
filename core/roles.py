@@ -43,7 +43,7 @@ ALL_CORE = [
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
-    "stagemessage", "stagemessagesent", "apikey", "stripesettings",
+    "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten",
 ]
 
 
@@ -202,6 +202,7 @@ def sees_sales_report(request):
     u = request.user
     can = lambda m: u.has_perm(f"core.view_{m}") or u.has_perm(f"core.change_{m}")
     return can("job") and can("estimate")
+sees_calls = _sees("callrecord")
 sees_invoice = _sees("invoice")
 sees_claim = _sees("insuranceclaim")
 sees_measurement = _sees("measurementreport")

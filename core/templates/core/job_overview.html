@@ -122,7 +122,7 @@
       <h2>Customer and place</h2>
       <p style="margin:0 0 8px"><a href="{{ customer_url }}" style="font-size:1.15rem;font-weight:750">{{ job.primary_contact.name }}</a></p>
       <dl>
-        {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}</dd>{% endif %}
+        {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}{% if can_call %} <form method="post" action="{% url 'call_start' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="job" value="{{ job.pk }}"><button type="submit" class="jo-btn" id="jo-call" title="Topside rings your phone, then the customer, and records the call">Call</button></form>{% endif %}</dd>{% endif %}
         {% if job.primary_contact.email %}<dt>Email</dt><dd>{{ email_link }}</dd>{% endif %}
         <dt>Address</dt><dd>{{ address_link }}</dd>
         {% if job.sales_rep %}<dt>Estimator</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}

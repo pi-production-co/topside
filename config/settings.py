@@ -368,6 +368,7 @@ UNFOLD = {
                 "separator": True,
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
+                    {"title": "Calls", "icon": "phone_in_talk", "link": reverse_lazy("calls"), "permission": "core.roles.sees_calls"},
                     {"title": "Response times", "icon": "timer", "link": reverse_lazy("response_times"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Predicted vs actual", "icon": "query_stats", "link": reverse_lazy("close_forecast"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Lead sources", "icon": "campaign", "link": reverse_lazy("lead_sources"), "permission": "core.roles.sees_sales_report"},
@@ -423,6 +424,7 @@ UNFOLD = {
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Customer messages", "icon": "mark_email_read", "link": reverse_lazy("admin:core_stagemessage_changelist"), "permission": "core.roles.sees_stagemessage"},
+                    {"title": "Calling", "icon": "call", "link": reverse_lazy("call_settings"), "permission": "core.call_views.can_manage"},
                     {"title": "Online payments", "icon": "credit_card", "link": reverse_lazy("stripe_settings"), "permission": "core.stripe_views.can_manage"},
                     {"title": "API access", "icon": "vpn_key", "link": reverse_lazy("api_keys"), "permission": "core.api_views.can_see"},
                     {"title": "Customer message log", "icon": "mail_lock", "link": reverse_lazy("admin:core_stagemessagesent_changelist"), "permission": "core.roles.sees_stagemessagesent"},
