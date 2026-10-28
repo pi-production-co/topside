@@ -29,7 +29,7 @@ PHOTO_TAG = {"leak": "leak", "flashing": "flashing"}          # every other kind
 
 
 SAT_SIZE = 640                      # the picture Google sends is 640 x 640 (drawn at double density), so pins are fractions of that square
-SAT_MIN_ZOOM, SAT_MAX_ZOOM, SAT_DEFAULT_ZOOM = 16, 20, 20
+SAT_MIN_ZOOM, SAT_MAX_ZOOM, SAT_DEFAULT_ZOOM = 16, 20, 19      # 19 shows a whole house or a mid-size building; zoom in while a view has no pins
 STATIC_URL = "https://maps.googleapis.com/maps/api/staticmap"
 
 
@@ -85,8 +85,9 @@ def satellite_ready():
     return bool(getattr(settings, "GOOGLE_MAPS_API_KEY", ""))
 
 
-def satellite_url(lat, lng, zoom):
-    q = {"center": f"{lat:.6f},{lng:.6f}", "zoom": int(zoom), "size": f"{SAT_SIZE}x{SAT_SIZE}", "scale": 2, "maptype": "satellite",
+def satellite_url(lat, lng, zoom, size=SAT_SIZE):
+    """Always a square, so a pin's fractions are the same at any size."""
+    q = {"center": f"{lat:.6f},{lng:.6f}", "zoom": int(zoom), "size": f"{size}x{size}", "scale": 2, "maptype": "satellite",
          "key": getattr(settings, "GOOGLE_MAPS_API_KEY", "")}
     return STATIC_URL + "?" + urlencode(q)
 
@@ -165,6 +166,38 @@ def job_center(job):
     site.latitude, site.longitude = found
     site.save(update_fields=["latitude", "longitude", "updated_at"])
     return float(found[0]), float(found[1])
+
+
+def ensure_first_view(job, user):
+    """A job nobody has drawn on yet gets a satellite view centred on its address, so the page opens on the roof instead of asking for a picture.
+    The framing can be adjusted until the first pin goes on. Returns the new plan, or None when there was nothing to do."""
+    if not (satellite_ready() and can_add(user, job)) or RoofPlan.objects.filter(job=job).exists():
+        return None
+    centre = job_center(job)
+    if not centre:
+        return None
+    return create_satellite_plan(job, user, centre[0], centre[1], SAT_DEFAULT_ZOOM, name="Roof")
+
+
+def overview(job, user):
+    """What the job overview shows at the top: the roof (satellite or the first uploaded picture) with its open pins, or None.
+    Nothing is saved or looked up here; a job with no view yet shows its address from the position already on the property."""
+    if not can_view(user, job):
+        return None
+    plans = list(RoofPlan.objects.filter(job=job))
+    plan = next((p for p in plans if p.source == "satellite"), None) or (plans[0] if plans else None)
+    image, pins = "", []
+    if plan is not None and plan.source == "satellite" and satellite_ready():
+        image = satellite_url(plan.center_lat, plan.center_lng, plan.zoom, 400)
+    elif plan is not None and plan.image:
+        image = plan.image.url
+    elif plan is None and satellite_ready() and job.site.latitude is not None and job.site.longitude is not None:
+        image = satellite_url(float(job.site.latitude), float(job.site.longitude), SAT_DEFAULT_ZOOM, 400)
+    if not image:
+        return None
+    if plan is not None:
+        pins = [{"number": p.number, "left": round(p.x * 100, 2), "top": round(p.y * 100, 2)} for p in plan.pins.filter(status="open")]
+    return {"image": image, "pins": pins, "open": len(pins), "has_plan": plan is not None}
 
 
 def _process(fh):

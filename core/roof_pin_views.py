@@ -26,6 +26,8 @@ def roof_page(request, pk):
     job = get_object_or_404(Job.objects.select_related("site", "primary_contact"), pk=pk)
     if not rp.can_view(request.user, job):
         raise PermissionDenied
+    if request.method == "GET" and not RoofPlan.objects.filter(job=job).exists() and rp.ensure_first_view(job, request.user):
+        messages.info(request, "Here is the satellite view of this address. If the roof isn't in the middle, tap Adjust the view before you add pins.")
     plans = [rp.plan_dict(p, request.user) for p in RoofPlan.objects.filter(job=job).select_related("building")]
     want = request.GET.get("plan", "")
     current = next((p["id"] for p in plans if str(p["id"]) == want), plans[0]["id"] if plans else None)

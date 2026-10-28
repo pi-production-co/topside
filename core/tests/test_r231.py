@@ -125,9 +125,64 @@ class ViewTests(Base):
     @KEY
     def test_bad_input_and_no_permission(self):
         r = self.client.post(reverse("roof_plan_add", args=[self.j.pk]), {"source": "satellite", "lat": "", "lng": "", "zoom": "20"}, follow=True)
-        self.assertEqual(RoofPlan.objects.count(), 0)
         self.assertContains(r, "Choose the spot on the map")
+        self.assertEqual(list(RoofPlan.objects.values_list("name", flat=True)), ["Roof"])       # only the automatic first view; the bad form made nothing
+        RoofPlan.objects.all().delete()
         plan = rp.create_satellite_plan(self.j, self.boss, 34.77, -92.27, 20)
         self.limited_user("view_job")
         self.assertEqual(self.client.post(reverse("roof_plan_reframe", args=[plan.pk]), {"lat": "34.7", "lng": "-92.2", "zoom": "19"}).status_code, 403)
         self.assertEqual(self.client.post(reverse("roof_plan_add", args=[self.j.pk]), {"source": "satellite", "lat": "34", "lng": "-92", "zoom": "20"}).status_code, 403)
+
+
+class AutoAndOverviewTests(Base):
+    @KEY
+    def test_first_visit_makes_the_view_by_itself_once(self):
+        r = self.client.get(reverse("roof_pins", args=[self.j.pk]), follow=True)
+        plan = RoofPlan.objects.get()
+        self.assertEqual((plan.source, plan.zoom, plan.name), ("satellite", 19, "Roof"))
+        self.assertContains(r, "Adjust the view")
+        self.assertContains(r, "maptype=satellite")
+        self.client.get(reverse("roof_pins", args=[self.j.pk]))
+        self.assertEqual(RoofPlan.objects.count(), 1)
+
+    @KEY
+    def test_not_made_without_permission_position_or_key(self):
+        self.limited_user("view_job", "view_jobfile")
+        self.client.get(reverse("roof_pins", args=[self.j.pk]))
+        self.assertEqual(RoofPlan.objects.count(), 0)
+        self.client.force_login(self.boss)
+        site = self.j.site
+        site.latitude = site.longitude = None
+        site.save()
+        with mock.patch("core.geocoding.geocode_address", return_value=None):
+            self.client.get(reverse("roof_pins", args=[self.j.pk]))
+        self.assertEqual(RoofPlan.objects.count(), 0)
+        with override_settings(GOOGLE_MAPS_API_KEY=""):
+            self.assertIsNone(rp.ensure_first_view(self.j, self.boss))
+
+    @KEY
+    def test_overview_card_shows_before_and_after_a_view_exists(self):
+        d = rp.overview(self.j, self.boss)                       # no view yet: shows the address from the saved position, saves nothing
+        self.assertIn("staticmap", d["image"])
+        self.assertFalse(d["has_plan"])
+        self.assertEqual(RoofPlan.objects.count(), 0)
+        page = self.client.get(reverse("job_overview", args=[self.j.pk]))
+        self.assertContains(page, 'id="jo-roofview"')
+        plan = rp.create_satellite_plan(self.j, self.boss, 34.77, -92.27, 19)
+        rp.add_pin(plan, self.boss, 0.25, 0.75)
+        done = rp.add_pin(plan, self.boss, 0.5, 0.5)
+        rp.set_fixed(done, self.boss, True)
+        d = rp.overview(self.j, self.boss)
+        self.assertTrue(d["has_plan"])
+        self.assertEqual((d["open"], d["pins"][0]["left"], d["pins"][0]["top"]), (1, 25.0, 75.0))
+        self.assertIn("size=400x400", d["image"])
+        page = self.client.get(reverse("job_overview", args=[self.j.pk]))
+        self.assertContains(page, "1 open pin on the roof")
+        self.assertContains(page, "left:25.00%")
+
+    def test_overview_is_empty_without_key_or_permission(self):
+        self.assertIsNone(rp.overview(self.j, self.boss))
+        self.assertNotContains(self.client.get(reverse("job_overview", args=[self.j.pk])), 'id="jo-roofview"')
+        with KEY:
+            self.limited_user("view_job")
+            self.assertIsNone(rp.overview(self.j, self.boss.__class__.objects.get(username="limited")))
