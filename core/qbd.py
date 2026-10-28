@@ -101,6 +101,7 @@ def qwc_file(base_url):
     return (
         '<?xml version="1.0"?>\n<QBWCXML>\n'
         "  <AppName>Topside</AppName>\n"
+        "  <AppID></AppID>\n"
         f"  <AppURL>{escape(url)}</AppURL>\n"
         "  <AppDescription>Sends Topside's bills, invoices and payments to QuickBooks.</AppDescription>\n"
         f"  <AppSupport>{escape(base_url.rstrip('/') + '/')}</AppSupport>\n"

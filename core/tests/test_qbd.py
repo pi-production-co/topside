@@ -209,6 +209,10 @@ class SafetyAndPageTests(QbdBase):
         self.assertIn("https://testserver/qbd/service/", text)
         self.assertIn("<UserName>topside</UserName>", text)
         self.assertIn("<QBType>QBFS</QBType>", text)
+        self.assertIn("<AppID></AppID>", text)                  # the Web Connector refuses a file without an AppID, even an empty one
+        names = re.findall(r"<(\w+)>", text)
+        for need in ("AppName", "AppID", "AppURL", "AppDescription", "AppSupport", "UserName", "OwnerID", "FileID", "QBType"):
+            self.assertIn(need, names)
         qbd.save_settings(self.owner, username="topside", enabled=True, read_only=False, company_file="")
         self.assertNotIn("IsReadOnly", qbd.qwc_file("https://x.example"))
 
