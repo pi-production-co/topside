@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import timing, job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -286,7 +286,7 @@ urlpatterns = [
     path("app/backups/download/<str:name>/", admin.site.admin_view(views.backup_download), name="backup_download"),
     path("app/backups/test/<str:name>/", admin.site.admin_view(views.backup_test), name="backup_test"),
     path("app/backups/cloud/<str:action>/", admin.site.admin_view(views.cloud_action), name="cloud_action"),
-    path("app/", admin.site.admin_view(views.dashboard), name="dashboard"),
+    path("app/", admin.site.admin_view(timing.profiled(views.dashboard)), name="dashboard"),
     path("app/apps/", admin.site.admin_view(admin.site.index), name="apps_index"),
     path("app/", admin.site.urls),
     # The app used to live at /admin/. Old bookmarks, home-screen shortcuts and emailed links still work.
