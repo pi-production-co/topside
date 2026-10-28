@@ -1,4 +1,5 @@
 {% extends "core/qbo_import.html" %}
+{% load static %}
 {% block content %}
 <div class="hi" id="progress-setup">
   <h1>Progress billing setup</h1>
@@ -7,30 +8,46 @@
   {% if from_estimate %}<div class="hi-note" id="setup-from-estimate">These items come from the accepted estimate, scaled so they add up to the contract total (${{ contract }}). Rename, split or change them before the first application; they lock once one is made.</div>{% endif %}
   {% if mismatch %}<div class="hi-note" id="setup-mismatch">The items add up to ${{ sov_total }}, but the job's contract total is ${{ contract }}. Applications are measured against the items.</div>{% endif %}
 
-  <form method="post" class="hi-card" id="setup-form">{% csrf_token %}
-    <h2>Retainage</h2>
-    <label for="retainage">Percent held back from each application until released <small>10 is usual; 0 for none</small></label>
-    <input type="text" id="retainage" name="retainage" value="{{ form.retainage }}" inputmode="decimal" style="width:90px"> %
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+  <form method="post" id="setup-form">{% csrf_token %}
+  <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
+    <div class="pp-head">
+      <div>
+        {% if paper.letterhead.logo_url %}<img src="{{ paper.letterhead.logo_url }}" alt="" class="pp-logo">{% endif %}
+        <div class="pp-co">{{ paper.letterhead.company|default:"Your company" }}</div>
+        <div class="pp-small">{% if paper.letterhead.address %}{{ paper.letterhead.address }}<br>{% endif %}{{ paper.letterhead.phone }}{% if paper.letterhead.phone and paper.letterhead.email %} &middot; {% endif %}{{ paper.letterhead.email }}</div>
+      </div>
+      <div class="pp-docno"><h1 style="font-size:1.3rem">SCHEDULE OF VALUES</h1><div class="pp-small">{% if job.job_number %}Job {{ job.job_number }}<br>{% endif %}Contract sum ${{ contract }}</div></div>
+    </div>
+    <div class="pp-two">
+      <div><h3>Project for</h3><b>{{ job.primary_contact.name }}</b></div>
+      <div><h3>Project site</h3><b>{{ job.site.address }}</b></div>
+    </div>
+    <div class="pp-meta2" style="grid-template-columns: 200px 1fr">
+      <label>Retainage held back (%) <input type="text" id="retainage" name="retainage" value="{{ form.retainage }}" inputmode="decimal"></label>
+      <div class="pp-small" style="align-self:end">Percent held back from each application until released. 10 is usual; 0 for none.</div>
+    </div>
 
-    <h2 style="margin-top:18px">Work items{% if billed %} <small style="font-weight:400;color:var(--muted)">(locked: an application exists)</small>{% endif %}</h2>
+    <div class="pp-sub-head" style="margin-top:0">Work items{% if billed %} <span style="font-weight:400;text-transform:none">(locked: an application exists)</span>{% endif %}</div>
     {% if billed %}
-      <table><thead><tr><th>Item</th><th class="num">Scheduled value</th></tr></thead><tbody>
+      <table class="pp-table"><thead><tr><th>Item</th><th class="num">Scheduled value</th></tr></thead><tbody>
       {% for r in form.rows %}<tr><td>{{ r.description }}</td><td class="num">${{ r.amount }}</td></tr>{% endfor %}</tbody></table>
     {% else %}
-      <table id="items"><thead><tr><th>Item</th><th style="width:150px">Scheduled value ($)</th></tr></thead><tbody>
-      {% for r in form.rows %}<tr><td><input type="text" name="desc" value="{{ r.description }}" maxlength="300" style="width:100%"></td><td><input type="text" name="amount" value="{{ r.amount }}" inputmode="decimal" style="width:100%"></td></tr>{% endfor %}
+      <table class="pp-table" id="items"><thead><tr><th>Item</th><th style="width:170px" class="num">Scheduled value ($)</th></tr></thead><tbody>
+      {% for r in form.rows %}<tr><td><input type="text" name="desc" value="{{ r.description }}" maxlength="300"></td><td><input type="text" name="amount" value="{{ r.amount }}" inputmode="decimal"></td></tr>{% endfor %}
       </tbody></table>
-      <button type="button" class="hi-btn" id="add-item" style="background:transparent;color:var(--text);border-color:var(--line);margin-top:8px">+ Add an item</button>
+      <div class="pp-addrow"><button type="button" class="pp-add" id="add-item">+ Add an item</button></div>
     {% endif %}
 
-    <h2 style="margin-top:18px">Change orders</h2>
-    <p class="lead" style="margin:0 0 6px">Work added after the contract was signed. It is added to the list and billed in later applications.</p>
-    {% if change_orders %}<table><tbody>{% for r in change_orders %}<tr><td>{{ r.description }}</td><td class="num">${{ r.amount }}</td></tr>{% endfor %}</tbody></table>{% endif %}
-    <table id="cos"><tbody>
-      {% for r in form.change_rows %}<tr><td><input type="text" name="co_desc" value="{{ r.description }}" maxlength="300" placeholder="Change order item" style="width:100%"></td><td style="width:150px"><input type="text" name="co_amount" value="{{ r.amount }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>{% endfor %}
-      <tr><td><input type="text" name="co_desc" maxlength="300" placeholder="Change order item" style="width:100%"></td><td style="width:150px"><input type="text" name="co_amount" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>
+    <div class="pp-sub-head">Change orders</div>
+    <div class="pp-small" style="margin-bottom:6px">Work added after the contract was signed. It is added to the list and billed in later applications.</div>
+    {% if change_orders %}<table class="pp-table"><tbody>{% for r in change_orders %}<tr><td>{{ r.description }}</td><td class="num" style="width:170px">${{ r.amount }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <table class="pp-table" id="cos"><tbody>
+      {% for r in form.change_rows %}<tr><td><input type="text" name="co_desc" value="{{ r.description }}" maxlength="300" placeholder="Change order item"></td><td style="width:170px"><input type="text" name="co_amount" value="{{ r.amount }}" inputmode="decimal" placeholder="0.00"></td></tr>{% endfor %}
+      <tr><td><input type="text" name="co_desc" maxlength="300" placeholder="Change order item"></td><td style="width:170px"><input type="text" name="co_amount" inputmode="decimal" placeholder="0.00"></td></tr>
     </tbody></table>
-    <button class="hi-btn" type="submit">Save and make an application</button>
+    <div style="margin-top:16px"><button class="hi-btn" type="submit">Save and make an application</button></div>
+  </div>
   </form>
 </div>
 <script>

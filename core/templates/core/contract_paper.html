@@ -1,0 +1,39 @@
+{# The contract record laid out as a one-page document (r239). #}
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block field_sets %}
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+{% with f=adminform.form lh=paper.letterhead %}
+{% if paper.toolbar %}<div class="pp-tools">{{ paper.toolbar }}</div>{% endif %}
+<fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
+<div class="pp-sheet" id="pp-sheet" style="--accent: {{ lh.color }}" data-tax-rate="0">
+  <div class="pp-head">
+    <div>
+      {% if lh.logo_url %}<img src="{{ lh.logo_url }}" alt="" class="pp-logo">{% endif %}
+      <div class="pp-co">{{ lh.company|default:"Your company" }}</div>
+      <div class="pp-small">{% if lh.address %}{{ lh.address }}<br>{% endif %}{{ lh.phone }}{% if lh.phone and lh.email %} &middot; {% endif %}{{ lh.email }}{% if lh.license %}<br>License {{ lh.license }}{% endif %}</div>
+    </div>
+    <div class="pp-docno"><h1>CONTRACT</h1><div class="pp-small">{{ paper.date }}{% if paper.job_label %}<br>Job {{ paper.job_label }}{% endif %}</div></div>
+  </div>
+  <div class="pp-two">
+    <div><h3>Customer</h3>{% if paper.customer %}<b>{{ paper.customer }}</b><div class="pp-small">{% if paper.customer_phone %}{{ paper.customer_phone }}<br>{% endif %}{{ paper.customer_email }}</div>{% else %}<div class="pp-small">Pick the job and save: the customer fills in here.</div>{% endif %}</div>
+    <div><h3>Job site</h3><b>{{ paper.site|default:"-" }}</b>{% if paper.amount %}<div class="pp-small">Contract amount {{ paper.amount }}</div>{% endif %}</div>
+  </div>
+  {% if f.non_field_errors %}<div class="pp-err">{{ f.non_field_errors }}</div>{% endif %}
+  <div class="pp-meta2" style="grid-template-columns: 1fr 1fr">
+    <label>Job {{ f.job }}{% for e in f.job.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Based on this estimate {{ f.estimate }}{% for e in f.estimate.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Signed on {{ f.signed_at }}{% for e in f.signed_at.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Signed by {{ f.signer_name }}{% for e in f.signer_name.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label style="grid-column: 1 / -1">Signed copy (a file on the job) {{ f.file }}{% for e in f.file.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+  </div>
+  <div class="pp-small">This is the record of the signed agreement. The agreement itself is the accepted estimate or the signed copy filed on the job.</div>
+  <div class="pp-sign"><div>Customer signature</div><div>Date</div></div>
+</div>
+</fieldset>
+<script src="{% static 'core/paper.js' %}?v=7" defer></script>
+{% endwith %}
+{% endblock %}
+
+{% block inline_field_sets %}{% endblock %}

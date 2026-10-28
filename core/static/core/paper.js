@@ -112,4 +112,13 @@
   var form = sheet.closest("form");
   if (form) form.addEventListener("submit", function () { sheet.querySelectorAll(".pp-lines[data-prefix]").forEach(renumber); });
   recalc(); calcWork();
+
+  // a Print button, and long text boxes grow to fit their text so nothing is cut off on paper
+  var bar = document.createElement("div"); bar.className = "pp-printbar";
+  var btn = document.createElement("button"); btn.type = "button"; btn.textContent = "Print this page";
+  btn.addEventListener("click", function () { window.print(); });
+  bar.appendChild(btn); sheet.parentNode.insertBefore(bar, sheet);
+  window.addEventListener("beforeprint", function () {
+    sheet.querySelectorAll("textarea").forEach(function (t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; });
+  });
 })();

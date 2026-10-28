@@ -114,3 +114,38 @@
 @media (max-width: 720px) { .pp-bill .pp-row.pp-grid { grid-template-columns: 1fr 1fr; } .pp-bill .pp-row .pp-desc, .pp-bill .pp-row > div:first-of-type { grid-column: 1 / -1; } }
 .pp-bill .pp-lines[data-role="static"] .pp-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 110px minmax(0, 1fr) 110px 40px; }
 @media (max-width: 720px) { .pp-bill .pp-lines[data-role="static"] .pp-row.pp-grid { grid-template-columns: 1fr 1fr; } }
+
+/* tables on the progress-billing pages */
+.pp-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.pp-table th { text-align: left; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 8px; font-weight: 700; }
+.pp-table td { padding: 6px 8px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+.pp-table .num { text-align: right; }
+.pp-table td.num { white-space: nowrap; }
+.pp-table input { text-align: left; }
+.pp-table td input.pct, .pp-table td input.work, .pp-table td input.stored, .pp-table td input[name=amount], .pp-table td input[name=co_amount] { text-align: right; }
+@media (max-width: 720px) { .pp-table { display: block; overflow-x: auto; } }
+
+/* the Print this page button (added by paper.js) */
+.pp-printbar { max-width: 900px; margin: 0 auto 8px; text-align: right; }
+.pp-printbar button { border: 1px solid #d1d5db; background: #fff; color: #111827; border-radius: 8px; padding: 6px 14px; font-weight: 650; cursor: pointer; }
+
+/* Printing (r239): only the sheet is printed, as plain text on white, the way the finished document looks. */
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .pp-sheet, .pp-sheet * { visibility: visible !important; }
+  .pp-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; background: #fff; }
+  .pp-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pp-meta, .pp-meta2, .pp-ship { background: none !important; padding: 0; }
+  .pp-sheet input:not([type=checkbox]):not([type=hidden]), .pp-sheet select, .pp-sheet textarea, .pp-sheet .select2-selection { border: 0 !important; background: transparent !important; padding: 0 !important; box-shadow: none !important; -webkit-appearance: none; appearance: none; height: auto !important; min-height: 0 !important; resize: none; overflow: visible; color: #111827 !important; }
+  .pp-sheet ::placeholder { color: transparent !important; }
+  .pp-sheet select { background-image: none !important; }
+  .pp-sheet .material-symbols-outlined, .pp-sheet input[type=checkbox], .pp-sheet .select2-selection__arrow, .pp-sheet .related-widget-wrapper > div[x-data] { display: none !important; }
+  .pp-sheet button, .pp-sheet .hi-btn, .pp-sheet .submit-row,
+  .pp-x, .pp-addrow, .pp-add, .pp-book, .pp-hint, .pp-live, .pp-printbar, .pp-tools { display: none !important; }
+  .pp-grid { grid-template-columns: minmax(0, 1fr) 70px 90px 90px !important; }
+  .pp-lines:has(.pp-cost) .pp-grid, .pp-cost, .pp-head.pp-grid .pp-cost { display: none !important; }
+  .pp-row { break-inside: avoid; page-break-inside: avoid; }
+  .pp-row.is-removed { display: none !important; }
+  .pp-sign { break-inside: avoid; }
+}

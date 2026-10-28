@@ -1,28 +1,53 @@
 {% extends "core/qbo_import.html" %}
+{% load static %}
 {% block content %}
 <div class="hi" id="pay-app-new">
-  <h1>{% if editing %}Edit application for payment No. {{ number }}{% else %}Application for payment No. {{ number }}{% endif %}</h1>
-  <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Enter the work completed this period on each item. Retainage is {{ retainage }}% of everything completed and stored.{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} {% if back_url %}<a href="{{ back_url }}" id="back-to-invoice">Back to the invoice</a> {% endif %}<a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
+  <p class="lead">{% if editing %}Editing a draft. {% endif %}{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} {% if back_url %}<a href="{{ back_url }}" id="back-to-invoice">Back to the invoice</a> {% endif %}<a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
   {% if error %}<div class="hi-note" id="pay-app-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
   {% if draft %}<div class="hi-note" id="pay-app-draft">Application No. {{ draft.application_no }} is still a draft. <a href="{% url 'pay_app_edit' draft.pk %}" id="edit-draft-link">Edit it</a>, <a href="{% url 'invoice_print' draft.pk %}">open it</a> to send it, or void it, before making another.</div>{% else %}
 
-  <form method="post" class="hi-card" id="pay-app-form">{% csrf_token %}
-    <div style="display:flex;gap:18px;flex-wrap:wrap">
-      <div><label for="period_to">Work completed through</label><input type="date" id="period_to" name="period_to" value="{{ form.period_to }}"></div>
-      <div><label for="due">Payment due</label><input type="date" id="due" name="due" value="{{ form.due }}"></div>
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+  <form method="post" id="pay-app-form">{% csrf_token %}
+  <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
+    <div class="pp-head">
+      <div>
+        {% if paper.letterhead.logo_url %}<img src="{{ paper.letterhead.logo_url }}" alt="" class="pp-logo">{% endif %}
+        <div class="pp-co">{{ paper.letterhead.company|default:"Your company" }}</div>
+        <div class="pp-small">{% if paper.letterhead.address %}{{ paper.letterhead.address }}<br>{% endif %}{{ paper.letterhead.phone }}{% if paper.letterhead.phone and paper.letterhead.email %} &middot; {% endif %}{{ paper.letterhead.email }}{% if paper.letterhead.license %}<br>License {{ paper.letterhead.license }}{% endif %}</div>
+      </div>
+      <div class="pp-docno"><h1 style="font-size:1.3rem">APPLICATION FOR PAYMENT</h1><div class="pp-small">{% if editing %}Edit application for payment No. {{ number }}{% else %}No. {{ number }}{% endif %}<br>{% if job.job_number %}Job {{ job.job_number }}<br>{% endif %}Retainage {{ retainage }}%</div></div>
     </div>
-    <table style="margin-top:12px"><thead><tr><th>Item</th><th class="num">Scheduled</th><th class="num">Previous</th><th style="width:100px">% done to date</th><th style="width:120px">Work this period ($)</th><th style="width:120px">Materials stored now ($)</th></tr></thead>
+    <div class="pp-two">
+      <div><h3>Project for</h3><b>{{ job.primary_contact.name }}</b><div class="pp-small">{% if job.primary_contact.phone %}{{ job.primary_contact.phone }}<br>{% endif %}{{ job.primary_contact.email }}</div></div>
+      <div><h3>Project site</h3><b>{{ job.site.address }}</b><div class="pp-small">Contract sum ${{ paper.contract }}</div></div>
+    </div>
+    <div class="pp-meta2" style="grid-template-columns: 1fr 1fr 2fr">
+      <label>Work completed through <input type="date" id="period_to" name="period_to" value="{{ form.period_to }}"></label>
+      <label>Payment due <input type="date" id="due" name="due" value="{{ form.due }}"></label>
+      <div class="pp-small" style="align-self:end">Enter the work completed this period on each item. Retainage is {{ retainage }}% of everything completed and stored.</div>
+    </div>
+
+    <table class="pp-table" id="pay-app-items"><thead><tr><th>Item</th><th class="num">Scheduled</th><th class="num">Previous</th><th style="width:100px" class="num">% done to date</th><th style="width:130px" class="num">Work this period ($)</th><th style="width:130px" class="num">Materials stored now ($)</th></tr></thead>
       <tbody>
       {% for r in rows %}<tr data-id="{{ r.id }}" data-sched="{{ r.scheduled }}" data-prev="{{ r.previous }}"><td>{{ r.description }}{% if r.change_order %} <small>(change order)</small>{% endif %}</td>
         <td class="num">${{ r.scheduled_fmt }}</td><td class="num">${{ r.previous_fmt }}</td>
-        <td><input type="text" class="pct" inputmode="decimal" placeholder="{{ r.pct_previous }}" style="width:100%"></td>
-        <td><input type="text" name="work_{{ r.id }}" class="work" value="{{ r.work_value }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td>
-        <td><input type="text" name="stored_{{ r.id }}" class="stored" value="{{ r.stored_value }}" inputmode="decimal" placeholder="0.00" style="width:100%"></td></tr>{% endfor %}
+        <td><input type="text" class="pct" inputmode="decimal" placeholder="{{ r.pct_previous }}"></td>
+        <td><input type="text" name="work_{{ r.id }}" class="work" value="{{ r.work_value }}" inputmode="decimal" placeholder="0.00"></td>
+        <td><input type="text" name="stored_{{ r.id }}" class="stored" value="{{ r.stored_value }}" inputmode="decimal" placeholder="0.00"></td></tr>{% endfor %}
       </tbody></table>
-    <label class="tick" style="margin-top:12px"><input type="checkbox" name="release" value="1"{% if form.release %} checked{% endif %}> Release all retainage with this application <small>(normally the last one)</small></label>
-    <div class="stats" style="margin-top:12px" id="pay-app-total"><div class="stat"><span>Completed and stored</span><b id="t-completed">$0.00</b></div><div class="stat"><span>Retainage held</span><b id="t-ret">$0.00</b></div><div class="stat"><span>Billed before</span><b id="t-prev">$0.00</b></div><div class="stat"><span>This application</span><b id="t-due">$0.00</b></div></div>
-    <p class="lead" style="margin:10px 0 0">This saves a <b>draft</b>. Nothing goes to the customer or QuickBooks until you send it.</p>
-    <button class="hi-btn" type="submit">{% if editing %}Save changes{% else %}Save draft application{% endif %}</button>
+    <label class="tick" style="margin-top:12px;display:block"><input type="checkbox" name="release" value="1"{% if form.release %} checked{% endif %}> Release all retainage with this application <small>(normally the last one)</small></label>
+
+    <div class="pp-totals" id="pay-app-total">
+      <div class="pp-small">This saves a <b>draft</b>. Nothing goes to the customer or QuickBooks until you send it.</div>
+      <table class="pp-tot">
+        <tr><td>Completed and stored to date</td><td class="pp-r" id="t-completed">$0.00</td></tr>
+        <tr><td>Retainage held</td><td class="pp-r" id="t-ret">$0.00</td></tr>
+        <tr><td>Billed before</td><td class="pp-r" id="t-prev">$0.00</td></tr>
+        <tr class="pp-grand"><td>This application</td><td class="pp-r" id="t-due">$0.00</td></tr>
+      </table>
+    </div>
+    <div style="margin-top:16px"><button class="hi-btn" type="submit">{% if editing %}Save changes{% else %}Save draft application{% endif %}</button></div>
+  </div>
   </form>
   {% endif %}
 </div>

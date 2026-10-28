@@ -1584,10 +1584,37 @@ class JobFileAdmin(LeanAdmin):
     search_fields = ("caption", "job__job_number", "job__site__address")
 
 
+@admin.register(m.Contract)
+class ContractAdmin(LeanAdmin):
+    change_form_template = "core/contract_paper.html"      # a one-page contract record in the same paper style as the other documents (r239)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        from . import paper
+        saved = obj is not None and obj.pk
+        job = obj.job if saved else None
+        blocks = paper.job_blocks(job)
+        links_ = []
+        if saved:
+            if obj.estimate_id:
+                links_.append(format_html('<a href="{}">Print or email the estimate</a>', reverse("estimate_print", args=[obj.estimate_id])))
+            if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job"):
+                links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
+        amount = ""
+        if saved:
+            cents_ = job.contract_total_cents or (obj.estimate.total_cents if obj.estimate_id else 0)
+            amount = dollars(cents_) if cents_ else ""
+        context["paper"] = {
+            "letterhead": paper.letterhead(request), "date": paper.long_date(timezone.localdate(obj.created_at) if saved else None),
+            "customer": blocks["customer"], "customer_phone": blocks["customer_phone"], "customer_email": blocks["customer_email"], "site": blocks["site"],
+            "amount": amount, "job_label": job.job_number if saved else "",
+            "toolbar": format_html_join(mark_safe(" &middot; "), "{}", ((x,) for x in links_)) if links_ else "",
+        }
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+
 for model in (
     m.Inspection,
     m.ChangeOrder,
-    m.Contract,
     m.Supplier,
     m.Permit,
     m.Warranty,

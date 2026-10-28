@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from . import invoice_new, pay_apps
+from . import invoice_new, paper, pay_apps
 from .models import Invoice, Job
 
 
@@ -32,7 +32,7 @@ def progress_setup(request, pk):
     billed = pay_apps.is_billed(job)
     existing = [{"description": s.description, "amount": _dollars(s.scheduled_cents)} for s in job.sov_lines.filter(change_order=False)]
     rows = existing or [{"description": s["description"], "amount": _dollars(s["scheduled_cents"]) if s["scheduled_cents"] else ""} for s in pay_apps.suggest_items(job)]
-    form = {"retainage": str(job.retainage_pct.normalize() if job.retainage_pct == job.retainage_pct.to_integral() else job.retainage_pct), "rows": rows, "change_rows": []}
+    form = {"retainage": format(job.retainage_pct.normalize(), "f"), "rows": rows, "change_rows": []}
     error = ""
     if request.method == "POST":
         form["retainage"] = request.POST.get("retainage", "")
@@ -54,7 +54,8 @@ def progress_setup(request, pk):
     ctx = {**admin.site.each_context(request), "title": "Progress billing", "job": job, "form": form, "error": error, "billed": billed,
            "change_orders": [{"description": s.description, "amount": _dollars(s.scheduled_cents)} for s in job.sov_lines.filter(change_order=True)],
            "contract": _dollars(job.contract_total_cents or 0), "sov_total": _dollars(total), "mismatch": bool(total and total != (job.contract_total_cents or 0)),
-           "from_estimate": bool(pay_apps.accepted_estimate(job)) and not existing, "job_url": _back(job, request)}
+           "from_estimate": bool(pay_apps.accepted_estimate(job)) and not existing, "job_url": _back(job, request),
+           "paper": {"letterhead": paper.letterhead(request)}}
     return render(request, "core/progress_setup.html", ctx)
 
 
@@ -118,9 +119,10 @@ def _application_form(request, job, editing):
         r["stored_value"] = form["values"].get(f"stored_{r['id']}", _dollars(r["stored"]) if r["stored"] and not editing else "")
     previous_certs = sum(i.subtotal_cents for i in pay_apps.applications(job, editing))
     ctx = {**admin.site.each_context(request), "title": "Edit application for payment" if editing else "New application for payment", "job": job, "rows": rows, "form": form,
-           "error": error, "draft": draft, "editing": editing, "number": editing.application_no if editing else pay_apps.next_number(job), "retainage": job.retainage_pct.normalize(),
+           "error": error, "draft": draft, "editing": editing, "number": editing.application_no if editing else pay_apps.next_number(job), "retainage": format(job.retainage_pct.normalize(), "f"),
            "previous_certs": previous_certs, "setup_url": reverse("progress_setup", args=[job.pk]), "job_url": _back(job, request),
            "back_url": reverse("invoice_print", args=[editing.pk]) if editing else "",
+           "paper": {"letterhead": paper.letterhead(request), "contract": _dollars(job.contract_total_cents or 0)},
            "money": json.dumps({"retainage": float(job.retainage_pct), "previous_certs": previous_certs,
                                 "rows": [{"id": r["id"], "scheduled": r["scheduled"], "previous": r["previous"]} for r in rows]})}
     return render(request, "core/pay_app_new.html", ctx)

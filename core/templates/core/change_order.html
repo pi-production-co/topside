@@ -7,7 +7,7 @@
   <h1>Change order {{ co.number }} <span class="co-chip {{ co.status }}">{{ co.get_status_display }}</span></h1>
   <p class="muted"><a href="{{ job_url }}">{{ job_label }}</a> &middot; <a href="{% url 'change_orders' %}">All change orders</a></p>
 
-  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
   <form method="post" action="{{ action_url }}" id="co-form">{% csrf_token %}
   <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
     <div class="pp-head">
