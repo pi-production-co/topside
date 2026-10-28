@@ -43,7 +43,7 @@ ALL_CORE = [
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
-    "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend",
+    "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin",
 ]
 
 

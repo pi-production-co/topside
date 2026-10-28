@@ -2957,3 +2957,57 @@ class SequenceSend(models.Model):
 
     class Meta:
         ordering = ["-sent_at", "-id"]
+
+
+class RoofPlan(Timestamped):
+    """A picture of a roof (or one building's roof) that pins are dropped on: a measurement diagram, drone photo, sketch (core/roof_pins.py)."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="roof_plans")
+    building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    name = models.CharField(max_length=100, default="Roof")
+    image = models.FileField(upload_to="roof_plans/%Y/%m/")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.job_id})"
+
+
+class RoofPin(Timestamped):
+    """One spot on a roof plan: a leak, damage, a drain... with a note, a photo and where the phone said it was."""
+    class Kind(models.TextChoices):
+        LEAK = "leak", "Leak"
+        DAMAGE = "damage", "Damage"
+        FLASHING = "flashing", "Flashing"
+        PENETRATION = "penetration", "Vent or penetration"
+        DRAIN = "drain", "Drain or ponding water"
+        EQUIPMENT = "equipment", "Rooftop equipment"
+        SEAM = "seam", "Seam or membrane"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        FIXED = "fixed", "Fixed"
+
+    plan = models.ForeignKey(RoofPlan, on_delete=models.CASCADE, related_name="pins")
+    number = models.PositiveSmallIntegerField()
+    x = models.FloatField(help_text="Across the picture, 0 (left) to 1 (right).")
+    y = models.FloatField(help_text="Down the picture, 0 (top) to 1 (bottom).")
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.LEAK)
+    note = models.TextField(blank=True)
+    status = models.CharField(max_length=6, choices=Status.choices, default=Status.OPEN)
+    latitude = models.FloatField(null=True, blank=True, editable=False)
+    longitude = models.FloatField(null=True, blank=True, editable=False)
+    accuracy_m = models.FloatField(null=True, blank=True, editable=False, help_text="How close the phone said its position was, in metres.")
+    photo = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    fixed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    fixed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["number", "id"]
+        constraints = [models.UniqueConstraint(fields=["plan", "number"], name="uniq_roof_pin_number")]
+
+    def __str__(self):
+        return f"Pin {self.number}: {self.get_kind_display()}"

@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
+from . import roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
 from .views import _availability_card
 
@@ -52,7 +52,7 @@ def job_overview_page(request, pk):
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
         "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
-        "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]),
+        "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]), "roof_url": reverse("roof_pins", args=[job.pk]), "roof": roof_pins.counts(job),
         "customer_url": reverse("customer_page", args=[job.primary_contact_id]),
         "avail": _availability_card(u, job=job),
         "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",

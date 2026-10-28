@@ -1,0 +1,75 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .li { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:960px; }
+  .dark .li { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .li h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .li .why { color:var(--muted); font-size:.88rem; }
+  .li-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .li-card h2 { margin:0 0 6px; font-size:1.05rem; }
+  .li input[type=text],.li input[type=url],.li input[type=date],.li textarea,.li select { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  .li textarea { min-height:110px; }
+  .li .btn { min-height:36px; padding:5px 16px; border-radius:8px; border:1px solid var(--color-primary-600,#7c3aed); background:var(--color-primary-600,#7c3aed); color:#fff; cursor:pointer; font-weight:650; display:inline-flex; align-items:center; text-decoration:none; }
+  .li .btn.plain { background:var(--bg-soft); color:var(--text); border-color:var(--line); }
+  .li table { border-collapse:collapse; width:100%; } .li td,.li th { padding:5px 8px 5px 0; font-size:.86rem; text-align:left; vertical-align:top; border-top:1px solid var(--line); }
+  .li .pill { display:inline-block; padding:2px 10px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); margin-right:6px; font-size:.85rem; }
+  .li label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .li .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="li" id="lead-import">
+  <h1>Import leads</h1>
+  <p class="why">Bring in a list of people to call. They land on the Prospects list (your leads), and you can then work them in the call queue. Nothing is saved until you press Import on the preview page.</p>
+
+  {% if stage == "start" %}
+  <form method="post" enctype="multipart/form-data" class="li-card">{% csrf_token %}<input type="hidden" name="step" value="preview">
+    <h2>1. Where is your list?</h2>
+    <p class="why">The first row should be the column names (Name, Phone, Email...). Use any one of these three.</p>
+    <p><b>A file</b> <span class="why">(CSV; from Excel use Save As, CSV)</span><br><input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></p>
+    <p><b>A Google Sheet or Google Doc link</b><br><input type="url" name="link" placeholder="https://docs.google.com/spreadsheets/d/..."><span class="why">In Google press Share and set General access to "Anyone with the link" (Viewer). A Doc needs a simple table or one lead per line with commas.</span></p>
+    <p><b>Or paste rows</b> <span class="why">(copy from a Sheet, Doc table or Excel and paste)</span><br><textarea name="pasted" placeholder="Name&#9;Phone&#9;Email"></textarea></p>
+    <button class="btn" type="submit">Preview</button>
+  </form>
+
+  {% elif stage == "preview" %}
+  <form method="post" class="li-card">{% csrf_token %}<input type="hidden" name="step" value="import"><input type="hidden" name="mapped" value="1">
+    <input type="hidden" name="label" value="{{ label }}"><textarea name="text" hidden>{{ text }}</textarea>
+    <h2>2. Check the columns</h2>
+    <table><tr><th>Your column</th><th>Example</th><th>Goes into</th></tr>
+    {% for c in columns %}<tr><td>{{ c.header }}</td><td class="why">{{ c.sample|truncatechars:40 }}</td>
+      <td><select name="map_{{ c.i }}"><option value="">(skip)</option>{% for k, lbl in fields %}<option value="{{ k }}"{% if k == c.field %} selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td></tr>{% endfor %}</table>
+    {% if not has_name or not has_contact %}<p style="color:#b45309">Pick a column for the name (or first and last name) and one for the phone or email, then press Update preview.</p>{% endif %}
+
+    <h2 style="margin-top:14px">What will happen</h2>
+    <p><span class="pill"><b>{{ counts.new }}</b> new</span><span class="pill">{{ counts.prospect }} already prospects</span><span class="pill">{{ counts.customer }} already customers</span><span class="pill">{{ counts.repeat }} repeated in file</span><span class="pill">{{ counts.invalid }} can't use</span></p>
+    {% if sample %}<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th>Looking for</th></tr>{% for i in sample %}<tr><td>{{ i.data.name }}</td><td>{{ i.data.phone }}</td><td>{{ i.data.email }}</td><td>{{ i.data.address }}</td><td>{{ i.data.interest }}</td></tr>{% endfor %}</table>
+    <p class="why">First {{ sample|length }} of the new people.</p>{% endif %}
+    {% if shown %}<details><summary>Rows that will be skipped ({{ shown|length }}{% if counts.prospect|add:counts.customer|add:counts.repeat|add:counts.invalid > 50 %}, first 50{% endif %})</summary>
+      <table>{% for i in shown %}<tr><td>Row {{ i.n }}</td><td>{{ i.data.name }}</td><td>{{ i.data.phone }} {{ i.data.email }}</td><td>{{ i.reason }}</td></tr>{% endfor %}</table></details>{% endif %}
+
+    <h2 style="margin-top:14px">Options</h2>
+    <div class="grid">
+      <label>Source for everyone without one<input type="text" name="source_all" value="{{ source_all }}" placeholder="Import"></label>
+      <label>Assign everyone to<select name="assign_all"><option value="">(leave unassigned)</option>{% for e in staff %}<option value="{{ e.pk }}"{% if e.pk == assign_all %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
+      <label>Follow up on<input type="date" name="follow_up" value="{{ follow }}"></label>
+    </div>
+    <label class="opt"><input type="checkbox" name="emails_on"{% if emails_on %} checked{% endif %}><span>Start the automatic new-lead emails for these people <span class="why">(off by default: cold lists usually shouldn't get them. Texts are never sent to imported people.)</span></span></label>
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn plain" type="submit" name="step" value="preview2" formaction="">Update preview</button>
+    <button class="btn" type="submit" name="step" value="import"{% if not counts.new or not has_name or not has_contact %} disabled{% endif %}>Import {{ counts.new }} {{ counts.new|pluralize:"person,people" }}</button>
+    <a class="btn plain" href="{% url 'import_leads' %}">Start over</a></p>
+  </form>
+
+  {% else %}
+  <div class="li-card" id="import-done"><h2>Done</h2>
+    <p><b>{{ res.created }}</b> {{ res.created|pluralize:"person was,people were" }} added to Prospects. {{ res.skipped }} skipped.</p>
+    <p><a class="btn" href="{% url 'admin:core_prospect_changelist' %}?q=import+{{ res.batch }}">See them</a>
+      <a class="btn plain" href="{% url 'call_queue' %}">Call queue</a></p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="step" value="undo"><input type="hidden" name="batch" value="{{ res.batch }}">
+      <button class="btn plain" type="submit" onclick="return confirm('Remove everyone from this import who has not been worked yet?')">Undo this import</button>
+      <span class="why">Removes only people from this import nobody has called or emailed yet.</span></form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

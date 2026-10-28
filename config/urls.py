@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, lead_import_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -241,6 +241,7 @@ urlpatterns = [
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
     path("app/email-sequence/", admin.site.admin_view(sequence_views.sequence_page), name="lead_sequence"),
     path("app/call-queue/", admin.site.admin_view(lead_views.call_queue_page), name="call_queue"),
+    path("app/import-leads/", admin.site.admin_view(lead_import_views.import_page), name="import_leads"),
     path("app/lead-sources/", admin.site.admin_view(lead_views.lead_sources_page), name="lead_sources"),
     path("app/prospects/<int:pk>/log-call/", admin.site.admin_view(lead_views.prospect_log_call), name="prospect_log_call"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),
@@ -250,6 +251,12 @@ urlpatterns = [
     path("app/checklist/photo/", admin.site.admin_view(checklist_views.checklist_photo), name="checklist_photo"),
     path("app/visit-item/", admin.site.admin_view(views.visit_item), name="visit_item"),
     path("app/myday/visit/", admin.site.admin_view(views.my_day_visit), name="myday_visit"),
+    path("app/job/<int:pk>/roof/", admin.site.admin_view(roof_pin_views.roof_page), name="roof_pins"),
+    path("app/job/<int:pk>/roof/plan/", admin.site.admin_view(roof_pin_views.plan_add), name="roof_plan_add"),
+    path("app/roof/plan/<int:pk>/delete/", admin.site.admin_view(roof_pin_views.plan_delete), name="roof_plan_delete"),
+    path("app/roof/pin/", admin.site.admin_view(roof_pin_views.pin_add), name="roof_pin_add"),
+    path("app/roof/pin/<int:pk>/update/", admin.site.admin_view(roof_pin_views.pin_update), name="roof_pin_update"),
+    path("app/roof/pin/<int:pk>/remove/", admin.site.admin_view(roof_pin_views.pin_remove), name="roof_pin_remove"),
     path("app/job/<int:pk>/photos/", admin.site.admin_view(photo_views.gallery), name="job_photos"),
     path("app/job/<int:pk>/photos/report/", admin.site.admin_view(photo_views.report), name="photo_report"),
     path("app/photos/upload/", admin.site.admin_view(photo_views.upload), name="photo_upload"),

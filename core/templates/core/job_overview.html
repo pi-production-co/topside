@@ -114,6 +114,7 @@
     <a href="{{ tab.time_entries }}">Time <small>{{ info.counts.time_entries }}</small></a>
     <a href="{{ tab.sub_work_orders }}">Subs <small>{{ info.counts.sub_work_orders }}</small></a>
     <a href="{{ photos_url }}">Photos <small>{{ info.photo_count }}</small></a>
+    <a href="{{ roof_url }}" id="jo-roof">Roof pins <small>{% if roof.open %}{{ roof.open }} open{% else %}{{ roof.plans }}{% endif %}</small></a>
     <a href="{{ tab.notes }}">Notes <small>{{ info.counts.notes }}</small></a>
   </div>
 

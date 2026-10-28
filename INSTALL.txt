@@ -1,6 +1,5 @@
-r221: roof pins (migration 0099_roof_pins)
-1. Unzip over your roofing_crm folder.
-2. git apply --ignore-whitespace r221_shared.patch   (then delete the patch)
-3. git add .  /  git commit -m "r221"  /  git push
-After it deploys, open any job > "Roof pins" (job overview bar, or the Photos page).
-Add a roof picture, tap Add a pin, tap the roof. Test it on your phone, outdoors if you can, to see how close the GPS is.
+r222 - Import leads (CSV, pasted rows, Google Sheet/Doc link). No migration.
+1. Apply r221b first if you haven't (this patch builds on it).
+2. Unzip over the roofing_crm folder.
+3. git apply --ignore-whitespace r222_shared.patch   then delete r222_shared.patch
+4. git add . ; git commit -m "r222" ; git push

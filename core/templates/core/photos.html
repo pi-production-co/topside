@@ -98,7 +98,7 @@
 <div class="ph" id="ph-root" data-csrf="{{ csrf_token }}">
   <h1>Photos</h1>
   <p class="ph-sub">{{ job_label }}{% if address %} &middot; {{ address }}{% endif %}
-    {% if job_url %} &middot; <a href="{{ job_url }}">Open job</a>{% endif %}{% if back_url %} &middot; <a href="{{ back_url }}">&larr; My day</a>{% endif %}</p>
+    {% if job_url %} &middot; <a href="{{ job_url }}">Open job</a>{% endif %}{% if back_url %} &middot; <a href="{{ back_url }}">&larr; My day</a>{% endif %} &middot; <a href="{% url 'roof_pins' job.pk %}" id="ph-roof">Roof pins</a></p>
 
   <div class="ph-bar" id="ph-bar">
     <button type="button" class="ph-btn primary" id="ph-cam" hidden>&#128247; Take photos</button>
