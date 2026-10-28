@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from django.db.models import Count, Sum
-from django.db.models.functions import TruncMonth
+from django.db.models.functions import Substr, TruncMonth
 from django.utils import timezone
 
 from . import pipeline as pl
@@ -229,8 +229,8 @@ def _activity():
         else:
             text = f"{h.from_stage.label} → {h.to_stage.label}"
         items.append({"at": h.changed_at, "kind": "Stage", "who": h.job.primary_contact.name, "job_id": h.job_id, "job": h.job.job_number or f"#{h.job_id}", "text": text})
-    for n in Note.objects.select_related("job__primary_contact").order_by("-created_at")[:ACTIVITY_LIMIT]:
-        items.append({"at": n.created_at, "kind": "Note", "who": n.job.primary_contact.name, "job_id": n.job_id, "job": n.job.job_number or f"#{n.job_id}", "text": n.body[:90]})
+    for n in Note.objects.select_related("job__primary_contact").defer("body").annotate(snip=Substr("body", 1, 90)).order_by("-created_at")[:ACTIVITY_LIMIT]:
+        items.append({"at": n.created_at, "kind": "Note", "who": n.job.primary_contact.name, "job_id": n.job_id, "job": n.job.job_number or f"#{n.job_id}", "text": n.snip})
     for c in Communication.objects.select_related("contact", "job").order_by("-sent_at")[:ACTIVITY_LIMIT]:
         arrow = "from" if c.direction == "in" else "to"
         items.append({"at": c.sent_at, "kind": c.get_channel_display(), "who": c.contact.name if c.contact_id else "", "job_id": c.job_id,

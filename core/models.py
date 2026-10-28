@@ -542,6 +542,7 @@ class JobStageHistory(models.Model):
 
     class Meta:
         ordering = ["changed_at"]
+        indexes = [models.Index(fields=["-changed_at"], name="stagehist_changed_idx")]
         verbose_name_plural = "job stage history"
 
     def __str__(self):
@@ -2184,6 +2185,7 @@ class Note(Timestamped):
 
     class Meta:
         ordering = ["-pinned", "-created_at"]
+        indexes = [models.Index(fields=["-created_at"], name="note_created_idx")]
 
     def __str__(self):
         return self.body[:60]
@@ -2236,6 +2238,7 @@ class Communication(Timestamped):
 
     class Meta:
         ordering = ["-sent_at"]
+        indexes = [models.Index(fields=["-sent_at"], name="comm_sent_idx")]
 
     def __str__(self):
         return f"{self.get_channel_display()} {self.get_direction_display()} {self.sent_at:%b %d}"
