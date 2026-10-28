@@ -1,0 +1,76 @@
+/* Paper pages (r236): the edit page looks like the document. The sheet stays white with dark text in dark mode too, like real paper. */
+.pp-tools { margin: 0 0 8px; font-size: .92rem; }
+.pp-tools a { font-weight: 600; }
+.pp-note { margin: 0 0 10px; font-size: .88rem; opacity: .75; }
+.pp-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pp-sheet { --line: #d1d5db; --muted: #6b7280; --text: #111827; background: #fff; color: var(--text); max-width: 900px; margin: 0 auto 18px; padding: 32px 38px 34px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+.pp-sheet h1, .pp-sheet h3 { font-family: inherit; }
+.pp-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; margin-bottom: 18px; }
+.pp-logo { max-height: 64px; max-width: 220px; display: block; margin-bottom: 6px; }
+.pp-co { font-weight: 800; font-size: 1.25rem; }
+.pp-small { color: var(--muted); font-size: .86rem; line-height: 1.5; }
+.pp-docno { text-align: right; }
+.pp-docno h1 { margin: 0; font-size: 1.6rem; letter-spacing: .04em; color: var(--accent); font-weight: 800; }
+.pp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.pp-two h3 { margin: 0 0 3px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.pp-meta { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px; padding: 10px; background: #f3f4f6; border-radius: 6px; }
+.pp-meta label, .pp-below label, .pp-notes label { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.pp-sheet input:not([type=checkbox]):not([type=hidden]), .pp-sheet select, .pp-sheet textarea,
+.pp-below input:not([type=checkbox]):not([type=hidden]), .pp-below select {
+  background: #fff !important; color: #111827 !important; border: 1px solid #d1d5db !important; border-radius: 6px; padding: 6px 8px; width: 100%; max-width: none; font-size: .95rem; box-shadow: none;
+}
+.pp-sheet textarea { min-height: 84px; }
+.pp-sheet .select2-container { width: 100% !important; }
+.pp-sheet .select2-selection { background: #fff !important; border: 1px solid #d1d5db !important; color: #111827 !important; }
+.pp-err { color: #b91c1c; font-size: .82rem; display: block; text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+.pp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 80px 110px 110px 40px; gap: 8px; align-items: start; }
+.pp-lines.with-cost .pp-grid, .pp-lines:has(.pp-cost) .pp-grid { grid-template-columns: minmax(0, 1fr) 80px 110px 110px 110px 40px; }
+.pp-head.pp-grid { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 0 0 6px; font-weight: 700; }
+.pp-row { padding: 8px 0; border-bottom: 1px solid #eef0f3; }
+.pp-row.has-err { background: #fef2f2; }
+.pp-row.is-removed { opacity: .4; text-decoration: line-through; }
+.pp-row.is-removed input, .pp-row.is-removed select { pointer-events: none; }
+.pp-r { text-align: right; }
+.pp-r input { text-align: right; }
+.pp-amt { padding-top: 7px; font-weight: 600; white-space: nowrap; }
+.pp-book select { font-size: .8rem; color: #6b7280 !important; margin-bottom: 4px; padding: 3px 6px; }
+.pp-x { text-align: center; padding-top: 4px; }
+.pp-x-btn { display: inline-block; width: 28px; height: 28px; line-height: 26px; border: 1px solid var(--line); border-radius: 50%; color: #6b7280; cursor: pointer; font-size: 1.1rem; user-select: none; }
+.pp-x-btn:hover { border-color: #b91c1c; color: #b91c1c; }
+.pp-addrow { margin-top: 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pp-add { border: 1px dashed var(--accent); color: var(--accent); background: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 700; cursor: pointer; }
+.pp-add:hover { background: #f9fafb; }
+.pp-hint { color: var(--muted); font-size: .82rem; }
+
+.pp-totals { display: grid; grid-template-columns: 1fr 300px; gap: 24px; margin-top: 18px; align-items: start; }
+.pp-tot { width: 100%; border-collapse: collapse; }
+.pp-tot td { padding: 5px 8px; vertical-align: top; }
+.pp-tot input { width: 110px; display: inline-block; }
+.pp-grand td { font-weight: 800; font-size: 1.15rem; border-top: 2px solid var(--text); padding-top: 8px; }
+.pp-live { margin-top: 6px; text-align: right; }
+.pp-terms { font-size: .82rem; color: #374151; white-space: pre-line; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 18px; }
+.pp-sign { display: grid; grid-template-columns: 2fr 1fr; gap: 28px; margin-top: 34px; }
+.pp-sign div { border-top: 1px solid var(--text); padding-top: 4px; font-size: .8rem; color: var(--muted); }
+.pp-below { max-width: 900px; margin: 0 auto 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.pp-below .pp-margin, .pp-below .pp-small { grid-column: 1 / -1; }
+
+@media (max-width: 720px) {
+  .pp-sheet { padding: 16px; }
+  .pp-two, .pp-totals, .pp-below { grid-template-columns: 1fr; }
+  .pp-meta { grid-template-columns: 1fr 1fr; }
+  .pp-head { flex-direction: column; } .pp-docno { text-align: left; }
+  .pp-head.pp-grid { display: none; }
+  .pp-row.pp-grid, .pp-lines:has(.pp-cost) .pp-row.pp-grid { grid-template-columns: 1fr 1fr; }
+  .pp-row .pp-desc, .pp-row .pp-x { grid-column: 1 / -1; }
+  .pp-row .pp-r::before { content: attr(data-label); display: block; font-size: .7rem; text-transform: uppercase; color: var(--muted); font-weight: 700; text-align: left; }
+  .pp-row .pp-x { text-align: right; }
+}
+.pp-sheet .related-widget-wrapper-link, .pp-sheet .related-widget-wrapper > a, .pp-sheet .related-widget-wrapper .relative > button { display: none !important; }
+.pp-sheet .related-widget-wrapper { display: block; width: 100%; }
+.pp-sheet textarea { min-height: 70px; }
+.pp-book select { width: 100%; }
+.pp-sheet .related-widget-wrapper > div[x-data] { display: none !important; }
+.pp-sheet .related-widget-wrapper > .grow { max-width: none; }
+.pp-meta > label { min-width: 0; }
+@media (max-width: 720px) { .pp-meta > label:first-child { grid-column: 1 / -1; } }

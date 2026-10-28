@@ -1298,6 +1298,30 @@ class EstimateAdmin(ModelAdmin):
             return HttpResponseRedirect(reverse("job_overview", args=[obj.job_id]))
         return response
 
+    change_form_template = "core/estimate_paper.html"      # the edit page looks like the estimate the customer gets (r236)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        from . import estimates, paper
+        lh = paper.letterhead(request)
+        brand = lh["brand"]
+        saved = obj is not None and obj.pk
+        job = obj.job if saved else None
+        day = timezone.localdate(obj.sent_at or obj.created_at) if saved else timezone.localdate()
+        blocks = paper.job_blocks(job)
+        margin = self.margin_line(obj) if saved else "-"
+        history = self.history_link(obj) if saved else "-"
+        context["paper"] = {
+            "letterhead": lh, "number": estimates.number(obj) if saved else "New", "date": paper.long_date(day),
+            "valid_until": paper.long_date(day + timedelta(days=brand.estimate_valid_days)) if brand.estimate_valid_days else "",
+            "customer": blocks["customer"], "customer_phone": blocks["customer_phone"], "customer_email": blocks["customer_email"], "site": blocks["site"],
+            "toolbar": self.print_link(obj) if saved else "Save the estimate first, then you can print or email it.",
+            "online": self.online_status(obj) if saved else "",
+            "show_cost": roles.may_profit(request.user),
+            "margin": margin if margin != "-" else "",
+            "history": history if history != "-" else "",
+        }
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
     @admin.display(description="Total")
     def total(self, obj):
         return dollars(obj.total_cents)

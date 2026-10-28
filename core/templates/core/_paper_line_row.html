@@ -1,0 +1,15 @@
+<div class="pp-grid pp-row{% if form.errors %} has-err{% endif %}">
+  {% for h in form.hidden_fields %}{{ h }}{% endfor %}
+  {{ form.sort_order.as_hidden }}
+  <div class="pp-desc" data-label="Description">
+    <div class="pp-book">{{ form.price_book_item }}</div>
+    {{ form.description }}
+    {% for e in form.description.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}
+    {% for e in form.price_book_item.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}
+  </div>
+  <div class="pp-r" data-label="Qty">{{ form.quantity }}{% for e in form.quantity.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}</div>
+  <div class="pp-r" data-label="Price">{{ form.unit_price_cents }}{% for e in form.unit_price_cents.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}</div>
+  {% if show_cost %}<div class="pp-r pp-cost" data-label="Our cost">{{ form.unit_cost_cents }}</div>{% else %}{{ form.unit_cost_cents.as_hidden }}{% endif %}
+  <div class="pp-r pp-amt" data-label="Amount"><span class="pp-line-total">$0.00</span></div>
+  <div class="pp-x"><label class="pp-del" title="Remove this line"><span hidden>{{ form.DELETE }}</span><span class="pp-x-btn" role="button" tabindex="0" aria-label="Remove this line">&times;</span></label></div>
+</div>
