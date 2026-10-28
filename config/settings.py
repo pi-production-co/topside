@@ -373,6 +373,7 @@ UNFOLD = {
                 "items": [
                     {"title": "Calls", "icon": "phone_in_talk", "link": reverse_lazy("calls"), "permission": "core.roles.sees_calls"},
                     {"title": "Response times", "icon": "timer", "link": reverse_lazy("response_times"), "permission": "core.roles.sees_sales_report"},
+                    {"title": "Rep activity", "icon": "emoji_events", "link": reverse_lazy("rep_activity"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Predicted vs actual", "icon": "query_stats", "link": reverse_lazy("close_forecast"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Lead sources", "icon": "campaign", "link": reverse_lazy("lead_sources"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Sales report", "icon": "leaderboard", "link": reverse_lazy("sales_report"), "permission": "core.roles.sees_sales_report"},

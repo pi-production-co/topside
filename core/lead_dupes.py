@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import sms
-from .models import CallRecord, Prospect, SequenceSend
+from .models import CallRecord, LeadLog, Prospect, SequenceSend
 
 RANK = {Prospect.Status.NOT_A_FIT: 0, Prospect.Status.NEW: 1, Prospect.Status.CONTACTED: 2, Prospect.Status.VETTING: 3, Prospect.Status.QUALIFIED: 4}
 FILL = ["phone", "email", "address", "city", "state", "zip_code", "source", "interest", "assigned_to_id"]
@@ -116,5 +116,6 @@ def merge(keeper_id, other_ids, now=None):
     ids = [o.pk for o in rows]
     CallRecord.objects.filter(prospect_id__in=ids).update(prospect=k)
     SequenceSend.objects.filter(prospect_id__in=ids).update(prospect=k)
+    LeadLog.objects.filter(prospect_id__in=ids).update(prospect=k)
     Prospect.objects.filter(pk__in=ids).delete()
     return {"merged": len(ids), "keeper": k}

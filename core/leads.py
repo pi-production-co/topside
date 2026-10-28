@@ -17,7 +17,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from . import lead_alerts, sms, text_consent
-from .models import Contact, Job, Payment, Prospect
+from .models import Contact, Employee, Job, LeadLog, Payment, Prospect
 
 SOURCE = "Website"
 IP_LIMIT_PER_HOUR = 6
@@ -141,6 +141,8 @@ def log_call(prospect, user, outcome, text="", follow_up=None, now=None):
         prospect.first_contact_at = now or timezone.now()
         fields.append("first_contact_at")
     prospect.save(update_fields=fields)
+    emp = Employee.objects.filter(user=user).first() if getattr(user, "pk", None) else None
+    LeadLog.objects.create(prospect=prospect, employee=emp, who=who[:150], outcome=outcome, note=(text or "").strip()[:1000], at=now or timezone.now())
     return line
 
 

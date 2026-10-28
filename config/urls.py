@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
+from core import job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -241,6 +241,7 @@ urlpatterns = [
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
     path("app/email-sequence/", admin.site.admin_view(sequence_views.sequence_page), name="lead_sequence"),
     path("app/call-queue/", admin.site.admin_view(lead_views.call_queue_page), name="call_queue"),
+    path("app/rep-activity/", admin.site.admin_view(rep_activity_views.rep_activity_page), name="rep_activity"),
     path("app/lead-alerts/", admin.site.admin_view(lead_alert_views.alerts_page), name="lead_alerts"),
     path("app/lead-duplicates/", admin.site.admin_view(lead_dupe_views.dupes_page), name="lead_duplicates"),
     path("app/import-leads/", admin.site.admin_view(lead_import_views.import_page), name="import_leads"),

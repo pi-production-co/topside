@@ -3031,3 +3031,16 @@ class LeadAlertSettings(models.Model):
     @classmethod
     def current(cls):
         return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class LeadLog(models.Model):
+    """One logged call on a prospect (Log a call): who, what happened, when. Feeds the Rep activity report and the lead timeline. The notes line is still written too."""
+    prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="logs")
+    employee = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    who = models.CharField(max_length=150, blank=True)
+    outcome = models.CharField(max_length=20)
+    note = models.TextField(blank=True)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
