@@ -1,0 +1,8 @@
+<div class="pp-grid pp-row{% if form.errors %} has-err{% endif %}">
+  {% for h in form.hidden_fields %}{{ h }}{% endfor %}
+  <div data-label="Kind">{{ form.kind }}{% for e in form.kind.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}</div>
+  <div class="pp-r" data-label="Amount">{{ form.amount_cents }}{% for e in form.amount_cents.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}</div>
+  <div data-label="Paid on">{{ form.paid_at }}{% for e in form.paid_at.errors %}<div class="pp-err">{{ e }}</div>{% endfor %}</div>
+  <div data-label="Reference">{{ form.reference }}</div>
+  <div class="pp-x"><label class="pp-del" title="Remove this payment"><span hidden>{{ form.DELETE }}</span><span class="pp-x-btn" role="button" tabindex="0" aria-label="Remove this payment">&times;</span></label></div>
+</div>

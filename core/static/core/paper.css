@@ -100,3 +100,17 @@
 .pp-meta2 label { min-width: 0; }
 .pp-pay .pp-grid { grid-template-columns: 130px 120px 175px minmax(0, 1fr) 90px 40px; }
 @media (max-width: 720px) { .pp-meta2 { grid-template-columns: 1fr 1fr; } }
+
+/* subcontractor work order */
+.pp-wo .pp-grid { grid-template-columns: minmax(0, 1fr) 130px 140px 130px; }
+.pp-subpay .pp-grid { grid-template-columns: 150px 120px 175px minmax(0, 1fr) 40px; }
+.pp-plain { display: block; }
+@media (max-width: 720px) { .pp-wo .pp-row.pp-grid, .pp-subpay .pp-row.pp-grid { grid-template-columns: 1fr 1fr; } .pp-wo .pp-head.pp-grid { display: none; } }
+.pp-sheet textarea { height: 96px; min-height: 70px; }
+.pp-subpay .pp-grid { grid-template-columns: 150px 120px 195px minmax(0, 1fr) 40px; }
+.pp-pay .pp-grid { grid-template-columns: 130px 120px 195px minmax(0, 1fr) 90px 40px; }
+.pp-bill .pp-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 110px minmax(0, 1fr) 110px 40px; }
+.pp-sheet label .pp-hint { display: block; text-transform: none; font-weight: 400; letter-spacing: 0; margin-top: 3px; }
+@media (max-width: 720px) { .pp-bill .pp-row.pp-grid { grid-template-columns: 1fr 1fr; } .pp-bill .pp-row .pp-desc, .pp-bill .pp-row > div:first-of-type { grid-column: 1 / -1; } }
+.pp-bill .pp-lines[data-role="static"] .pp-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 110px minmax(0, 1fr) 110px 40px; }
+@media (max-width: 720px) { .pp-bill .pp-lines[data-role="static"] .pp-row.pp-grid { grid-template-columns: 1fr 1fr; } }

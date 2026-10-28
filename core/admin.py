@@ -1156,6 +1156,22 @@ class SubWorkOrderAdmin(ModelAdmin):
     autocomplete_fields = ("job",)                       # a plain dropdown listed every job in the system (and looked up each one's address), which made this form take minutes
     list_select_related = ("job", "job__site", "subcontractor")
     readonly_fields = ("purchase_order",)
+    change_form_template = "core/sub_order_paper.html"      # the edit page looks like the purchase order the subcontractor gets (r238)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        from . import paper
+        lh = paper.letterhead(request)
+        saved = obj is not None and obj.pk
+        job = obj.job if saved else None
+        sub = obj.subcontractor if saved else None
+        blocks = paper.job_blocks(job)
+        context["paper"] = {
+            "letterhead": lh, "number": (obj.po_number or "assigned when printed") if saved else "New", "date": paper.long_date(timezone.localdate()),
+            "sub_lines": [x for x in ([sub.contact_name, sub.phone, sub.email] if sub else []) if x],
+            "customer": blocks["customer"], "site": blocks["site"], "pm": job.project_manager.name if saved and job.project_manager_id else "",
+            "toolbar": self.purchase_order(obj),
+        }
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
 
     @admin.display(description="Purchase order")
     def purchase_order(self, obj):

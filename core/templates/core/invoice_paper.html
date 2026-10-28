@@ -3,7 +3,7 @@
 {% load static money %}
 
 {% block field_sets %}
-<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=6">
 {% with f=adminform.form lh=paper.letterhead %}
 <div class="pp-tools">{{ paper.toolbar }}</div>
 <fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
@@ -63,7 +63,7 @@
 </div>
 {% if paper.history %}<div class="pp-below"><div class="pp-small">{{ paper.history }}</div></div>{% endif %}
 </fieldset>
-<script src="{% static 'core/paper.js' %}?v=2" defer></script>
+<script src="{% static 'core/paper.js' %}?v=6" defer></script>
 {% endwith %}
 {% endblock %}
 

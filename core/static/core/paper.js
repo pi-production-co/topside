@@ -14,6 +14,19 @@
   function removed(row) { var d = field(row, "DELETE"); return !!(d && d.checked) || row.classList.contains("is-removed"); }
   function setText(id, text) { var e = document.getElementById(id); if (e) e.textContent = text; }
 
+  function calcWork() {   // the subcontractor work order: squares x rate
+    var wo = document.getElementById("pp-wo"); if (!wo) return;
+    function f(n) { return wo.ownerDocument.querySelector('[name="' + n + '"]'); }
+    var rate = num(f("rate_per_square_cents")), agreed = num(f("agreed_squares")), fin = f("final_squares");
+    var finSq = fin && String(fin.value).trim() !== "" ? num(fin) : agreed;
+    setText("pp-agreed", money(Math.round(agreed * rate * 100)));
+    setText("pp-final", money(Math.round(finSq * rate * 100)));
+  }
+  ["rate_per_square_cents", "agreed_squares", "final_squares"].forEach(function (n) {
+    var el = document.querySelector('[name="' + n + '"]');
+    if (el) { el.addEventListener("input", calcWork); el.addEventListener("change", calcWork); }
+  });
+
   var taxEl = document.querySelector('[name="' + (sheet.getAttribute("data-tax-field") || "") + '"]');
   var fixedTax = sheet.getAttribute("data-tax-rate");           // a read-only rate (progress-billing application)
 
@@ -98,5 +111,5 @@
   if (taxEl) { taxEl.addEventListener("input", recalc); taxEl.addEventListener("change", recalc); }
   var form = sheet.closest("form");
   if (form) form.addEventListener("submit", function () { sheet.querySelectorAll(".pp-lines[data-prefix]").forEach(renumber); });
-  recalc();
+  recalc(); calcWork();
 })();

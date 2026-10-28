@@ -134,3 +134,68 @@ class PaperOrderTests(DashboardBase):
         self.assertEqual(self.order.lines.count(), 2)
         self.ln.refresh_from_db()
         self.assertEqual(str(self.ln.quantity), "32.00")
+
+
+from core.models import Subcontractor, SubPayment, SubWorkOrder
+
+
+class PaperSubWorkOrderTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.job_ = self.job("estimate", "Avery Alder", "12 Oak St")
+        self.sub = Subcontractor.objects.create(company="Crew Co", default_rate_per_square_cents=5000, phone="501-555-0111")
+        self.wo = SubWorkOrder.objects.create(job=self.job_, subcontractor=self.sub, scope="Tear-off", agreed_squares=10)
+        self.pay = SubPayment.objects.create(work_order=self.wo, kind="draw", amount_cents=10000, paid_at=date.today())
+        self.client.force_login(self.boss)
+        self.url = reverse("admin:core_subworkorder_change", args=[self.wo.pk])
+
+    def data(self, **extra):
+        d = {
+            "job": self.job_.pk, "subcontractor": self.sub.pk, "scope": "Tear-off", "agreed_squares": "10", "rate_per_square_cents": "50.00", "po_number": "",
+            "po_breakdown": "Tear off 10 squares", "po_total_cents": "", "po_schedule": "Mon", "po_notes": "", "final_squares": "", "status": "offered",
+            "payments-TOTAL_FORMS": 1, "payments-INITIAL_FORMS": 1, "payments-MIN_NUM_FORMS": 0, "payments-MAX_NUM_FORMS": 1000,
+            "payments-0-id": self.pay.pk, "payments-0-work_order": self.wo.pk, "payments-0-kind": "draw", "payments-0-amount_cents": "100.00",
+            "payments-0-paid_at": date.today().isoformat(), "payments-0-reference": "", "_continue": "1",
+        }
+        d.update(extra)
+        return d
+
+    def test_page_looks_like_the_sub_purchase_order(self):
+        html = self.client.get(self.url).content.decode()
+        for want in ("PURCHASE ORDER", "Subcontractor", "Job site", "Agreed total", "Payments to the subcontractor", "Crew Co", "501-555-0111"):
+            self.assertIn(want, html)
+        self.assertEqual(self.client.get(reverse("admin:core_subworkorder_add")).status_code, 200)
+
+    def test_saving_and_adding_a_payment(self):
+        self.assertEqual(self.client.post(self.url, self.data(**{"final_squares": "11"})).status_code, 302)
+        self.wo.refresh_from_db()
+        self.assertEqual(str(self.wo.final_squares), "11.00")
+        d = self.data(**{"payments-TOTAL_FORMS": 2, "payments-1-id": "", "payments-1-work_order": self.wo.pk, "payments-1-kind": "final",
+                         "payments-1-amount_cents": "400.00", "payments-1-paid_at": date.today().isoformat(), "payments-1-reference": "ck 7"})
+        self.assertEqual(self.client.post(self.url, d).status_code, 302)
+        self.assertEqual(self.wo.payments.count(), 2)
+
+
+class PaperChangeOrderAndBillTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.job_ = self.job("estimate", "Avery Alder", "12 Oak St")
+        self.client.force_login(self.boss)
+
+    def test_change_order_page_looks_like_the_document(self):
+        from core import change_orders
+        co = change_orders.create(self.job_, "Rotten decking", self.boss, "Found rot")
+        r = self.client.get(reverse("change_order_page", args=[co.pk]))
+        for want in ("CHANGE ORDER", "Prepared for", "Job site", "Avery Alder", "Add a line", "Total"):
+            self.assertContains(r, want)
+        # still saves through the same form fields
+        r = self.client.post(reverse("change_order_action", args=[co.pk]), {"act": "save", "title": "Rotten decking", "reason": "Found rot", "tax": "0", "days": "1", "phase": "",
+                                                                         "desc": ["Replace decking"], "qty": ["2"], "price": ["150.00"]})
+        self.assertEqual(r.status_code, 302)
+        co.refresh_from_db()
+        self.assertEqual(co.total_cents, 30000)
+
+    def test_bill_pages_open_and_save(self):
+        r = self.client.get(reverse("bill_new"))
+        for want in ("BILL", "Add a line", "Bill total", "Save bill"):
+            self.assertContains(r, want)

@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import books, bills, payables
+from . import books, bills, paper, payables
 from .estimates import money
 from .models import Bill, BillPayment, ExpenseAccount, Job, SubWorkOrder, Subcontractor, Supplier
 
@@ -109,7 +109,7 @@ def bill_new(request):
            "subs": [("c:%d" % x.pk, x.company) for x in Subcontractor.objects.filter(active=True).order_by("company")],
            "accounts": ExpenseAccount.objects.filter(active=True), "orders": orders, "jobs": bills.open_jobs()[:500],
            "lines": posted_lines, "f": {k: (post.get(k, "") if post is not None else "") for k in ("vendor", "purchase_order", "bill_number", "bill_date", "terms", "due_date", "memo")},
-           "today": timezone.localdate().isoformat(), "locked_through": books.locked_through()}
+           "today": timezone.localdate().isoformat(), "locked_through": books.locked_through(), "paper": {"letterhead": paper.letterhead(request)}}
     if post is None and request.GET.get("wo", "").isdigit():             # "Enter their bill" from the subs-owed list
         from . import payables
         wo = SubWorkOrder.objects.filter(pk=request.GET["wo"]).select_related("subcontractor").first()
@@ -137,7 +137,7 @@ def bill_detail(request, pk):
            "paid": money(bill.paid_cents), "balance": money(bill.balance_cents), "locked": books.is_locked(bill.bill_date),
            "can_void": request.user.has_perm("core.change_bill") and bill.status == Bill.Status.OPEN and not any(p.status == "ok" for p in payments),
            "payments": payments, "can_pay": request.user.has_perm("core.add_billpayment") and bill.status == Bill.Status.OPEN and bill.balance_cents > 0,
-           "can_void_payment": request.user.has_perm("core.change_billpayment")}
+           "can_void_payment": request.user.has_perm("core.change_billpayment"), "paper": {"letterhead": paper.letterhead(request)}}
     return render(request, "core/bill_detail.html", ctx)
 
 

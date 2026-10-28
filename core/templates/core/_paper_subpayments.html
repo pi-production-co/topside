@@ -1,0 +1,8 @@
+<div class="pp-lines pp-subpay" data-prefix="{{ formset.prefix }}" data-role="payments">
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<div class="pp-err">{{ formset.non_form_errors }}</div>{% endif %}
+  <div class="pp-grid pp-head"><div>Kind</div><div class="pp-r">Amount</div><div>Paid on</div><div>Reference</div><div></div></div>
+  <div class="pp-rows">{% for form in formset.forms %}{% include "core/_paper_subpay_row.html" %}{% endfor %}</div>
+  <template class="pp-template">{% with form=formset.empty_form %}{% include "core/_paper_subpay_row.html" %}{% endwith %}</template>
+  <div class="pp-addrow"><button type="button" class="pp-add">+ Add a payment</button><span class="pp-hint">Amounts are always positive. A chargeback is taken off by its kind.</span></div>
+</div>

@@ -6,10 +6,11 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, change_orders as co_rules, estimate_share, job_finder, myday, send_link
+from . import branding, change_orders as co_rules, estimate_share, job_finder, myday, paper, send_link
 from .models import ChangeOrder, Communication, Job
 
 S = ChangeOrder.Status
@@ -80,6 +81,7 @@ def change_order_page(request, pk):
         "sl": send_link.form_context("change_order", co, request) if can_edit and co.status in (S.DRAFT, S.SENT) and co.lines.exists() else None,
         "next_url": reverse("change_order_page", args=[co.pk]),
         "pay_apps_on": bool(job.sov_lines.exists()),
+        "paper": {"letterhead": paper.letterhead(request), "date": paper.long_date(timezone.localdate(co.created_at)), **paper.job_blocks(job)},
     }
     return render(request, "core/change_order.html", ctx)
 

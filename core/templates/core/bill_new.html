@@ -1,63 +1,85 @@
 {% extends "core/qbo_import.html" %}
+{% load static %}
 {% block content %}
 <div class="hi" id="bill-new">
   <h1>Enter a bill</h1>
   <p class="lead">A bill you owe a supplier or subcontractor. Mistakes are voided and entered again, never edited.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}, so the bill date must be later.{% endif %} <a href="{% url 'payables' %}">Back to bills owed</a></p>
   {% if error %}<div class="hi-note" id="bill-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
-  <form method="post" class="hi-card" id="bill-form">{% csrf_token %}
-    <label for="vendor">From</label>
-    <select name="vendor" id="vendor" style="width:100%">
-      <option value="">Choose a supplier or subcontractor</option>
-      <optgroup label="Suppliers">{% for value, label in suppliers %}<option value="{{ value }}"{% if f.vendor == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
-      <optgroup label="Subcontractors">{% for value, label in subs %}<option value="{{ value }}"{% if f.vendor == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
-    </select>
-    <label for="purchase_order">Purchase order <small>Optional. Only for supplier bills that match one of your orders.</small></label>
-    <select name="purchase_order" id="purchase_order" style="width:100%">
-      <option value="">None</option>
-      {% for o in orders %}<option value="{{ o.pk }}"{% if f.purchase_order == o.pk|stringformat:"s" %} selected{% endif %}>PO {{ o.po_number|default:o.pk }} &middot; {{ o.supplier.name }} &middot; {{ o.job.primary_contact.name }}</option>{% endfor %}
-    </select>
-    <label for="bill_number">Vendor's invoice number <small>Optional. Stops the same bill being entered twice.</small></label>
-    <input type="text" name="bill_number" id="bill_number" value="{{ f.bill_number }}" maxlength="40">
-    <label for="bill_date">Bill date</label>
-    <input type="date" name="bill_date" id="bill_date" value="{{ f.bill_date }}">
-    <label for="terms">Terms</label>
-    <select name="terms" id="terms">{% for value, label in terms %}<option value="{{ value }}"{% if f.terms == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <label for="due_date">Due date <small>Leave empty to work it out from the terms.</small></label>
-    <input type="date" name="due_date" id="due_date" value="{{ f.due_date }}">
-    <label for="memo">Note</label>
-    <input type="text" name="memo" id="memo" value="{{ f.memo }}" maxlength="300" style="width:100%">
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=6">
+  <form method="post" id="bill-form">{% csrf_token %}
+  <div class="pp-sheet pp-bill" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
+    <div class="pp-head">
+      <div>
+        <h3 class="pp-sub-head" style="margin:0 0 4px">From</h3>
+        <select name="vendor" id="vendor" style="width:100%">
+          <option value="">Choose a supplier or subcontractor</option>
+          <optgroup label="Suppliers">{% for value, label in suppliers %}<option value="{{ value }}"{% if f.vendor == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
+          <optgroup label="Subcontractors">{% for value, label in subs %}<option value="{{ value }}"{% if f.vendor == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>
+        </select>
+      </div>
+      <div class="pp-docno"><h1>BILL</h1><div class="pp-small">to {{ paper.letterhead.company|default:"your company" }}</div></div>
+    </div>
 
-    <h2 style="margin-top:18px">What it was for</h2>
+    <div class="pp-meta2" style="grid-template-columns: 1.2fr 1fr 1fr 1fr">
+      <label>Vendor's invoice number <input type="text" name="bill_number" id="bill_number" value="{{ f.bill_number }}" maxlength="40"><span class="pp-hint">Optional. Stops the same bill being entered twice.</span></label>
+      <label>Bill date <input type="date" name="bill_date" id="bill_date" value="{{ f.bill_date }}"></label>
+      <label>Terms <select name="terms" id="terms">{% for value, label in terms %}<option value="{{ value }}"{% if f.terms == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Due date <input type="date" name="due_date" id="due_date" value="{{ f.due_date }}"><span class="pp-hint">Empty = from the terms.</span></label>
+    </div>
+    <div class="pp-notes" style="margin-bottom:14px"><label>Purchase order <span class="pp-hint">Optional. Only for supplier bills that match one of your orders.</span>
+      <select name="purchase_order" id="purchase_order" style="width:100%">
+        <option value="">None</option>
+        {% for o in orders %}<option value="{{ o.pk }}"{% if f.purchase_order == o.pk|stringformat:"s" %} selected{% endif %}>PO {{ o.po_number|default:o.pk }} &middot; {{ o.supplier.name }} &middot; {{ o.job.primary_contact.name }}</option>{% endfor %}
+      </select></label></div>
+
+    <div class="pp-sub-head" style="margin-top:0">What it was for</div>
     <datalist id="job-list">{% for j in jobs %}<option value="{{ j.job_number }}">{{ j.primary_contact.name }}</option>{% endfor %}</datalist>
-    <table id="bill-lines"><thead><tr><th>Description</th><th>Account</th><th>Job # <small>(optional)</small></th><th>Sub work order <small>(sub bills)</small></th><th class="num">Amount ($)</th></tr></thead><tbody>
-    {% for ln in lines %}<tr>
-      <td><input type="text" name="line_desc" value="{{ ln.desc }}" maxlength="300" style="width:100%"></td>
-      <td><select name="line_account"><option value="">Choose</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if ln.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></td>
-      <td><input type="text" name="line_job" value="{{ ln.job }}" list="job-list" style="width:110px"></td>
-      <td><select name="line_wo"><option value="">None</option>{% for pk, label in workorders %}<option value="{{ pk }}"{% if ln.wo == pk|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-      <td><input type="text" name="line_amount" value="{{ ln.amount }}" inputmode="decimal" style="width:110px;text-align:right"></td>
-    </tr>{% endfor %}
-    </tbody></table>
-    <p><button type="button" class="hi-btn" id="add-line" style="margin-top:8px;background:transparent;color:var(--accent)">Add a line</button></p>
-    <p class="lead" id="bill-total" style="font-weight:700"></p>
-    <button class="hi-btn" type="submit">Save bill</button>
+    <div class="pp-lines" id="bill-lines" data-role="static">
+      <div class="pp-grid pp-head"><div>Description</div><div>Account</div><div>Job # <small>(optional)</small></div><div>Sub work order</div><div class="pp-r">Amount ($)</div><div></div></div>
+      <div class="pp-rows" id="bill-rows">
+      {% for ln in lines %}<div class="pp-grid pp-row bill-row">
+        <div data-label="Description"><input type="text" name="line_desc" value="{{ ln.desc }}" maxlength="300"></div>
+        <div data-label="Account"><select name="line_account"><option value="">Choose</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if ln.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+        <div data-label="Job #"><input type="text" name="line_job" value="{{ ln.job }}" list="job-list"></div>
+        <div data-label="Sub work order"><select name="line_wo"><option value="">None</option>{% for pk, label in workorders %}<option value="{{ pk }}"{% if ln.wo == pk|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="pp-r" data-label="Amount"><input type="text" name="line_amount" value="{{ ln.amount }}" inputmode="decimal"></div>
+        <div class="pp-x"><span class="pp-x-btn bill-drop" role="button" tabindex="0" aria-label="Clear this line">&times;</span></div>
+      </div>{% endfor %}
+      </div>
+      <div class="pp-addrow"><button type="button" class="pp-add" id="add-line">+ Add a line</button></div>
+    </div>
+
+    <div class="pp-totals">
+      <div class="pp-notes"><label>Note <input type="text" name="memo" id="memo" value="{{ f.memo }}" maxlength="300"></label></div>
+      <table class="pp-tot"><tr class="pp-grand"><td>Bill total</td><td class="pp-r" id="bill-total">$0.00</td></tr></table>
+    </div>
+    <div style="margin-top:16px"><button class="hi-btn" type="submit">Save bill</button></div>
+  </div>
   </form>
 </div>
 <script>
 (function () {
-  var body = document.querySelector('#bill-lines tbody');
-  document.getElementById('add-line').addEventListener('click', function () {
-    var row = body.rows[body.rows.length - 1].cloneNode(true);
+  var body = document.getElementById('bill-rows');
+  function blank(row) {
     Array.prototype.forEach.call(row.querySelectorAll('input'), function (i) { i.value = ''; });
     Array.prototype.forEach.call(row.querySelectorAll('select'), function (x) { x.value = ''; });
-    body.appendChild(row);
+  }
+  document.getElementById('add-line').addEventListener('click', function () {
+    var rows = body.querySelectorAll('.bill-row'), row = rows[rows.length - 1].cloneNode(true);
+    blank(row); body.appendChild(row); row.querySelector('input').focus();
+  });
+  body.addEventListener('click', function (ev) {
+    var x = ev.target.closest && ev.target.closest('.bill-drop'); if (!x) return;
+    var rows = body.querySelectorAll('.bill-row'), row = x.closest('.bill-row');
+    if (rows.length > 1) row.parentNode.removeChild(row); else blank(row);
+    total();
   });
   function total() {
     var sum = 0;
     Array.prototype.forEach.call(document.getElementsByName('line_amount'), function (i) {
       var n = parseFloat(String(i.value).replace(/[$,]/g, '')); if (!isNaN(n)) sum += n;
     });
-    document.getElementById('bill-total').textContent = sum > 0 ? 'Bill total: $' + sum.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '';
+    document.getElementById('bill-total').textContent = '$' + sum.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   }
   document.getElementById('bill-form').addEventListener('input', total);
   total();

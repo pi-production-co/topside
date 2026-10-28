@@ -1,0 +1,72 @@
+{# The subcontractor work order edit page laid out like the purchase order the subcontractor gets (r238). #}
+{% extends "admin/change_form.html" %}
+{% load static money %}
+
+{% block field_sets %}
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=6">
+{% with f=adminform.form lh=paper.letterhead %}
+<div class="pp-tools">{{ paper.toolbar }}</div>
+<fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
+<div class="pp-sheet" id="pp-sheet" style="--accent: {{ lh.color }}" data-tax-rate="0">
+  <div class="pp-head">
+    <div>
+      {% if lh.logo_url %}<img src="{{ lh.logo_url }}" alt="" class="pp-logo">{% endif %}
+      <div class="pp-co">{{ lh.company|default:"Your company" }}</div>
+      <div class="pp-small">{% if lh.address %}{{ lh.address }}<br>{% endif %}{{ lh.phone }}{% if lh.phone and lh.email %} &middot; {% endif %}{{ lh.email }}</div>
+    </div>
+    <div class="pp-docno"><h1>PURCHASE ORDER</h1><div class="pp-small">Subcontractor<br>P.O. No. {{ paper.number }}<br>{{ paper.date }}</div></div>
+  </div>
+
+  <div class="pp-two">
+    <div><h3>Subcontractor</h3>
+      <label class="pp-plain">{{ f.subcontractor }}{% for e in f.subcontractor.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+      {% if paper.sub_lines %}<div class="pp-small">{% for l in paper.sub_lines %}{{ l }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+    </div>
+    <div><h3>Job site</h3>
+      {% if paper.customer %}<b>{{ paper.customer }}</b><br><div class="pp-small">{{ paper.site }}{% if paper.pm %}<br>Project manager: {{ paper.pm }}{% endif %}</div>{% else %}<div class="pp-small">Pick the job and save: the customer and address fill in here.</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="pp-meta2" style="grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)">
+    <label>Job {{ f.job }}{% for e in f.job.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>P.O. number {{ f.po_number }}{% for e in f.po_number.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Status {{ f.status }}{% for e in f.status.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+  </div>
+  {% if f.non_field_errors %}<div class="pp-err">{{ f.non_field_errors }}</div>{% endif %}
+
+  <div class="pp-wo" id="pp-wo">
+    <div class="pp-grid pp-head"><div>Scope of work</div><div class="pp-r">Agreed squares</div><div class="pp-r">Rate per square</div><div class="pp-r">Agreed total</div></div>
+    <div class="pp-grid pp-row">
+      <div data-label="Scope">{{ f.scope }}{% for e in f.scope.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</div>
+      <div class="pp-r" data-label="Agreed squares">{{ f.agreed_squares }}{% for e in f.agreed_squares.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</div>
+      <div class="pp-r" data-label="Rate per square">{{ f.rate_per_square_cents }}{% for e in f.rate_per_square_cents.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</div>
+      <div class="pp-r pp-amt" data-label="Agreed total" id="pp-agreed">$0.00</div>
+    </div>
+    <div class="pp-grid pp-row">
+      <div class="pp-small" style="padding-top:8px">As built: payout follows this, not the report. Leave empty until the job is done.</div>
+      <div class="pp-r" data-label="Final squares">{{ f.final_squares }}{% for e in f.final_squares.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</div>
+      <div class="pp-r pp-small" style="padding-top:8px">Final total</div>
+      <div class="pp-r pp-amt" data-label="Final total" id="pp-final">$0.00</div>
+    </div>
+  </div>
+  <div class="pp-live">The rate fills in from the subcontractor's usual rate if you leave it empty. Figures update as you type.</div>
+
+  <div class="pp-sub-head">What is printed on the purchase order</div>
+  <div class="pp-notes"><label>Job description and breakdown (one line per item) {{ f.po_breakdown }}</label>{% for e in f.po_breakdown.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</div>
+  <div class="pp-meta2" style="grid-template-columns: 1fr 1fr 1fr; margin-top: 12px">
+    <label>PO total (empty = squares &times; rate) {{ f.po_total_cents }}{% for e in f.po_total_cents.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label style="grid-column: span 2">Install dates {{ f.po_schedule }}</label>
+  </div>
+  <div class="pp-notes"><label>Special instructions (printed in capitals) {{ f.po_notes }}</label></div>
+
+  {% for iaf in inline_admin_formsets %}
+    <div class="pp-sub-head">Payments to the subcontractor</div>
+    {% include "core/_paper_subpayments.html" with formset=iaf.formset %}
+  {% endfor %}
+</div>
+</fieldset>
+<script src="{% static 'core/paper.js' %}?v=6" defer></script>
+{% endwith %}
+{% endblock %}
+
+{% block inline_field_sets %}{% endblock %}

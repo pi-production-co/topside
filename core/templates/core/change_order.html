@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load money %}
+{% load static money %}
 {% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}{% endblock %}
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
@@ -7,38 +7,59 @@
   <h1>Change order {{ co.number }} <span class="co-chip {{ co.status }}">{{ co.get_status_display }}</span></h1>
   <p class="muted"><a href="{{ job_url }}">{{ job_label }}</a> &middot; <a href="{% url 'change_orders' %}">All change orders</a></p>
 
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=6">
   <form method="post" action="{{ action_url }}" id="co-form">{% csrf_token %}
-  <section class="co-card">
-    <h2>Details</h2>
+  <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
+    <div class="pp-head">
+      <div>
+        {% if paper.letterhead.logo_url %}<img src="{{ paper.letterhead.logo_url }}" alt="" class="pp-logo">{% endif %}
+        <div class="pp-co">{{ paper.letterhead.company|default:"Your company" }}</div>
+        <div class="pp-small">{% if paper.letterhead.address %}{{ paper.letterhead.address }}<br>{% endif %}{{ paper.letterhead.phone }}{% if paper.letterhead.phone and paper.letterhead.email %} &middot; {% endif %}{{ paper.letterhead.email }}{% if paper.letterhead.license %}<br>License {{ paper.letterhead.license }}{% endif %}</div>
+      </div>
+      <div class="pp-docno"><h1>CHANGE ORDER</h1><div class="pp-small">No. {{ co.number }}<br>{{ paper.date }}{% if job.job_number %}<br>Job {{ job.job_number }}{% endif %}</div></div>
+    </div>
+
+    <div class="pp-two">
+      <div><h3>Prepared for</h3><b>{{ paper.customer }}</b><div class="pp-small">{% if paper.customer_phone %}{{ paper.customer_phone }}<br>{% endif %}{{ paper.customer_email }}</div></div>
+      <div><h3>Job site</h3><b>{{ paper.site }}</b></div>
+    </div>
+
     {% if editable %}
-    <label class="f">Title<input type="text" name="title" value="{{ co.title }}" maxlength="200" required></label>
-    <label class="f">What changed and why (the customer reads this)<textarea name="reason" rows="4">{{ co.reason }}</textarea></label>
-    <div class="co-grid">
-      <label class="f">Tax %<input type="number" name="tax" value="{{ tax_pct }}" step="0.01" min="0" max="25"></label>
-      <label class="f">Working days added to the schedule<input type="number" name="days" value="{{ co.days_added }}" min="0" max="120"></label>
-      <label class="f">Which timeline phase gets longer<select name="phase"><option value="">None</option>{% for p in phases %}<option value="{{ p.pk }}"{% if co.phase_id == p.pk %} selected{% endif %}>{{ p.name }} ({{ p.end_on|date:"M j" }})</option>{% endfor %}</select></label>
+    <div class="pp-notes"><label>Title <input type="text" name="title" value="{{ co.title }}" maxlength="200" required></label></div>
+    <div class="pp-notes" style="margin-top:10px"><label>What changed and why (the customer reads this) <textarea name="reason" rows="4">{{ co.reason }}</textarea></label></div>
+    <div class="pp-meta2" style="grid-template-columns: 1fr 1fr 2fr; margin-top: 12px">
+      <label>Tax % <input type="number" name="tax" id="co-tax" value="{{ tax_pct }}" step="0.01" min="0" max="25"></label>
+      <label>Working days added <input type="number" name="days" value="{{ co.days_added }}" min="0" max="120"></label>
+      <label>Which timeline phase gets longer <select name="phase"><option value="">None</option>{% for p in phases %}<option value="{{ p.pk }}"{% if co.phase_id == p.pk %} selected{% endif %}>{{ p.name }} ({{ p.end_on|date:"M j" }})</option>{% endfor %}</select></label>
     </div>
     {% else %}
     <p style="margin:0 0 6px"><b>{{ co.title }}</b></p>
     {% if co.reason %}<p style="white-space:pre-line;margin:0 0 8px">{{ co.reason }}</p>{% endif %}
-    <p class="muted" style="margin:0">{% if co.days_added %}Adds {{ co.days_added }} working day{{ co.days_added|pluralize }}{% if co.phase %} to &ldquo;{{ co.phase.name }}&rdquo;{% endif %}. {% endif %}Tax {{ tax_pct }}%.</p>
+    <p class="pp-small" style="margin:0 0 12px">{% if co.days_added %}Adds {{ co.days_added }} working day{{ co.days_added|pluralize }}{% if co.phase %} to &ldquo;{{ co.phase.name }}&rdquo;{% endif %}. {% endif %}Tax {{ tax_pct }}%.</p>
     {% endif %}
-  </section>
 
-  <section class="co-card">
-    <h2>Price</h2>
-    <table id="co-lines"><thead><tr><th>Description</th><th class="n" style="width:90px">Qty</th><th class="n" style="width:130px">Unit price</th>{% if not editable %}<th class="n">Total</th>{% endif %}</tr></thead><tbody>
-    {% if editable %}
-      {% for l in lines %}<tr class="co-row"><td><input type="text" name="desc" value="{% if l %}{{ l.description }}{% endif %}" maxlength="300"></td><td><input type="number" name="qty" value="{% if l %}{{ l.quantity|floatformat:"-2" }}{% else %}1{% endif %}" step="0.01" min="0"></td><td><input type="number" name="price" value="{% if l %}{{ l.unit_price_cents|cents_plain }}{% endif %}" step="0.01" min="0" placeholder="0.00"></td></tr>{% endfor %}
-    {% else %}
-      {% for l in lines %}{% if l %}<tr><td>{{ l.description }}</td><td class="n">{{ l.quantity|floatformat:"-2" }}</td><td class="n">{{ l.unit_price_cents|cents_fmt }}</td><td class="n">{{ l.total_cents|cents_fmt }}</td></tr>{% endif %}{% endfor %}
-    {% endif %}
-    </tbody></table>
-    {% if editable %}<p><button type="button" class="co-btn" id="co-add">Add a line</button></p>{% endif %}
-    <div class="co-tot">{% if co.tax_rate %}Subtotal {{ co.subtotal_cents|cents_fmt }} &middot; Tax {{ co.tax_cents|cents_fmt }}<br>{% endif %}<b>Total {{ total|cents_fmt }}</b>
-      <div class="muted">{% if co.applied %}Contract total now {{ contract|cents_fmt }} (this change order is included).{% else %}Contract total {{ contract|cents_fmt }} &rarr; {{ after|cents_fmt }} if approved.{% endif %}</div></div>
-    {% if editable %}<div class="co-acts"><button class="co-btn primary" name="act" value="save">Save</button><button class="co-btn" name="act" value="send">Save and make customer link live</button></div>{% endif %}
-  </section>
+    <div class="pp-lines" id="co-lines" data-role="static">
+      <div class="pp-grid pp-head"><div>Description</div><div class="pp-r">Qty</div><div class="pp-r">Unit price</div><div class="pp-r">Amount</div><div></div></div>
+      <div class="pp-rows" id="co-rows">
+      {% if editable %}
+        {% for l in lines %}<div class="pp-grid pp-row co-row"><div class="pp-desc" data-label="Description"><input type="text" name="desc" value="{% if l %}{{ l.description }}{% endif %}" maxlength="300"></div><div class="pp-r" data-label="Qty"><input type="number" name="qty" value="{% if l %}{{ l.quantity|floatformat:"-2" }}{% else %}1{% endif %}" step="0.01" min="0"></div><div class="pp-r" data-label="Unit price"><input type="number" name="price" value="{% if l %}{{ l.unit_price_cents|cents_plain }}{% endif %}" step="0.01" min="0" placeholder="0.00"></div><div class="pp-r pp-amt" data-label="Amount"><span class="pp-line-total">$0.00</span></div><div class="pp-x"><span class="pp-x-btn co-drop" role="button" tabindex="0" aria-label="Remove this line">&times;</span></div></div>{% endfor %}
+      {% else %}
+        {% for l in lines %}{% if l %}<div class="pp-grid pp-row"><div class="pp-desc">{{ l.description }}</div><div class="pp-r" data-label="Qty">{{ l.quantity|floatformat:"-2" }}</div><div class="pp-r" data-label="Unit price">{{ l.unit_price_cents|cents_fmt }}</div><div class="pp-r pp-amt" data-label="Amount">{{ l.total_cents|cents_fmt }}</div><div></div></div>{% endif %}{% endfor %}
+      {% endif %}
+      </div>
+      {% if editable %}<div class="pp-addrow"><button type="button" class="pp-add" id="co-add">+ Add a line</button></div>{% endif %}
+    </div>
+
+    <div class="pp-totals">
+      <div class="pp-small">{% if co.applied %}Contract total now {{ contract|cents_fmt }} (this change order is included).{% else %}Contract total {{ contract|cents_fmt }} &rarr; <span id="co-after" data-contract="{{ contract }}">{{ after|cents_fmt }}</span> if approved.{% endif %}</div>
+      <table class="pp-tot">
+        <tr><td>Subtotal</td><td class="pp-r" id="pp-sub">{{ co.subtotal_cents|cents_fmt }}</td></tr>
+        <tr><td>Tax</td><td class="pp-r" id="pp-tax">{{ co.tax_cents|cents_fmt }}</td></tr>
+        <tr class="pp-grand"><td>Total</td><td class="pp-r" id="pp-total">{{ total|cents_fmt }}</td></tr>
+      </table>
+    </div>
+    {% if editable %}<div class="co-acts" style="margin-top:16px"><button class="co-btn primary" name="act" value="save">Save</button><button class="co-btn" name="act" value="send">Save and make customer link live</button></div>{% endif %}
+  </div>
   </form>
 
   {% if can_edit %}
@@ -79,13 +100,36 @@
 <script>
 (function () {
   var add = document.getElementById('co-add'); if (!add) return;
+  var rows = document.getElementById('co-rows');
+  function money(c) { var neg = c < 0; c = Math.abs(Math.round(c)); var s = '$' + Math.floor(c / 100).toLocaleString('en-US') + '.' + ('0' + (c % 100)).slice(-2); return neg ? '-' + s : s; }
+  function num(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')); return isNaN(n) ? 0 : n; }
+  function recalc() {
+    var sub = 0;
+    rows.querySelectorAll('.co-row').forEach(function (r) {
+      var c = Math.round(num(r.querySelector('[name=qty]').value) * num(r.querySelector('[name=price]').value) * 100);
+      r.querySelector('.pp-line-total').textContent = money(c); sub += c;
+    });
+    var tax = Math.round(sub * num(document.getElementById('co-tax').value) / 100);
+    document.getElementById('pp-sub').textContent = money(sub);
+    document.getElementById('pp-tax').textContent = money(tax);
+    document.getElementById('pp-total').textContent = money(sub + tax);
+    var after = document.getElementById('co-after');
+    if (after) after.textContent = money(num(after.getAttribute('data-contract')) + sub + tax);
+  }
   add.addEventListener('click', function () {
-    var body = document.querySelector('#co-lines tbody'), rows = body.querySelectorAll('.co-row');
-    if (rows.length >= 40) return;
-    var c = rows[rows.length - 1].cloneNode(true);
+    if (rows.querySelectorAll('.co-row').length >= 40) return;
+    var last = rows.querySelectorAll('.co-row'); var c = last[last.length - 1].cloneNode(true);
     c.querySelectorAll('input').forEach(function (i) { i.value = i.name === 'qty' ? '1' : ''; });
-    body.appendChild(c); c.querySelector('input').focus();
+    rows.appendChild(c); recalc(); c.querySelector('input').focus();
   });
+  rows.addEventListener('click', function (ev) {
+    var x = ev.target.closest && ev.target.closest('.co-drop'); if (!x) return;
+    var all = rows.querySelectorAll('.co-row'), row = x.closest('.co-row');
+    if (all.length > 1) { row.parentNode.removeChild(row); } else { row.querySelectorAll('input').forEach(function (i) { i.value = i.name === 'qty' ? '1' : ''; }); }
+    recalc();
+  });
+  document.getElementById('co-form').addEventListener('input', recalc);
+  recalc();
 })();
 </script>
 {% endblock %}
