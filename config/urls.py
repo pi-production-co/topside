@@ -246,6 +246,7 @@ urlpatterns = [
     path("app/lead-duplicates/", admin.site.admin_view(lead_dupe_views.dupes_page), name="lead_duplicates"),
     path("app/import-leads/", admin.site.admin_view(lead_import_views.import_page), name="import_leads"),
     path("app/lead-sources/", admin.site.admin_view(lead_views.lead_sources_page), name="lead_sources"),
+    path("app/prospects/<int:pk>/timeline/", admin.site.admin_view(lead_views.prospect_timeline), name="prospect_timeline"),
     path("app/prospects/<int:pk>/log-call/", admin.site.admin_view(lead_views.prospect_log_call), name="prospect_log_call"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),
     path("app/sales-report.csv", admin.site.admin_view(sales_report_views.sales_report_csv), name="sales_report_csv"),

@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -54,7 +54,10 @@ def prospect_log_call(request, pk):
     prospect = Prospect.objects.filter(pk=pk).first()
     if not prospect:
         raise Http404
-    back = reverse("call_queue") + (("?list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
+    if request.POST.get("next") == "timeline":
+        back = reverse("prospect_timeline", args=[pk])
+    else:
+        back = reverse("call_queue") + (("?list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
     try:
         follow = (request.POST.get("follow_up") or "").strip()
         try:
@@ -102,3 +105,14 @@ def lead_sources_page(request):
     ctx = {**admin.site.each_context(request), "title": "Lead sources", "rows": rows, "total": total, "periods": [(o[0], o[1]) for o in options], "period": key,
            "label": label, "start": start, "end": end, "form_url": request.build_absolute_uri(reverse("request_estimate"))}
     return render(request, "core/lead_sources.html", ctx)
+
+
+@never_cache
+def prospect_timeline(request, pk):
+    if not request.user.has_perm("core.view_prospect"):
+        raise PermissionDenied
+    prospect = get_object_or_404(Prospect.objects.select_related("assigned_to"), pk=pk)
+    from . import lead_score, lead_timeline
+    ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": lead_timeline.build(prospect), "score": lead_score.score(prospect),
+           "outcomes": leads.OUTCOMES, "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord")}
+    return render(request, "core/lead_timeline.html", ctx)

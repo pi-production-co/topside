@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .lt { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
+  .dark .lt { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .lt h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .lt h2 { font-size:1.05rem; margin:0 0 6px; }
+  .lt .why { color:var(--muted); font-size:.88rem; }
+  .lt-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .lt-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; } @media (max-width:800px) { .lt-grid { grid-template-columns:1fr; } }
+  .lt-ev { display:flex; gap:10px; padding:9px 0; border-top:1px solid var(--line); } .lt-ev:first-child { border-top:0; }
+  .lt-ev .material-symbols-outlined { font-size:20px; color:var(--muted); margin-top:1px; }
+  .lt-ev b { display:block; } .lt-ev .when { color:var(--muted); font-size:.8rem; }
+  .lt .pill { display:inline-block; padding:1px 10px; border-radius:99px; border:1px solid var(--line); background:var(--bg-soft); font-size:.8rem; margin-right:4px; }
+  .lt .notes { white-space:pre-wrap; font-size:.86rem; max-height:420px; overflow:auto; }
+  .lt input,.lt select { padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; width:100%; margin-bottom:6px; }
+  .lt .btn { min-height:34px; padding:4px 14px; border-radius:8px; border:1px solid var(--color-primary-600,#7c3aed); background:var(--color-primary-600,#7c3aed); color:#fff; font-weight:650; cursor:pointer; }
+  .lt .link { display:inline-flex; align-items:center; min-height:34px; padding:4px 14px; border-radius:8px; border:1px solid var(--line); text-decoration:none; color:inherit; font-weight:650; margin-right:6px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="lt" id="lead-timeline">
+  <h1>{{ p.name }}</h1>
+  <p class="why">
+    <span class="pill">{{ p.get_status_display }}</span>
+    <span class="pill">{{ score.label }} lead, {{ score.points }}</span>
+    {% if p.assigned_to %}<span class="pill">{{ p.assigned_to.name }}</span>{% endif %}
+    {% if p.follow_up_on %}<span class="pill">Follow up {{ p.follow_up_on|date:"M j" }}</span>{% endif %}
+    {% if p.email_opt_out %}<span class="pill">Do not email</span>{% endif %}
+  </p>
+  <p class="why">{% if p.phone %}{{ p.phone }}{% endif %}{% if p.email %} &middot; {{ p.email }}{% endif %}{% if p.address %} &middot; {{ p.address }}{% if p.city %}, {{ p.city }}{% endif %}{% endif %}</p>
+  <p><a class="link" href="{% url 'admin:core_prospect_change' p.pk %}">Edit details</a><a class="link" href="{% url 'call_queue' %}">Call queue</a></p>
+
+  <div class="lt-grid">
+    <div>
+      {% if can_edit %}<form method="post" action="{% url 'prospect_log_call' p.pk %}" class="lt-card">{% csrf_token %}<input type="hidden" name="next" value="timeline">
+        <h2>Log a call</h2>
+        <select name="outcome">{% for k, v in outcomes %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <input type="text" name="text" maxlength="1000" placeholder="What they said, what is next">
+        <label class="why">Follow up on <input type="date" name="follow_up"></label>
+        <button class="btn" type="submit">Save call</button></form>{% endif %}
+      <div class="lt-card" id="lt-events"><h2>Timeline</h2>
+        {% for e in events %}<div class="lt-ev"><span class="material-symbols-outlined">{{ e.icon }}</span>
+          <div><b>{{ e.title }}</b>{% if e.detail %}<span>{{ e.detail }}</span>{% endif %}
+            <span class="when">{{ e.at|date:"M j, Y g:i a" }}{% if e.who %} &middot; {{ e.who }}{% endif %}</span>
+            {% if e.audio and can_hear %}<audio controls preload="none" src="{% url 'call_audio' e.audio %}" style="margin-top:4px;max-width:100%"></audio>{% endif %}</div></div>{% endfor %}
+      </div>
+    </div>
+    <div class="lt-card"><h2>Notes</h2>
+      {% if p.notes %}<div class="notes">{{ p.notes }}</div>{% else %}<p class="why">No notes yet.</p>{% endif %}
+      <p class="why" style="margin-top:8px">Calls logged before this timeline existed appear here, not in the timeline.</p></div>
+  </div>
+</div>
+{% endblock %}
