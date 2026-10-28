@@ -35,6 +35,10 @@
   .rp-row.sel { border-color:var(--accent); } .rp-rt span { color:var(--muted); }
   .rp-card { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:12px 0; background:var(--bg); }
   .rp-card input[type=text],.rp-card select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; max-width:100%; }
+  .rp-satbox { position:relative; width:100%; max-width:520px; aspect-ratio:1/1; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--bg-soft); line-height:0; }
+  .rp-satbox img { width:100%; height:100%; display:block; }
+  .rp-cross { position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px solid #fff; border-radius:50%; box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000; pointer-events:none; }
+  .rp-card[hidden] { display:none; }
   .rp-note-print { display:none; }
   @media print {
     #header, #nav-sidebar, .sidebar, nav, .rp-bar, .rp-panel, .rp-card, .rp-tabs, .rp .sub a, .rp-msg, .breadcrumbs { display:none !important; }
@@ -53,6 +57,8 @@
   <div class="rp-tabs" id="rp-tabs">{% for p in config.plans %}<a href="?plan={{ p.id }}"{% if p.id == config.current %} class="on"{% endif %}>{{ p.name }}{% if p.building %} ({{ p.building }}){% endif %}</a>{% endfor %}</div>
   <div class="rp-bar">
     <button type="button" class="rp-btn go" id="rp-add"{% if not can_add %} hidden{% endif %}>Add a pin</button>
+    <button type="button" class="rp-btn" id="rp-here" hidden>Drop at my location</button>
+    <button type="button" class="rp-btn" id="rp-reframe" hidden>Adjust the view</button>
     <button type="button" class="rp-btn" id="rp-zoom-out" aria-label="Zoom out">&minus;</button>
     <button type="button" class="rp-btn" id="rp-zoom-in" aria-label="Zoom in">&#43;</button>
     <label class="rp-by"><input type="checkbox" id="rp-fixed" checked> Show fixed pins</label>
@@ -65,6 +71,29 @@
   <div class="rp-list" id="rp-list"></div>
   {% else %}
   <p class="rp-hint" id="rp-none">No roof picture on this job yet.{% if can_add %} Add one below: a measurement diagram, a drone photo, a sketch, or a photo already on the job.{% endif %}</p>
+  {% endif %}
+  {% if can_add and sat_ready %}
+  <form class="rp-card" id="rp-sat" method="post" action="{% url 'roof_plan_add' job.pk %}" hidden>{% csrf_token %}
+    <b id="rp-sat-title">Add a satellite view</b>
+    {% if center %}
+    <p class="rp-by" style="margin:6px 0">Use the arrows and the plus and minus to put the roof in the middle of the picture. Once a view has pins its framing is locked.</p>
+    <input type="hidden" name="source" value="satellite"><input type="hidden" name="lat" id="rp-sat-lat"><input type="hidden" name="lng" id="rp-sat-lng"><input type="hidden" name="zoom" id="rp-sat-zoom">
+    <div class="rp-satbox"><img id="rp-sat-img" alt="Satellite view of the property"><div class="rp-cross" aria-hidden="true"></div></div>
+    <div class="rp-bar" style="margin-top:8px">
+      <button type="button" class="rp-btn" data-pan="-1,0" aria-label="Move left">&larr;</button><button type="button" class="rp-btn" data-pan="0,-1" aria-label="Move up">&uarr;</button>
+      <button type="button" class="rp-btn" data-pan="0,1" aria-label="Move down">&darr;</button><button type="button" class="rp-btn" data-pan="1,0" aria-label="Move right">&rarr;</button>
+      <button type="button" class="rp-btn" id="rp-sat-out" aria-label="Zoom out">&minus;</button><button type="button" class="rp-btn" id="rp-sat-in" aria-label="Zoom in">&#43;</button>
+    </div>
+    <div class="rp-msg" id="rp-sat-msg" role="status"></div>
+    <p style="margin:8px 0" id="rp-sat-namep"><input type="text" name="name" placeholder="Name, like North building" maxlength="100" aria-label="Name"></p>
+    {% if buildings %}<p style="margin:8px 0" id="rp-sat-bldp"><label class="rp-by">Which building<br><select name="building"><option value="">Whole property</option>{% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label></p>{% endif %}
+    <button class="rp-btn go" type="submit" id="rp-sat-create">Add this satellite view</button>
+    <button class="rp-btn go" type="button" id="rp-sat-save" hidden>Save this view</button>
+    <button class="rp-btn" type="button" id="rp-sat-cancel" hidden>Cancel</button>
+    <p class="rp-by" style="margin:8px 0 0">Imagery from Google. It is loaded live each time and is not saved in Topside.</p>
+    {% else %}<p class="rp-by">Topside could not find this address on the map, so there is nothing to show. Check the address on the property, or add a picture below.</p>{% endif %}
+  </form>
+  <p class="rp-bar" id="rp-sat-open-p"><button type="button" class="rp-btn" id="rp-sat-open">Add a satellite view</button></p>
   {% endif %}
   {% if can_add %}
   <form class="rp-card" id="rp-plan-form" method="post" action="{% url 'roof_plan_add' job.pk %}" enctype="multipart/form-data">{% csrf_token %}

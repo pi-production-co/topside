@@ -2967,7 +2967,12 @@ class RoofPlan(Timestamped):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="roof_plans")
     building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     name = models.CharField(max_length=100, default="Roof")
-    image = models.FileField(upload_to="roof_plans/%Y/%m/")
+    image = models.FileField(upload_to="roof_plans/%Y/%m/", blank=True)
+    # A satellite plan keeps no picture, only the view (centre + zoom). Google's terms do not allow saving their imagery, so it is loaded live (core/roof_pins.py).
+    source = models.CharField(max_length=10, default="upload")
+    center_lat = models.FloatField(null=True, blank=True)
+    center_lng = models.FloatField(null=True, blank=True)
+    zoom = models.PositiveSmallIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     class Meta:

@@ -262,6 +262,7 @@ urlpatterns = [
     path("app/myday/visit/", admin.site.admin_view(views.my_day_visit), name="myday_visit"),
     path("app/job/<int:pk>/roof/", admin.site.admin_view(roof_pin_views.roof_page), name="roof_pins"),
     path("app/job/<int:pk>/roof/plan/", admin.site.admin_view(roof_pin_views.plan_add), name="roof_plan_add"),
+    path("app/roof/plan/<int:pk>/reframe/", admin.site.admin_view(roof_pin_views.plan_reframe), name="roof_plan_reframe"),
     path("app/roof/plan/<int:pk>/delete/", admin.site.admin_view(roof_pin_views.plan_delete), name="roof_plan_delete"),
     path("app/roof/pin/", admin.site.admin_view(roof_pin_views.pin_add), name="roof_pin_add"),
     path("app/roof/pin/<int:pk>/update/", admin.site.admin_view(roof_pin_views.pin_update), name="roof_pin_update"),

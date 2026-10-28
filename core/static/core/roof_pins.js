@@ -7,8 +7,63 @@
   var csrf = (document.querySelector("[name=csrfmiddlewaretoken]") || {}).value || "";
   var $ = function (id) { return document.getElementById(id); };
   var plan = cfg.plans.filter(function (p) { return p.id === cfg.current; })[0] || null;
-  if (!plan) return;
   var ZOOMS = [1, 1.5, 2, 3, 4], zi = 0;
+  var SIZE = cfg.size || 640;
+  function world(lat, lng, z) {
+    var scale = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180);
+    return { x: (lng + 180) / 360 * scale, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale, scale: scale };
+  }
+  function shifted(lat, lng, z, dx, dy) {
+    var w = world(lat, lng, z), px = w.x + dx * SIZE, py = w.y + dy * SIZE;
+    return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * py / w.scale))) * 180 / Math.PI, lng: px / w.scale * 360 - 180 };
+  }
+  function fractionFor(plan, lat, lng) {
+    var c = world(plan.lat, plan.lng, plan.zoom), p = world(lat, lng, plan.zoom);
+    return { x: 0.5 + (p.x - c.x) / SIZE, y: 0.5 + (p.y - c.y) / SIZE };
+  }
+  function satUrl(v) {
+    return cfg.sat.url + "?center=" + v.lat.toFixed(6) + "," + v.lng.toFixed(6) + "&zoom=" + v.zoom + "&size=" + SIZE + "x" + SIZE + "&scale=2&maptype=satellite&key=" + encodeURIComponent(cfg.sat.key);
+  }
+  /* The "add / adjust a satellite view" card: pan and zoom a live Google picture until the roof is centred. */
+  var frame = null, frameFor = null;
+  function initFrame() {
+    var card = $("rp-sat"), open = $("rp-sat-open");
+    if (!card || !open || !cfg.sat || !cfg.sat.ready) return;
+    var img = $("rp-sat-img"), msg = $("rp-sat-msg");
+    function paint() {
+      if (!frame) return;
+      $("rp-sat-lat").value = frame.lat.toFixed(6); $("rp-sat-lng").value = frame.lng.toFixed(6); $("rp-sat-zoom").value = frame.zoom;
+      img.src = satUrl(frame);
+    }
+    function show(v, forPlan) {
+      frame = { lat: v.lat, lng: v.lng, zoom: v.zoom }; frameFor = forPlan || null;
+      card.hidden = false; $("rp-sat-open-p").hidden = true; msg.textContent = "";
+      $("rp-sat-title").textContent = forPlan ? "Adjust the satellite view" : "Add a satellite view";
+      $("rp-sat-create").hidden = !!forPlan; $("rp-sat-save").hidden = !forPlan; $("rp-sat-cancel").hidden = !forPlan;
+      ["rp-sat-namep", "rp-sat-bldp"].forEach(function (id) { var n = $(id); if (n) n.hidden = !!forPlan; });
+      paint(); card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    window.rpShowFrame = show;
+    img.addEventListener("error", function () { msg.textContent = "Google did not send a picture. Check the Maps key, that billing is on, and that Maps Static API is allowed for it."; msg.className = "rp-msg bad"; });
+    img.addEventListener("load", function () { msg.textContent = ""; msg.className = "rp-msg"; });
+    open.addEventListener("click", function () { if (cfg.sat.center) show({ lat: cfg.sat.center[0], lng: cfg.sat.center[1], zoom: cfg.sat.zoom }, null); else { card.hidden = false; $("rp-sat-open-p").hidden = true; } });
+    if (!cfg.sat.center) return;
+    card.querySelectorAll("[data-pan]").forEach(function (b) {
+      b.addEventListener("click", function () { var d = b.getAttribute("data-pan").split(",").map(Number), n = shifted(frame.lat, frame.lng, frame.zoom, d[0] * 0.25, d[1] * 0.25); frame.lat = n.lat; frame.lng = n.lng; paint(); });
+    });
+    $("rp-sat-in").addEventListener("click", function () { frame.zoom = Math.min(cfg.sat.max, frame.zoom + 1); paint(); });
+    $("rp-sat-out").addEventListener("click", function () { frame.zoom = Math.max(cfg.sat.min, frame.zoom - 1); paint(); });
+    $("rp-sat-cancel").addEventListener("click", function () { card.hidden = true; $("rp-sat-open-p").hidden = false; frameFor = null; });
+    $("rp-sat-save").addEventListener("click", function () {
+      if (!frameFor) return;
+      post(cfg.urls.reframe.replace("/0/", "/" + frameFor + "/"), { lat: frame.lat.toFixed(6), lng: frame.lng.toFixed(6), zoom: frame.zoom }).then(function (r) {
+        if (!r.ok) { msg.textContent = r.error; msg.className = "rp-msg bad"; return; }
+        window.location.reload();
+      });
+    });
+  }
+  initFrame();
+  if (!plan) return;
   var mode = "view", draft = null, selected = null, gps = null, showFixed = true;
 
   function h(tag, attrs, kids) {
@@ -144,7 +199,20 @@
   }
   function select(id) { selected = id; draft = null; if (mode === "add") mode = "view"; redraw(); var b = $("rp-panel"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   function cancelAdd() { draft = null; mode = "view"; $("rp-stage").classList.remove("adding"); say(""); redraw(); }
-  function redraw() { drawMarkers(); drawList(); drawPanel(); $("rp-add").hidden = !cfg.canAdd || mode !== "view"; }
+  function redraw() {
+    drawMarkers(); drawList(); drawPanel();
+    $("rp-add").hidden = !cfg.canAdd || mode !== "view";
+    $("rp-here").hidden = !(plan.satellite && cfg.canAdd && mode === "add" && !draft);
+    $("rp-reframe").hidden = !(plan.satellite && cfg.canAdd && !plan.pins.length && mode === "view" && window.rpShowFrame);
+  }
+  $("rp-img").addEventListener("error", function () { if (plan.satellite) say("Google did not send the satellite picture. Check the Maps key, billing, and that Maps Static API is allowed for it.", true); });
+  $("rp-here").addEventListener("click", function () {
+    if (!gps) { say(gps === false ? "Your position isn't available. Tap the roof instead." : "Still getting your position. Try again in a moment.", true); return; }
+    var f = fractionFor(plan, gps.lat, gps.lng);
+    if (f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1) { say("You are outside this picture. Tap the roof instead, or add a view that covers where you are.", true); return; }
+    draft = { x: Math.round(f.x * 100000) / 100000, y: Math.round(f.y * 100000) / 100000 }; say(""); redraw();
+  });
+  $("rp-reframe").addEventListener("click", function () { window.rpShowFrame({ lat: plan.lat, lng: plan.lng, zoom: plan.zoom }, plan.id); });
 
   $("rp-img").addEventListener("click", function (e) {
     if (mode !== "add" && mode !== "move") return;
