@@ -65,7 +65,8 @@
   <div class="li-card" id="import-done"><h2>Done</h2>
     <p><b>{{ res.created }}</b> {{ res.created|pluralize:"person was,people were" }} added to Prospects. {{ res.skipped }} skipped.</p>
     <p><a class="btn" href="{% url 'admin:core_prospect_changelist' %}?q=import+{{ res.batch }}">See them</a>
-      <a class="btn plain" href="{% url 'call_queue' %}">Call queue</a></p>
+      <a class="btn plain" href="{% url 'call_queue' %}">Call queue</a>
+      {% if perms.core.delete_prospect %}<a class="btn plain" href="{% url 'lead_duplicates' %}">Check for duplicates</a>{% endif %}</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="step" value="undo"><input type="hidden" name="batch" value="{{ res.batch }}">
       <button class="btn plain" type="submit" onclick="return confirm('Remove everyone from this import who has not been worked yet?')">Undo this import</button>
       <span class="why">Removes only people from this import nobody has called or emailed yet.</span></form>

@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ld { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
+  .dark .ld { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .ld h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .ld .why { color:var(--muted); font-size:.88rem; }
+  .ld-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .ld table { border-collapse:collapse; width:100%; } .ld td,.ld th { padding:5px 8px 5px 0; font-size:.86rem; text-align:left; border-top:1px solid var(--line); vertical-align:top; }
+  .ld .btn { min-height:36px; padding:5px 16px; border-radius:8px; border:1px solid var(--color-primary-600,#7c3aed); background:var(--color-primary-600,#7c3aed); color:#fff; cursor:pointer; font-weight:650; }
+  .ld .tag { display:inline-block; padding:1px 9px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); font-size:.78rem; margin-right:4px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ld" id="lead-dupes">
+  <h1>Duplicate prospects</h1>
+  <p class="why">People who show up more than once: the same phone, the same email, or the same name and address. Pick the record to keep and merge. Calls, emails and notes move to it, and blank fields are filled in from the others. <a href="{% url 'admin:core_prospect_changelist' %}">Back to Prospects</a></p>
+  {% if not groups %}<div class="ld-card">No duplicates found.</div>{% endif %}
+  {% if total > groups|length %}<p class="why">Showing the first {{ groups|length }} of {{ total }} groups.</p>{% endif %}
+  {% for g in groups %}
+  <form method="post" class="ld-card">{% csrf_token %}
+    <p>{% for w in g.why %}<span class="tag">{{ w }}</span>{% endfor %}</p>
+    <table><tr><th>Keep</th><th>Merge</th><th>Name</th><th>Phone / email</th><th>Address</th><th>Status</th><th>Source</th><th>Calls</th><th>Added</th></tr>
+    {% for p in g.people %}<tr>
+      <td><input type="radio" name="keeper" value="{{ p.pk }}"{% if p.pk == g.keeper %} checked{% endif %}></td>
+      <td><input type="checkbox" name="member" value="{{ p.pk }}" checked></td>
+      <td><a href="{% url 'admin:core_prospect_change' p.pk %}">{{ p.name }}</a></td>
+      <td>{{ p.phone }}<br>{{ p.email }}</td><td>{{ p.address }} {{ p.city }}</td><td>{{ p.get_status_display }}</td><td>{{ p.source }}</td><td>{{ p.call_count }}</td><td>{{ p.created_at|date:"M j, Y" }}</td></tr>{% endfor %}</table>
+    <p style="margin:10px 0 0"><button class="btn" type="submit">Merge into the kept record</button> <span class="why">Untick anyone who is a different person.</span></p>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

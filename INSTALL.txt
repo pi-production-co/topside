@@ -1,5 +1,0 @@
-r222 - Import leads (CSV, pasted rows, Google Sheet/Doc link). No migration.
-1. Apply r221b first if you haven't (this patch builds on it).
-2. Unzip over the roofing_crm folder.
-3. git apply --ignore-whitespace r222_shared.patch   then delete r222_shared.patch
-4. git add . ; git commit -m "r222" ; git push
