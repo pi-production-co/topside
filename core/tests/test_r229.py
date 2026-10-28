@@ -1,0 +1,88 @@
+import json
+from email.message import EmailMessage
+from unittest import mock
+
+from django.core import mail
+from django.test import override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from core import lead_inbox, lead_timeline
+from core.models import InboxStatus, LeadEmail, LeadLog, Prospect
+from core.tests.common import DashboardBase
+
+
+def msg(frm="Ann Lee <ann@x.com>", subject="Re: your roof", body="Thursday works.\n\nOn Mon, Oct 1, 2026 at 9:00 AM Co wrote:\n> hello", mid="<m1@x>", **hdr):
+    m = EmailMessage()
+    m["From"], m["Subject"], m["Message-ID"], m["Date"] = frm, subject, mid, "Mon, 26 Oct 2026 10:00:00 -0500"
+    for k, v in hdr.items():
+        m[k.replace("_", "-")] = v
+    m.set_content(body)
+    return m
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class InboxTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        self.p = Prospect.objects.create(name="Ann Lee", phone="501-555-0101", email="ann@x.com")
+
+    def test_ingest_stores_and_acts(self):
+        rec = lead_inbox.from_message(msg())
+        self.assertEqual(rec.body, "Thursday works.")
+        self.p.refresh_from_db()
+        self.assertTrue(self.p.sequence_stopped)
+        self.assertEqual(self.p.follow_up_on, timezone.localdate())
+        self.assertIn("They emailed: Re: your roof", [e["title"] for e in lead_timeline.build(self.p)])
+
+    def test_ignored(self):
+        self.assertIsNone(lead_inbox.from_message(msg(frm="Stranger <who@y.com>")))
+        self.assertIsNone(lead_inbox.from_message(msg(mid="<m2>", Auto_Submitted="auto-replied")))
+        self.assertIsNone(lead_inbox.from_message(msg(subject="Out of office: back Monday", mid="<m3>")))
+        self.assertIsNone(lead_inbox.from_message(msg(frm="mailer-daemon@x.com", mid="<m4>")))
+        lead_inbox.from_message(msg(mid="<dup>"))
+        self.assertIsNone(lead_inbox.from_message(msg(mid="<dup>")))
+        self.assertEqual(LeadEmail.objects.count(), 1)
+
+    def test_poll_with_fake_mailbox(self):
+        raw = msg(mid="<p1>").as_bytes()
+        conn = mock.Mock()
+        conn.search.return_value = ("OK", [b"1"])
+        conn.fetch.return_value = ("OK", [(b"1 (BODY[] {10}", raw), b")"])
+        with mock.patch.dict("os.environ", {"CRM_IMAP_HOST": "h", "CRM_IMAP_USER": "u", "CRM_IMAP_PASSWORD": "p"}), mock.patch.object(lead_inbox, "_imap", return_value=conn):
+            r = lead_inbox.poll()
+            self.assertEqual(r, {"found": 1, "error": ""})
+            self.assertIsNone(lead_inbox.poll_if_stale())                      # just checked
+        self.assertIsNotNone(InboxStatus.current().checked_at)
+        with mock.patch.dict("os.environ", {"CRM_IMAP_HOST": "h", "CRM_IMAP_USER": "u", "CRM_IMAP_PASSWORD": "p"}), mock.patch.object(lead_inbox, "_imap", side_effect=OSError("down")):
+            self.assertIn("Could not read", lead_inbox.poll()["error"])
+
+    def test_webhook(self):
+        with mock.patch.dict("os.environ", {"CRM_INBOUND_SECRET": "s3cret"}):
+            url = reverse("inbound_email", args=["s3cret"])
+            r = self.client.post(url, json.dumps({"from": "ann@x.com", "subject": "Hi", "text": "yes please", "message_id": "<w1>"}), content_type="application/json")
+            self.assertEqual(r.json(), {"ok": True, "stored": True})
+            r = self.client.post(url, {"from": "Ann <ann@x.com>", "subject": "Hi2", "body-plain": "again", "Message-Id": "<w2>"})
+            self.assertTrue(r.json()["stored"])
+            self.assertEqual(self.client.post(reverse("inbound_email", args=["wrong"]), {}).status_code, 404)
+        self.assertEqual(self.client.post(reverse("inbound_email", args=["s3cret"]), {}).status_code, 404)   # no secret set: closed
+
+    def test_seen_attention_and_reply(self):
+        lead_inbox.from_message(msg())
+        self.assertEqual(lead_inbox.unseen_count(), 1)
+        r = self.client.get(reverse("prospect_timeline", args=[self.p.pk]))
+        self.assertContains(r, "lt-reply")
+        self.assertContains(r, "Thursday works.")
+        self.assertEqual(lead_inbox.unseen_count(), 0)
+        with mock.patch.object(lead_inbox.estimates, "email_ready", return_value=True):
+            r = self.client.post(reverse("prospect_reply", args=[self.p.pk]), {"subject": "Re: your roof", "body": "See you Thursday"})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ann@x.com"])
+        self.assertTrue(LeadLog.objects.filter(prospect=self.p, outcome="email").exists())
+        self.p.refresh_from_db()
+        self.assertIsNotNone(self.p.first_contact_at)
+
+    def test_page_and_permission(self):
+        self.assertContains(self.client.get(reverse("email_inbox")), "email-inbox")
+        self.client.force_login(self.limited_user("view_prospect"))
+        self.assertEqual(self.client.get(reverse("email_inbox")).status_code, 403)

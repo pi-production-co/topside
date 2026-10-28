@@ -429,6 +429,7 @@ UNFOLD = {
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Customer messages", "icon": "mark_email_read", "link": reverse_lazy("admin:core_stagemessage_changelist"), "permission": "core.roles.sees_stagemessage"},
                     {"title": "New lead emails", "icon": "forward_to_inbox", "link": reverse_lazy("lead_sequence"), "permission": "core.sequence_views.can_manage"},
+                    {"title": "Email inbox", "icon": "contact_mail", "link": reverse_lazy("email_inbox"), "permission": "core.inbox_views.can_manage"},
                     {"title": "Snippets", "icon": "quickreply", "link": reverse_lazy("snippets"), "permission": "core.snippet_views.can_manage"},
                     {"title": "New lead alerts", "icon": "notifications_active", "link": reverse_lazy("lead_alerts"), "permission": "core.lead_alert_views.can_manage"},
                     {"title": "Calling", "icon": "call", "link": reverse_lazy("call_settings"), "permission": "core.call_views.can_manage"},

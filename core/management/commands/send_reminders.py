@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core import calls, follow_up_auto, lead_alerts, lead_sequence, ninety_sync, reminders, task_reminders
+from core import calls, follow_up_auto, lead_alerts, lead_inbox, lead_sequence, ninety_sync, reminders, task_reminders
 
 
 class Command(BaseCommand):
@@ -22,6 +22,9 @@ class Command(BaseCommand):
             self.stdout.write(f"New lead alerts: {a['alerts']} sent, {a['nudges']} nudges. {a['note']}".strip())
         except Exception as exc:                                    # an alert problem must never stop the other jobs
             self.stdout.write(f"New lead alerts: not run ({exc.__class__.__name__}).")
+        if lead_inbox.imap_configured():
+            r = lead_inbox.poll()                                   # poll() never raises
+            self.stdout.write(f"Email inbox: {r['found']} replies from leads. {r['error']}".strip())
         try:
             e = lead_sequence.run_auto()
             self.stdout.write(f"New lead emails: {e['sent']} sent, {e['failed']} failed. {e['note']}".strip())

@@ -100,6 +100,12 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         if n:
             items.append(_item("leads_waiting", "bad", n, f"new {_plural(n, 'lead has', 'leads have')} not been called yet", urls.get("call_queue", "/app/call-queue/"), names))
 
+    if pipeline:
+        from . import lead_inbox
+        n = lead_inbox.unseen_count()
+        if n:
+            items.append(_item("lead_replies", "bad", n, f"{_plural(n, 'lead has', 'leads have')} emailed back and no one has read it", urls.get("call_queue", "/app/call-queue/")))
+
     if money:
         r = d.receivables or {}
         if r.get("overdue_count"):

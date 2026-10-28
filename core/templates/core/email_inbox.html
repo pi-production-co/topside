@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .ei { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:820px; }
+  .dark .ei { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .ei h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .ei h2 { font-size:1.05rem; margin:0 0 6px; } .ei .why { color:var(--muted); font-size:.88rem; }
+  .ei-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .ei code { background:var(--bg-soft); padding:1px 6px; border-radius:6px; word-break:break-all; }
+  .ei .ok { color:#15803d; } .ei .no { color:#b45309; }
+  .ei .btn { min-height:34px; padding:4px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; }
+  .ei td { padding:4px 10px 4px 0; font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ei" id="email-inbox">
+  <h1>Email inbox</h1>
+  <p class="why">When a lead writes back to your company email, the reply appears on their timeline, the automatic emails to them stop, they go on today's call list, and the team is told. Only mail from people on the Prospects list is kept. Everything else is ignored and not saved.</p>
+  <div class="ei-card"><h2>Option 1: connect the mailbox</h2>
+    <p>Mailbox connected: {% if imap %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}
+    {% if imap and st.checked_at %} &middot; last checked {{ st.checked_at|date:"M j, g:i a" }}{% if st.last_error %} &middot; <b class="no">{{ st.last_error }}</b>{% else %} &middot; found {{ st.last_found }}{% endif %}{% endif %}</p>
+    {% if imap %}<form method="post">{% csrf_token %}<button class="btn" type="submit">Check the mailbox now</button></form>{% endif %}
+    <p class="why">In Render, add these to the web service: <code>CRM_IMAP_HOST</code> (for Gmail <code>imap.gmail.com</code>), <code>CRM_IMAP_USER</code> (the mailbox address, the same one customers reply to), <code>CRM_IMAP_PASSWORD</code> (for Gmail an App Password, not the normal one; Gmail needs 2-step verification on first). Optional: <code>CRM_IMAP_FOLDER</code> (default INBOX). Topside only looks, it never marks mail as read, moves or deletes anything. It checks about every five minutes while someone is using the call queue or a lead's page, and every hour on its own.</p></div>
+  <div class="ei-card"><h2>Option 2: let a mail service send replies to Topside</h2>
+    <p>Web address set up: {% if has_secret %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}</p>
+    {% if hook %}<p>Point your mail service's inbound webhook (Postmark, Mailgun, SendGrid Inbound Parse, a Zapier or Make step, or a Cloudflare Email Worker) at:<br><code>{{ hook }}</code></p>
+    {% else %}<p class="why">In Render, add <code>CRM_INBOUND_SECRET</code> set to a long random string (30 or more letters and numbers), and make sure <code>CRM_PUBLIC_URL</code> is set. The address will then show here. It accepts the usual form fields (from, subject, text) or the same names as JSON.</p>{% endif %}</div>
+  <div class="ei-card"><h2>Replies kept so far: {{ total }}</h2>
+    {% if recent %}<table>{% for m in recent %}<tr><td>{{ m.received_at|date:"M j, g:i a" }}</td><td><a href="{% url 'prospect_timeline' m.prospect_id %}">{{ m.prospect.name }}</a></td><td class="why">{{ m.subject|truncatechars:60 }}</td></tr>{% endfor %}</table>{% else %}<p class="why">None yet.</p>{% endif %}</div>
+</div>
+{% endblock %}

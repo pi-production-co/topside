@@ -9,7 +9,7 @@
   .lt-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; } @media (max-width:800px) { .lt-grid { grid-template-columns:1fr; } }
   .lt-ev { display:flex; gap:10px; padding:9px 0; border-top:1px solid var(--line); } .lt-ev:first-child { border-top:0; }
   .lt-ev .material-symbols-outlined { font-size:20px; color:var(--muted); margin-top:1px; }
-  .lt-ev b { display:block; } .lt-ev .when { color:var(--muted); font-size:.8rem; }
+  .lt-ev b { display:block; } .lt-ev .when { color:var(--muted); font-size:.8rem; } .lt-ev .d { white-space:pre-wrap; display:block; }
   .lt .pill { display:inline-block; padding:1px 10px; border-radius:99px; border:1px solid var(--line); background:var(--bg-soft); font-size:.8rem; margin-right:4px; }
   .lt .notes { white-space:pre-wrap; font-size:.86rem; max-height:420px; overflow:auto; }
   .lt input,.lt select { padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; width:100%; margin-bottom:6px; }
@@ -39,9 +39,15 @@
         <input type="text" name="text" maxlength="1000" placeholder="What they said, what is next">
         <label class="why">Follow up on <input type="date" name="follow_up"></label>
         <button class="btn" type="submit">Save call</button></form>{% endif %}
+      {% if can_edit and can_email %}<details class="lt-card" id="lt-reply"{% if unseen %} open{% endif %}><summary><b>Reply by email</b> <span class="why">to {{ p.email }}</span></summary>
+        <form method="post" action="{% url 'prospect_reply' p.pk %}" style="margin-top:8px">{% csrf_token %}
+          <input type="text" name="subject" value="{{ reply_subject }}" maxlength="200" placeholder="Subject">
+          <textarea name="body" rows="5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;margin-bottom:6px" placeholder="Write your reply"></textarea>
+          <button class="btn" type="submit" onclick="return confirm('Send this email to {{ p.name|escapejs }}?')">Send</button>
+          <span class="why">Sent from the company address; their reply comes back here.</span></form></details>{% endif %}
       <div class="lt-card" id="lt-events"><h2>Timeline</h2>
         {% for e in events %}<div class="lt-ev"><span class="material-symbols-outlined">{{ e.icon }}</span>
-          <div><b>{{ e.title }}</b>{% if e.detail %}<span>{{ e.detail }}</span>{% endif %}
+          <div><b>{{ e.title }}</b>{% if e.detail %}<span class="d">{{ e.detail }}</span>{% endif %}
             <span class="when">{{ e.at|date:"M j, Y g:i a" }}{% if e.who %} &middot; {{ e.who }}{% endif %}</span>
             {% if e.audio and can_hear %}<audio controls preload="none" src="{% url 'call_audio' e.audio %}" style="margin-top:4px;max-width:100%"></audio>{% endif %}</div></div>{% endfor %}
       </div>

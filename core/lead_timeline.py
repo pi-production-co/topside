@@ -8,7 +8,7 @@ Calls logged before release r225 exist only as lines in the notes, so they appea
 Pure data layer (no HTML) so it can be unit-tested.
 """
 from . import leads
-from .models import CallRecord, LeadLog, SequenceSend
+from .models import CallRecord, LeadEmail, LeadLog, SequenceSend
 
 OUTCOME = {**dict(leads.OUTCOMES), "email": "Emailed them"}
 THROUGH = "(through Topside)"
@@ -47,6 +47,8 @@ def build(prospect):
         ev.append({"at": l.at, "kind": "logged", "icon": "edit_note", "title": OUTCOME.get(l.outcome, l.outcome), "detail": l.note, "who": (l.employee.name if l.employee_id else l.who), "audio": None})
     for s in SequenceSend.objects.filter(prospect=prospect):
         ev.append({"at": s.sent_at, "kind": "email", "icon": "forward_to_inbox", "title": f"Automatic email {s.step_number} sent", "detail": s.subject, "who": "", "audio": None})
+    for m in LeadEmail.objects.filter(prospect=prospect):
+        ev.append({"at": m.received_at, "kind": "reply", "icon": "mark_email_unread" if not m.seen else "drafts", "title": f"They emailed: {m.subject or '(no subject)'}", "detail": m.body[:1500], "who": "", "audio": None, "reply": True})
     if prospect.alerted_at:
         ev.append({"at": prospect.alerted_at, "kind": "alert", "icon": "notifications_active", "title": "Team alerted", "detail": "", "who": "", "audio": None})
     if prospect.nudged_at:

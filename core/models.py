@@ -3065,3 +3065,28 @@ class Snippet(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class LeadEmail(models.Model):
+    """An email a lead sent us, shown on their timeline (core/lead_inbox.py). Only mail from people on the Prospects list is kept."""
+    prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="emails")
+    from_addr = models.CharField(max_length=254)
+    subject = models.CharField(max_length=300, blank=True)
+    body = models.TextField(blank=True)
+    message_id = models.CharField(max_length=300, blank=True, db_index=True)
+    received_at = models.DateTimeField(default=timezone.now, db_index=True)
+    seen = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-received_at", "-id"]
+
+
+class InboxStatus(models.Model):
+    """When the mailbox was last read and how it went. One row."""
+    checked_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    last_found = models.PositiveIntegerField(default=0)
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()

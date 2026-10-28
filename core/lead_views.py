@@ -77,6 +77,8 @@ def prospect_log_call(request, pk):
 def call_queue_page(request):
     if not request.user.has_perm("core.change_prospect"):
         raise PermissionDenied
+    from . import lead_inbox
+    lead_inbox.poll_if_stale()
     scope = "all" if request.GET.get("scope") == "all" else "mine"
     order = "wait" if request.GET.get("order") == "wait" else "score"
     listq = (request.GET.get("list") or "")[:1000]
@@ -117,8 +119,15 @@ def prospect_timeline(request, pk):
     if not request.user.has_perm("core.view_prospect"):
         raise PermissionDenied
     prospect = get_object_or_404(Prospect.objects.select_related("assigned_to"), pk=pk)
-    from . import lead_score, lead_timeline
-    ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": lead_timeline.build(prospect), "score": lead_score.score(prospect),
+    from . import lead_inbox, lead_score, lead_timeline
+    lead_inbox.poll_if_stale()
+    events = lead_timeline.build(prospect)
+    unseen = prospect.emails.filter(seen=False).exists()
+    if unseen and request.user.has_perm("core.change_prospect"):
+        prospect.emails.filter(seen=False).update(seen=True)
+    last_reply = prospect.emails.first()
+    ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": events, "unseen": unseen, "can_email": bool(prospect.email) and not prospect.email_opt_out,
+           "reply_subject": ("Re: " + last_reply.subject.removeprefix("Re: ")) if last_reply and last_reply.subject else "", "score": lead_score.score(prospect),
            "outcomes": leads.OUTCOMES, "snippets": _snippets_for(prospect, request.user), "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord")}
     return render(request, "core/lead_timeline.html", ctx)
 
@@ -140,3 +149,18 @@ def _scripts_for(prospect, user):
     from .models import Snippet
     brand = branding.current()
     return [{"name": s.name, "body": snippets.render(s, prospect, brand, user)[1]} for s in Snippet.objects.filter(active=True, kind=Snippet.Kind.SCRIPT)]
+
+
+def prospect_reply(request, pk):
+    from . import lead_inbox
+    if request.method != "POST":
+        raise Http404
+    if not request.user.has_perm("core.change_prospect"):
+        raise PermissionDenied
+    prospect = get_object_or_404(Prospect, pk=pk)
+    try:
+        subject = lead_inbox.reply(prospect, request.user, request.POST.get("subject", ""), request.POST.get("body", ""))
+        messages.success(request, f"Emailed {prospect.name}: {subject}")
+    except lead_inbox.InboxError as exc:
+        messages.error(request, str(exc))
+    return HttpResponseRedirect(reverse("prospect_timeline", args=[pk]))
