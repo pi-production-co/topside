@@ -1392,6 +1392,23 @@ class InvoiceAdmin(ModelAdmin):
     def has_add_permission(self, request):
         return False            # invoices are started from a job (New invoice), where the job and suggested lines are filled in
 
+    change_form_template = "core/invoice_paper.html"      # the edit page looks like the invoice the customer gets (r236)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        from . import invoices, paper
+        lh = paper.letterhead(request)
+        saved = obj is not None and obj.pk
+        doc = invoices.build(obj, request) if saved else {}
+        history = self.history_link(obj) if saved else "-"
+        context["paper"] = {
+            "letterhead": lh, "number": doc.get("number", "New"), "date": doc.get("date", paper.long_date(None)), "job_label": doc.get("job_label", ""),
+            "stamp": doc.get("stamp", ""), "customer": doc.get("customer", ""), "customer_phone": doc.get("customer_phone", ""), "customer_email": doc.get("customer_email", ""),
+            "site": doc.get("address", ""), "kind_text": doc.get("kind", ""), "terms": doc.get("terms", ""), "credits": doc.get("credits", []),
+            "paid_cents": obj.paid_cents if saved else 0, "credit_cents": obj.credit_cents if saved else 0, "tax_rate": obj.tax_rate if saved else 0,
+            "toolbar": self.print_link(obj), "history": history if history != "-" else "",
+        }
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
     def get_readonly_fields(self, request, obj=None):
         extra = ("kind", "tax_rate") if obj is not None and obj.application_no else ()        # an application's amount comes from its figures
         return (*self.readonly_fields, "job", *extra)                  # an invoice never moves to another job
@@ -1461,6 +1478,30 @@ class MaterialOrderAdmin(ModelAdmin):
     date_hierarchy = "delivery_date"
     autocomplete_fields = ("job",)
     inlines = [MaterialOrderLineInline]
+    change_form_template = "core/order_paper.html"      # the edit page looks like the purchase order the supplier gets (r236)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        from . import paper
+        lh = paper.letterhead(request)
+        saved = obj is not None and obj.pk
+        job = obj.job if saved else None
+        sup = obj.supplier if saved else None
+        blocks = paper.job_blocks(job)
+        links_ = []
+        if saved:
+            links_ = [format_html('<a href="{}">Print or email this order</a>', reverse("order_print", args=[obj.pk])),
+                      format_html('<a href="{}">Order page (status, delivery)</a>', reverse("order_page", args=[obj.pk]))]
+            if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job"):
+                links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
+        placed = timezone.localdate(obj.placed_at) if saved and obj.placed_at else timezone.localdate()
+        context["paper"] = {
+            "letterhead": lh, "number": (obj.po_number or "-") if saved else "New", "date": paper.long_date(placed),
+            "account": sup.account_number if sup else "",
+            "vendor_lines": [x for x in ([sup.contact_name, sup.phone, sup.email] if sup else []) if x],
+            "customer": blocks["customer"], "ship_to": (obj.delivery_address_override or blocks["site"]) if saved else "",
+            "toolbar": format_html_join(mark_safe(" &middot; "), "{}", ((x,) for x in links_)) if links_ else "Save the order first, then you can print or email it.",
+        }
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
 
 
 @admin.register(m.MeasurementReport)

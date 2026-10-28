@@ -1,5 +1,13 @@
-{# The line-item table of a paper page (r236). Needs: formset, show_cost (bool), amount_label. Works for any inline whose fields are price_book_item/description/quantity/unit_price_cents/unit_cost_cents/sort_order. #}
-<div class="pp-lines" data-prefix="{{ formset.prefix }}">
+{# The line-item table of a paper page (r236). Needs: formset, show_cost (bool); readonly (bool) shows plain text lines (an application for payment). #}
+{% load money %}
+{% if readonly %}
+<div class="pp-lines" data-role="static">
+  <div class="pp-grid pp-head"><div>Description</div><div class="pp-r">Qty</div><div class="pp-r">Price</div><div class="pp-r">Amount</div><div></div></div>
+  {% for form in formset.forms %}{% with ln=form.instance %}{% if ln.pk %}<div class="pp-grid pp-row"><div class="pp-desc">{{ ln.description }}</div><div class="pp-r" data-label="Qty">{{ ln.quantity|floatformat:"-2" }}</div><div class="pp-r" data-label="Price">{{ ln.unit_price_cents|cents_fmt }}</div><div class="pp-r pp-amt" data-label="Amount">{{ ln.total_cents|cents_fmt }}</div><div></div></div>{% endif %}{% endwith %}{% endfor %}
+  <div class="pp-hint" style="margin-top:8px">This application's amount comes from its figures. Use Edit this application to change it.</div>
+</div>
+{% else %}
+<div class="pp-lines" data-prefix="{{ formset.prefix }}" data-role="lines" data-price="unit_price_cents">
   {{ formset.management_form }}
   {% if formset.non_form_errors %}<div class="pp-err">{{ formset.non_form_errors }}</div>{% endif %}
   <div class="pp-grid pp-head">
@@ -9,5 +17,6 @@
     {% for form in formset.forms %}{% include "core/_paper_line_row.html" %}{% endfor %}
   </div>
   <template class="pp-template">{% with form=formset.empty_form %}{% include "core/_paper_line_row.html" %}{% endwith %}</template>
-  <div class="pp-addrow"><button type="button" class="pp-add">+ Add a line</button><span class="pp-hint">Pick from the price book to fill in the price, or just type.</span></div>
+  <div class="pp-addrow"><button type="button" class="pp-add">+ Add a line</button><span class="pp-hint">{% if show_cost %}Pick from the price book to fill in the price, or just type.{% endif %}</span></div>
 </div>
+{% endif %}

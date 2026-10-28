@@ -1,0 +1,9 @@
+{# The lines of a paper purchase order (r236). Needs: formset. #}
+<div class="pp-lines pp-po" data-prefix="{{ formset.prefix }}" data-role="lines" data-price="unit_cost_cents">
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<div class="pp-err">{{ formset.non_form_errors }}</div>{% endif %}
+  <div class="pp-grid pp-head"><div>Description</div><div class="pp-r">Qty</div><div>Unit</div><div class="pp-r">Cost each</div><div class="pp-r">Amount</div><div></div></div>
+  <div class="pp-rows">{% for form in formset.forms %}{% include "core/_paper_po_row.html" %}{% endfor %}</div>
+  <template class="pp-template">{% with form=formset.empty_form %}{% include "core/_paper_po_row.html" %}{% endwith %}</template>
+  <div class="pp-addrow"><button type="button" class="pp-add">+ Add a line</button><span class="pp-hint">Pick from the price book to fill in the description and cost. Color matters: a wrong color is an expensive mistake.</span></div>
+</div>

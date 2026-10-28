@@ -1,0 +1,70 @@
+{# The invoice edit page laid out like the invoice the customer gets (r236). Saving, permissions, errors and the save bar are Unfold's own. #}
+{% extends "admin/change_form.html" %}
+{% load static money %}
+
+{% block field_sets %}
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=3">
+{% with f=adminform.form lh=paper.letterhead %}
+<div class="pp-tools">{{ paper.toolbar }}</div>
+<fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
+<div class="pp-sheet" id="pp-sheet" style="--accent: {{ lh.color }}"
+     {% if f.tax_rate %}data-tax-field="{{ f.tax_rate.html_name }}"{% else %}data-tax-rate="{{ paper.tax_rate }}"{% endif %}
+     data-paid-cents="{{ paper.paid_cents }}" data-credit-cents="{{ paper.credit_cents }}">
+  <div class="pp-head">
+    <div>
+      {% if lh.logo_url %}<img src="{{ lh.logo_url }}" alt="" class="pp-logo">{% endif %}
+      <div class="pp-co">{{ lh.company|default:"Your company" }}</div>
+      <div class="pp-small">{% if lh.address %}{{ lh.address }}<br>{% endif %}{{ lh.phone }}{% if lh.phone and lh.email %} &middot; {% endif %}{{ lh.email }}{% if lh.license %}<br>License {{ lh.license }}{% endif %}</div>
+    </div>
+    <div class="pp-docno"><h1>INVOICE</h1><div class="pp-small">No. {{ paper.number }}<br>{{ paper.date }}{% if paper.job_label %}<br>Job {{ paper.job_label }}{% endif %}</div>{% if paper.stamp %}<div class="pp-state">{{ paper.stamp }}</div>{% endif %}</div>
+  </div>
+
+  <div class="pp-two">
+    <div><h3>Bill to</h3><b>{{ paper.customer }}</b><div class="pp-small">{% if paper.customer_phone %}{{ paper.customer_phone }}<br>{% endif %}{{ paper.customer_email }}</div></div>
+    <div><h3>Job site</h3><b>{{ paper.site }}</b></div>
+  </div>
+
+  <div class="pp-meta2">
+    <label>Kind {% if f.kind %}{{ f.kind }}{% else %}<div class="pp-statictext">{{ paper.kind_text }}</div>{% endif %}</label>
+    <label>Status {{ f.status }}{% for e in f.status.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Due date {{ f.due_date }}{% for e in f.due_date.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Sent on {{ f.sent_at }}{% for e in f.sent_at.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+  </div>
+  {% if f.non_field_errors %}<div class="pp-err">{{ f.non_field_errors }}</div>{% endif %}
+
+  {% for iaf in inline_admin_formsets %}{% if iaf.formset.prefix == "lines" %}
+    {% include "core/_paper_lines.html" with formset=iaf.formset show_cost=False readonly=iaf.has_change_permission|yesno:",1" %}
+  {% endif %}{% endfor %}
+
+  <div class="pp-totals">
+    <div>
+      {% if paper.credits %}
+      <div class="pp-sub-head" style="margin-top:0">Credits</div>
+      <table class="pp-credits">{% for c in paper.credits %}<tr><td>{{ c.date }}</td><td>{{ c.number }} &middot; {{ c.reason }}</td><td class="pp-r">-{{ c.amount }}</td></tr>{% endfor %}</table>
+      {% endif %}
+    </div>
+    <table class="pp-tot">
+      <tr><td>Subtotal</td><td class="pp-r" id="pp-sub">$0.00</td></tr>
+      <tr><td>{% if f.tax_rate %}<label for="{{ f.tax_rate.id_for_label }}">Tax rate</label> {{ f.tax_rate }}<div class="pp-small">as a decimal: 0.0975 is 9.75%</div>{% for e in f.tax_rate.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}{% else %}Tax{% endif %}</td><td class="pp-r" id="pp-tax">$0.00</td></tr>
+      <tr class="pp-grand"><td>Total</td><td class="pp-r" id="pp-total">$0.00</td></tr>
+      {% if paper.credit_cents %}<tr><td>Credits</td><td class="pp-r">-{{ paper.credit_cents|cents_fmt }}</td></tr>{% endif %}
+      <tr><td>Paid</td><td class="pp-r" id="pp-paid">$0.00</td></tr>
+      <tr class="pp-balance"><td>Balance due</td><td class="pp-r" id="pp-balance">$0.00</td></tr>
+    </table>
+  </div>
+  <div class="pp-small pp-live">Figures update as you type. Save to keep them.</div>
+
+  {% for iaf in inline_admin_formsets %}{% if iaf.formset.prefix == "payments" %}
+    <div class="pp-sub-head">Payments received</div>
+    {% include "core/_paper_payments.html" with formset=iaf.formset %}
+  {% endif %}{% endfor %}
+
+  {% if paper.terms %}<div class="pp-terms">{{ paper.terms }}</div>{% endif %}
+</div>
+{% if paper.history %}<div class="pp-below"><div class="pp-small">{{ paper.history }}</div></div>{% endif %}
+</fieldset>
+<script src="{% static 'core/paper.js' %}?v=2" defer></script>
+{% endwith %}
+{% endblock %}
+
+{% block inline_field_sets %}{% endblock %}

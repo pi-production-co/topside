@@ -1,0 +1,66 @@
+{# The purchase order edit page laid out like the purchase order the supplier gets (r236). #}
+{% extends "admin/change_form.html" %}
+{% load static money %}
+
+{% block field_sets %}
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=3">
+{% with f=adminform.form lh=paper.letterhead %}
+<div class="pp-tools">{{ paper.toolbar }}</div>
+<fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
+<div class="pp-sheet" id="pp-sheet" style="--accent: {{ lh.color }}" data-tax-rate="0">
+  <div class="pp-head">
+    <div>
+      {% if lh.logo_url %}<img src="{{ lh.logo_url }}" alt="" class="pp-logo">{% endif %}
+      <div class="pp-co">{{ lh.company|default:"Your company" }}</div>
+      <div class="pp-small">{% if lh.address %}{{ lh.address }}<br>{% endif %}{{ lh.phone }}{% if lh.phone and lh.email %} &middot; {% endif %}{{ lh.email }}</div>
+    </div>
+    <div class="pp-docno"><h1>PURCHASE ORDER</h1><div class="pp-small">P.O. No. {{ paper.number }}<br>{{ paper.date }}{% if paper.account %}<br>Account {{ paper.account }}{% endif %}</div></div>
+  </div>
+
+  <div class="pp-two">
+    <div><h3>Vendor</h3>
+      <label class="pp-plain">{{ f.supplier }}{% for e in f.supplier.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+      {% if paper.vendor_lines %}<div class="pp-small">{% for l in paper.vendor_lines %}{{ l }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+    </div>
+    <div><h3>Ship to</h3>
+      {% if paper.customer %}<b>{{ paper.customer }}</b><br>{% endif %}
+      <div class="pp-small">{% if paper.ship_to %}{{ paper.ship_to }}{% else %}The job site (fills in once a job is picked and saved).{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="pp-meta2">
+    <label style="grid-column: span 2">Job {{ f.job }}{% for e in f.job.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>P.O. number {{ f.po_number }}{% for e in f.po_number.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+    <label>Status {{ f.status }}{% for e in f.status.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+  </div>
+  {% if f.non_field_errors %}<div class="pp-err">{{ f.non_field_errors }}</div>{% endif %}
+
+  {% for iaf in inline_admin_formsets %}
+    {% include "core/_paper_po_lines.html" with formset=iaf.formset %}
+  {% endfor %}
+
+  <div class="pp-totals">
+    <div>
+      <div class="pp-ship" style="grid-template-columns: 1fr 1fr">
+        <label>Delivery date {{ f.delivery_date }}{% for e in f.delivery_date.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+        <label>Window {{ f.delivery_window }}</label>
+        <label style="grid-column: 1 / -1">Deliver to a different address {{ f.delivery_address_override }}</label>
+        <label style="grid-column: 1 / -1">Delivery note {{ f.delivery_note }}</label>
+      </div>
+    </div>
+    <table class="pp-tot">
+      <tr class="pp-grand"><td>Order total</td><td class="pp-r" id="pp-total">$0.00</td></tr>
+    </table>
+  </div>
+  <div class="pp-small pp-live">Costs are for us: the supplier's printed copy shows what to deliver, not what it costs.</div>
+</div>
+<div class="pp-below">
+  <label>Placed on {{ f.placed_at }}{% for e in f.placed_at.errors %}<span class="pp-err">{{ e }}</span>{% endfor %}</label>
+  <label>Supplier confirmation # {{ f.confirmation_no }}</label>
+</div>
+</fieldset>
+<script src="{% static 'core/paper.js' %}?v=2" defer></script>
+{% endwith %}
+{% endblock %}
+
+{% block inline_field_sets %}{% endblock %}

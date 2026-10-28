@@ -1,0 +1,9 @@
+{# Payments received on a paper invoice (r236). Needs: formset. #}
+<div class="pp-lines pp-pay" data-prefix="{{ formset.prefix }}" data-role="payments">
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<div class="pp-err">{{ formset.non_form_errors }}</div>{% endif %}
+  <div class="pp-grid pp-head"><div>How paid</div><div class="pp-r">Amount</div><div>Received</div><div>Reference</div><div class="pp-r">Card fee</div><div></div></div>
+  <div class="pp-rows">{% for form in formset.forms %}{% include "core/_paper_payment_row.html" %}{% endfor %}</div>
+  <template class="pp-template">{% with form=formset.empty_form %}{% include "core/_paper_payment_row.html" %}{% endwith %}</template>
+  <div class="pp-addrow"><button type="button" class="pp-add">+ Add a payment</button><span class="pp-hint">Refunds are a negative amount. Card payments are best recorded with Record a payment.</span></div>
+</div>

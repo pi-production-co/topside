@@ -74,3 +74,29 @@
 .pp-sheet .related-widget-wrapper > .grow { max-width: none; }
 .pp-meta > label { min-width: 0; }
 @media (max-width: 720px) { .pp-meta > label:first-child { grid-column: 1 / -1; } }
+
+/* invoice: payments */
+.pp-sub-head { margin: 22px 0 6px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+.pp-pay .pp-grid { grid-template-columns: 130px 120px 150px minmax(0, 1fr) 90px 40px; }
+.pp-pay .pp-fee { padding-top: 7px; color: var(--muted); }
+.pp-po .pp-grid { grid-template-columns: minmax(0, 1fr) 80px 90px 110px 110px 40px; }
+.pp-lines[data-role="static"] .pp-grid { grid-template-columns: minmax(0, 1fr) 80px 110px 110px 40px; }
+.pp-lines[data-role="static"] .pp-row { padding: 8px 0; }
+.pp-credits { margin-top: 10px; font-size: .9rem; }
+.pp-credits td { padding: 3px 8px; }
+.pp-balance td { font-weight: 800; font-size: 1.15rem; border-top: 2px solid var(--text); padding-top: 8px; color: var(--accent); }
+.pp-state { display: inline-block; border: 2px solid var(--accent); color: var(--accent); border-radius: 6px; padding: 1px 10px; font-weight: 800; letter-spacing: .08em; margin-top: 6px; }
+.pp-three { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.pp-ship { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px; padding: 10px; background: #f3f4f6; border-radius: 6px; }
+.pp-ship label, .pp-meta2 label { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.pp-meta2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; padding: 10px; background: #f3f4f6; border-radius: 6px; }
+.pp-statictext { font-weight: 600; font-size: .95rem; text-transform: none; letter-spacing: 0; color: var(--text); padding-top: 6px; }
+@media (max-width: 720px) {
+  .pp-pay .pp-row.pp-grid, .pp-po .pp-row.pp-grid { grid-template-columns: 1fr 1fr; }
+  .pp-meta2, .pp-ship { grid-template-columns: 1fr 1fr; }
+  .pp-three { grid-template-columns: 1fr; }
+}
+.pp-meta2 { grid-template-columns: 110px 110px minmax(0, 1fr) minmax(0, 1.5fr); }
+.pp-meta2 label { min-width: 0; }
+.pp-pay .pp-grid { grid-template-columns: 130px 120px 175px minmax(0, 1fr) 90px 40px; }
+@media (max-width: 720px) { .pp-meta2 { grid-template-columns: 1fr 1fr; } }
