@@ -31,7 +31,8 @@ class LeadScoreFilter(admin.SimpleListFilter):
         if self.value() not in ("hot", "warm", "cold"):
             return queryset
         now = timezone.now()
-        pks = [p.pk for p in _open(queryset) if lead_score.score(p, now)["grade"] == self.value()]
+        phones = lead_score.customer_phones()
+        pks = [p.pk for p in _open(queryset) if lead_score.score(p, now, phones)["grade"] == self.value()]
         return queryset.filter(pk__in=pks)
 
 
@@ -104,8 +105,9 @@ def export_csv(queryset):
     w = csv.writer(out)
     w.writerow(["Name", "Phone", "Email", "Address", "City", "State", "Zip", "Source", "Looking for", "Status", "Assigned to", "Follow up on", "Lead score", "Added"])
     now = timezone.now()
+    phones = lead_score.customer_phones()
     for p in queryset.select_related("assigned_to"):
-        sc = lead_score.score(p, now)
+        sc = lead_score.score(p, now, phones)
         w.writerow([p.name, p.phone, p.email, p.address, p.city, p.state, p.zip_code, p.source, p.get_interest_display(), p.get_status_display(),
                     p.assigned_to.name if p.assigned_to else "", p.follow_up_on or "", f"{sc['label']} {sc['points']}", timezone.localtime(p.created_at).date()])
     return out.getvalue()

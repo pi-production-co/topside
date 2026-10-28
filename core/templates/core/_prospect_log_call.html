@@ -1,4 +1,5 @@
 {% comment %}This box sits inside the page's own form, so it is not a form of its own: the button posts the three boxes to the log-call address.{% endcomment %}
+{% if object_id %}
 <div id="log-call" style="border:1px solid var(--color-base-200,#e5e7eb);border-radius:10px;padding:14px;margin-bottom:16px">
   <b style="display:block;margin-bottom:8px">Log a call <a href="{% url 'prospect_timeline' object_id %}" style="margin-left:6px;font-weight:600;font-size:.85rem">See the full timeline</a>{% if can_call %} <button type="submit" formaction="{% url 'call_start' %}" formmethod="post" formnovalidate name="prospect" value="{{ object_id }}" id="prospect-call" title="Topside rings your phone, then the prospect, and records the call" style="margin-left:10px;min-height:30px;padding:3px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;cursor:pointer">Call through Topside</button>{% endif %}</b>
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
@@ -11,3 +12,4 @@
     <button type="submit" formaction="{% url 'prospect_log_call' object_id %}" formmethod="post" formnovalidate style="min-height:38px;padding:6px 16px;border:0;border-radius:8px;background:var(--color-primary-600,#7c3aed);color:#fff;font-weight:700;cursor:pointer">Save call</button>
   </div>
 </div>
+{% endif %}

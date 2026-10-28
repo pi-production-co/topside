@@ -9,6 +9,8 @@ Rules (kept deliberately simple, so nobody has to guess why a job is on the list
 * Nobody on the work: a tear-off, install, cleanup, walkthrough or punch-list visit that is not done or cancelled and has no crew,
   no subcontractor and no named people. Estimate appointments, inspections and deliveries do not count.
 """
+from django.db.models import Case, IntegerField, Q, When
+
 from .models import Job, ScheduleEntry
 
 CLOSED_KEYS = {"paid", "warranty", "lost"}
@@ -47,6 +49,14 @@ def gaps():
 
 
 def attention_counts():
-    """(number of jobs with a gap, a few customer names) for the dashboard's Needs-attention list."""
-    rows = gaps()
-    return len(rows), [r["job"].primary_contact.name for r in rows]
+    """(number of jobs with a gap, customer names in the same order gaps() lists them) for the dashboard's Needs-attention list.
+    Done in the database: the dashboard opens all day, and loading every open job just to count them was its slowest part."""
+    unstaffed = ScheduleEntry.objects.filter(kind__in=WORK_KINDS, status__in=LIVE_STATUSES, assigned_crew__isnull=True,
+                                             assigned_subcontractor__isnull=True, employees__isnull=True).values("job_id")
+    rows = list(_open_jobs().filter(Q(sales_rep__isnull=True) | Q(sold_at__isnull=False, project_manager__isnull=True) | Q(pk__in=unstaffed))
+                .annotate(no_rep=Case(When(sales_rep__isnull=True, then=1), default=0, output_field=IntegerField()),
+                          no_pm=Case(When(sold_at__isnull=False, project_manager__isnull=True, then=1), default=0, output_field=IntegerField()),
+                          no_crew=Case(When(pk__in=unstaffed, then=1), default=0, output_field=IntegerField()))
+                .values_list("pk", "primary_contact__name", "no_rep", "no_pm", "no_crew"))
+    rows.sort(key=lambda r: (-(r[2] + r[3] + r[4]), r[0]))
+    return len(rows), [r[1] for r in rows]

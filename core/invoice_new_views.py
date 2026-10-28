@@ -4,7 +4,7 @@ import json
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -72,8 +72,8 @@ def estimate_pick_job(request):
     if q:
         jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
     rows = []
-    for j in jobs[:30]:
-        last = j.estimates.order_by("-version").values_list("version", flat=True).first() or 0
+    for j in jobs.annotate(last_version=Max("estimates__version"))[:30]:            # one query for the 30 jobs, not one more for each
+        last = j.last_version or 0
         rows.append({"job": j, "url": reverse("admin:core_estimate_add") + f"?job={j.pk}&version={last + 1}"})
     ctx = {**admin.site.each_context(request), "title": "Add an estimate", "q": q, "rows": rows, "more": jobs.count() > 30}
     return render(request, "core/estimate_pick_job.html", ctx)

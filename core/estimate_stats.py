@@ -52,6 +52,26 @@ def _month_list(now, n=TREND_MONTHS):
     return keys[::-1]
 
 
+_BUILT = {"key": None, "at": 0.0, "data": None}
+BUILT_SECONDS = 60
+
+
+def _forget_built(**kwargs):
+    _BUILT.update(data=None)
+
+
+def build_cached():
+    """build() for the Estimates page. It reads every estimate and every line, so the answer is kept for a minute, and dropped at once when an
+    estimate, a line or a job is saved or deleted (so the person who just changed something sees it)."""
+    import time
+    from django.db.models import Count, Max
+    a = Estimate.objects.aggregate(n=Count("pk"), top=Max("pk"))          # also notices rows removed without a save (a restore, a bulk delete)
+    key = (timezone.localdate(), a["n"], a["top"])
+    if _BUILT["data"] is None or _BUILT["key"] != key or time.time() - _BUILT["at"] > BUILT_SECONDS:
+        _BUILT.update(key=key, at=time.time(), data=build())
+    return dict(_BUILT["data"])
+
+
 def build(now=None):
     now = timezone.localtime(now or timezone.now())
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -144,3 +164,14 @@ def month_bounds(key):
         return None
     tz = timezone.get_current_timezone()
     return timezone.make_aware(start, tz), timezone.make_aware(end, tz)
+
+
+def _connect():
+    from django.db.models.signals import post_delete, post_save
+    from .models import EstimateLine, Job
+    for model in (Estimate, EstimateLine, Job):
+        post_save.connect(_forget_built, sender=model, dispatch_uid=f"estimate_stats_save_{model.__name__}")
+        post_delete.connect(_forget_built, sender=model, dispatch_uid=f"estimate_stats_delete_{model.__name__}")
+
+
+_connect()

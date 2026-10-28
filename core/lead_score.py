@@ -12,6 +12,7 @@ Hot is HOT_AT or more, Cold is under WARM_AT. Change the numbers at the top of t
 import time
 from datetime import timedelta
 
+from django.db.models.signals import post_delete, post_save
 from django.utils import timezone
 
 from . import leads, sms
@@ -27,6 +28,7 @@ _CACHE = {"at": 0, "rates": None}
 
 def reset():
     _CACHE.update(at=0, rates=None)
+    _PHONES.update(at=0.0, set=None)
 
 
 def source_rates(now=None):
@@ -41,14 +43,37 @@ def source_rates(now=None):
     return _CACHE["rates"]
 
 
-def _customer(prospect):
+_PHONES = {"at": 0.0, "set": None}
+PHONES_SECONDS = 120
+
+
+def _forget_phones(**kwargs):
+    _PHONES.update(at=0.0, set=None)
+
+
+post_save.connect(_forget_phones, sender=Contact, dispatch_uid="lead_score_phones_save")
+post_delete.connect(_forget_phones, sender=Contact, dispatch_uid="lead_score_phones_delete")
+
+
+def _customer_phones():
+    """Every customer phone number, normalised. Kept for a couple of minutes and dropped the moment a customer is saved or deleted, so scoring a
+    long call queue or prospect list does not search the customer table once per prospect."""
+    if _PHONES["set"] is None or time.time() - _PHONES["at"] > PHONES_SECONDS:
+        found = frozenset(x for x in (sms.normalize(p) for p in Contact.objects.exclude(phone="").values_list("phone", flat=True)) if x)
+        _PHONES.update(at=time.time(), set=found)
+    return _PHONES["set"]
+
+
+def customer_phones():
+    return _customer_phones()
+
+
+def _customer(prospect, phones=None):
     n = sms.normalize(prospect.phone)
-    if not n:
-        return False
-    return any(sms.normalize(c.phone) == n for c in Contact.objects.filter(phone__contains=n[-4:])[:20])
+    return bool(n) and n in (phones if phones is not None else _customer_phones())
 
 
-def score(prospect, now=None):
+def score(prospect, now=None, phones=None):
     """{'points', 'grade', 'label', 'reasons': [(text, points)]}"""
     now = now or timezone.now()
     reasons = []
@@ -81,7 +106,7 @@ def score(prospect, now=None):
         add("Gave an email", 4)
     if prospect.address:
         add("Gave an address", 4)
-    if _customer(prospect):
+    if _customer(prospect, phones):
         add("Already a customer", 8)
     age = now - prospect.created_at
     if age < timedelta(days=1):

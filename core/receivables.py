@@ -29,7 +29,7 @@ def build(today=None, show="all"):
     today = today or timezone.localdate()
     brand = branding.current()
     company = "" if branding.is_stock_name(brand.company_name) else brand.company_name.strip()
-    qs = Invoice.objects.filter(status=Invoice.Status.SENT).select_related("job__primary_contact", "job__site").prefetch_related("lines", "payments")
+    qs = Invoice.objects.filter(status=Invoice.Status.SENT).select_related("job__primary_contact", "job__site").prefetch_related("lines", "payments", "credits")
     overdue, upcoming, undated = [], [], []
     owed = 0
     customers = {}

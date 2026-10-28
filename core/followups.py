@@ -39,12 +39,18 @@ def due(days=DEFAULT_DAYS, now=None, since=None):
     now = now or timezone.now()
     cutoff = now - timedelta(days=days)
     groups = {}
-    qs = Estimate.objects.filter(sent_at__isnull=False).exclude(job__stage__key="lost")
+    base = Estimate.objects.filter(sent_at__isnull=False).exclude(job__stage__key="lost")
     if since is not None:
-        qs = qs.filter(sent_at__gte=since).select_related("job__primary_contact", "job__site", "job__stage")
+        base = base.filter(sent_at__gte=since)
+    # Only a proposal with an estimate still waiting for an answer, sent at or before the cutoff, can be due. Look at those jobs, not every estimate ever sent
+    # (the company has thousands; this runs every time the Estimates page opens).
+    job_ids = list(base.filter(status=Estimate.Status.SENT, sent_at__lte=cutoff).values_list("job_id", flat=True).distinct())
+    qs = base.filter(job_id__in=job_ids).select_related("job__primary_contact", "job__site", "job__stage").prefetch_related("lines")
     for e in qs.order_by("id"):
         groups.setdefault((e.job_id, e.version), []).append(e)
     reminded = _reminders({k[0] for k in groups})
+    brand = branding.current()
+    today = timezone.localdate()
     rows = []
     for (job_id, version), g in groups.items():
         if any(e.status in (Estimate.Status.ACCEPTED, Estimate.Status.DECLINED) for e in g):
@@ -68,7 +74,7 @@ def due(days=DEFAULT_DAYS, now=None, since=None):
             "sent_days": (now - first_sent).days, "since_touch": (now - last_touch).days,
             "opened": sum(e.view_count for e in sent), "last_viewed": max(viewed) if viewed else None,
             "reminders": len(mine), "last_reminder": max(mine) if mine else None,
-            "expired": share.state(sent[0])[0] == "expired",
+            "expired": bool((u := share.valid_until(sent[0], brand)) and today > u),
         })
     rows.sort(key=lambda r: (-r["since_touch"], -r["total_cents"]))
     return rows

@@ -10,7 +10,7 @@ from datetime import datetime, time, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Job, MaterialOrder, ScheduleEntry
+from .models import Job, MaterialList, MaterialOrder, ScheduleEntry
 
 WORK_KINDS = ("tearoff", "install")
 DEAD_VISIT = ("done", "cancelled", "rained_out")
@@ -170,10 +170,12 @@ def jobs_needing_orders(today=None):
     ids = list(jobs.values_list("pk", flat=True).distinct())
     placed = set(MaterialOrder.objects.filter(job_id__in=ids).exclude(status="draft").values_list("job_id", flat=True))
     wd = work_days([i for i in ids if i not in placed], today)
+    drafts = set(MaterialOrder.objects.filter(job_id__in=list(wd), status="draft").values_list("job_id", flat=True))
+    lists = set(MaterialList.objects.filter(job_id__in=list(wd)).values_list("job_id", flat=True))
     rows = []
     for j in Job.objects.filter(pk__in=wd).select_related("primary_contact", "site", "stage"):
         if wd[j.pk] <= horizon:
-            rows.append({"job": j, "work_day": wd[j.pk], "has_draft": j.material_orders.filter(status="draft").exists(), "has_list": hasattr(j, "material_list")})
+            rows.append({"job": j, "work_day": wd[j.pk], "has_draft": j.pk in drafts, "has_list": j.pk in lists})
     rows.sort(key=lambda r: r["work_day"])
     return rows
 

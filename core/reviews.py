@@ -64,9 +64,19 @@ def public_url(req, request=None):
     return request.build_absolute_uri(path) if request is not None else path
 
 
-def _balance(job):
+def _balances(job_ids):
+    """{job_id: what the customer still owes} for many jobs in four queries (not four per job)."""
+    out = {}
+    for inv in Invoice.objects.filter(job_id__in=list(job_ids)).exclude(status=Invoice.Status.VOID).exclude(status=Invoice.Status.DRAFT).prefetch_related("lines", "payments", "credits"):
+        out[inv.job_id] = out.get(inv.job_id, 0) + max(inv.balance_cents, 0)
+    return out
+
+
+def _balance(job, bal=None):
+    if bal is not None:
+        return bal.get(job.pk, 0)
     total = 0
-    for inv in job.invoices.exclude(status=Invoice.Status.VOID).exclude(status=Invoice.Status.DRAFT):
+    for inv in job.invoices.exclude(status=Invoice.Status.VOID).exclude(status=Invoice.Status.DRAFT).prefetch_related("lines", "payments", "credits"):
         total += max(inv.balance_cents, 0)
     return total
 
@@ -77,7 +87,7 @@ def _eligible(today):
             .exclude(stage__key="lost"))
 
 
-def _row(job, req, request, brand):
+def _row(job, req, request, brand, bal=None):
     contact = job.primary_contact
     link = public_url(req, request)
     message = render_message(job, link, brand)
@@ -87,7 +97,7 @@ def _row(job, req, request, brand):
     return {
         "job": job, "req": req, "number": job.job_number or f"#{job.pk}", "customer": contact.name, "address": job.site.address,
         "phone": contact.phone, "email": email, "completed": job.completed_at, "days_ago": (timezone.localdate() - job.completed_at).days if job.completed_at else None,
-        "balance": _balance(job), "opted_out": contact.sms_opt_out, "can_text": bool(number) and not contact.sms_opt_out, "needs_consent": bool(number) and not contact.sms_opt_out and bool(text_consent.consent_block(contact, brand)), "can_email": bool(email),
+        "balance": _balance(job, bal), "opted_out": contact.sms_opt_out, "can_text": bool(number) and not contact.sms_opt_out, "needs_consent": bool(number) and not contact.sms_opt_out and bool(text_consent.consent_block(contact, brand)), "can_email": bool(email),
         "message": message, "sms_link": f"sms:{number}?&body={quote(message)}" if number else "",
         "mail_link": f"mailto:{email}?subject={quote(default_subject(brand))}&body={quote(message)}" if email else "",
         "asked_ago": asked_ago, "too_soon": asked_ago is not None and asked_ago < REASK_DAYS,
@@ -119,16 +129,19 @@ def plan(request=None, today=None):
     brand = branding.current(request)
     jobs = list(_eligible(today).order_by("-completed_at", "-id"))
     existing = {r.job_id: r for r in ReviewRequest.objects.filter(job_id__in=[j.pk for j in jobs])}
+    since = timezone.now() - timedelta(days=RECENT_DAYS)
+    asked_reqs = list(ReviewRequest.objects.select_related("job__primary_contact", "job__site", "job__stage").filter(status="asked", asked_at__gte=since).order_by("-asked_at"))
+    skipped_reqs = list(ReviewRequest.objects.select_related("job__primary_contact", "job__site", "job__stage").filter(status="skipped").order_by("-updated_at")[:30])
+    bal = _balances({j.pk for j in jobs} | {r.job_id for r in asked_reqs} | {r.job_id for r in skipped_reqs})
     ready = []
     for j in jobs:
         req = existing.get(j.pk)
         if req is None:
             req = ensure_request(j)
         if req.status == ReviewRequest.Status.PENDING:
-            ready.append(_row(j, req, request, brand))
-    since = timezone.now() - timedelta(days=RECENT_DAYS)
-    asked = [_row(r.job, r, request, brand) for r in ReviewRequest.objects.select_related("job__primary_contact", "job__site", "job__stage").filter(status="asked", asked_at__gte=since).order_by("-asked_at")]
-    skipped = [_row(r.job, r, request, brand) for r in ReviewRequest.objects.select_related("job__primary_contact", "job__site", "job__stage").filter(status="skipped").order_by("-updated_at")[:30]]
+            ready.append(_row(j, req, request, brand, bal))
+    asked = [_row(r.job, r, request, brand, bal) for r in asked_reqs]
+    skipped = [_row(r.job, r, request, brand, bal) for r in skipped_reqs]
     stats = {
         "asked": len(asked), "opened": sum(1 for a in asked if a["req"].opened_at), "clicked": sum(1 for a in asked if a["req"].clicked_at),
         "feedback": sum(1 for a in asked if a["req"].feedback),

@@ -30,7 +30,7 @@ def plan():
     """Jobs whose number would change: a list of (job, new number). Order: oldest first, so a repeated number goes to the first job."""
     taken = set(Job.objects.exclude(job_number__startswith="J").exclude(job_number__isnull=True).values_list("job_number", flat=True))
     out = []
-    for job in Job.objects.filter(hcp_id__gt="").order_by("pk"):
+    for job in Job.objects.filter(hcp_id__gt="").select_related("primary_contact").order_by("pk"):
         number = wanted(job.hcp_id)
         if not number or job.job_number == number:
             continue

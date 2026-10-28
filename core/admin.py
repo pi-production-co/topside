@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from django import forms
 from django.contrib import admin, messages
+from django.db import models as dj_models
 from django.db.models import Q
 from django.contrib.admin import DateFieldListFilter
 from django.http import HttpResponseRedirect
@@ -336,7 +337,9 @@ class JobAdmin(ModelAdmin):
         return initial
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("site", "primary_contact")          # a job's label names its address; the job search boxes list 20 at a time
+        # a job's label names its address; the job search boxes list 20 at a time. The list's stage and sales rep columns are joined here too:
+        # Django skips list_select_related when the queryset already joins something, so leaving them out made one extra query per row.
+        return super().get_queryset(request).select_related("site", "primary_contact", "stage", "sales_rep")
 
     def get_search_results(self, request, queryset, search_term):
         """Same matching as search_fields (job number, Housecall Pro number, address, customer name; every word must match somewhere),
@@ -700,6 +703,8 @@ class PropertyAdmin(ModelAdmin):
     list_display = ("address", "city", "contact")
     ordering = ("-pk",)                  # newest first, same reason as contacts
     search_fields = ("address", "city", "contact__name")
+    autocomplete_fields = ("contact",)                   # a dropdown of every customer is tens of thousands of options
+    list_select_related = ("contact",)
     inlines = [BuildingInline]
 
     def save_model(self, request, obj, form, change):
@@ -1008,6 +1013,7 @@ class PhaseTemplateAdmin(ModelAdmin):
 class TaskAdmin(ModelAdmin):
     """Every task in a list you can filter and edit. Most people use My tasks (sidebar) and the Tasks card on a job instead."""
     list_before_template = "core/_phone_generic.html"
+    list_select_related = ("job", "job__site", "assigned_to")
     list_display = ("title", "job", "assigned_to", "due_on", "repeat", "status")
     list_display_links = ("title",)
     list_filter = ("assigned_to", ("due_on", admin.DateFieldListFilter))
@@ -1120,10 +1126,11 @@ class ScheduleEntryAdmin(ModelAdmin):
 @admin.register(m.TimeEntry)
 class TimeEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
+    list_select_related = ("employee", "job", "job__site")
     list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
     list_filter = ("activity", "source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
     date_hierarchy = "clock_in"
-    autocomplete_fields = ("job",)
+    autocomplete_fields = ("job", "schedule_entry")
     actions = ["approve_selected"]
 
     @admin.display(description="Hours")
@@ -1146,6 +1153,8 @@ class SubWorkOrderAdmin(ModelAdmin):
     list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "rate_sq", "agreed_total", "final_total", "status", "purchase_order")
     list_filter = ("status", "subcontractor")
     inlines = [SubPaymentInline]
+    autocomplete_fields = ("job",)                       # a plain dropdown listed every job in the system (and looked up each one's address), which made this form take minutes
+    list_select_related = ("job", "job__site", "subcontractor")
     readonly_fields = ("purchase_order",)
 
     @admin.display(description="Purchase order")
@@ -1175,7 +1184,7 @@ class WonMonthFilter(admin.SimpleListFilter):
 
     def lookups(self, request, model_admin):
         from . import estimate_stats
-        return [(m["key"], m["label"]) for m in reversed(estimate_stats.build()["months"])]
+        return [(m["key"], m["label"]) for m in reversed(estimate_stats.build_cached()["months"])]
 
     def queryset(self, request, queryset):
         from django.db.models import Q
@@ -1197,6 +1206,13 @@ class EstimateAdmin(ModelAdmin):
     list_select_related = ("job", "job__primary_contact", "job__site")
     autocomplete_fields = ("job",)
     inlines = [EstimateLineInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        rm = getattr(request, "resolver_match", None)
+        if rm and (rm.url_name or "").endswith("_changelist"):
+            qs = qs.select_related("job", "job__primary_contact", "job__site").prefetch_related("lines")
+        return qs
     readonly_fields = ("print_link", "online_status", "margin_line", "history_link")
     fields = ("print_link", "online_status", "margin_line", "history_link", ("job", "version", "tier"), ("status", "tax_rate"), ("sent_at", "accepted_at"), "notes")
 
@@ -1252,7 +1268,7 @@ class EstimateAdmin(ModelAdmin):
         extra = dict(extra_context or {})
         if "_popup" not in request.GET:
             from . import followups
-            extra["est_stats"] = {**estimate_stats.build(), "follow_n": len(followups.due()), "follow_days": followups.DEFAULT_DAYS}
+            extra["est_stats"] = {**estimate_stats.build_cached(), "follow_n": len(followups.due()), "follow_days": followups.DEFAULT_DAYS}
         return super().changelist_view(request, extra)
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
@@ -1336,6 +1352,13 @@ class InvoiceAdmin(ModelAdmin):
     list_filter = ("kind", "status", ("payments__received_at", DateFieldListFilter))     # the dashboard's "Collected" card links here
     autocomplete_fields = ("job",)
     inlines = [InvoiceLineInline, PaymentInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        rm = getattr(request, "resolver_match", None)
+        if rm and (rm.url_name or "").endswith("_changelist"):            # total, payment and balance columns: 3 queries for the page, not 3 per invoice
+            qs = qs.select_related("job", "job__primary_contact", "job__site").prefetch_related("lines", "payments", "credits")
+        return qs
     readonly_fields = ("print_link", "history_link")
     fields = ("print_link", "history_link", "job", "kind", "status", "due_date", "tax_rate", "sent_at")
 
@@ -1408,6 +1431,7 @@ class InvoiceAdmin(ModelAdmin):
 @admin.register(m.MaterialOrder)
 class MaterialOrderAdmin(ModelAdmin):
     list_before_template = "core/_phone_generic.html"
+    list_select_related = ("job", "job__site", "supplier")
     list_display = ("job", "supplier", "status", "delivery_date", "delivery_window")
     list_filter = ("status", "supplier")
     date_hierarchy = "delivery_date"
@@ -1429,6 +1453,8 @@ class InsuranceClaimAdmin(ModelAdmin):
     list_display = ("job", "carrier", "claim_number", "status", "next_follow_up", "date_of_loss")
     list_filter = ("status", "carrier")
     search_fields = ("claim_number", "carrier")
+    autocomplete_fields = ("job",)
+    list_select_related = ("job", "job__site")
     inlines = [ClaimAmountInline]
 
 
@@ -1447,18 +1473,47 @@ class PriceBookItemAdmin(ModelAdmin):
         return dollars(obj.price_cents)
 
 
+class LeanAdmin(ModelAdmin):
+    """The plain screen for the smaller record types. It never builds a dropdown holding every job or customer (with tens of thousands of them the
+    page takes a long time to open) and loads each row's job and address in one go instead of one query per row."""
+    BIG = (m.Job, m.Contact, m.Property, m.Estimate, m.ScheduleEntry, m.JobFile)
+
+    def _big_fks(self):
+        return [f for f in self.model._meta.get_fields() if isinstance(f, dj_models.ForeignKey) and f.editable and not f.auto_created and f.related_model in self.BIG]
+
+    def get_autocomplete_fields(self, request):
+        found = list(super().get_autocomplete_fields(request))
+        for f in self._big_fks():
+            ra = self.admin_site._registry.get(f.related_model)
+            if ra is not None and ra.search_fields and f.name not in found:
+                found.append(f.name)
+        return found
+
+    def get_list_select_related(self, request):
+        sel = []
+        for f in self._big_fks():
+            sel.append(f.name)
+            if f.related_model is m.Job:
+                sel += [f"{f.name}__site", f"{f.name}__primary_contact"]
+        return tuple(sel) or super().get_list_select_related(request)
+
+
+@admin.register(m.JobFile)
+class JobFileAdmin(LeanAdmin):
+    search_fields = ("caption", "job__job_number", "job__site__address")
+
+
 for model in (
     m.Inspection,
     m.ChangeOrder,
     m.Contract,
     m.Supplier,
-    m.JobFile,
     m.Permit,
     m.Warranty,
     m.Note,
     m.Communication,
 ):
-    admin.site.register(model, ModelAdmin)
+    admin.site.register(model, LeanAdmin)
 
 
 # Restyle the built-in login/user/group screens to match the theme

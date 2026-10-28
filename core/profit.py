@@ -87,11 +87,13 @@ def build(params, today=None):
     bc = job_bill_cost.bulk(ids)
     subs = {i: v["subs"] for i, v in bc.items()}
 
+    from .models import BrandSettings
+    fees_counted = bool(BrandSettings.objects.filter(pk=1).values_list("card_fees_in_margin", flat=True).first())
     rows = []
     for j in jobs:
         mat, lab, sub = materials.get(j.pk, 0) + bc[j.pk]["materials_delta"], labor.get(j.pk, 0), subs.get(j.pk, 0)
         cost = mat + lab + sub + bc[j.pk]["other"]
-        q = j.qbo_costs()
+        q = j.qbo_costs(fees_counted)
         if q:                                 # QuickBooks' figure replaces the pieces; with the Detail report it also gives its own pieces
             mat, lab, sub = (q["materials"], q["labor"], q["subs"]) if q["split"] else (0, 0, 0)
             cost = q["total"]

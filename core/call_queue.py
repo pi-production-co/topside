@@ -40,6 +40,7 @@ def build(user, scope="mine", now=None, order="score"):
     if scope == "mine" and me:
         qs = qs.filter(Q(assigned_to=me) | Q(assigned_to__isnull=True))
     items, no_phone = [], 0
+    phones = lead_score.customer_phones()
     for p in qs.select_related("assigned_to"):
         due = bool(p.follow_up_on and p.follow_up_on <= today)
         if not p.first_contact_at:
@@ -54,7 +55,7 @@ def build(user, scope="mine", now=None, order="score"):
         if not number:
             no_phone += 1
             continue
-        sc = lead_score.score(p, now)
+        sc = lead_score.score(p, now, phones)
         items.append({"prospect": p, "score": sc, "bucket": bucket, "key": key.timestamp() if bucket != 1 else datetime.combine(key, time.min).timestamp(), "reason": why, "number": number})
     if order == "score":
         items.sort(key=lambda i: (i["bucket"], -i["score"]["points"], i["key"], i["prospect"].pk))

@@ -372,13 +372,14 @@ class Job(Timestamped):
             from . import customer_moves
             customer_moves.make_customer_again(self.primary_contact)       # a prospect that got a job is a customer again
 
-    def qbo_costs(self):
+    def qbo_costs(self, counted=None):
         """None when QuickBooks gave no cost for this job. Otherwise the figure that counts (card fees left out unless Branding says to count them) and the split, if there is one."""
         if self.qbo_cost_cents is None:
             return None
         d = self.qbo_detail or {}
         fees = int(d.get("fees", 0))
-        counted = bool(BrandSettings.objects.filter(pk=1).values_list("card_fees_in_margin", flat=True).first())
+        if counted is None:                          # a report doing many jobs asks the setting once and passes it in
+            counted = bool(BrandSettings.objects.filter(pk=1).values_list("card_fees_in_margin", flat=True).first())
         left_out = 0 if counted else fees
         return {"total": self.qbo_cost_cents - left_out, "quickbooks_total": self.qbo_cost_cents, "split": bool(d), "fees": fees, "fees_left_out": left_out,
                 "materials": int(d.get("materials", 0)), "labor": int(d.get("labor", 0)), "subs": int(d.get("subs", 0)), "other": int(d.get("other", 0))}
@@ -1970,11 +1971,15 @@ class Invoice(Timestamped):
 
     @property
     def paid_cents(self):
+        if "payments" in getattr(self, "_prefetched_objects_cache", {}):          # a list page that already loaded the payments: no query per invoice
+            return sum(p.amount_cents for p in self.payments.all())
         return self.payments.aggregate(t=Sum("amount_cents"))["t"] or 0
 
     @property
     def credit_cents(self):
         """Credit memos still standing (voided ones do not count)."""
+        if "credits" in getattr(self, "_prefetched_objects_cache", {}):
+            return sum(c.amount_cents for c in self.credits.all() if c.status == CreditMemo.Status.OK)
         return self.credits.filter(status=CreditMemo.Status.OK).aggregate(t=Sum("amount_cents"))["t"] or 0
 
     @property
