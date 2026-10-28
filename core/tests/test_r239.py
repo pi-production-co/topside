@@ -42,3 +42,17 @@ class PaperContractTests(DashboardBase):
         base = Path(__file__).resolve().parents[1] / "static" / "core"
         self.assertIn("@media print", (base / "paper.css").read_text())
         self.assertIn("Print this page", (base / "paper.js").read_text())
+
+
+class BackToJobButtonTests(DashboardBase):
+    def test_estimate_invoice_and_contract_pages_have_a_back_to_job_button(self):
+        from core.models import Estimate
+        job = self.job("estimate", "Avery Alder", "12 Oak St")
+        est = Estimate.objects.create(job=job, version=1)
+        inv = self.invoice(job, 10000, "sent", None, None)
+        con = Contract.objects.create(job=job)
+        self.client.force_login(self.boss)
+        back = reverse("job_overview", args=[job.pk])
+        for name, obj in (("estimate", est), ("invoice", inv), ("contract", con)):
+            html = self.client.get(reverse(f"admin:core_{name}_change", args=[obj.pk])).content.decode()
+            self.assertIn('class="pp-backbtn" href="%s"' % back, html, name)

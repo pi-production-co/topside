@@ -1,6 +1,8 @@
 /* Paper pages (r236): the edit page looks like the document. The sheet stays white with dark text in dark mode too, like real paper. */
 .pp-tools { margin: 0 0 8px; font-size: .92rem; }
 .pp-tools a { font-weight: 600; }
+.pp-backbtn { display: inline-block; margin: 0 0 10px; padding: 6px 14px; border: 1px solid var(--line, #d1d5db); border-radius: 8px; background: var(--bg, #fff); color: var(--text, #111827); font-weight: 650; text-decoration: none; }
+.pp-backbtn:hover { border-color: var(--accent, #7c3aed); color: var(--accent, #7c3aed); }
 .pp-note { margin: 0 0 10px; font-size: .88rem; opacity: .75; }
 .pp-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .pp-sheet { --line: #d1d5db; --muted: #6b7280; --text: #111827; background: #fff; color: var(--text); max-width: 900px; margin: 0 auto 18px; padding: 32px 38px 34px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
@@ -142,7 +144,7 @@
   .pp-sheet select { background-image: none !important; }
   .pp-sheet .material-symbols-outlined, .pp-sheet input[type=checkbox], .pp-sheet .select2-selection__arrow, .pp-sheet .related-widget-wrapper > div[x-data] { display: none !important; }
   .pp-sheet button, .pp-sheet .hi-btn, .pp-sheet .submit-row,
-  .pp-x, .pp-addrow, .pp-add, .pp-book, .pp-hint, .pp-live, .pp-printbar, .pp-tools { display: none !important; }
+  .pp-x, .pp-addrow, .pp-add, .pp-book, .pp-hint, .pp-live, .pp-printbar, .pp-tools, .pp-backbtn { display: none !important; }
   .pp-grid { grid-template-columns: minmax(0, 1fr) 70px 90px 90px !important; }
   .pp-lines:has(.pp-cost) .pp-grid, .pp-cost, .pp-head.pp-grid .pp-cost { display: none !important; }
   .pp-row { break-inside: avoid; page-break-inside: avoid; }

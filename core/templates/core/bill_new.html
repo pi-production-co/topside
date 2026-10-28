@@ -5,7 +5,7 @@
   <h1>Enter a bill</h1>
   <p class="lead">A bill you owe a supplier or subcontractor. Mistakes are voided and entered again, never edited.{% if locked_through %} Books are locked through {{ locked_through|date:"M j, Y" }}, so the bill date must be later.{% endif %} <a href="{% url 'payables' %}">Back to bills owed</a></p>
   {% if error %}<div class="hi-note" id="bill-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
-  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
   <form method="post" id="bill-form">{% csrf_token %}
   <div class="pp-sheet pp-bill" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
     <div class="pp-head">

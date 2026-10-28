@@ -3,8 +3,9 @@
 {% load static money %}
 
 {% block field_sets %}
-<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
 {% with f=adminform.form lh=paper.letterhead %}
+{% if original.job_id and perms.core.view_job %}<a class="pp-backbtn" href="{% url 'job_overview' original.job_id %}">&larr; Back to job</a>{% endif %}
 <div class="pp-tools">{{ paper.toolbar }}</div>
 <fieldset class="pp-fieldset" {% if not has_change_permission %}disabled{% endif %}>
 <div class="pp-sheet" id="pp-sheet" style="--accent: {{ lh.color }}"
@@ -63,7 +64,7 @@
 </div>
 {% if paper.history %}<div class="pp-below"><div class="pp-small">{{ paper.history }}</div></div>{% endif %}
 </fieldset>
-<script src="{% static 'core/paper.js' %}?v=7" defer></script>
+<script src="{% static 'core/paper.js' %}?v=8" defer></script>
 {% endwith %}
 {% endblock %}
 
