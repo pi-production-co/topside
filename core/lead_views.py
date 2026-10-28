@@ -114,5 +114,17 @@ def prospect_timeline(request, pk):
     prospect = get_object_or_404(Prospect.objects.select_related("assigned_to"), pk=pk)
     from . import lead_score, lead_timeline
     ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": lead_timeline.build(prospect), "score": lead_score.score(prospect),
-           "outcomes": leads.OUTCOMES, "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord")}
+           "outcomes": leads.OUTCOMES, "snippets": _snippets_for(prospect, request.user), "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord")}
     return render(request, "core/lead_timeline.html", ctx)
+
+
+def _snippets_for(prospect, user):
+    from . import snippets
+    from .models import Snippet
+    brand = branding.current()
+    out = []
+    for s in Snippet.objects.filter(active=True):
+        subject, body = snippets.render(s, prospect, brand, user)
+        out.append({"id": s.pk, "name": s.name, "kind": s.kind, "kind_label": s.get_kind_display(), "subject": subject, "body": body,
+                    "can_send": s.kind == "email" and bool(prospect.email) and not prospect.email_opt_out})
+    return out

@@ -10,7 +10,7 @@ Pure data layer (no HTML) so it can be unit-tested.
 from . import leads
 from .models import CallRecord, LeadLog, SequenceSend
 
-OUTCOME = dict(leads.OUTCOMES)
+OUTCOME = {**dict(leads.OUTCOMES), "email": "Emailed them"}
 THROUGH = "(through Topside)"
 
 

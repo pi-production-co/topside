@@ -3044,3 +3044,24 @@ class LeadLog(models.Model):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+class Snippet(models.Model):
+    """A saved piece of text for talking to leads: a call script, a text to copy, or an email that can be sent from the lead's page (core/snippets.py)."""
+    class Kind(models.TextChoices):
+        SCRIPT = "script", "Call script"
+        TEXT = "text", "Text message"
+        EMAIL = "email", "Email"
+
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.SCRIPT)
+    subject = models.CharField(max_length=200, blank=True, help_text="Emails only.")
+    body = models.TextField(help_text="You can use {first_name}, {name}, {address}, {company}, {phone} and {rep}.")
+    active = models.BooleanField(default=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name

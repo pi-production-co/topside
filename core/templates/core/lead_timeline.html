@@ -46,9 +46,19 @@
             {% if e.audio and can_hear %}<audio controls preload="none" src="{% url 'call_audio' e.audio %}" style="margin-top:4px;max-width:100%"></audio>{% endif %}</div></div>{% endfor %}
       </div>
     </div>
+    <div>
+    {% if snippets %}<div class="lt-card" id="lt-snippets"><h2>Scripts and messages</h2>
+      {% for s in snippets %}<details style="margin:6px 0"><summary><b>{{ s.name }}</b> <span class="pill">{{ s.kind_label }}</span></summary>
+        {% if s.subject %}<p class="why" style="margin:6px 0 2px">Subject: <span class="sn-subject">{{ s.subject }}</span></p>{% endif %}
+        <div class="notes sn-body" style="margin:4px 0">{{ s.body }}</div>
+        <button type="button" class="link sn-copy" style="cursor:pointer">Copy</button>
+        {% if s.can_send and can_edit %}<form method="post" action="{% url 'snippet_send' p.pk s.id %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit" onclick="return confirm('Email this to {{ p.name|escapejs }}?')">Send this email</button></form>{% endif %}
+      </details>{% endfor %}</div>
+    <script>document.querySelectorAll(".sn-copy").forEach(function(b){b.addEventListener("click",function(){var t=b.parentNode.querySelector(".sn-body").textContent;if(navigator.clipboard){navigator.clipboard.writeText(t);b.textContent="Copied"}})})</script>{% endif %}
     <div class="lt-card"><h2>Notes</h2>
       {% if p.notes %}<div class="notes">{{ p.notes }}</div>{% else %}<p class="why">No notes yet.</p>{% endif %}
       <p class="why" style="margin-top:8px">Calls logged before this timeline existed appear here, not in the timeline.</p></div>
+    </div>
   </div>
 </div>
 {% endblock %}

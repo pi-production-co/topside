@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sn { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:820px; }
+  .dark .sn { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .sn h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .sn .why { color:var(--muted); font-size:.88rem; }
+  .sn-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .sn input[type=text],.sn textarea,.sn select { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; margin-bottom:6px; }
+  .sn textarea { min-height:110px; }
+  .sn .btn { min-height:34px; padding:4px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .sn .btn.go { background:var(--color-primary-600,#7c3aed); border-color:var(--color-primary-600,#7c3aed); color:#fff; font-weight:650; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="sn" id="snippets">
+  <h1>Snippets</h1>
+  <p class="why">Saved call scripts, texts and emails for working leads. On a lead's timeline page the team sees them with the lead's name, address and their own name filled in. You can use <b>{first_name}</b>, <b>{name}</b>, <b>{address}</b>, <b>{company}</b>, <b>{phone}</b> and <b>{rep}</b>. Texts are copied (the rep sends them from their phone); emails can be sent from Topside with your company address and an unsubscribe link added.</p>
+  {% for s in items %}<form method="post" class="sn-card">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}">
+    <input type="text" name="name" value="{{ s.name }}" maxlength="100">
+    <select name="kind">{% for k, v in kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <input type="text" name="subject" value="{{ s.subject }}" maxlength="200" placeholder="Subject (emails only)">
+    <textarea name="body">{{ s.body }}</textarea>
+    <label><input type="checkbox" name="active"{% if s.active %} checked{% endif %}> Show to the team</label>
+    <p style="margin:8px 0 0"><button class="btn go" name="action" value="save">Save</button> <button class="btn" name="action" value="delete" onclick="return confirm('Delete this snippet?')">Delete</button></p>
+  </form>{% endfor %}
+  <form method="post" class="sn-card">{% csrf_token %}<b>New snippet</b>
+    <input type="text" name="name" maxlength="100" placeholder="Name">
+    <select name="kind">{% for k, v in kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input type="text" name="subject" maxlength="200" placeholder="Subject (emails only)">
+    <textarea name="body" placeholder="Text"></textarea>
+    <input type="hidden" name="active" value="on">
+    <button class="btn go" name="action" value="save">Add</button>
+  </form>
+</div>
+{% endblock %}
