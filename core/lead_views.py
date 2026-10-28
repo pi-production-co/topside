@@ -58,6 +58,8 @@ def prospect_log_call(request, pk):
         back = reverse("prospect_timeline", args=[pk])
     else:
         back = reverse("call_queue") + (("?list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[pk])
+        if request.POST.get("next") == "queue" and request.POST.get("auto"):
+            back += ("&" if "?" in back else "?") + "auto=1&go=1"             # power dial: the next person is called after a short countdown
     try:
         follow = (request.POST.get("follow_up") or "").strip()
         try:
@@ -87,9 +89,12 @@ def call_queue_page(request):
     pick = request.GET.get("p", "")
     current = next((i for i in items if str(i["prospect"].pk) == pick), items[0] if items else None)
     others = [i for i in items if i is not current][:call_queue.SHOWN]
-    ctx = {**admin.site.each_context(request), "title": "Call queue", "listq": listq, "listq_enc": quote(listq), "q": q, "current": current, "scope": scope, "order": order,
+    auto = bool(request.GET.get("auto"))
+    can_call = call_views.can_call(request)
+    ctx = {**admin.site.each_context(request), "title": "Call queue", "auto": auto, "go": auto and can_call and bool(request.GET.get("go")) and not request.GET.get("p"),
+           "scripts": _scripts_for(current["prospect"], request.user) if current else [], "mine_today": call_queue.today_counts(request.user), "listq": listq, "listq_enc": quote(listq), "q": q, "current": current, "scope": scope, "order": order,
            "others": others, "outcomes": leads.OUTCOMES,
-           "more": max(0, q["total"] - 1 - len(others)), "can_call": call_views.can_call(request), "today": timezone.localdate()}
+           "more": max(0, q["total"] - 1 - len(others)), "can_call": can_call, "today": timezone.localdate()}
     return render(request, "core/call_queue.html", ctx)
 
 
@@ -128,3 +133,10 @@ def _snippets_for(prospect, user):
         out.append({"id": s.pk, "name": s.name, "kind": s.kind, "kind_label": s.get_kind_display(), "subject": subject, "body": body,
                     "can_send": s.kind == "email" and bool(prospect.email) and not prospect.email_opt_out})
     return out
+
+
+def _scripts_for(prospect, user):
+    from . import snippets
+    from .models import Snippet
+    brand = branding.current()
+    return [{"name": s.name, "body": snippets.render(s, prospect, brand, user)[1]} for s in Snippet.objects.filter(active=True, kind=Snippet.Kind.SCRIPT)]

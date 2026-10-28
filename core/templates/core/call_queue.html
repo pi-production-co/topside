@@ -26,6 +26,8 @@
 <div class="cq" id="call-queue">
   <h1>Call queue</h1>
   <p class="lead">Work from the top. New people who have never been called come first, then follow-ups that are due, then people who went quiet. <b>{{ q.total }}</b> to call{% if q.no_phone %}; {{ q.no_phone }} more have no usable phone number{% endif %}.</p>
+  <p class="why" id="cq-today">Today: <b>{{ mine_today.dials }}</b> dial{{ mine_today.dials|pluralize }}, <b>{{ mine_today.talked }}</b> conversation{{ mine_today.talked|pluralize }}, <b>{{ mine_today.logged }}</b> call{{ mine_today.logged|pluralize }} logged.
+    {% if can_call %}Power dial: {% if auto %}<b>on</b> &middot; <a href="?scope={{ scope }}&order={{ order }}{% if listq %}&list={{ listq_enc }}{% endif %}" id="cq-auto-off">turn off</a>{% else %}off &middot; <a href="?auto=1&scope={{ scope }}&order={{ order }}{% if listq %}&list={{ listq_enc }}{% endif %}" id="cq-auto-on">turn on</a> <span title="After you log a call, Topside starts calling the next person after a 5 second countdown (it still rings your phone first).">(what is this?)</span>{% endif %}{% endif %}</p>
   {% if listq %}<p class="why" id="cq-list">Working a list: only the people your Prospects filters show who are due to be called. <a href="{% url 'call_queue' %}">Back to the whole queue</a></p>{% endif %}
   <p class="scope why"><a href="?scope=mine&order={{ order }}{% if listq %}&list={{ listq_enc }}{% endif %}"{% if scope == "mine" %} style="font-weight:700"{% endif %}>Mine and unassigned</a><a href="?scope=all&order={{ order }}{% if listq %}&list={{ listq_enc }}{% endif %}"{% if scope == "all" %} style="font-weight:700"{% endif %}>Everyone's</a> &middot; <a href="?scope={{ scope }}&order=score{% if listq %}&list={{ listq_enc }}{% endif %}"{% if order == "score" %} style="font-weight:700"{% endif %}>Best score first</a><a href="?scope={{ scope }}&order=wait{% if listq %}&list={{ listq_enc }}{% endif %}"{% if order == "wait" %} style="font-weight:700"{% endif %}>Longest waiting first</a></p>
   {% if current %}{% with p=current.prospect %}
@@ -37,18 +39,39 @@
     <details class="why"><summary>Why this score</summary><ul>{% for text, pts in current.score.reasons %}<li>{{ text }} ({% if pts > 0 %}+{% endif %}{{ pts }})</li>{% empty %}<li>Nothing known yet beyond the starting 40.</li>{% endfor %}</ul></details>
     <div class="why">{% if p.source %}Source: {{ p.source }}. {% endif %}{% if p.get_interest_display %}Looking for: {{ p.get_interest_display }}. {% endif %}{% if p.city %}{{ p.city }}. {% endif %}{% if p.assigned_to %}Assigned to {{ p.assigned_to.name }}.{% else %}Not assigned.{% endif %}</div>
     {% if p.notes %}<div class="cq-notes">{{ p.notes|truncatechars:900 }}</div>{% endif %}
+    {% if go %}<div id="cq-countdown" class="cq-card" style="border-color:var(--accent);margin:8px 0">Calling <b>{{ p.name }}</b> in <b id="cq-count">5</b> seconds. <button type="button" class="btn" id="cq-cancel">Cancel</button></div>{% endif %}
     <div style="margin:10px 0">
-      {% if can_call %}<form method="post" action="{% url 'call_start' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="prospect" value="{{ p.pk }}"><input type="hidden" name="next" value="queue">{% if listq %}<input type="hidden" name="list" value="{{ listq }}">{% endif %}<button class="btn go" type="submit" id="cq-call">Call through Topside</button></form>
+      {% if can_call %}<form method="post" action="{% url 'call_start' %}" style="display:inline" id="cq-call-form">{% csrf_token %}{% if auto %}<input type="hidden" name="auto" value="1">{% endif %}<input type="hidden" name="prospect" value="{{ p.pk }}"><input type="hidden" name="next" value="queue">{% if listq %}<input type="hidden" name="list" value="{{ listq }}">{% endif %}<button class="btn go" type="submit" id="cq-call">Call through Topside</button></form>
       {% endif %}<a class="btn" href="tel:{{ current.number }}" id="cq-tel">{% if can_call %}Use my own phone{% else %}Call {{ p.phone }}{% endif %}</a>
     </div>
-    <form method="post" action="{% url 'prospect_log_call' p.pk %}" id="cq-log">{% csrf_token %}<input type="hidden" name="next" value="queue">{% if listq %}<input type="hidden" name="list" value="{{ listq }}">{% endif %}
-      <b>How did it go?</b>
+    <form method="post" action="{% url 'prospect_log_call' p.pk %}" id="cq-log">{% csrf_token %}<input type="hidden" name="next" value="queue">{% if auto %}<input type="hidden" name="auto" value="1">{% endif %}{% if listq %}<input type="hidden" name="list" value="{{ listq }}">{% endif %}
+      <b>How did it go?</b> <span class="why">Keys 1 to {{ outcomes|length }} pick an outcome.</span>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">
         <input type="text" name="text" maxlength="1000" placeholder="Note: what they said, what is next" style="flex:1;min-width:220px">
         <label class="why">Follow up on <input type="date" name="follow_up"></label>
       </div>
-      <div class="outs">{% for k, v in outcomes %}<button class="btn" type="submit" name="outcome" value="{{ k }}">{{ v }}</button>{% endfor %}</div>
+      <div class="outs">{% for k, v in outcomes %}<button class="btn" type="submit" name="outcome" value="{{ k }}" data-key="{{ forloop.counter }}">{{ forloop.counter }}. {{ v }}</button>{% endfor %}</div>
     </form>
+    {% if scripts %}<details class="why" id="cq-scripts" style="margin-top:10px"><summary>Scripts</summary>{% for s in scripts %}<p style="margin:8px 0 2px"><b>{{ s.name }}</b></p><div class="cq-notes" style="max-height:none">{{ s.body }}</div>{% endfor %}</details>{% endif %}
+    <script>
+    (function(){
+      document.addEventListener("keydown",function(e){
+        var t=(e.target.tagName||"").toLowerCase();
+        if(t==="input"||t==="textarea"||t==="select"||e.ctrlKey||e.metaKey||e.altKey)return;
+        var b=document.querySelector('#cq-log [data-key="'+e.key+'"]');
+        if(b){b.click();}
+      });
+      var c=document.getElementById("cq-countdown");
+      if(c){
+        var n=5,el=document.getElementById("cq-count"),stop=false;
+        var tick=setInterval(function(){
+          if(stop)return; n--; el.textContent=n;
+          if(n<=0){clearInterval(tick);document.getElementById("cq-call-form").submit();}
+        },1000);
+        document.getElementById("cq-cancel").addEventListener("click",function(){stop=true;clearInterval(tick);c.style.display="none";});
+      }
+    })();
+    </script>
   </div>
   {% if others %}<div class="cq-card"><b>Up next</b>
     <table>{% for i in others %}<tr><td><a href="?p={{ i.prospect.pk }}&scope={{ scope }}&order={{ order }}{% if listq %}&list={{ listq_enc }}{% endif %}">{{ i.prospect.name }}</a></td><td>{{ i.prospect.phone }}</td><td><span class="cq-grade {{ i.score.grade }}">{{ i.score.label }} {{ i.score.points }}</span></td><td class="why">{{ i.reason }}</td></tr>{% endfor %}</table>

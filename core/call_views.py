@@ -95,6 +95,8 @@ def start(request):
         back = reverse("call_queue") + f"?p={prospect.pk}" + (("&list=" + quote(request.POST.get("list", "")[:1000])) if request.POST.get("list") else "") if request.POST.get("next") == "queue" else reverse("admin:core_prospect_change", args=[prospect.pk])
     else:
         raise Http404
+    if request.POST.get("auto") and request.POST.get("next") == "queue":
+        back += "&auto=1"
     try:
         calls.start_outbound(request.user, calls.base_url(request), job=job, prospect=prospect)
     except calls.CallError as exc:

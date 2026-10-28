@@ -61,3 +61,17 @@ def build(user, scope="mine", now=None, order="score"):
     else:
         items.sort(key=lambda i: (i["bucket"], i["key"], i["prospect"].pk))
     return {"items": items, "total": len(items), "no_phone": no_phone}
+
+
+def today_counts(user, now=None):
+    """What this person has done today, for the counter on the call queue: {'dials','talked','logged'}."""
+    from .models import CallRecord, LeadLog
+    now = now or timezone.now()
+    tz = timezone.get_current_timezone()
+    lo = timezone.make_aware(datetime.combine(timezone.localdate(now), time.min), tz)
+    emp = Employee.objects.filter(user=user).first() if getattr(user, "pk", None) else None
+    if not emp:
+        return {"dials": 0, "talked": 0, "logged": 0}
+    logs = LeadLog.objects.filter(employee=emp, at__gte=lo)
+    return {"dials": CallRecord.objects.filter(direction="out", employee=emp, started_at__gte=lo).count(),
+            "talked": logs.filter(outcome__in=("reached", "appointment")).count(), "logged": logs.count()}
