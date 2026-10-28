@@ -16,7 +16,7 @@ from django.core.validators import validate_email
 from django.db.models import Sum
 from django.utils import timezone
 
-from . import sms, text_consent
+from . import lead_alerts, sms, text_consent
 from .models import Contact, Job, Payment, Prospect
 
 SOURCE = "Website"
@@ -101,9 +101,11 @@ def request_estimate(name, phone, email, address, city, zip_code, need, message,
             existing.address, existing.city, existing.zip_code = address, city, zip_code
             fields += ["address", "city", "zip_code"]
         existing.save(update_fields=fields)
+        lead_alerts.mark(existing, now)
         return {"prospect": existing, "repeat": True, "texts": texts, "customer": customer}
     p = Prospect.objects.create(name=name, phone=phone, email=email, address=address, city=city, zip_code=zip_code, source=SOURCE, interest=need,
                                 notes=block, follow_up_on=timezone.localdate(now))
+    lead_alerts.mark(p, now)
     return {"prospect": p, "repeat": False, "texts": texts, "customer": customer}
 
 

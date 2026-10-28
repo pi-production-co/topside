@@ -94,6 +94,12 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
             n = len(waiting)
             items.append(_item("estimates", "warn", n, f"{_plural(n, 'estimate has', 'estimates have')} had no answer for {ESTIMATE_WAIT_DAYS}+ days", urls.get("estimates", ""), sorted(waiting.values())))
 
+    if pipeline:
+        from . import lead_alerts
+        n, names = lead_alerts.waiting(now)
+        if n:
+            items.append(_item("leads_waiting", "bad", n, f"new {_plural(n, 'lead has', 'leads have')} not been called yet", urls.get("call_queue", "/app/call-queue/"), names))
+
     if money:
         r = d.receivables or {}
         if r.get("overdue_count"):

@@ -484,6 +484,9 @@ class Prospect(Timestamped):
     sequence_stopped = models.BooleanField("Stop the automatic emails", default=False, help_text="Ticked automatically once you speak with them; tick it yourself to stop the emails for this person.")
     converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
     converted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    alert_pending = models.BooleanField(default=False, editable=False, help_text="A web inquiry the team has not been alerted about yet (core/lead_alerts.py).")
+    alerted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    nudged_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]
@@ -3011,3 +3014,20 @@ class RoofPin(Timestamped):
 
     def __str__(self):
         return f"Pin {self.number}: {self.get_kind_display()}"
+
+
+class LeadAlertSettings(models.Model):
+    """Who is told the moment a new web inquiry arrives, and nudged if nobody has called (core/lead_alerts.py). One row. Off until turned on."""
+    enabled = models.BooleanField("Alert the team about new leads", default=False)
+    enabled_on = models.DateTimeField(null=True, blank=True, editable=False, help_text="When it was turned on. Leads that arrived before then are never alerted.")
+    by_text = models.BooleanField("Send a text", default=True)
+    by_email = models.BooleanField("Send an email", default=True)
+    nudge_minutes = models.PositiveSmallIntegerField("Nudge if nobody has called within (minutes, 0 = never)", default=30)
+    watchers = models.ManyToManyField("Employee", blank=True, related_name="+", help_text="Hear about every new lead, and get the nudge, even when someone else is assigned.")
+
+    def __str__(self):
+        return "New lead alerts"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()

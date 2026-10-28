@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .la { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:760px; }
+  .dark .la { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .la h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .la .why { color:var(--muted); font-size:.88rem; }
+  .la-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin-bottom:12px; }
+  .la label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .la input[type=number] { width:90px; padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .la .btn { min-height:36px; padding:5px 16px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; }
+  .la .btn.go { background:var(--color-primary-600,#7c3aed); border-color:var(--color-primary-600,#7c3aed); color:#fff; font-weight:650; }
+  .la .no { color:#b45309; } .la .ok { color:#15803d; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="la" id="lead-alerts">
+  <h1>New lead alerts</h1>
+  <p class="why">When someone fills in the Request an estimate form, the person it is assigned to (and anyone you pick below) gets a text and/or email right away, and a nudge if nobody has called in time.</p>
+  <form method="post" class="la-card">{% csrf_token %}
+    <label class="opt"><input type="checkbox" name="enabled"{% if s.enabled %} checked{% endif %}><span><b>Alert the team about new leads</b><br><span class="why">Only leads that come in after you turn this on. Imported lists and people added by hand never trigger an alert. Alerts go out 7 AM to 9 PM; a lead that arrives at night is alerted in the morning.</span></span></label>
+    <label class="opt"><input type="checkbox" name="by_text"{% if s.by_text %} checked{% endif %}><span>Send a text <span class="why">(texting is set up on the server: {% if text_ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}; uses the phone number on each employee)</span></span></label>
+    <label class="opt"><input type="checkbox" name="by_email"{% if s.by_email %} checked{% endif %}><span>Send an email <span class="why">(email is set up on the server: {% if email_ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %})</span></span></label>
+    <p><label>Nudge if nobody has called within <input type="number" name="nudge_minutes" value="{{ s.nudge_minutes }}" min="0" max="1440"> minutes <span class="why">(0 = never). The nudge is checked by the hourly job, so it can arrive up to an hour after that time.</span></label></p>
+    <p style="margin-bottom:4px"><b>Also tell these people about every new lead</b> <span class="why">(for leads nobody is assigned to, and as a backup)</span></p>
+    {% for e in staff %}<label class="opt" style="margin:3px 0"><input type="checkbox" name="watchers" value="{{ e.pk }}"{% if e.pk in watching %} checked{% endif %}><span>{{ e.name }} <span class="why">{% if not e.phone and not e.email %}no phone or email on file{% endif %}</span></span></label>{% endfor %}
+    <p style="margin-top:12px"><button class="btn go" type="submit">Save</button></p>
+  </form>
+  <form method="post" class="la-card">{% csrf_token %}<input type="hidden" name="test" value="1">
+    <b>Try it</b> <span class="why">Sends a sample alert to your own phone and email, using the settings last saved.</span><br>
+    <button class="btn" type="submit" style="margin-top:6px">Send me a test alert</button>
+  </form>
+</div>
+{% endblock %}
