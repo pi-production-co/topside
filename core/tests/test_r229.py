@@ -86,3 +86,68 @@ class InboxTests(DashboardBase):
         self.assertContains(self.client.get(reverse("email_inbox")), "email-inbox")
         self.client.force_login(self.limited_user("view_prospect"))
         self.assertEqual(self.client.get(reverse("email_inbox")).status_code, 403)
+
+
+class GraphTests(DashboardBase):
+    def setUp(self):
+        super().setUp()
+        from core.models import Employee, MailboxLink
+        self.emp = Employee.objects.create(name="Est One", email="est@pi.com", active=True)
+        self.link = MailboxLink.objects.create(employee=self.emp, address="est@pi.com")
+        self.p = Prospect.objects.create(name="Ann Lee", phone="501-555-0101", email="ann@x.com")
+
+    def fake(self, url, token):
+        if "/inbox/" in url:
+            return {"value": [{"internetMessageId": "<g1>", "subject": "Question", "from": {"emailAddress": {"address": "ann@x.com"}}, "body": {"contentType": "text", "content": "Can you come Friday?\n> old"},
+                               "receivedDateTime": "2026-10-28T14:00:00Z", "isDraft": False},
+                              {"internetMessageId": "<g2>", "subject": "News", "from": {"emailAddress": {"address": "spam@z.com"}}, "body": {"contentType": "text", "content": "buy"}, "receivedDateTime": "2026-10-28T14:00:00Z"}]}
+        return {"value": [{"internetMessageId": "<g3>", "subject": "Re: Question", "toRecipients": [{"emailAddress": {"address": "Ann@X.com"}}], "ccRecipients": [],
+                           "body": {"contentType": "html", "content": "<p>Friday at 9 works</p>"}, "sentDateTime": "2026-10-28T14:30:00Z", "isDraft": False}]}
+
+    def test_sync_in_and_out(self):
+        from core.models import MailboxLink
+        with mock.patch.dict("os.environ", {"CRM_MS_TENANT": "t", "CRM_MS_CLIENT_ID": "c", "CRM_MS_CLIENT_SECRET": "s"}), \
+                mock.patch.object(lead_inbox, "_graph_token", return_value="tok"), mock.patch.object(lead_inbox, "_graph_get", side_effect=self.fake):
+            r = lead_inbox.poll()
+            self.assertEqual(r, {"found": 2, "error": ""})
+            self.assertEqual(lead_inbox.poll()["found"], 0)                           # same messages are not stored twice
+        rows = {m.direction: m for m in LeadEmail.objects.all()}
+        self.assertEqual(rows["in"].body, "Can you come Friday?")
+        self.assertEqual(rows["out"].body, "Friday at 9 works")
+        self.assertEqual(rows["out"].employee_id, self.emp.pk)
+        self.p.refresh_from_db()
+        self.assertIsNotNone(self.p.first_contact_at)
+        self.assertTrue(self.p.sequence_stopped)
+        titles = [e["title"] for e in lead_timeline.build(self.p)]
+        self.assertIn("Emailed them: Re: Question", titles)
+        self.assertIn("They emailed: Question", titles)
+        self.assertEqual(lead_inbox.unseen_count(), 1)                                # only the inbound one
+
+    def test_company_mailbox_reads_inbox_only(self):
+        from core.models import MailboxLink
+        co = MailboxLink.objects.create(employee=None, address="info@pi.com")
+        self.link.enabled = False
+        self.link.save()
+        calls = []
+        def spy(url, token):
+            calls.append(url)
+            return {"value": []}
+        with mock.patch.object(lead_inbox, "_graph_token", return_value="tok"), mock.patch.object(lead_inbox, "_graph_get", side_effect=spy):
+            lead_inbox.sync_mailbox(co)
+        self.assertTrue(all("/inbox/" in u for u in calls))
+
+    def test_errors_per_mailbox_and_setup(self):
+        with mock.patch.dict("os.environ", {"CRM_MS_TENANT": "t", "CRM_MS_CLIENT_ID": "c", "CRM_MS_CLIENT_SECRET": "s"}), \
+                mock.patch.object(lead_inbox, "_graph_token", return_value="tok"), mock.patch.object(lead_inbox, "_graph_get", side_effect=lead_inbox.GraphError("nope")):
+            r = lead_inbox.poll()
+            self.assertIn("nope", r["error"])
+            self.link.refresh_from_db()
+            self.assertEqual(self.link.last_error, "nope")
+            page = self.client.get(reverse("email_inbox"))
+            self.assertContains(page, "ei-graph")
+            self.assertContains(page, "nope")
+            self.client.post(reverse("email_inbox"), {"save_mailboxes": "1", "mailbox": [self.emp.pk]})
+        from core.models import MailboxLink
+        self.assertTrue(MailboxLink.objects.get(employee=self.emp).enabled)
+        self.client.post(reverse("email_inbox"), {"save_mailboxes": "1"})
+        self.assertFalse(MailboxLink.objects.get(employee=self.emp).enabled)

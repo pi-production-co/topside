@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from . import lead_inbox
-from .models import InboxStatus, LeadEmail
+from .models import Employee, InboxStatus, LeadEmail, MailboxLink
 
 
 def can_manage(request):
@@ -44,14 +44,27 @@ def inbound(request, token):
 def inbox_page(request):
     if not can_manage(request):
         raise PermissionDenied
+    if request.method == "POST" and request.POST.get("save_mailboxes"):
+        lead_inbox.sync_links({int(v) for v in request.POST.getlist("mailbox") if v.isdigit()})
+        messages.success(request, "Saved. Topside will start reading those mailboxes at the next check.")
+        return HttpResponseRedirect(reverse("email_inbox"))
     if request.method == "POST":
-        if not lead_inbox.imap_configured():
-            messages.error(request, "The mailbox is not connected yet (see the steps on this page).")
+        if not (lead_inbox.imap_configured() or lead_inbox.graph_configured()):
+            messages.error(request, "No mailbox is connected yet (see the steps on this page).")
         else:
             r = lead_inbox.poll()
             messages.error(request, r["error"]) if r["error"] else messages.success(request, f"Checked the mailbox: {r['found']} new {'reply' if r['found'] == 1 else 'replies'} from leads.")
         return HttpResponseRedirect(reverse("email_inbox"))
     st = InboxStatus.current()
-    ctx = {**admin.site.each_context(request), "title": "Email inbox", "imap": lead_inbox.imap_configured(), "hook": lead_inbox.webhook_url(), "has_secret": bool(lead_inbox.secret()),
+    links = {l.employee_id or 0: l for l in MailboxLink.objects.all()}
+    from . import branding
+    rows = []
+    co = (branding.current().company_email or "").strip()
+    if co:
+        rows.append({"id": 0, "name": "Company mailbox", "address": co, "link": links.get(0)})
+    for e in Employee.objects.filter(active=True).order_by("name"):
+        a = (e.email or (e.user.email if e.user_id else "") or "").strip()
+        rows.append({"id": e.pk, "name": e.name, "address": a, "link": links.get(e.pk)})
+    ctx = {**admin.site.each_context(request), "title": "Email inbox", "graph": lead_inbox.graph_configured(), "rows": rows, "imap": lead_inbox.imap_configured(), "hook": lead_inbox.webhook_url(), "has_secret": bool(lead_inbox.secret()),
            "st": st, "total": LeadEmail.objects.count(), "recent": LeadEmail.objects.select_related("prospect")[:8]}
     return render(request, "core/email_inbox.html", ctx)

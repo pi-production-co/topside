@@ -3076,6 +3076,9 @@ class LeadEmail(models.Model):
     message_id = models.CharField(max_length=300, blank=True, db_index=True)
     received_at = models.DateTimeField(default=timezone.now, db_index=True)
     seen = models.BooleanField(default=False)
+    direction = models.CharField(max_length=3, default="in", help_text="in = the lead wrote to us; out = we wrote to the lead (from an estimator's own mailbox).")
+    employee = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Whose mailbox it came from.")
+    to_addr = models.CharField(max_length=254, blank=True)
 
     class Meta:
         ordering = ["-received_at", "-id"]
@@ -3090,3 +3093,19 @@ class InboxStatus(models.Model):
     @classmethod
     def current(cls):
         return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class MailboxLink(models.Model):
+    """A Microsoft 365 mailbox Topside reads for lead emails (core/lead_inbox.py, graph_poll). Each estimator's own, plus optionally the company one."""
+    employee = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.CASCADE, related_name="mailbox_links", help_text="Empty for the company mailbox.")
+    address = models.EmailField()
+    enabled = models.BooleanField(default=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    last_found = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.address
