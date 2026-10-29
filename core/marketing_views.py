@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import marketing
+from . import facebook, marketing
 from .marketing import MarketingError
 from .models import Job, MarketingPost, MarketingSettings
 
@@ -121,13 +121,16 @@ def post_page(request, pk):
                     raise PermissionDenied
                 marketing.unpublish_web(post)
                 messages.success(request, "Taken off the website portfolio.")
+            elif act == "facebook":
+                facebook.publish(post, request.user)
+                messages.success(request, "Posted on Facebook.")
             elif act == "delete":
                 if not (request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk):
                     raise PermissionDenied
                 post.delete()
                 messages.success(request, "Deleted.")
                 return HttpResponseRedirect(reverse("marketing_home"))
-        except MarketingError as exc:
+        except (MarketingError, facebook.FacebookError) as exc:
             messages.error(request, str(exc))
         return _back(post.pk)
     photos = marketing.photos_of(post.job)
@@ -143,7 +146,7 @@ def post_page(request, pk):
            "editable": editable, "ok": post.job.photos_ok, "networks": [(n, label, getattr(post, f"caption_{n}"), marketing.CAPTION_LIMITS[n]) for n, label in marketing.NETWORKS],
            "layouts": MarketingPost.Layout.choices, "shapes": MarketingPost.Shape.choices, "can_mark": marketing.can_mark_ok(request.user),
            "can_delete": request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk,
-           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "stamp": int(post.updated_at.timestamp())}
+           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "fb": facebook.connected(), "can_fb": approver and post.status == "approved" and not post.facebook_post_id, "stamp": int(post.updated_at.timestamp())}
     return render(request, "core/marketing_post.html", ctx)
 
 
@@ -178,4 +181,66 @@ def marketing_settings(request):
     page = request.build_absolute_uri(reverse("portfolio_page"))
     embed = request.build_absolute_uri(reverse("portfolio_embed"))
     return render(request, "core/marketing_settings.html", {**admin.site.each_context(request), "title": "Marketing settings", "ms": ms,
-                                                           "page_url": page, "embed_code": marketing.embed_code(embed), "n_site": len(marketing.portfolio())})
+                                                           "fb_conn": facebook.FacebookConnection.current(), "fb_ready": facebook.configured(), "fb_redirect": facebook.redirect_uri(request), "page_url": page, "embed_code": marketing.embed_code(embed), "n_site": len(marketing.portfolio())})
+
+
+# ---- connecting the Facebook Page (rules in core/facebook.py) ------------------------
+def _fb_guard(request):
+    _need(request, lambda u: u.has_perm("core.change_marketingsettings"))
+
+
+@never_cache
+def facebook_connect(request):
+    _fb_guard(request)
+    try:
+        return HttpResponseRedirect(facebook.login_url(request))
+    except facebook.FacebookError as exc:
+        messages.error(request, str(exc))
+        return HttpResponseRedirect(reverse("marketing_settings"))
+
+
+@never_cache
+def facebook_callback(request):
+    _fb_guard(request)
+    back = HttpResponseRedirect(reverse("marketing_settings"))
+    if request.GET.get("error") or not request.GET.get("code"):
+        messages.error(request, "Facebook sign-in was cancelled or refused.")
+        return back
+    try:
+        token = facebook.exchange(request, request.GET.get("code"), request.GET.get("state"))
+        pages = facebook.pages_for(token)
+    except facebook.FacebookError as exc:
+        messages.error(request, str(exc))
+        return back
+    if not pages:
+        messages.error(request, "Facebook did not list any Pages you manage. Make sure you have full control of the company Page and a role on the app.")
+        return back
+    if len(pages) == 1:
+        conn = facebook.save_page(pages[0], request.user)
+        messages.success(request, f"Connected to {conn.page_name}.")
+        return back
+    ctx = {**admin.site.each_context(request), "title": "Pick the Facebook Page", "pages": [{"id": p["id"], "name": p.get("name", "")} for p in pages], "blob": facebook.pack(token)}
+    return render(request, "core/facebook_choose.html", ctx)
+
+
+@require_POST
+def facebook_choose(request):
+    _fb_guard(request)
+    try:
+        pages = facebook.pages_for(facebook.unpack(request.POST.get("blob", "")))
+        page = next((p for p in pages if p["id"] == request.POST.get("page")), None)
+        if page is None:
+            raise facebook.FacebookError("That Page is not on the list. Start again.")
+        conn = facebook.save_page(page, request.user)
+        messages.success(request, f"Connected to {conn.page_name}.")
+    except facebook.FacebookError as exc:
+        messages.error(request, str(exc))
+    return HttpResponseRedirect(reverse("marketing_settings"))
+
+
+@require_POST
+def facebook_disconnect(request):
+    _fb_guard(request)
+    facebook.disconnect()
+    messages.success(request, "Disconnected from Facebook.")
+    return HttpResponseRedirect(reverse("marketing_settings"))

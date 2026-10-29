@@ -3076,6 +3076,29 @@ class MarketingSettings(models.Model):
         return cls.objects.first() or cls.objects.create()
 
 
+class FacebookConnection(models.Model):
+    """The one connected Facebook Page (core/facebook.py). The Page token is stored encrypted and never shown anywhere."""
+    class Status(models.TextChoices):
+        CONNECTED = "connected", "Connected"
+        RECONNECT = "reconnect", "Needs to be reconnected"
+        DISCONNECTED = "disconnected", "Not connected"
+
+    page_id = models.CharField(max_length=40, blank=True)
+    page_name = models.CharField(max_length=200, blank=True)
+    page_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DISCONNECTED)
+    connected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    connected_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_error = models.CharField(max_length=300, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "Facebook connection"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.first() or cls.objects.create()
+
+
 class MarketingPost(Timestamped):
     """A post built from a job's photos: pictures, captions, and an approval before anyone uses it (core/marketing.py)."""
     class Status(models.TextChoices):
@@ -3114,6 +3137,9 @@ class MarketingPost(Timestamped):
     web_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
     web_title = models.CharField(max_length=120, blank=True)
     web_text = models.TextField(blank=True)
+    facebook_post_id = models.CharField(max_length=60, blank=True, editable=False)
+    facebook_posted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    facebook_error = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]

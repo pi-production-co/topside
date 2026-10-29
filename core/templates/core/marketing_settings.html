@@ -31,6 +31,15 @@
     <p><label><b>Closing line</b></label><br><input type="text" name="call_to_action" value="{{ ms.call_to_action }}" size="60" placeholder="Free inspections. Call (501) 555-0100."></p>
     <p><label><input type="checkbox" name="logo_on" value="1"{% if ms.logo_on %} checked{% endif %}> Put our logo on pictures</label></p>
     <button class="btn go" type="submit">Save</button></form>
+  <div class="card" id="fb-card"><b>Facebook</b>
+    {% if fb_conn.status == "connected" %}<p class="okc">Connected to {{ fb_conn.page_name }}.</p>
+      <form method="post" action="{% url 'facebook_disconnect' %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit">Disconnect</button></form>
+      <a class="btn" href="{% url 'facebook_connect' %}">Connect a different Page</a>
+    {% else %}{% if fb_conn.status == "reconnect" %}<p class="bad">The connection needs to be redone. {{ fb_conn.last_error }}</p>{% endif %}
+      {% if fb_ready %}<p class="why">Connect the company Facebook Page so approved posts can be sent from the post page. Sign in with a Facebook account that has full control of the Page and a role on the Meta app.</p>
+        <a class="btn go" href="{% url 'facebook_connect' %}">Connect Facebook Page</a>
+      {% else %}<p class="why">Not set up yet. Add META_APP_ID and META_APP_SECRET on the server, then come back here.</p>{% endif %}{% endif %}
+    <p class="why">Address to enter in the Meta app (Facebook Login settings, Valid OAuth Redirect URIs): <code>{{ fb_redirect }}</code></p></div>
   <div class="card"><b>Website portfolio</b>
     <p class="why">{{ n_site }} post{{ n_site|pluralize }} on the website now. Only approved posts that you switch on appear, and only while the homeowner's OK stays on the job. Link to the page: <a href="{{ page_url }}">{{ page_url }}</a></p>
     <p class="why">To show it inside your own website, paste this where the portfolio should go. New posts appear on their own.</p>

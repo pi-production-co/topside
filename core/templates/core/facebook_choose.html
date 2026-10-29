@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div id="facebook-choose" style="max-width:640px">
+  <h1 style="font-size:1.6rem;font-weight:750">Pick the Facebook Page</h1>
+  <p>You manage more than one Page. Which one should Topside post to?</p>
+  <form method="post" action="{% url 'facebook_choose' %}">{% csrf_token %}<input type="hidden" name="blob" value="{{ blob }}">
+    {% for p in pages %}<p><label><input type="radio" name="page" value="{{ p.id }}"{% if forloop.first %} checked{% endif %}> {{ p.name }}</label></p>{% endfor %}
+    <button class="button" type="submit" style="min-height:36px;padding:3px 14px">Connect this Page</button></form>
+</div>
+{% endblock %}
