@@ -41,7 +41,7 @@ def marketing_home(request):
     posts = list(MarketingPost.objects.select_related("job", "job__site", "job__primary_contact"))
     ctx = {**admin.site.each_context(request), "title": "Marketing posts", "q": q, "jobs": jobs,
            "waiting": [p for p in posts if p.status == "waiting"], "mine": [p for p in posts if p.status in ("draft", "changes")],
-           "approved": [p for p in posts if p.status == "approved"][:20],
+           "approved": [p for p in posts if p.status == "approved"][:20], "ready": marketing.ready_jobs() if marketing.can_build(request.user) else [],
            "can_build": marketing.can_build(request.user), "can_approve": marketing.can_approve(request.user), "can_mark": marketing.can_mark_ok(request.user)}
     return render(request, "core/marketing_home.html", ctx)
 
@@ -111,6 +111,16 @@ def post_page(request, pk):
             elif act in ("approve", "changes"):
                 marketing.review(post, request.user, act == "approve", P.get("note", ""))
                 messages.success(request, "Approved. It can now be copied or downloaded." if act == "approve" else "Sent back for changes.")
+            elif act == "web_on":
+                if not marketing.can_approve(request.user):
+                    raise PermissionDenied
+                marketing.publish_web(post, P.get("web_title", ""), P.get("web_text", ""))
+                messages.success(request, "On the website portfolio.")
+            elif act == "web_off":
+                if not marketing.can_approve(request.user):
+                    raise PermissionDenied
+                marketing.unpublish_web(post)
+                messages.success(request, "Taken off the website portfolio.")
             elif act == "delete":
                 if not (request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk):
                     raise PermissionDenied
@@ -133,7 +143,7 @@ def post_page(request, pk):
            "editable": editable, "ok": post.job.photos_ok, "networks": [(n, label, getattr(post, f"caption_{n}"), marketing.CAPTION_LIMITS[n]) for n, label in marketing.NETWORKS],
            "layouts": MarketingPost.Layout.choices, "shapes": MarketingPost.Shape.choices, "can_mark": marketing.can_mark_ok(request.user),
            "can_delete": request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk,
-           "can_download": post.status == "approved" or approver, "stamp": int(post.updated_at.timestamp())}
+           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "stamp": int(post.updated_at.timestamp())}
     return render(request, "core/marketing_post.html", ctx)
 
 
@@ -165,4 +175,7 @@ def marketing_settings(request):
         ms.save()
         messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("marketing_settings"))
-    return render(request, "core/marketing_settings.html", {**admin.site.each_context(request), "title": "Marketing settings", "ms": ms})
+    page = request.build_absolute_uri(reverse("portfolio_page"))
+    embed = request.build_absolute_uri(reverse("portfolio_embed"))
+    return render(request, "core/marketing_settings.html", {**admin.site.each_context(request), "title": "Marketing settings", "ms": ms,
+                                                           "page_url": page, "embed_code": marketing.embed_code(embed), "n_site": len(marketing.portfolio())})

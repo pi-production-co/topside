@@ -322,3 +322,50 @@ def review(post, user, approve, note=""):
     post.status = MarketingPost.Status.APPROVED if approve else MarketingPost.Status.CHANGES
     post.reviewed_by, post.reviewed_at, post.review_note = user, timezone.now(), (note or "")[:300]
     post.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note", "updated_at"])
+
+
+# ---- ready to showcase ------------------------------------------------------------
+DONE_WORDS = ("complete", "invoiced", "paid")
+
+
+def ready_jobs(limit=20):
+    """Finished jobs with the homeowner's OK and photos but no post yet, newest photos first."""
+    from django.db.models import Count, Max, Q
+    from .models import Job
+    q = Q()
+    for w in DONE_WORDS:
+        q |= Q(stage__key__icontains=w) | Q(stage__label__icontains=w)
+    jobs = (Job.objects.filter(q, photos_ok=True, marketing_posts__isnull=True, files__kind="photo").select_related("site", "primary_contact", "stage")
+            .annotate(n_photos=Count("files", filter=Q(files__kind="photo"), distinct=True), last=Max("files__created_at")).order_by("-last"))
+    return list(jobs[:limit])
+
+
+# ---- the website portfolio (public) -----------------------------------------------
+def publish_web(post, title="", text=""):
+    import secrets
+    if post.status != MarketingPost.Status.APPROVED:
+        raise MarketingError("Only an approved post can go on the website.")
+    require_ok(post.job)
+    f = _facts(post)
+    post.on_website = True
+    post.web_title = (title or post.web_title or f"{f['work'].capitalize()}" + (f" in {f['city']}" if f["city"] else ""))[:120]
+    post.web_text = (text or post.web_text or post.caption_google or post.caption_facebook or "")[:1500]
+    if not post.web_token:
+        post.web_token = secrets.token_urlsafe(12)
+    post.save(update_fields=["on_website", "web_title", "web_text", "web_token", "updated_at"])
+
+
+def unpublish_web(post):
+    post.on_website = False
+    post.save(update_fields=["on_website", "updated_at"])
+
+
+def portfolio(limit=60):
+    """Posts that are approved, switched on for the website, and still have the homeowner's OK."""
+    return list(MarketingPost.objects.filter(on_website=True, status=MarketingPost.Status.APPROVED, job__photos_ok=True).exclude(web_token=None)
+                .select_related("job", "job__site").order_by("-reviewed_at")[:limit])
+
+
+def embed_code(url):
+    return ('<iframe id="topside-portfolio" src="%s" style="width:100%%;border:0;min-height:600px" loading="lazy" title="Our recent work"></iframe>\n'
+            '<script>addEventListener("message",function(e){if(e.data&&e.data.topsidePortfolioHeight){document.getElementById("topside-portfolio").style.height=e.data.topsidePortfolioHeight+"px"}})</script>') % url

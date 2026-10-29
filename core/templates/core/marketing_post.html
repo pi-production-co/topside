@@ -52,6 +52,12 @@
           <textarea id="cap_{{ n }}" name="caption_{{ n }}" maxlength="{{ limit }}"{% if not editable %} readonly{% endif %}>{{ text }}</textarea></p>{% endfor %}
         {% if post.status == "approved" and builder %}<p class="why">Copy a caption and download the picture to post them yourself. Editing anything sends the post back for approval.</p>{% endif %}
       </div>
+      {% if can_web %}<div class="card"><b>Website portfolio</b>
+        {% if post.on_website %}<p class="okc">On the website now.</p>{% endif %}
+        <p><label>Title <input type="text" name="web_title" value="{{ post.web_title }}" maxlength="120" size="40"></label></p>
+        <p><label>Text<br><textarea name="web_text" maxlength="1500">{{ post.web_text }}</textarea></label></p>
+        <button class="btn go" type="submit" name="action" value="web_on">{% if post.on_website %}Update website{% else %}Show on website{% endif %}</button>
+        {% if post.on_website %}<button class="btn" type="submit" name="action" value="web_off">Take off website</button>{% endif %}</div>{% endif %}
       <div class="card">
         {% if editable %}<button class="btn" type="submit" name="action" value="save">Save</button>
           {% if post.status != "waiting" and post.status != "approved" %} <button class="btn go" type="submit" name="action" value="submit">Send for approval</button>{% endif %}{% endif %}

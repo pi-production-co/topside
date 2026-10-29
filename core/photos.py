@@ -20,7 +20,7 @@ from .models import JobFile, ScheduleEntry
 
 TAGS = [
     ("before", "Before"), ("after", "After"), ("damage", "Damage"), ("tearoff", "Tear-off"), ("install", "Install"),
-    ("flashing", "Flashing"), ("leak", "Leak"), ("cleanup", "Cleanup"), ("insurance", "Insurance"),
+    ("review", "For review page"), ("flashing", "Flashing"), ("leak", "Leak"), ("cleanup", "Cleanup"), ("insurance", "Insurance"),
 ]
 TAG_KEYS = [k for k, _ in TAGS]
 TAG_LABELS = dict(TAGS)
@@ -42,6 +42,10 @@ class PhotoError(Exception):
 
 
 # ---- who may do what ------------------------------------------------------------
+def tag_keys_of(photo):
+    return {t.strip().lower() for t in (photo.tags or "").split(",") if t.strip()}
+
+
 def works_on(user, job):
     """A crew member (or anyone linked to an employee) with a live visit on this job."""
     emp = myday.employee_for(user)

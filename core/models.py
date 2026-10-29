@@ -3110,6 +3110,10 @@ class MarketingPost(Timestamped):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
     review_note = models.CharField(max_length=300, blank=True)
+    on_website = models.BooleanField("Show on our website", default=False)
+    web_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
+    web_title = models.CharField(max_length=120, blank=True)
+    web_text = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-created_at"]

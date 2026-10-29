@@ -31,5 +31,9 @@
     <p><label><b>Closing line</b></label><br><input type="text" name="call_to_action" value="{{ ms.call_to_action }}" size="60" placeholder="Free inspections. Call (501) 555-0100."></p>
     <p><label><input type="checkbox" name="logo_on" value="1"{% if ms.logo_on %} checked{% endif %}> Put our logo on pictures</label></p>
     <button class="btn go" type="submit">Save</button></form>
+  <div class="card"><b>Website portfolio</b>
+    <p class="why">{{ n_site }} post{{ n_site|pluralize }} on the website now. Only approved posts that you switch on appear, and only while the homeowner's OK stays on the job. Link to the page: <a href="{{ page_url }}">{{ page_url }}</a></p>
+    <p class="why">To show it inside your own website, paste this where the portfolio should go. New posts appear on their own.</p>
+    <textarea readonly onclick="this.select()" style="min-height:130px">{{ embed_code }}</textarea></div>
 </div>
 {% endblock %}

@@ -101,7 +101,7 @@ def review_public(request, token):
         return _public(request, HttpResponseRedirect(reverse("review_public", args=[token])))
     if request.method == "GET":
         reviews.record_view(req, request)
-    context = {**ctx, "first": reviews._first(req.job), "has_review_link": bool(brand.review_url), "token": token,
+    context = {**ctx, "pics": [p.pk for p in reviews.photos(req.job)], "first": reviews._first(req.job), "has_review_link": bool(brand.review_url), "token": token,
                "flash": list(messages.get_messages(request)), "sent_feedback": bool(req.feedback_at)}
     return _public(request, render(request, "core/review_public.html", context))
 
@@ -118,3 +118,29 @@ def review_go(request, token):
     response["Referrer-Policy"] = "no-referrer"
     response["Cache-Control"] = "no-store"
     return response
+
+
+@never_cache
+def review_photo(request, token, pk):
+    """One of this customer's own job photos, for their thank-you page only."""
+    import mimetypes
+
+    from django.http import FileResponse
+    from . import cloud
+    req = reviews.find(token)
+    photo = next((p for p in reviews.photos(req.job) if p.pk == pk), None) if req else None
+    if photo is None:
+        raise Http404
+    f = photo.thumb if photo.thumb and "thumb" in request.GET else photo.file
+    if cloud.active():
+        store = cloud.storage()
+        if store.exists(f.name):
+            return _public(request, HttpResponseRedirect(store.signed_url(f.name, expire=900, content_type="image/jpeg")))
+    try:
+        fh = f.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404
+    ctype = mimetypes.guess_type(f.name)[0] or "image/jpeg"
+    if not ctype.startswith("image/") or ctype == "image/svg+xml":
+        raise Http404
+    return _public(request, FileResponse(fh, content_type=ctype))

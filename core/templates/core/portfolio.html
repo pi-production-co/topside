@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if company %}{{ company }}: {% endif %}Our recent work</title>
+<style>
+  :root { --accent: {{ color }}; --line:#e5e7eb; --muted:#6b7280; --text:#111827; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--text); background:#fff; line-height:1.5; }
+  .wrap { max-width:1100px; margin:0 auto; padding:{% if embed %}8px{% else %}20px 14px 50px{% endif %}; }
+  h1 { font-size:1.7rem; margin:0 0 4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin-top:16px; }
+  .card { border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; }
+  .card img { display:block; width:100%; height:auto; }
+  .card div { padding:12px 14px 16px; } .card h2 { margin:0 0 6px; font-size:1.05rem; } .card p { margin:0; color:var(--muted); font-size:.92rem; white-space:pre-line; }
+  .none { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap" id="portfolio">
+  {% if not embed %}<h1>Our recent work</h1>{% if phone %}<p class="none">Questions or a free inspection? Call {{ phone }}.</p>{% endif %}{% endif %}
+  <div class="grid">{% for p in items %}<div class="card"><img src="{% url 'portfolio_image' p.web_token %}" alt="{{ p.web_title }}" loading="lazy"><div><h2>{{ p.web_title }}</h2><p>{{ p.web_text|truncatechars:400 }}</p></div></div>
+  {% empty %}<p class="none">Photos of our finished work will appear here soon.</p>{% endfor %}</div>
+</div>
+{% if embed %}<script>
+  function tell(){ parent.postMessage({topsidePortfolioHeight: document.documentElement.scrollHeight}, "*"); }
+  addEventListener("load", tell); addEventListener("resize", tell);
+  document.querySelectorAll("img").forEach(function (i) { i.addEventListener("load", tell); });
+</script>{% endif %}
+</body>
+</html>

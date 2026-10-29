@@ -37,6 +37,7 @@
   <div class="card">
     {% if logo_url %}<img src="{{ logo_url }}" alt="">{% endif %}
     <h1>Thank you, {{ first }}!</h1>
+    {% if pics %}<div style="display:flex;gap:6px;justify-content:center;margin:6px 0 12px">{% for pk in pics %}<img src="{% url 'review_photo' token pk %}" alt="Your project" style="max-height:none;max-width:{% if pics|length == 1 %}100%{% else %}32%{% endif %};height:auto;border-radius:8px;margin:0">{% endfor %}</div>{% endif %}
     <p>{% if company %}{{ company }} is a small business, and{% else %}We're a small business, and{% endif %} honest reviews help other homeowners find us. If you have a minute, we'd really appreciate yours.</p>
     {% if has_review_link %}<a class="btn" href="{% url 'review_go' token %}">Leave a review</a>{% else %}<p class="small">Our review page isn't ready yet. Thank you anyway!</p>{% endif %}
   </div>

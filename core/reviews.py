@@ -296,3 +296,17 @@ def send_feedback(req, message, name=""):
     Note.objects.create(job=job, body="Customer sent private feedback after the review request. See the job's messages.")
     estimate_share.notify_staff(f"Customer feedback: {job.primary_contact.name} ({job.job_number or job.pk})", body + f"\n\nJob site: {job.site.address}\nPhone: {job.primary_contact.phone}")
     return True
+
+
+# ---- photos on the customer's page (r252) ---------------------------------------
+MAX_REVIEW_PHOTOS = 3
+
+
+def photos(job):
+    """Up to three of this customer's own job photos for their thank-you page: ones tagged "review" first, then "after"."""
+    from .models import JobFile
+    from .photos import tag_keys_of
+    pics = list(JobFile.objects.filter(job=job, kind="photo").exclude(file="").order_by("taken_at", "created_at", "pk"))
+    out = [p for p in pics if "review" in tag_keys_of(p)]
+    out += [p for p in pics if "after" in tag_keys_of(p) and p not in out]
+    return out[:MAX_REVIEW_PHOTOS]
