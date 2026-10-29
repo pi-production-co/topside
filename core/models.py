@@ -3002,6 +3002,59 @@ class LeadSequenceStep(models.Model):
         return f"Day {self.days_after}: {self.subject}"
 
 
+class Workflow(Timestamped):
+    """One "when this happens, do that" rule (core/workflows.py). Checked every hour. A rule only reacts to things that happen after it was switched on,
+    and acts at most once per lead, job, estimate or invoice."""
+    TRIGGERS = [
+        ("lead_new", "A new lead arrives"),
+        ("lead_quiet", "A lead has gone quiet for some days"),
+        ("lead_reply", "A lead texts or emails back"),
+        ("estimate_waiting", "An estimate has had no answer for some days"),
+        ("invoice_overdue", "An invoice is past due by some days"),
+        ("job_stage", "A job moves into a stage"),
+    ]
+    ACTIONS = [
+        ("task", "Add a task"),
+        ("notify", "Tell someone by text and email"),
+        ("text", "Text the customer or lead"),
+        ("email", "Email the lead a saved email"),
+        ("follow_up", "Put the lead in the call queue"),
+        ("assign", "Assign the lead to someone"),
+    ]
+    name = models.CharField(max_length=120)
+    enabled = models.BooleanField(default=False)
+    enabled_on = models.DateTimeField(null=True, blank=True, editable=False, help_text="When it was last switched on. It only reacts to things that happen after this.")
+    trigger = models.CharField(max_length=20, choices=TRIGGERS)
+    days = models.PositiveSmallIntegerField(default=7, help_text="Quiet / waiting / overdue for this many days (where the trigger asks for it).")
+    stage = models.ForeignKey(StageDefinition, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="For 'a job moves into a stage'.")
+    only_source = models.CharField(max_length=100, blank=True, help_text="Leads only: only leads whose source contains this word (blank = all).")
+    action = models.CharField(max_length=10, choices=ACTIONS)
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="Who the task, notice or assignment goes to. Blank = the person already assigned (the lead's owner or the job's estimator).")
+    text = models.TextField(blank=True, help_text="The task title, the notice, or the text message. You can use {first_name}, {name}, {company}, {phone} and {job}.")
+    snippet = models.ForeignKey("Snippet", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="For 'email the lead': which saved email.")
+    follow_in_days = models.PositiveSmallIntegerField(default=0, help_text="For the call queue: in how many days (0 = today).")
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class WorkflowRun(models.Model):
+    """What a rule did to one lead, job, estimate or invoice. Its existence is what stops the rule acting on the same thing twice."""
+    workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name="runs")
+    key = models.CharField(max_length=40)
+    who = models.CharField(max_length=200, blank=True)
+    result = models.CharField(max_length=8, default="done", help_text="done, skipped or failed")
+    detail = models.CharField(max_length=300, blank=True)
+    ran_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-ran_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["workflow", "key"], name="workflow_once_per_key")]
+
+
 class SequenceSend(models.Model):
     """One automatic email that went to a prospect. Never edited; its existence is what stops the same step being sent twice."""
     prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="sequence_sends")

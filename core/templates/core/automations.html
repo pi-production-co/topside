@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .au { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:900px; }
+  .dark .au { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .au h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .au .lead,.au .why { color:var(--muted); font-size:.88rem; }
+  .au .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin:10px 0; }
+  .au .btn { min-height:34px; padding:3px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .au .on { color:#15803d; font-weight:650; } .au .off { color:var(--muted); font-weight:650; }
+  .au table { width:100%; border-collapse:collapse; } .au td { padding:5px 8px; border-top:1px solid var(--line); font-size:.86rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="au" id="automations">
+  <h1>Automations</h1>
+  <p class="lead">Rules of the form <b>when this happens, do that</b>. They are checked every hour. A new rule starts off, and once switched on it reacts only to things that happen from then on, never to what is already in the system. Each rule acts once per lead, job, estimate or invoice. Texts and emails to customers go out 8 AM to 6 PM, never on Sunday, and texts follow the same agreement and STOP rules as everywhere else.</p>
+  <p><a class="btn" href="{% url 'automation_new' %}" id="au-new">New automation</a></p>
+  {% for r in rules %}<div class="card">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>{{ r.name }}</b> &nbsp;<span class="{% if r.enabled %}on{% else %}off{% endif %}">{% if r.enabled %}ON{% else %}off{% endif %}</span><br><span class="why">{{ r.sentence }}</span><br><span class="why">Done {{ r.done_30 }} time{{ r.done_30|pluralize }} in the last 30 days.</span></div>
+      <div style="display:flex;gap:6px;align-items:flex-start">
+        <form method="post" action="{% url 'automation_toggle' r.pk %}">{% csrf_token %}<button class="btn" type="submit">{% if r.enabled %}Switch off{% else %}Switch on{% endif %}</button></form>
+        <a class="btn" href="{% url 'automation_edit' r.pk %}">Edit</a>
+        <form method="post" action="{% url 'automation_delete' r.pk %}" onsubmit="return confirm('Delete this automation?')">{% csrf_token %}<button class="btn" type="submit">Delete</button></form></div></div>
+  </div>{% empty %}<p class="why">No automations yet. Examples: <i>when a lead has gone quiet for 7 days, add a task for the person it is assigned to</i>; <i>when an invoice is 14 days past due, tell the office</i>; <i>when a job moves into Sold, add a task to order materials</i>.</p>{% endfor %}
+  {% if runs %}<div class="card"><b>What happened lately</b>
+    <table>{% for x in runs %}<tr><td>{{ x.ran_at|date:"M j, g:i a" }}</td><td>{{ x.workflow.name }}</td><td>{{ x.who }}</td><td class="why">{{ x.result }}{% if x.detail %}: {{ x.detail }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}

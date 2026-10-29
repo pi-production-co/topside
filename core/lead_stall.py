@@ -41,6 +41,7 @@ def stalled(now=None, days=STALL_DAYS):
         last = max(t for t in (p.created_at, p._l, p._t, p._e, p._c) if t)
         if now - last >= timedelta(days=days):
             p.quiet_days = (now - last).days
+            p.last_touch = last
             out.append(p)
     out.sort(key=lambda p: -p.quiet_days)
     return out

@@ -31,6 +31,12 @@ class Command(BaseCommand):
         except Exception as exc:                                    # a lead-email problem must never stop the other jobs
             self.stdout.write(f"New lead emails: not run ({exc.__class__.__name__}).")
         try:
+            from core import workflows
+            w = workflows.run_all()
+            self.stdout.write(f"Automations: {w['done']} done, {w['skipped']} skipped, {w['failed']} failed.")
+        except Exception as exc:                                    # an automation problem must never stop the other jobs
+            self.stdout.write(f"Automations: not run ({exc.__class__.__name__}).")
+        try:
             n = ninety_sync.auto_push()
         except Exception as exc:                                    # the Ninety push must never stop the reminders above
             self.stdout.write(f"Ninety: not sent ({exc.__class__.__name__}).")

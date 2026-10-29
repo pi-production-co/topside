@@ -429,6 +429,7 @@ UNFOLD = {
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},
                     {"title": "Customer messages", "icon": "mark_email_read", "link": reverse_lazy("admin:core_stagemessage_changelist"), "permission": "core.roles.sees_stagemessage"},
+                    {"title": "Automations", "icon": "alt_route", "link": reverse_lazy("automations"), "permission": "core.automation_views.can_manage"},
                     {"title": "New lead emails", "icon": "forward_to_inbox", "link": reverse_lazy("lead_sequence"), "permission": "core.sequence_views.can_manage"},
                     {"title": "Email inbox", "icon": "contact_mail", "link": reverse_lazy("email_inbox"), "permission": "core.inbox_views.can_manage"},
                     {"title": "Snippets", "icon": "quickreply", "link": reverse_lazy("snippets"), "permission": "core.snippet_views.can_manage"},

@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .af { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:720px; }
+  .dark .af { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .af h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .af .why { color:var(--muted); font-size:.86rem; }
+  .af .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 16px; margin:10px 0; }
+  .af label { display:block; margin:10px 0 2px; font-weight:600; }
+  .af input[type=text],.af input[type=number],.af select,.af textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  .af input[type=number] { width:100px; } .af textarea { min-height:90px; }
+  .af .btn { min-height:36px; padding:4px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .af .err { color:#b91c1c; font-weight:650; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="af" id="automation-form">
+  <p class="why"><a href="{% url 'automations' %}">&larr; All automations</a></p>
+  <h1>{{ title }}</h1>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post" class="card">{% csrf_token %}
+    <label>Name</label><input type="text" name="name" value="{{ wf.name }}" maxlength="120" placeholder="e.g. Chase quiet leads">
+    <label>When this happens</label>
+    <select name="trigger" id="af-trigger">{% for k, v in triggers %}<option value="{{ k }}"{% if wf.trigger == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <div data-show="lead_quiet estimate_waiting invoice_overdue"><label>For how many days</label><input type="number" name="days" value="{{ wf.days }}" min="1" max="365"> <span class="why">days (quiet, no answer, or past due)</span></div>
+    <div data-show="job_stage"><label>Which stage</label><select name="stage"><option value="">Pick a stage</option>{% for s in stages %}<option value="{{ s.pk }}"{% if wf.stage_id == s.pk %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>
+    <div data-show="lead_new lead_quiet lead_reply"><label>Only leads from (optional)</label><input type="text" name="only_source" value="{{ wf.only_source }}" maxlength="100" placeholder="part of the source, e.g. Website"></div>
+    <label>Do this</label>
+    <select name="action" id="af-action">{% for k, v in actions %}<option value="{{ k }}"{% if wf.action == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <div data-act="task notify assign"><label>Who</label><select name="employee"><option value="">The person already assigned</option>{% for e in staff %}<option value="{{ e.pk }}"{% if wf.employee_id == e.pk %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select>
+      <span class="why">For "assign the lead", pick a person.</span></div>
+    <div data-act="task notify text"><label>Wording</label><textarea name="text">{{ wf.text }}</textarea><span class="why">You can use {first_name}, {name}, {company}, {phone} and {job}. A text can be up to 320 letters.</span></div>
+    <div data-act="email"><label>Which saved email</label><select name="snippet"><option value="">Pick one</option>{% for s in emails %}<option value="{{ s.pk }}"{% if wf.snippet_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div data-act="follow_up"><label>In how many days</label><input type="number" name="follow_in_days" value="{{ wf.follow_in_days }}" min="0" max="365"> <span class="why">0 = today</span></div>
+    <p style="margin-top:16px"><button class="btn" type="submit">Save</button></p>
+    <p class="why">Texting and emailing customers only work for the matching triggers: emailing, the call queue and assigning are for leads only.</p>
+  </form>
+</div>
+<script>(function(){var t=document.getElementById("af-trigger"),a=document.getElementById("af-action");function sync(){document.querySelectorAll("[data-show]").forEach(function(d){d.style.display=d.dataset.show.split(" ").indexOf(t.value)>=0?"":"none";});document.querySelectorAll("[data-act]").forEach(function(d){d.style.display=d.dataset.act.split(" ").indexOf(a.value)>=0?"":"none";});}t.addEventListener("change",sync);a.addEventListener("change",sync);sync();})();</script>
+{% endblock %}
