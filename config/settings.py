@@ -321,6 +321,7 @@ UNFOLD = {
                 "title": "Customers",
                 "separator": True,
                 "items": [
+                    {"title": "Sales hub", "icon": "hub", "link": reverse_lazy("sales_hub"), "permission": "core.sales_hub_views.can_see"},
                     {"title": "Prospects", "icon": "person_search", "link": reverse_lazy("admin:core_prospect_changelist"), "permission": "core.roles.sees_prospect"},
                     {"title": "Call queue", "icon": "playlist_play", "link": reverse_lazy("call_queue"), "permission": "core.roles.sees_prospect"},
                     {"title": "Texts", "icon": "forum", "link": reverse_lazy("texts"), "permission": "core.roles.sees_prospect"},

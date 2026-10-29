@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sh { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --pill:#dc2626; color:var(--text); max-width:1000px; }
+  .dark .sh { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .sh h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .sh h2 { margin:22px 0 8px; font-size:1.02rem; font-weight:700; }
+  .sh .lead,.sh .why { color:var(--muted); font-size:.88rem; }
+  .sh .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+  .sh a.tile { display:block; border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 14px; color:var(--text); text-decoration:none; min-height:84px; }
+  .sh a.tile:hover { background:var(--bg-soft); }
+  .sh .t { font-weight:650; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .sh .n { background:var(--pill); color:#fff; border-radius:999px; font-size:.75rem; padding:1px 8px; font-weight:700; }
+  .sh .z { color:var(--muted); font-size:.78rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="sh" id="sales-hub">
+  <h1>Sales hub</h1>
+  <p class="lead">Everything for working leads in one place. A red number means something is waiting on you.</p>
+  {% for s in sections %}<h2>{{ s.name }}</h2>
+  <div class="grid">{% for c in s.cards %}<a class="tile" href="{{ c.url }}"><div class="t"><span>{{ c.title }}</span>{% if c.count %}<span class="n">{{ c.count }}</span>{% elif c.count == 0 %}<span class="z">0</span>{% endif %}</div><div class="why">{{ c.text }}</div></a>{% endfor %}</div>
+  {% endfor %}
+</div>
+{% endblock %}
