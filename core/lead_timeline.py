@@ -8,7 +8,7 @@ Calls logged before release r225 exist only as lines in the notes, so they appea
 Pure data layer (no HTML) so it can be unit-tested.
 """
 from . import leads
-from .models import CallRecord, LeadEmail, LeadLog, SequenceSend
+from .models import CallRecord, LeadEmail, LeadLog, SequenceSend, TextMessage
 
 OUTCOME = {**dict(leads.OUTCOMES), "email": "Emailed them"}
 THROUGH = "(through Topside)"
@@ -54,6 +54,12 @@ def build(prospect):
         else:
             ev.append({"at": m.received_at, "kind": "reply", "icon": "mark_email_unread" if not m.seen else "drafts", "title": f"They emailed: {m.subject or '(no subject)'}", "detail": m.body[:1500],
                        "who": m.employee.name if m.employee_id else "", "audio": None, "reply": True})
+    for t in TextMessage.objects.filter(prospect=prospect).select_related("employee"):
+        if t.direction == "out":
+            ev.append({"at": t.created_at, "kind": "text_out", "icon": "send", "title": "Texted them" + ("" if t.status == "sent" else " (did not send)"), "detail": t.body[:1500],
+                       "who": t.employee.name if t.employee_id else "", "audio": None})
+        else:
+            ev.append({"at": t.created_at, "kind": "text_in", "icon": "sms", "title": "They texted", "detail": t.body[:1500], "who": "", "audio": None})
     if prospect.alerted_at:
         ev.append({"at": prospect.alerted_at, "kind": "alert", "icon": "notifications_active", "title": "Team alerted", "detail": "", "who": "", "audio": None})
     if prospect.nudged_at:

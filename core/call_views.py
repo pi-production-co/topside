@@ -127,6 +127,7 @@ def settings_page(request):
     if request.method == "POST":
         s.enabled = bool(request.POST.get("enabled"))
         s.transcribe = bool(request.POST.get("transcribe"))
+        s.texting = bool(request.POST.get("texting"))
         s.notice = (request.POST.get("notice") or "").strip()[:300] or CallSettings._meta.get_field("notice").default
         try:
             s.retention_months = max(0, min(120, int(request.POST.get("retention_months", "12"))))
@@ -139,7 +140,7 @@ def settings_page(request):
             messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("call_settings"))
     ctx = {**admin.site.each_context(request), "title": "Calling", "s": s, "ready": calls.configured(), "number": calls.number(),
-           "voice_ready": voice.enabled(), "webhook": calls.webhook_address(request), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
+           "voice_ready": voice.enabled(), "webhook": calls.webhook_address(request), "sms_webhook": calls.base_url(request) + "/sms/incoming/", "sms_ready": calls.sms.configured(), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
     return render(request, "core/call_settings.html", ctx)
 
 

@@ -483,6 +483,7 @@ class Prospect(Timestamped):
     first_contact_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the first call to this person was logged (Log a call). Used by the Response times report.")
     email_opt_out = models.BooleanField("Do not email", default=False, help_text="They asked to stop (or you were asked to). The automatic emails never go to them.")
     sequence_stopped = models.BooleanField("Stop the automatic emails", default=False, help_text="Ticked automatically once you speak with them; tick it yourself to stop the emails for this person.")
+    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="They replied STOP, or asked not to get texts. Topside will not text this person.")
     converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
     converted_at = models.DateTimeField(null=True, blank=True, editable=False)
     alert_pending = models.BooleanField(default=False, editable=False, help_text="A web inquiry the team has not been alerted about yet (core/lead_alerts.py).")
@@ -2876,6 +2877,8 @@ class CallSettings(models.Model):
     notice = models.CharField("What the customer hears", max_length=300, default="This call may be recorded for quality and training.",
                               help_text="Played to the customer at the start of every call, in and out. Check the recording rules where you work first.")
     retention_months = models.PositiveSmallIntegerField("Keep recordings for (months, 0 = forever)", default=12)
+    texting = models.BooleanField("Let people text customers and leads from Topside", default=False,
+                                  help_text="Turns on the reply box on the Texts page. Texts that customers send to your Twilio number are always kept, whether this is on or not.")
     transcribe = models.BooleanField("Write out what was said on each recorded call", default=False,
                                      help_text="After a call, the recording is sent to the speech-to-text service for a written transcript and a short summary. Off by default. They are kept only as long as the recording.")
 
@@ -2885,6 +2888,32 @@ class CallSettings(models.Model):
     @classmethod
     def current(cls):
         return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class TextMessage(models.Model):
+    """One text to or from a customer or lead through Topside (core/texting.py). Replies to the Twilio number arrive by webhook."""
+    class Direction(models.TextChoices):
+        IN = "in", "Received"
+        OUT = "out", "Sent"
+
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    phone = models.CharField(max_length=20, db_index=True, help_text="The other person's number, like +15015550123.")
+    body = models.TextField(blank=True)
+    prospect = models.ForeignKey(Prospect, null=True, blank=True, on_delete=models.SET_NULL, related_name="texts")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="texts")
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.SET_NULL, related_name="texts")
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    sid = models.CharField(max_length=40, blank=True, db_index=True)
+    status = models.CharField(max_length=10, default="received", help_text="received, sent, failed")
+    error = models.CharField(max_length=200, blank=True)
+    seen = models.BooleanField(default=True, help_text="Received texts start unread.")
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.get_direction_display()} text {self.created_at:%b %d %H:%M}"
 
 
 class CallRecord(models.Model):

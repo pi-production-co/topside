@@ -106,6 +106,12 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         if n:
             items.append(_item("lead_replies", "bad", n, f"{_plural(n, 'lead has', 'leads have')} emailed back and no one has read it", urls.get("call_queue", "/app/call-queue/")))
 
+    if pipeline:
+        from . import texting
+        n = texting.unseen_count()
+        if n:
+            items.append(_item("text_replies", "bad", n, f"{_plural(n, 'person has', 'people have')} texted and no one has read it", urls.get("texts", "/app/texts/")))
+
     if money:
         r = d.receivables or {}
         if r.get("overdue_count"):

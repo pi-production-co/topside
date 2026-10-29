@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tx { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); }
+  .dark .tx { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .tx h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .tx .lead,.tx .why { color:var(--muted); font-size:.88rem; }
+  .tx .th { display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin:8px 0; background:var(--bg); color:var(--text); text-decoration:none; }
+  .tx .th.new { border-color:#2563eb; background:var(--bg-soft); }
+  .tx .th b { display:block; }
+  .tx .th .snip { color:var(--muted); font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60ch; }
+  .tx .grow { flex:1; min-width:0; }
+  .tx .dot { background:#2563eb; color:#fff; border-radius:99px; padding:1px 8px; font-size:.78rem; }
+  .tx .tag { display:inline-block; padding:1px 8px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); font-size:.76rem; margin-left:6px; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="tx" id="texts-page">
+  <h1>Texts</h1>
+  <p class="lead">Texts customers and leads send to your company number, and your replies. Unread conversations come first.{% if not sending %} Sending is off: an owner can turn it on in Setup &gt; Calling.{% endif %}</p>
+  {% for t in threads %}
+  <a class="th{% if t.unread %} new{% endif %}" href="{% url 'text_thread' t.digits %}">
+    <div class="grow"><b>{{ t.name }}{% if t.kind %}<span class="tag">{{ t.kind }}</span>{% endif %}{% if t.opted_out %}<span class="tag">do not text</span>{% endif %}</b>
+      <span class="snip">{% if t.last.direction == "out" %}You: {% endif %}{{ t.last.body|truncatechars:90 }}</span></div>
+    <div class="why">{{ t.last.created_at|date:"M j, g:i a" }}</div>
+    {% if t.unread %}<span class="dot">{{ t.unread }} new</span>{% endif %}
+  </a>
+  {% empty %}<p class="why">No texts yet. Once Twilio is pointed at <code>{{ webhook }}</code> (see Setup &gt; Calling), customers' replies show up here.</p>{% endfor %}
+</div>
+{% endblock %}

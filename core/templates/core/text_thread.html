@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tt { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f3f4f6; color:var(--text); max-width:720px; }
+  .dark .tt { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#1f2937; }
+  .tt h1 { margin:0 0 4px; font-size:1.5rem; font-weight:750; }
+  .tt .lead,.tt .why { color:var(--muted); font-size:.88rem; }
+  .tt .log { display:flex; flex-direction:column; gap:8px; margin:14px 0; }
+  .tt .m { max-width:78%; padding:8px 12px; border-radius:14px; background:var(--bg-soft); white-space:pre-wrap; word-break:break-word; }
+  .tt .m.out { align-self:flex-end; background:#2563eb; color:#fff; }
+  .tt .m small { display:block; opacity:.7; font-size:.74rem; margin-top:2px; }
+  .tt .m.bad { background:#fee2e2; color:#7f1d1d; }
+  .tt textarea { width:100%; min-height:80px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); }
+  .tt .btn { min-height:36px; padding:4px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); cursor:pointer; }
+  .tt input[type=text] { min-height:36px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .tt .note { padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); margin:10px 0; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="tt" id="text-thread">
+  <p class="why"><a href="{% url 'texts' %}">&larr; All texts</a></p>
+  <h1>{{ name }}</h1>
+  <p class="lead">{{ phone }}{% if kind == "customer" %} &middot; customer{% elif kind == "lead" %} &middot; lead{% endif %}{% if link %} &middot; <a href="{{ link }}">Open {% if kind == "lead" %}their timeline{% else %}their job{% endif %}</a>{% endif %}</p>
+  <div class="log">{% for m in msgs %}
+    <div class="m {{ m.direction }}{% if m.status == 'failed' %} bad{% endif %}">{{ m.body }}<small>{{ m.created_at|date:"M j, g:i a" }}{% if m.direction == "out" %}{% if m.employee %} &middot; {{ m.employee.name }}{% endif %}{% if m.status == "failed" %} &middot; did not send: {{ m.error }}{% endif %}{% endif %}</small></div>
+  {% endfor %}</div>
+  {% if can_add %}
+  <form method="post" action="{% url 'text_add_lead' phone_digits %}" class="note">{% csrf_token %}
+    <b>Not in Topside yet.</b> <span class="why">Save this number as a lead so it shows in your call queue:</span><br>
+    <input type="text" name="name" placeholder="Their name" maxlength="200"> <button class="btn" type="submit">Add as a lead</button>
+  </form>{% endif %}
+  {% if off %}<p class="note">Sending is turned off. An owner can turn it on in Setup &gt; Calling.</p>
+  {% elif unready %}<p class="note">Texting is not set up on the server yet (the Twilio keys and number).</p>
+  {% elif block %}<p class="note">{{ block }}</p>
+  {% elif can_send %}
+  <form method="post">{% csrf_token %}
+    <textarea name="body" maxlength="{{ limit }}" placeholder="Write a reply" required></textarea>
+    <p><button class="btn" type="submit">Send text</button> <span class="why">Keep it about their job or estimate. They can reply STOP at any time.</span></p>
+  </form>{% endif %}
+</div>
+{% endblock %}
