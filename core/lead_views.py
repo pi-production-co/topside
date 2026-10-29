@@ -130,10 +130,12 @@ def prospect_timeline(request, pk):
     from . import ai_assist, sms
     from .models import CallSettings
     draft = request.session.pop(f"ai_draft_{pk}", None)
+    from . import lead_stall
+    quiet = lead_stall.quiet_days(prospect) if lead_stall.queryset().filter(pk=prospect.pk).exists() else 0
     ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": events, "unseen": unseen, "can_email": bool(prospect.email) and not prospect.email_opt_out,
            "reply_subject": ("Re: " + last_reply.subject.removeprefix("Re: ")) if last_reply and last_reply.subject else "", "score": lead_score.score(prospect),
            "outcomes": leads.OUTCOMES, "snippets": _snippets_for(prospect, request.user), "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord"),
-           "ai_on": ai_assist.enabled(), "draft": draft, "can_text": CallSettings.current().texting and sms.configured() and bool(sms.normalize(prospect.phone)) and not prospect.sms_opt_out}
+           "quiet": quiet, "ai_on": ai_assist.enabled(), "draft": draft, "can_text": CallSettings.current().texting and sms.configured() and bool(sms.normalize(prospect.phone)) and not prospect.sms_opt_out}
     if draft and draft.get("kind") == "email" and draft.get("subject"):
         ctx["reply_subject"] = draft["subject"]
     return render(request, "core/lead_timeline.html", ctx)

@@ -123,11 +123,26 @@ def whisper_twiml():
 
 
 def _dial(record, base, target, whisper=False):
+    """target is one number or a list of numbers that ring together (the first to answer takes the call)."""
     cb = f"{base}/voice/recorded/{record.pk}/"
     url = f' url="{base}/voice/whisper/"' if whisper else ""
+    targets = [target] if isinstance(target, str) else list(target)
+    nums = "".join(f"<Number{url}>{escape(t)}</Number>" for t in targets)
     return (f'<Dial callerId="{number()}" timeout="{RING_SECONDS}" answerOnBridge="true" record="record-from-answer-dual" '
             f'recordingStatusCallback="{cb}" recordingStatusCallbackEvent="completed" action="{base}/voice/dialed/{record.pk}/">'
-            f"<Number{url}>{escape(target)}</Number></Dial>")
+            f"{nums}</Dial>")
+
+
+def owner_phone(record):
+    """The own phone of whoever owns the caller (the lead's assigned person, else the job's estimator), or ''."""
+    rep = None
+    if record.prospect_id and record.prospect.assigned_to_id:
+        rep = record.prospect.assigned_to
+    elif record.job_id and record.job.sales_rep_id:
+        rep = record.job.sales_rep
+    if rep and rep.active:
+        return sms.normalize(rep.phone)
+    return ""
 
 
 def connect_twiml(record, base):
@@ -137,10 +152,15 @@ def connect_twiml(record, base):
 
 
 def incoming_twiml(record, base):
-    to = sms.normalize(branding.current().company_phone)
-    if not to:
+    office = sms.normalize(branding.current().company_phone)
+    targets = [office] if office else []
+    if CallSettings.current().ring_owner:
+        own = owner_phone(record)
+        if own and own not in targets:
+            targets.append(own)
+    if not targets:
         return voicemail_twiml(record, base)
-    return _xml(_say(CallSettings.current().notice), _dial(record, base, to))
+    return _xml(_say(CallSettings.current().notice), _dial(record, base, targets))
 
 
 def voicemail_twiml(record, base):

@@ -600,10 +600,10 @@ class ContactAdmin(ModelAdmin):
 class ProspectAdmin(ModelAdmin):
     """A lighter record than a customer: someone who might become one. Vet them, then convert."""
     list_display = ("name", "call_link", "score_mark", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
-    list_filter = ("status", "assigned_to", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
+    list_filter = ("status", "assigned_to", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.StalledFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
     search_fields = ("name", "phone", "email", "address", "source", "notes")
     list_before_template = "core/_prospect_list_top.html"
-    actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "export_csv"]
+    actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
     autocomplete_fields = ("assigned_to",)
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
@@ -658,6 +658,13 @@ class ProspectAdmin(ModelAdmin):
         n = queryset.filter(email_opt_out=False).update(sequence_stopped=False, updated_at=timezone.now())
         skipped = queryset.filter(email_opt_out=True).count()
         self.message_user(request, f"Automatic emails allowed again for {n}." + (f" {skipped} unsubscribed and left alone." if skipped else ""))
+
+    @admin.action(description="Email these leads...", permissions=["change"])
+    def email_leads(self, request, queryset):
+        from django.http import HttpResponseRedirect
+        from django.urls import reverse
+        request.session["bulk_email_ids"] = list(queryset.values_list("pk", flat=True)[:500])
+        return HttpResponseRedirect(reverse("bulk_email"))
 
     @admin.action(description="Download as a spreadsheet (CSV)")
     def export_csv(self, request, queryset):

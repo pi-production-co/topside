@@ -69,6 +69,20 @@ class FollowUpFilter(admin.SimpleListFilter):
         return queryset
 
 
+class StalledFilter(admin.SimpleListFilter):
+    title = "Gone quiet"
+    parameter_name = "quiet"
+
+    def lookups(self, request, model_admin):
+        return (("stalled", "No contact for a week and no follow-up planned"),)
+
+    def queryset(self, request, queryset):
+        if self.value() == "stalled":
+            from . import lead_stall
+            return queryset.filter(pk__in=[p.pk for p in lead_stall.stalled()])
+        return queryset
+
+
 class EmailFilter(admin.SimpleListFilter):
     title = "Email"
     parameter_name = "mail"

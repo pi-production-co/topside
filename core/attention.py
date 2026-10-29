@@ -101,6 +101,13 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
             items.append(_item("leads_waiting", "bad", n, f"new {_plural(n, 'lead has', 'leads have')} not been called yet", urls.get("call_queue", "/app/call-queue/"), names))
 
     if pipeline:
+        from . import lead_stall
+        old = lead_stall.stalled(now)
+        if old:
+            n = len(old)
+            items.append(_item("leads_stalled", "warn", n, f"{_plural(n, 'lead has', 'leads have')} gone quiet for {lead_stall.STALL_DAYS}+ days with no follow-up planned", urls.get("stalled_leads") or (__import__("django.urls", fromlist=["reverse"]).reverse("admin:core_prospect_changelist") + "?quiet=stalled"), [p.name for p in old[:8]]))
+
+    if pipeline:
         from . import lead_inbox
         n = lead_inbox.unseen_count()
         if n:

@@ -2883,6 +2883,8 @@ class CallSettings(models.Model):
                                   help_text="Turns on the reply box on the Texts page. Texts that customers send to your Twilio number are always kept, whether this is on or not.")
     ai_assist = models.BooleanField("Writing helper for leads", default=False,
                                     help_text="Adds 'Summarize this lead' and 'Draft a reply' to a lead's page. A lead's history is sent to the same AI service as dictation and calls. Drafts are never sent without a person.")
+    ring_owner = models.BooleanField("Also ring the person who owns the lead", default=False,
+                                     help_text="When someone Topside knows calls in, the phone of their assigned person (or the job's estimator) rings along with the company phone. Whoever answers first takes the call (r248).")
     transcribe = models.BooleanField("Write out what was said on each recorded call", default=False,
                                      help_text="After a call, the recording is sent to the speech-to-text service for a written transcript and a short summary. Off by default. They are kept only as long as the recording.")
 

@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .be { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:720px; }
+  .dark .be { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .be h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .be .lead,.be .why { color:var(--muted); font-size:.88rem; }
+  .be .card { border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0; background:var(--bg); }
+  .be select,.be .btn { min-height:36px; padding:4px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="be" id="bulk-email">
+  <h1>Email these leads</h1>
+  <p class="lead">Send one of your saved emails to the leads you picked. Each email has your company address and an unsubscribe link, and is written to the lead's history.</p>
+  <div class="card">
+    <p><b>{{ ok }}</b> of {{ total }} picked lead{{ total|pluralize }} will get it.{% if skipped %} {{ skipped }} will be skipped: no email address, or they unsubscribed.{% endif %}{% if ok > limit %} Only the first {{ limit }} are sent each time.{% endif %}</p>
+    {% if sample %}<p class="why">Including: {{ sample|join:", " }}{% if ok > 8 %} and {{ ok|add:"-8" }} more{% endif %}.</p>{% endif %}
+    {% if not ready %}<p class="why"><b>Email is not set up on the server yet</b>, so nothing can be sent.</p>{% endif %}
+    {% if choices %}
+    <form method="post">{% csrf_token %}
+      <p><label>Which email<br><select name="snippet">{% for s in choices %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label></p>
+      <p><button class="btn" type="submit" onclick="return confirm('Send this email to {{ ok }} lead{{ ok|pluralize }}?')"{% if not ok or not ready %} disabled{% endif %}>Send to {{ ok }}</button>
+        <a class="btn" href="{% url 'admin:core_prospect_changelist' %}">Cancel</a></p>
+    </form>
+    <p class="why">The wording comes from Setup &gt; Snippets (email snippets). {first_name} and the other fields are filled in for each person.</p>
+    {% else %}<p class="why">There are no saved emails yet. Add one in Setup &gt; Snippets.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

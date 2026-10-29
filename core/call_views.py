@@ -129,6 +129,7 @@ def settings_page(request):
         s.transcribe = bool(request.POST.get("transcribe"))
         s.texting = bool(request.POST.get("texting"))
         s.ai_assist = bool(request.POST.get("ai_assist"))
+        s.ring_owner = bool(request.POST.get("ring_owner"))
         s.notice = (request.POST.get("notice") or "").strip()[:300] or CallSettings._meta.get_field("notice").default
         try:
             s.retention_months = max(0, min(120, int(request.POST.get("retention_months", "12"))))
