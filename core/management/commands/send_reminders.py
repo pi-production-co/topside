@@ -27,7 +27,7 @@ class Command(BaseCommand):
             self.stdout.write(f"Email inbox: {r['found']} replies from leads. {r['error']}".strip())
         try:
             e = lead_sequence.run_auto()
-            self.stdout.write(f"New lead emails: {e['sent']} sent, {e['failed']} failed. {e['note']}".strip())
+            self.stdout.write(f"New lead follow-up: {e['sent']} steps done ({e['texts']} texts, {e['calls']} call reminders), {e['failed']} failed. {e['note']}".strip())
         except Exception as exc:                                    # a lead-email problem must never stop the other jobs
             self.stdout.write(f"New lead emails: not run ({exc.__class__.__name__}).")
         try:

@@ -2984,7 +2984,9 @@ class LeadSequence(models.Model):
 class LeadSequenceStep(models.Model):
     sequence = models.ForeignKey(LeadSequence, on_delete=models.CASCADE, related_name="steps")
     days_after = models.PositiveSmallIntegerField(help_text="Days after the person came in. 0 = at the next hourly run.")
-    subject = models.CharField(max_length=200)
+    kind = models.CharField(max_length=5, default="email", choices=[("email", "Email"), ("text", "Text message"), ("call", "Reminder to call")],
+                            help_text="email and text go to the lead; call puts them in today's call queue and tells the team (r245).")
+    subject = models.CharField(max_length=200, blank=True)
     body = models.TextField(help_text="You can use {first_name}, {company} and {phone}.")
 
     class Meta:
@@ -2999,8 +3001,10 @@ class SequenceSend(models.Model):
     prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="sequence_sends")
     step = models.ForeignKey(LeadSequenceStep, null=True, on_delete=models.SET_NULL, related_name="sends")
     step_number = models.PositiveSmallIntegerField(default=1)
-    sent_to = models.EmailField()
-    subject = models.CharField(max_length=200)
+    kind = models.CharField(max_length=5, default="email")
+    result = models.CharField(max_length=7, default="sent", help_text="sent, or skipped (the step could not apply to this person, so the next one carries on)")
+    sent_to = models.CharField(max_length=254, blank=True)
+    subject = models.CharField(max_length=200, blank=True)
     sent_at = models.DateTimeField(default=timezone.now, db_index=True)
 
     class Meta:

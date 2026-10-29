@@ -6,7 +6,12 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from . import branding, estimates, lead_sequence as ls
+from . import branding, estimates, lead_sequence as ls, texting
+
+
+def texting_ready():
+    return texting.auto_ready()
+
 from .models import Prospect
 
 
@@ -21,7 +26,8 @@ def sequence_page(request):
     seq = ls.current()
     if request.method == "POST":
         days, subjects, bodies = request.POST.getlist("days"), request.POST.getlist("subject"), request.POST.getlist("body")
-        rows = list(zip(days, subjects, bodies))
+        kinds = request.POST.getlist("kind") or ["email"] * len(days)
+        rows = list(zip(days, kinds, subjects, bodies))
         try:
             ls.save(bool(request.POST.get("enabled")), rows)
         except ls.SequenceError as exc:
@@ -35,10 +41,10 @@ def sequence_page(request):
     brand = branding.current(request)
     steps = list(seq.steps.all())
     for st in steps:
-        st.preview_subject, st.preview_body = ls.preview(st, brand) if st.subject else ("", "")
+        st.preview_subject, st.preview_body = ls.preview(st, brand) if st.body else ("", "")
     blank = request.GET.get("add") and len(steps) < ls.MAX_STEPS
     ctx = {**admin.site.each_context(request), "title": "New lead emails", "seq": seq, "steps": steps, "blank": blank, "next_day": (steps[-1].days_after + 7) if steps else 0, "stats": ls.stats(), "ready": estimates.email_ready(),
-           "has_address": bool(brand.company_address), "max_steps": ls.MAX_STEPS}
+           "has_address": bool(brand.company_address), "max_steps": ls.MAX_STEPS, "text_ready": texting_ready(), "text_limit": ls.TEXT_LIMIT}
     return render(request, "core/lead_sequence.html", ctx)
 
 

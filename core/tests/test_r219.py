@@ -179,7 +179,7 @@ class SetupPageTests(Base):
         self.assertEqual([(s.days_after, s.subject) for s in self.seq.steps.all()], [(0, "One"), (5, "Two")])
         self.post([("2", "Only", "Body")])
         self.assertEqual(self.seq.steps.count(), 1)
-        self.assertContains(self.client.get(reverse("lead_sequence") + "?add=1"), "New email")
+        self.assertContains(self.client.get(reverse("lead_sequence") + "?add=1"), "New step")
 
     def test_validation(self):
         for rows in ([("0", "", "x")], [("3", "A", "x"), ("1", "B", "y")], [("x", "A", "y")], [("500", "A", "y")]):

@@ -46,8 +46,11 @@ def build(prospect):
         if l.pk in used:
             continue
         ev.append({"at": l.at, "kind": "logged", "icon": "edit_note", "title": OUTCOME.get(l.outcome, l.outcome), "detail": l.note, "who": (l.employee.name if l.employee_id else l.who), "audio": None})
-    for s in SequenceSend.objects.filter(prospect=prospect):
-        ev.append({"at": s.sent_at, "kind": "email", "icon": "forward_to_inbox", "title": f"Automatic email {s.step_number} sent", "detail": s.subject, "who": "", "audio": None})
+    for s in SequenceSend.objects.filter(prospect=prospect, result="sent").exclude(kind="text"):      # automatic texts show as texts below
+        if s.kind == "call":
+            ev.append({"at": s.sent_at, "kind": "reminder", "icon": "alarm", "title": f"Reminder to call them (step {s.step_number})", "detail": s.subject, "who": "", "audio": None})
+        else:
+            ev.append({"at": s.sent_at, "kind": "email", "icon": "forward_to_inbox", "title": f"Automatic email {s.step_number} sent", "detail": s.subject, "who": "", "audio": None})
     for m in LeadEmail.objects.filter(prospect=prospect).select_related("employee"):
         if m.direction == "out":
             ev.append({"at": m.received_at, "kind": "email_out", "icon": "send", "title": f"Emailed them: {m.subject or '(no subject)'}", "detail": m.body[:1500], "who": m.employee.name if m.employee_id else "", "audio": None})

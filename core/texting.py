@@ -53,7 +53,8 @@ def people(number):
 def _link(number):
     contacts, prospects = people(number)
     contact = contacts[0] if contacts else None
-    prospect = None if contact else (prospects[0] if prospects else None)
+    live = [p for p in prospects if p.status != Prospect.Status.CONVERTED]          # a lead who ticked the text box has both a contact and a lead record
+    prospect = live[0] if live else None
     job = Job.objects.filter(primary_contact=contact).order_by("-id").first() if contact else None
     return contact, prospect, job
 
@@ -128,6 +129,63 @@ def _tell_team(p, rec, now):
             lead_alerts.deliver(e, subject, text, body, s)
     except Exception:                                          # noqa: BLE001  telling the team must never lose the message
         log.exception("Text alert failed")
+
+
+def agreed(number, now=None):
+    """True when we have a real yes: they texted us in the last 30 days, or a matching contact agreed to texts."""
+    now = now or timezone.now()
+    n = sms.normalize(number)
+    if not n:
+        return False
+    if TextMessage.objects.filter(direction="in", phone=n, created_at__gte=now - timedelta(days=CONSENT_DAYS)).exists():
+        return True
+    return any(c.sms_consent_at for c in people(n)[0])
+
+
+def auto_ready():
+    return CallSettings.current().texting and sms.configured()
+
+
+def auto_block(number, now=None):
+    """Why an AUTOMATIC text (a follow-up step) must not go to this number ('' if fine). Stricter than staff texts: needs a real yes."""
+    n = sms.normalize(number)
+    if not n:
+        return "no usable phone number"
+    if opted_out(n):
+        return "asked not to get texts"
+    if not agreed(n, now):
+        return "has not agreed to texts"
+    return ""
+
+
+def send_auto(number, body, now=None):
+    """An automatic follow-up text. Returns the TextMessage. Raises TextError. Does not stop the sequence or count as first contact."""
+    now = now or timezone.now()
+    n = sms.normalize(number)
+    if not auto_ready():
+        raise TextError("Texting is not switched on or not set up.")
+    held = auto_block(n, now)
+    if held:
+        raise TextError(held)
+    text = (body or "").strip()[:MAX_LENGTH]
+    if not text:
+        raise TextError("Empty message.")
+    if not TextMessage.objects.filter(direction="out", phone=n).exists():
+        text += " Reply STOP to opt out."
+    contact, prospect, job = _link(n)
+    try:
+        sid = sms.send(n, text)
+    except sms.SmsError as exc:
+        if exc.code == sms.OPTED_OUT_CODE:
+            for c in people(n)[0]:
+                c.sms_opt_out = True
+                c.save(update_fields=["sms_opt_out"])
+            for p in people(n)[1]:
+                p.sms_opt_out = True
+                p.save(update_fields=["sms_opt_out"])
+        TextMessage.objects.create(direction="out", phone=n, body=text, contact=contact, prospect=prospect, job=job, status="failed", error=str(exc)[:200], created_at=now)
+        raise TextError(str(exc)) from None
+    return TextMessage.objects.create(direction="out", phone=n, body=text, contact=contact, prospect=prospect, job=job, sid=sid, status="sent", created_at=now)
 
 
 def consent_block(number, now=None):

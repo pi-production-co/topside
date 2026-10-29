@@ -10,6 +10,7 @@
   .ls label.opt { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
   .ls input[type=text],.ls input[type=number],.ls textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
   .ls input[type=number] { width:90px; }
+  .ls select { padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
   .ls textarea { min-height:130px; }
   .ls .btn { min-height:36px; padding:5px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
   .ls .step { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
@@ -22,32 +23,35 @@
 {% block content %}
 <div class="ls" id="lead-sequence">
   <h1>New lead emails</h1>
-  <p class="lead">A short series of emails that goes to each new lead who has an email address, and stops the moment someone talks to them, they become a customer, or they unsubscribe.</p>
+  <p class="lead">A short series of follow-up steps for each new lead: emails, text messages, and reminders for your team to call. It stops the moment someone talks to them, they text back, they become a customer, or they unsubscribe.</p>
   <form method="post" class="ls-card">{% csrf_token %}
-    <label class="opt"><input type="checkbox" name="enabled"{% if seq.enabled %} checked{% endif %}><span><b>Email new leads automatically</b><br><span class="why">Off until you are ready. Only leads that arrive after you turn it on are emailed; nobody already in the list is touched. Emails go out 8 AM to 6 PM, never on Sunday.</span></span></label>
+    <label class="opt"><input type="checkbox" name="enabled"{% if seq.enabled %} checked{% endif %}><span><b>Follow up with new leads automatically</b><br><span class="why">Off until you are ready. Only leads that arrive after you turn it on are followed up; nobody already in the list is touched. Everything goes out 8 AM to 6 PM, never on Sunday. A step that cannot apply to someone (no email, asked not to be texted) is skipped and the next one carries on.</span></span></label>
     <ul class="why">
       <li>Email is set up on the server: {% if ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}</li>
+      <li>Texting is switched on (Setup &gt; Calling) and set up on the server: {% if text_ready %}<b class="ok">yes</b>{% else %}<b class="no">no</b>: text steps wait until it is{% endif %}</li>
       <li>Your company address (printed at the bottom of every email, which the law requires): {% if has_address %}<b class="ok">set</b>{% else %}<b class="no">missing</b>. Add it in Branding before turning this on.{% endif %}</li>
     </ul>
-    {% for st in steps %}<div class="step"><b>Email {{ forloop.counter }}</b>
-      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ st.days_after }}" min="0" max="120"> days after they came in <span class="why">(0 = right away)</span></label></p>
-      <p style="margin:6px 0"><label>Subject<br><input type="text" name="subject" value="{{ st.subject }}" maxlength="200"></label></p>
-      <p style="margin:6px 0"><label>Message<br><textarea name="body">{{ st.body }}</textarea></label></p>
+    {% for st in steps %}<div class="step" data-step><b>Step {{ forloop.counter }}</b>
+      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ st.days_after }}" min="0" max="120"> days after they came in <span class="why">(0 = right away)</span></label>
+        &nbsp; <label>as <select name="kind" class="kind"><option value="email"{% if st.kind == "email" %} selected{% endif %}>an email</option><option value="text"{% if st.kind == "text" %} selected{% endif %}>a text message</option><option value="call"{% if st.kind == "call" %} selected{% endif %}>a reminder to call</option></select></label></p>
+      <p style="margin:6px 0" class="subj"><label>Subject<br><input type="text" name="subject" value="{{ st.subject }}" maxlength="200"></label></p>
+      <p style="margin:6px 0"><label><span class="msg-label">Message</span><br><textarea name="body">{{ st.body }}</textarea></label></p>
       <details class="why"><summary>How it looks to Sam Rivera</summary><div class="pv"><b>{{ st.preview_subject }}</b>
 
 {{ st.preview_body }}</div></details>
     </div>{% endfor %}
-    {% if blank %}<div class="step"><b>New email</b>
-      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ next_day }}" min="0" max="120"> days after they came in</label></p>
-      <p style="margin:6px 0"><label>Subject<br><input type="text" name="subject" maxlength="200"></label></p>
-      <p style="margin:6px 0"><label>Message<br><textarea name="body"></textarea></label></p></div>{% endif %}
-    <p class="why">You can use {first_name}, {company} and {phone} in the subject and message. Clear an email's subject, message and days to delete it. Every email gets your company name, address and an unsubscribe link added at the bottom.</p>
+    {% if blank %}<div class="step" data-step><b>New step</b>
+      <p style="margin:6px 0"><label>Send <input type="number" name="days" value="{{ next_day }}" min="0" max="120"> days after they came in</label>
+        &nbsp; <label>as <select name="kind" class="kind"><option value="email">an email</option><option value="text">a text message</option><option value="call">a reminder to call</option></select></label></p>
+      <p style="margin:6px 0" class="subj"><label>Subject<br><input type="text" name="subject" maxlength="200"></label></p>
+      <p style="margin:6px 0"><label><span class="msg-label">Message</span><br><textarea name="body"></textarea></label></p></div>{% endif %}
+    <p class="why">You can use {first_name}, {company} and {phone} in the subject and message. Clear a step's subject, message and days to delete it. Every email gets your company name, address and an unsubscribe link added at the bottom. A text can be up to {{ text_limit }} letters and goes only to leads who ticked the text box on your web form (or recorded a yes) or who texted you in the last 30 days; the first one ends with "Reply STOP to opt out". A call reminder puts the lead in today's call queue and tells whoever gets new lead alerts; it does not place a call.</p>
     <button class="btn" type="submit">Save</button>
-    {% if not blank and steps|length < max_steps %}<a class="btn" href="?add=1" id="ls-add">Add an email</a>{% endif %}
+    {% if not blank and steps|length < max_steps %}<a class="btn" href="?add=1" id="ls-add">Add a step</a>{% endif %}
   </form>
   <div class="ls-card"><h2>How it is going</h2>
-    <table><tr><td>Emails sent in the last 30 days</td><td><b>{{ stats.sent_30 }}</b></td></tr><tr><td>People who unsubscribed</td><td><b>{{ stats.unsubscribed }}</b></td></tr></table>
-    {% if stats.recent %}<p class="why" style="margin-top:8px">Latest sent:</p><table>{% for s in stats.recent %}<tr><td>{{ s.sent_at|date:"M j, g:i a" }}</td><td><a href="{% url 'admin:core_prospect_change' s.prospect_id %}">{{ s.prospect.name }}</a></td><td class="why">email {{ s.step_number }}: {{ s.subject }}</td></tr>{% endfor %}</table>{% endif %}
+    <table><tr><td>Emails sent in the last 30 days</td><td><b>{{ stats.sent_30 }}</b></td></tr><tr><td>Texts sent in the last 30 days</td><td><b>{{ stats.texts_30 }}</b></td></tr><tr><td>Call reminders in the last 30 days</td><td><b>{{ stats.calls_30 }}</b></td></tr><tr><td>People who unsubscribed</td><td><b>{{ stats.unsubscribed }}</b></td></tr></table>
+    {% if stats.recent %}<p class="why" style="margin-top:8px">Latest sent:</p><table>{% for s in stats.recent %}<tr><td>{{ s.sent_at|date:"M j, g:i a" }}</td><td><a href="{% url 'admin:core_prospect_change' s.prospect_id %}">{{ s.prospect.name }}</a></td><td class="why">{{ s.kind }} {{ s.step_number }}: {{ s.subject }}</td></tr>{% endfor %}</table>{% endif %}
   </div>
   <div class="ls-card"><h2>Good to know</h2><ul class="why">
     <li>Speaking with a lead (Log a call: spoke with them, visit set, not interested, bad number) stops the emails for that person. A missed call does not.</li>
@@ -55,4 +59,11 @@
     <li>Replies go to the company email in Branding.</li>
   </ul></div>
 </div>
+<script>
+(function(){
+  function sync(box){var k=box.querySelector('.kind').value;box.querySelector('.subj').style.display=k==='email'?'':'none';
+    box.querySelector('.msg-label').textContent=k==='email'?'Message':(k==='text'?'Text (up to {{ text_limit }} letters)':'What to say or do on the call');}
+  document.querySelectorAll('[data-step]').forEach(function(b){b.querySelector('.kind').addEventListener('change',function(){sync(b);});sync(b);});
+})();
+</script>
 {% endblock %}
