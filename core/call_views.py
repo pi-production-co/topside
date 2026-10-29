@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -13,7 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import calls
+from . import calls, voice
 from .models import CallRecord, CallSettings, Employee, Job, Prospect
 
 log = logging.getLogger(__name__)
@@ -125,6 +126,7 @@ def settings_page(request):
     s = CallSettings.current()
     if request.method == "POST":
         s.enabled = bool(request.POST.get("enabled"))
+        s.transcribe = bool(request.POST.get("transcribe"))
         s.notice = (request.POST.get("notice") or "").strip()[:300] or CallSettings._meta.get_field("notice").default
         try:
             s.retention_months = max(0, min(120, int(request.POST.get("retention_months", "12"))))
@@ -137,7 +139,7 @@ def settings_page(request):
             messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("call_settings"))
     ctx = {**admin.site.each_context(request), "title": "Calling", "s": s, "ready": calls.configured(), "number": calls.number(),
-           "webhook": calls.webhook_address(request), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
+           "voice_ready": voice.enabled(), "webhook": calls.webhook_address(request), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
     return render(request, "core/call_settings.html", ctx)
 
 
@@ -162,11 +164,34 @@ def calls_page(request):
         qs = qs.filter(direction=way)
     if days.isdigit() and int(days) > 0:
         qs = qs.filter(started_at__gte=timezone.now() - timedelta(days=int(days)))
+    q = request.GET.get("q", "").strip()[:100]
+    if q:
+        qs = qs.filter(Q(transcript__icontains=q) | Q(call_summary__icontains=q))
     rows = list(qs[:200])
-    ctx = {**admin.site.each_context(request), "title": "Calls", "rows": rows, "who": who, "way": way, "days": days,
+    ctx = {**admin.site.each_context(request), "title": "Calls", "rows": rows, "who": who, "way": way, "days": days, "q": q,
+           "transcribing": CallSettings.current().transcribe and voice.enabled(),
            "staff": Employee.objects.filter(calls__isnull=False).distinct().order_by("name"),
            "enabled": CallSettings.current().enabled}
     return render(request, "core/calls.html", ctx)
+
+
+@require_POST
+def transcribe(request, pk):
+    """The 'Write it out' button on the Calls page."""
+    if not _can_hear(request):
+        raise PermissionDenied
+    rec = get_object_or_404(CallRecord, pk=pk)
+    if not (CallSettings.current().transcribe and voice.enabled()):
+        messages.error(request, "Writing out calls is turned off. An owner can turn it on in Setup > Calling.")
+    elif not rec.has_recording:
+        messages.error(request, "There is no recording for that call.")
+    else:
+        if rec.transcript_status == "failed":
+            rec.transcript_status, rec.transcript_tries = "", 0
+            rec.save(update_fields=["transcript_status", "transcript_tries"])
+        calls._spawn(rec.pk)
+        messages.success(request, "Writing it out now. Refresh this page in a minute.")
+    return HttpResponseRedirect(reverse("calls"))
 
 
 def audio(request, pk):

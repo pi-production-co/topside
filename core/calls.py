@@ -14,6 +14,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import threading
 import urllib.error
 import urllib.request
 from datetime import timedelta
@@ -22,13 +23,15 @@ from xml.sax.saxutils import escape
 from django.conf import settings
 from django.utils import timezone
 
-from . import branding, sms
+from . import branding, sms, voice
 from .models import CallListen, CallRecord, CallSettings, Communication, Contact, Employee, Job, Prospect
 
 log = logging.getLogger(__name__)
 API = "https://api.twilio.com/2010-04-01/Accounts/{sid}"
 RING_SECONDS = 25
 MAX_VOICEMAIL_SECONDS = 180
+MIN_TRANSCRIBE_SECONDS = 10         # shorter recordings are only a greeting or a hang-up
+MAX_TRANSCRIBE_TRIES = 3
 
 
 class CallError(Exception):
@@ -252,6 +255,8 @@ def recording_done(record, post):
         record.duration_seconds = max(record.duration_seconds, record.recording_seconds)
     record.save(update_fields=["recording_sid", "recording_seconds", "status", "duration_seconds"])
     finalize(record, force=True)
+    if CallSettings.current().transcribe and voice.enabled():
+        _spawn(record.pk)
 
 
 def length(seconds):
@@ -312,6 +317,70 @@ def note_listen(record, user):
     return CallListen.objects.create(call=record, user=user if getattr(user, "pk", None) else None)
 
 
+# --------------------------------------------------------------------------
+# Transcripts and summaries (r243)
+# --------------------------------------------------------------------------
+def _spawn(pk):
+    """Write a call out in the background, so the Twilio callback and the page are not kept waiting. Tests replace this."""
+    def run():
+        from django.db import connection
+        try:
+            transcribe_call(CallRecord.objects.get(pk=pk))
+        except Exception:                                                    # noqa: BLE001  never let a background job die loudly
+            log.exception("Could not write out call %s", pk)
+        finally:
+            connection.close()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def transcribe_call(record, force=False):
+    """Fetch the recording, have it written out, and have it summarised. Returns the status: done, short or failed.
+    Raises CallError when asked for something that cannot be done (feature off, nothing recorded)."""
+    record.refresh_from_db()
+    if not CallSettings.current().transcribe:
+        raise CallError("Writing out calls is turned off in Setup > Calling.")
+    if not record.has_recording:
+        raise CallError("There is no recording for this call.")
+    if record.transcript_status in ("done", "short") and not force:
+        return record.transcript_status
+    if record.recording_seconds < MIN_TRANSCRIBE_SECONDS:
+        record.transcript_status = "short"
+        record.save(update_fields=["transcript_status"])
+        return "short"
+    try:
+        audio = fetch_audio(record)[2] if voice.configured() else b"demo"
+        text = voice.transcribe_call(audio, "call.mp3")
+        summary_text = voice.summarize_call(text) if text else ""
+    except (voice.VoiceError, CallError) as exc:
+        record.transcript_tries += 1
+        record.transcript_error = str(exc)[:200]
+        retry = getattr(exc, "retry", True)
+        record.transcript_status = "" if (retry and record.transcript_tries < MAX_TRANSCRIBE_TRIES) else "failed"
+        record.save(update_fields=["transcript_tries", "transcript_error", "transcript_status"])
+        return record.transcript_status or "failed"
+    record.transcript = text
+    record.call_summary = summary_text
+    record.transcript_error = ""
+    record.transcript_status = "done" if text else "short"
+    record.transcribed_at = timezone.now()
+    record.save(update_fields=["transcript", "call_summary", "transcript_error", "transcript_status", "transcribed_at"])
+    return record.transcript_status
+
+
+def transcribe_pending(limit=5, now=None):
+    """Hourly: write out recent calls the background job missed (a restart, a busy service). Returns how many were done."""
+    if not (CallSettings.current().transcribe and voice.enabled()):
+        return 0
+    since = (now or timezone.now()) - timedelta(days=7)
+    qs = (CallRecord.objects.filter(started_at__gte=since, recording_deleted_at__isnull=True, transcript_status="", transcript_tries__lt=MAX_TRANSCRIBE_TRIES)
+          .exclude(recording_sid="").order_by("started_at")[:limit])
+    n = 0
+    for rec in qs:
+        if transcribe_call(rec) in ("done", "short"):
+            n += 1
+    return n
+
+
 def purge(now=None):
     """Delete recordings older than the retention period, at Twilio and here. Returns how many."""
     s = CallSettings.current()
@@ -323,7 +392,9 @@ def purge(now=None):
         status, _, _ = _request("DELETE", API.format(sid=_sid()) + f"/Recordings/{rec.recording_sid}.json")
         if status in (200, 204, 404):
             rec.recording_deleted_at = now or timezone.now()
-            rec.save(update_fields=["recording_deleted_at"])
+            rec.transcript, rec.call_summary = "", ""                       # the words go with the recording
+            rec.transcript_status = "gone" if rec.transcript_status == "done" else rec.transcript_status
+            rec.save(update_fields=["recording_deleted_at", "transcript", "call_summary", "transcript_status"])
             n += 1
     return n
 

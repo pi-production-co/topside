@@ -2876,6 +2876,8 @@ class CallSettings(models.Model):
     notice = models.CharField("What the customer hears", max_length=300, default="This call may be recorded for quality and training.",
                               help_text="Played to the customer at the start of every call, in and out. Check the recording rules where you work first.")
     retention_months = models.PositiveSmallIntegerField("Keep recordings for (months, 0 = forever)", default=12)
+    transcribe = models.BooleanField("Write out what was said on each recorded call", default=False,
+                                     help_text="After a call, the recording is sent to the speech-to-text service for a written transcript and a short summary. Off by default. They are kept only as long as the recording.")
 
     def __str__(self):
         return "Call settings"
@@ -2909,6 +2911,12 @@ class CallRecord(models.Model):
     recording_seconds = models.PositiveIntegerField(default=0)
     recording_deleted_at = models.DateTimeField(null=True, blank=True)
     logged = models.BooleanField(default=False, editable=False, help_text="The call has been written to the job or prospect.")
+    transcript = models.TextField(blank=True, help_text="What was said, written out from the recording (r243). Deleted with the recording.")
+    call_summary = models.TextField(blank=True, help_text="A few sentences on what the call was about (r243). Deleted with the recording.")
+    transcript_status = models.CharField(max_length=10, blank=True, help_text="'' not yet, done, failed, short (too little to write out)")
+    transcript_tries = models.PositiveSmallIntegerField(default=0)
+    transcript_error = models.CharField(max_length=200, blank=True)
+    transcribed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-started_at", "-id"]

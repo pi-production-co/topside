@@ -126,3 +126,82 @@ def transcribe(user, data, filename="clip.webm", content_type="audio/webm", cont
         raise VoiceError("No words were heard. Hold the phone closer and try again.")
     _log(user, context, size, len(text), True)
     return text
+
+
+# --------------------------------------------------------------------------
+# Phone calls (r243): the same service writes out a recorded call and says what it was about.
+# Uses the same TRANSCRIBE_* settings. The summary uses the service's chat endpoint (CALL_SUMMARY_MODEL, default gpt-4o-mini).
+# --------------------------------------------------------------------------
+CALL_HINT = ("A phone call between a roofing company's estimator or office staff and a homeowner or business customer. Terms that may come up: "
+             "estimate, inspection, roof, shingles, squares, leak, hail, storm damage, insurance claim, adjuster, deductible, gutters, flashing, "
+             "re-roof, tear-off, appointment, deposit, invoice.")
+DEMO_CALL_TEXT = ("Thanks for calling. Hi, I had hail damage in last week's storm and I'd like someone to look at my roof. "
+                  "Sure, I can get an estimator out Thursday morning. Does ten work? Yes, ten is fine. Great, we'll see you then.")
+DEMO_CALL_SUMMARY = "Homeowner with hail damage asked for a roof look. Appointment set for Thursday at 10 a.m. Next step: estimator visit Thursday."
+SUMMARY_MODEL = "gpt-4o-mini"
+SUMMARY_PROMPT = ("You write short call notes for a roofing company. Using only what is said in the transcript, write 2 to 4 plain sentences on what the call was about "
+                  "and how it ended, then, if there was one, a final line starting 'Next step:' with what was promised or agreed (who, what, when). "
+                  "Do not guess or add anything that was not said. If it is only a voicemail greeting or too little was said, say so in one sentence.")
+MAX_CALL_BYTES = 24 * 1024 * 1024          # the speech service refuses files over about 25 MB
+MAX_SUMMARY_CHARS = 24000
+
+
+def _chat_url():
+    return (_env("TRANSCRIBE_URL") or DEFAULT_URL).replace("/audio/transcriptions", "/chat/completions")
+
+
+def _post_json(url, key, payload, timeout=90):
+    """One JSON POST. Returns the parsed JSON. Swapped out in tests."""
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+
+
+def _http_error(exc):
+    if exc.code in (401, 403):
+        return VoiceError("The speech service refused the key. Check TRANSCRIBE_API_KEY on the server.")
+    if exc.code == 429:
+        return VoiceError("The speech service is busy.", retry=True)
+    if exc.code in (400, 413, 415):
+        return VoiceError("The speech service could not read that recording.")
+    return VoiceError("The speech service had a problem.", retry=True)
+
+
+def transcribe_call(data, filename="call.mp3"):
+    """Words for one recorded call (no per-person limit: this is the company's own call, not a person's dictation). VoiceError when it can't be done."""
+    if not enabled():
+        raise VoiceError("Voice to text is not turned on on the server.")
+    if not configured():                                                      # demo mode
+        return DEMO_CALL_TEXT
+    if not data:
+        raise VoiceError("The recording was empty.")
+    if len(data) > MAX_CALL_BYTES:
+        raise VoiceError("The recording is too long to write out.")
+    try:
+        out = _post(_env("TRANSCRIBE_URL") or DEFAULT_URL, _env("TRANSCRIBE_API_KEY"), {"model": _env("TRANSCRIBE_MODEL") or DEFAULT_MODEL, "prompt": CALL_HINT},
+                    filename, "audio/mpeg", data, timeout=180)
+    except urllib.error.HTTPError as exc:
+        raise _http_error(exc)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise VoiceError("Could not reach the speech service.", retry=True)
+    return " ".join(str((out or {}).get("text") or "").split())
+
+
+def summarize_call(text):
+    """A few sentences about the call from its words, or '' when there is too little to say."""
+    if len((text or "").split()) < 12:
+        return ""
+    if not configured():
+        return DEMO_CALL_SUMMARY
+    payload = {"model": _env("CALL_SUMMARY_MODEL") or SUMMARY_MODEL, "temperature": 0.2,
+               "messages": [{"role": "system", "content": SUMMARY_PROMPT}, {"role": "user", "content": text[:MAX_SUMMARY_CHARS]}]}
+    try:
+        out = _post_json(_chat_url(), _env("TRANSCRIBE_API_KEY"), payload)
+    except urllib.error.HTTPError as exc:
+        raise _http_error(exc)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise VoiceError("Could not reach the speech service.", retry=True)
+    try:
+        return str(out["choices"][0]["message"]["content"]).strip()[:1500]
+    except (KeyError, IndexError, TypeError):
+        raise VoiceError("The summary came back in a form Topside could not read.")

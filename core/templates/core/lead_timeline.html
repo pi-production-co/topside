@@ -49,7 +49,9 @@
         {% for e in events %}<div class="lt-ev"><span class="material-symbols-outlined">{{ e.icon }}</span>
           <div><b>{{ e.title }}</b>{% if e.detail %}<span class="d">{{ e.detail }}</span>{% endif %}
             <span class="when">{{ e.at|date:"M j, Y g:i a" }}{% if e.who %} &middot; {{ e.who }}{% endif %}</span>
-            {% if e.audio and can_hear %}<audio controls preload="none" src="{% url 'call_audio' e.audio %}" style="margin-top:4px;max-width:100%"></audio>{% endif %}</div></div>{% endfor %}
+            {% if e.audio and can_hear %}<audio controls preload="none" src="{% url 'call_audio' e.audio %}" style="margin-top:4px;max-width:100%"></audio>{% endif %}
+            {% if can_hear and e.summary %}<span class="d" style="white-space:pre-line"><b>Summary:</b> {{ e.summary }}</span>{% endif %}
+            {% if can_hear and e.transcript %}<details style="margin-top:2px"><summary style="cursor:pointer;color:var(--muted);font-size:.82rem">Show what was said</summary><span class="d" style="white-space:pre-wrap">{{ e.transcript }}</span></details>{% endif %}</div></div>{% endfor %}
       </div>
     </div>
     <div>

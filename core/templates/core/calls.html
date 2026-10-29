@@ -13,6 +13,12 @@
   .cl audio { height:34px; max-width:260px; }
   .cl .tag { display:inline-block; padding:1px 8px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); font-size:.78rem; }
   .cl .wrap { overflow-x:auto; }
+  .cl input[type=text] { min-height:36px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .cl .sum td { border-bottom:1px solid var(--line); background:var(--bg-soft); padding:6px 10px 10px; }
+  .cl .sum p { margin:0 0 4px; white-space:pre-line; }
+  .cl details summary { cursor:pointer; color:var(--muted); font-size:.82rem; }
+  .cl details div { margin-top:6px; white-space:pre-wrap; font-size:.86rem; }
+  .cl .btn.small { min-height:28px; padding:2px 10px; font-size:.8rem; }
 </style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -24,6 +30,7 @@
     <label>Person<br><select name="who"><option value="">Everyone</option>{% for e in staff %}<option value="{{ e.pk }}"{% if who == e.pk|stringformat:"s" %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
     <label>Direction<br><select name="way"><option value="">All</option><option value="out"{% if way == "out" %} selected{% endif %}>Outbound</option><option value="in"{% if way == "in" %} selected{% endif %}>Inbound</option></select></label>
     <label>When<br><select name="days"><option value="7"{% if days == "7" %} selected{% endif %}>Last 7 days</option><option value="30"{% if days == "30" %} selected{% endif %}>Last 30 days</option><option value="90"{% if days == "90" %} selected{% endif %}>Last 90 days</option><option value="0"{% if days == "0" %} selected{% endif %}>All time</option></select></label>
+    {% if transcribing or q %}<label>Search what was said<br><input type="text" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. hail, deductible"></label>{% endif %}
     <button class="btn" type="submit">Show</button>
   </form>
   {% if rows %}<div class="wrap"><table>
@@ -36,7 +43,15 @@
       <td>{% if r.voicemail %}Voicemail{% elif r.answered %}Answered{% elif r.status == "busy" %}Busy{% elif r.status == "failed" %}Did not connect{% else %}No answer{% endif %}</td>
       <td>{% if r.answered %}{{ r.duration_seconds }} s{% elif r.voicemail and r.recording_seconds %}{{ r.recording_seconds }} s{% else %}&ndash;{% endif %}</td>
       <td>{% if r.has_recording %}<audio controls preload="none" src="{% url 'call_audio' r.pk %}"></audio>{% elif r.recording_deleted_at %}<span class="why">Deleted {{ r.recording_deleted_at|date:"M j, Y" }}</span>{% else %}<span class="why">&ndash;</span>{% endif %}</td>
-    </tr>{% endfor %}</tbody></table></div>
+    </tr>
+    {% if r.transcript_status == "done" and r.transcript or r.call_summary %}<tr class="sum"><td colspan="7">
+      {% if r.call_summary %}<p><b>Summary:</b> {{ r.call_summary }}</p>{% endif %}
+      {% if r.transcript %}<details><summary>Show what was said</summary><div>{{ r.transcript }}</div></details>{% endif %}
+    </td></tr>
+    {% elif transcribing and r.has_recording and r.transcript_status != "short" %}<tr class="sum"><td colspan="7">
+      {% if r.transcript_status == "failed" %}<span class="why">Could not be written out ({{ r.transcript_error|default:"the speech service had a problem" }}).</span>{% else %}<span class="why">Not written out yet.</span>{% endif %}
+      <form method="post" action="{% url 'call_transcribe' r.pk %}" style="display:inline">{% csrf_token %}<button class="btn small" type="submit">Write it out</button></form>
+    </td></tr>{% endif %}{% endfor %}</tbody></table></div>
   {% else %}<p class="why">No calls in this period yet.</p>{% endif %}
 </div>
 {% endblock %}

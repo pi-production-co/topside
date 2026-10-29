@@ -40,7 +40,8 @@ def build(prospect):
         if mate:
             used.add(mate.pk)
         ev.append({"at": c.started_at, "kind": "call", "icon": "call_made" if out else "call_received", "title": f"{'Called them' if out else 'They called'} ({res})",
-                   "detail": OUTCOME.get(mate.outcome, "") if mate else "", "who": c.employee.name if c.employee_id else (mate.who if mate else ""), "audio": c.pk if c.has_recording else None})
+                   "detail": OUTCOME.get(mate.outcome, "") if mate else "", "who": c.employee.name if c.employee_id else (mate.who if mate else ""), "audio": c.pk if c.has_recording else None,
+                   "summary": c.call_summary, "transcript": c.transcript})
     for l in logs:
         if l.pk in used:
             continue

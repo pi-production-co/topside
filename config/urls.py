@@ -149,6 +149,7 @@ urlpatterns = [
     path("app/jobs/<int:pk>/guess/", admin.site.admin_view(close_forecast_views.set_guess), name="close_guess"),
     path("app/calls/", admin.site.admin_view(call_views.calls_page), name="calls"),
     path("app/calls/<int:pk>/audio/", admin.site.admin_view(call_views.audio), name="call_audio"),
+    path("app/calls/<int:pk>/transcribe/", admin.site.admin_view(call_views.transcribe), name="call_transcribe"),
     path("app/calls/start/", admin.site.admin_view(call_views.start), name="call_start"),
     path("app/calling/", admin.site.admin_view(call_views.settings_page), name="call_settings"),
     path("app/online-payments/", admin.site.admin_view(stripe_views.settings_page), name="stripe_settings"),
