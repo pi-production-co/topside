@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mk { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
+  .dark .mk { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .mk h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .mk h2 { margin:20px 0 8px; font-size:1.02rem; font-weight:700; }
+  .mk .lead,.mk .why { color:var(--muted); font-size:.88rem; }
+  .mk .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin:10px 0; }
+  .mk .btn { min-height:36px; padding:3px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .mk .go { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .mk input[type=text],.mk input[type=number],.mk select,.mk textarea { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:var(--bg); color:var(--text); }
+  .mk textarea { width:100%; min-height:110px; }
+  .mk .pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .mk .pic { border:1px solid var(--line); border-radius:10px; padding:6px; font-size:.78rem; } .mk .pic img { width:100%; height:110px; object-fit:cover; border-radius:6px; }
+  .mk .pic.on { border-color:#2563eb; box-shadow:0 0 0 2px #2563eb55; } .mk .pic input[type=number] { width:56px; }
+  .mk .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.75rem; border:1px solid var(--line); }
+  .mk .bad { color:#b91c1c; font-weight:650; } .mk .okc { color:#15803d; font-weight:650; }
+  .mk .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; } @media (max-width:760px){ .mk .two { grid-template-columns:1fr; } }
+  .mk table { width:100%; border-collapse:collapse; } .mk td { padding:6px 8px; border-top:1px solid var(--line); font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="mk" id="marketing-settings">
+  <h1>Marketing settings</h1>
+  <p class="lead">How our posts should sound. Topside uses this when it suggests captions.</p>
+  <form method="post" class="card">{% csrf_token %}
+    <p><label><b>Our voice</b></label><br><textarea name="voice" placeholder="Friendly, plain, proud of the crew, never pushy.">{{ ms.voice }}</textarea></p>
+    <p><label><b>Area we serve</b></label><br><input type="text" name="area" value="{{ ms.area }}" size="40" placeholder="Central Arkansas"></p>
+    <p><label><b>Hashtags</b></label><br><input type="text" name="hashtags" value="{{ ms.hashtags }}" size="60" placeholder="#roofing #arkansas"></p>
+    <p><label><b>Closing line</b></label><br><input type="text" name="call_to_action" value="{{ ms.call_to_action }}" size="60" placeholder="Free inspections. Call (501) 555-0100."></p>
+    <p><label><input type="checkbox" name="logo_on" value="1"{% if ms.logo_on %} checked{% endif %}> Put our logo on pictures</label></p>
+    <button class="btn go" type="submit">Save</button></form>
+</div>
+{% endblock %}

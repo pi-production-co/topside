@@ -155,6 +155,7 @@ class Employee(Timestamped):
         SALES = "sales", "Sales"
         PROJECT_MANAGER = "pm", "Project manager"
         WAREHOUSE = "warehouse", "Warehouse"
+        MARKETING = "marketing", "Marketing director"
         BOOKKEEPER = "bookkeeper", "Bookkeeper"
         ACCOUNTANT = "accountant", "Accountant"
         CREW_LEAD = "crew_lead", "Crew lead"
@@ -316,6 +317,9 @@ class Job(Timestamped):
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
+    photos_ok = models.BooleanField("OK to show photos", default=False, help_text="The homeowner said we may show photos of their home in our marketing. Nothing is posted without this.")
+    photos_ok_on = models.DateField("OK to show photos on", null=True, blank=True, editable=False)
+    photos_ok_by = models.CharField(max_length=150, blank=True, editable=False)
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This job's sub-customer id in QuickBooks (invoices are filed under it).")
     qbo_notes_hash = models.CharField(max_length=40, blank=True, editable=False)
     qbo_notes_error = models.CharField(max_length=300, blank=True, editable=False)
@@ -3053,6 +3057,66 @@ class WorkflowRun(models.Model):
     class Meta:
         ordering = ["-ran_at", "-id"]
         constraints = [models.UniqueConstraint(fields=["workflow", "key"], name="workflow_once_per_key")]
+
+
+class MarketingSettings(models.Model):
+    """How our posts should sound. One row (Marketing > Settings)."""
+    voice = models.TextField("Our voice", blank=True, help_text="How we talk, in a few lines. Example: friendly, plain, proud of the crew, never pushy. Used when Topside suggests captions.")
+    area = models.CharField("Area we serve", max_length=200, blank=True, help_text="Example: Central Arkansas. Added to captions.")
+    hashtags = models.CharField(max_length=300, blank=True, help_text="Example: #roofing #arkansas #piroofing")
+    call_to_action = models.CharField("Closing line", max_length=200, blank=True, help_text="Example: Free inspections. Call (501) 555-0100.")
+    logo_on = models.BooleanField("Put our logo on pictures", default=True)
+
+    class Meta:
+        verbose_name = "marketing settings"
+        verbose_name_plural = "marketing settings"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.first() or cls.objects.create()
+
+
+class MarketingPost(Timestamped):
+    """A post built from a job's photos: pictures, captions, and an approval before anyone uses it (core/marketing.py)."""
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        WAITING = "waiting", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        CHANGES = "changes", "Needs changes"
+
+    class Layout(models.TextChoices):
+        SINGLE = "single", "One picture"
+        BEFORE_AFTER = "before_after", "Before and after"
+        GRID = "grid", "Up to four pictures"
+
+    class Shape(models.TextChoices):
+        SQUARE = "square", "Square (Facebook, Instagram)"
+        PORTRAIT = "portrait", "Tall (Instagram)"
+        WIDE = "wide", "Wide (Facebook link, Google)"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="marketing_posts")
+    title = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    layout = models.CharField(max_length=14, choices=Layout.choices, default=Layout.BEFORE_AFTER)
+    shape = models.CharField(max_length=10, choices=Shape.choices, default=Shape.SQUARE)
+    photo_ids = models.CharField(max_length=100, blank=True, help_text="JobFile ids in the order shown, comma separated.")
+    blurs = models.TextField(blank=True, help_text="JSON: {photo id: [x, y, width, height]} in percent. These spots are blurred.")
+    logo = models.BooleanField(default=True)
+    caption_facebook = models.TextField(blank=True)
+    caption_instagram = models.TextField(blank=True)
+    caption_google = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    review_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        permissions = [("approve_marketingpost", "Can approve marketing posts")]
+
+    def __str__(self):
+        return self.title or f"Post for {self.job}"
 
 
 class SequenceSend(models.Model):

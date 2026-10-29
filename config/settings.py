@@ -332,6 +332,14 @@ UNFOLD = {
                 ],
             },
             {
+                "title": "Marketing",
+                "separator": True,
+                "items": [
+                    {"title": "Marketing posts", "icon": "photo_library", "link": reverse_lazy("marketing_home"), "permission": "core.marketing_views.can_see"},
+                    {"title": "Marketing settings", "icon": "tune", "link": reverse_lazy("marketing_settings"), "permission": "core.marketing_views.can_settings"},
+                ],
+            },
+            {
                 "title": "Sales & money",
                 "separator": True,
                 "items": [

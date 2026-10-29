@@ -1,0 +1,168 @@
+"""Marketing > Posts: build a post from a job's photos, get it approved, copy or download it (rules in core/marketing.py)."""
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Max, Q
+from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from . import marketing
+from .marketing import MarketingError
+from .models import Job, MarketingPost, MarketingSettings
+
+
+def can_see(request):
+    return marketing.can_view(request.user)
+
+
+def can_settings(request):
+    return request.user.has_perm("core.change_marketingsettings")
+
+
+def _need(request, check):
+    if not check(request.user):
+        raise PermissionDenied
+
+
+def _back(pk):
+    return HttpResponseRedirect(reverse("marketing_post", args=[pk]))
+
+
+@never_cache
+def marketing_home(request):
+    _need(request, marketing.can_view)
+    q = (request.GET.get("q") or "").strip()
+    jobs = Job.objects.filter(files__kind="photo").select_related("site", "primary_contact")
+    for word in q.split():
+        jobs = jobs.filter(Q(name__icontains=word) | Q(site__address__icontains=word) | Q(site__city__icontains=word) | Q(primary_contact__name__icontains=word) | Q(job_number__icontains=word))
+    jobs = list(jobs.annotate(n_photos=Count("files", filter=Q(files__kind="photo")), last=Max("files__created_at")).order_by("-last")[:20])
+    posts = list(MarketingPost.objects.select_related("job", "job__site", "job__primary_contact"))
+    ctx = {**admin.site.each_context(request), "title": "Marketing posts", "q": q, "jobs": jobs,
+           "waiting": [p for p in posts if p.status == "waiting"], "mine": [p for p in posts if p.status in ("draft", "changes")],
+           "approved": [p for p in posts if p.status == "approved"][:20],
+           "can_build": marketing.can_build(request.user), "can_approve": marketing.can_approve(request.user), "can_mark": marketing.can_mark_ok(request.user)}
+    return render(request, "core/marketing_home.html", ctx)
+
+
+@require_POST
+def job_ok(request, pk):
+    _need(request, marketing.can_mark_ok)
+    job = get_object_or_404(Job, pk=pk)
+    on = request.POST.get("ok") == "1"
+    marketing.set_ok(job, on, request.user)
+    messages.success(request, "Recorded: the homeowner said photos are OK to show." if on else "Removed the OK to show photos. Existing posts for this job can no longer be used.")
+    return HttpResponseRedirect(request.POST.get("next") or reverse("marketing_home"))
+
+
+@require_POST
+def post_new(request):
+    _need(request, marketing.can_build)
+    job = get_object_or_404(Job, pk=request.POST.get("job") or 0)
+    try:
+        marketing.require_ok(job)
+    except MarketingError as exc:
+        messages.error(request, str(exc))
+        return HttpResponseRedirect(reverse("marketing_home"))
+    before, after = marketing.suggest_pair(job)
+    ids = [i for i in (before, after) if i] or [p.pk for p in marketing.photos_of(job)[:1]]
+    post = MarketingPost.objects.create(job=job, created_by=request.user, photo_ids=",".join(map(str, ids)),
+                                        layout="before_after" if len(ids) == 2 else "single")
+    return _back(post.pk)
+
+
+def _floats(P, pid):
+    try:
+        vals = [float(P.get(f"blur_{pid}_{k}") or 0) for k in "xywh"]
+    except ValueError:
+        return None
+    return vals if vals[2] > 0 and vals[3] > 0 else None
+
+
+@never_cache
+def post_page(request, pk):
+    _need(request, marketing.can_view)
+    post = get_object_or_404(MarketingPost.objects.select_related("job", "job__site", "job__primary_contact"), pk=pk)
+    builder, approver = marketing.can_build(request.user), marketing.can_approve(request.user)
+    if request.method == "POST":
+        act = request.POST.get("action", "")
+        P = request.POST
+        try:
+            if act in ("save", "suggest", "submit"):
+                if not builder:
+                    raise PermissionDenied
+                marketing.require_ok(post.job)
+                ids = [int(i) for i in P.getlist("photo") if i.isdigit()]
+                order = {int(k[6:]): v for k, v in P.items() if k.startswith("order_") and k[6:].isdigit()}
+                ids.sort(key=lambda i: (order.get(i) or "99").zfill(3))
+                blurs = {i: b for i in ids if (b := _floats(P, i))}
+                caps = {n: P.get(f"caption_{n}", "") for n, _ in marketing.NETWORKS}
+                marketing.save_choices(post, photo_ids=ids, layout=P.get("layout", ""), shape=P.get("shape", ""), logo=P.get("logo") == "1", blurs=blurs, title=P.get("title", ""), captions=caps)
+                if act == "suggest":
+                    got, used_ai = marketing.suggest_captions(post)
+                    marketing.save_choices(post, photo_ids=ids, layout=post.layout, shape=post.shape, logo=post.logo, blurs=blurs, title=post.title, captions=got)
+                    messages.success(request, "Captions written" + (" with the writing helper." if used_ai else " from the standard wording (the writing helper is off).") + " Read and edit them before you send the post for approval.")
+                elif act == "submit":
+                    marketing.submit(post, request.user)
+                    messages.success(request, "Sent for approval.")
+                else:
+                    messages.success(request, "Saved.")
+            elif act in ("approve", "changes"):
+                marketing.review(post, request.user, act == "approve", P.get("note", ""))
+                messages.success(request, "Approved. It can now be copied or downloaded." if act == "approve" else "Sent back for changes.")
+            elif act == "delete":
+                if not (request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk):
+                    raise PermissionDenied
+                post.delete()
+                messages.success(request, "Deleted.")
+                return HttpResponseRedirect(reverse("marketing_home"))
+        except MarketingError as exc:
+            messages.error(request, str(exc))
+        return _back(post.pk)
+    photos = marketing.photos_of(post.job)
+    chosen = marketing.ids_of(post)
+    blurs = marketing.blurs_of(post)
+    for p in photos:
+        p.pos = chosen.index(p.pk) + 1 if p.pk in chosen else ""
+        p.on = p.pk in chosen
+        p.blur = blurs.get(str(p.pk)) or ["", "", "", ""]
+        p.tag_list = ", ".join(sorted(marketing.tag_set(p)))
+    editable = builder and post.status in ("draft", "changes", "waiting", "approved")
+    ctx = {**admin.site.each_context(request), "title": "Marketing post", "post": post, "photos": photos, "builder": builder, "approver": approver,
+           "editable": editable, "ok": post.job.photos_ok, "networks": [(n, label, getattr(post, f"caption_{n}"), marketing.CAPTION_LIMITS[n]) for n, label in marketing.NETWORKS],
+           "layouts": MarketingPost.Layout.choices, "shapes": MarketingPost.Shape.choices, "can_mark": marketing.can_mark_ok(request.user),
+           "can_delete": request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk,
+           "can_download": post.status == "approved" or approver, "stamp": int(post.updated_at.timestamp())}
+    return render(request, "core/marketing_post.html", ctx)
+
+
+@never_cache
+def post_image(request, pk):
+    _need(request, marketing.can_view)
+    post = get_object_or_404(MarketingPost, pk=pk)
+    download = request.GET.get("download") == "1"
+    if download and not (post.status == "approved" or marketing.can_approve(request.user)):
+        raise PermissionDenied
+    try:
+        data = marketing.render(post)
+    except MarketingError as exc:
+        return HttpResponse(str(exc), status=409, content_type="text/plain")
+    resp = HttpResponse(data, content_type="image/jpeg")
+    if download:
+        resp["Content-Disposition"] = f'attachment; filename="post-{post.pk}.jpg"'
+    return resp
+
+
+@never_cache
+def marketing_settings(request):
+    _need(request, lambda u: u.has_perm("core.change_marketingsettings"))
+    ms = MarketingSettings.current()
+    if request.method == "POST":
+        P = request.POST
+        ms.voice, ms.area, ms.hashtags = P.get("voice", "")[:1500], P.get("area", "")[:200], P.get("hashtags", "")[:300]
+        ms.call_to_action, ms.logo_on = P.get("call_to_action", "")[:200], P.get("logo_on") == "1"
+        ms.save()
+        messages.success(request, "Saved.")
+        return HttpResponseRedirect(reverse("marketing_settings"))
+    return render(request, "core/marketing_settings.html", {**admin.site.each_context(request), "title": "Marketing settings", "ms": ms})

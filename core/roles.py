@@ -20,7 +20,7 @@ from django.contrib.auth.models import Group, Permission
 from .models import Employee
 
 PREFIX = "Role - "
-OPS = {"v": "view", "a": "add", "c": "change", "d": "delete"}
+OPS = {"v": "view", "a": "add", "c": "change", "d": "delete", "p": "approve"}
 
 # Related records edited inside their parent's page must travel with it.
 FAMILIES = {
@@ -43,7 +43,7 @@ ALL_CORE = [
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord", "leadalertsettings", "leadlog", "snippet", "leademail", "inboxstatus", "mailboxlink",
     "task", "tasktemplate", "tasktemplateitem", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
-    "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin",
+    "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin", "marketingsettings", "marketingpost",
 ]
 
 
@@ -52,13 +52,13 @@ def _expand(spec):
     out = {}
     for key, ops in spec.items():
         for model in FAMILIES.get(key, [key]):
-            out[model] = "".join(sorted(set(out.get(model, "")) | set(ops), key="vacd".index))
+            out[model] = "".join(sorted(set(out.get(model, "")) | set(ops), key="vacdp".index))
     return out
 
 
 # role key (Employee.Role value) -> {model or family: operations}.  v=view a=add c=change d=delete
 ROLE_TABLE = {
-    "owner": {m: "vacd" for m in ALL_CORE},
+    "owner": {**{m: "vacd" for m in ALL_CORE}, "marketingpost": "vacdp"},
     "office": {
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
@@ -101,6 +101,10 @@ ROLE_TABLE = {
         "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "vc", "qbdjob": "v", "qbdrecord": "v",
         "invoice": "v", "invoiceline": "v", "payment": "v", "contract": "v", "supplier": "v", "subcontractor": "v", "subworkorder": "v", "subpayment": "v",
         "job": "v", "contact": "v", "property": "v", "building": "v", "stagedefinition": "v", "employee": "v", "timeentry": "v",
+    },
+    "marketing": {
+        # Builds and approves posts from job photos. Sees jobs and their photos, nothing about money.
+        "marketingpost": "vacdp", "marketingsettings": "vac", "jobfile": "v", "job": "v", "property": "v", "contact": "v", "stagedefinition": "v",
     },
     "crew_lead": {},      # My day only
     "laborer": {},        # My day only

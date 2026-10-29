@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from .common import EstimateBase
 
-GROUPS = ["Home", "Jobs", "Schedule & deliveries", "Customers", "Sales & money", "Accounting", "Reports", "Crews & labor", "Time & payroll", "Materials", "Setup", "Imports & cleanup"]
+GROUPS = ["Home", "Jobs", "Schedule & deliveries", "Customers", "Marketing", "Sales & money", "Accounting", "Reports", "Crews & labor", "Time & payroll", "Materials", "Setup", "Imports & cleanup"]
 
 
 def nav():
@@ -18,12 +18,12 @@ class MenuLayoutTests(EstimateBase):
         self.assertEqual([g["title"] for g in nav()], GROUPS)
 
     def test_only_the_first_group_has_no_separator(self):
-        self.assertEqual([g["separator"] for g in nav()], [False] + [True] * 11)
+        self.assertEqual([g["separator"] for g in nav()], [False] + [True] * 12)
 
     def test_no_link_is_listed_twice(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
         self.assertEqual(len(titles), len(set(titles)))
-        self.assertEqual(len(titles), 108)
+        self.assertEqual(len(titles), 110)
 
     def test_contacts_and_properties_are_not_in_the_menu(self):
         titles = [i["title"] for g in nav() for i in g["items"]]

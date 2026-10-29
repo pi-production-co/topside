@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mk { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
+  .dark .mk { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .mk h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .mk h2 { margin:20px 0 8px; font-size:1.02rem; font-weight:700; }
+  .mk .lead,.mk .why { color:var(--muted); font-size:.88rem; }
+  .mk .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin:10px 0; }
+  .mk .btn { min-height:36px; padding:3px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .mk .go { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .mk input[type=text],.mk input[type=number],.mk select,.mk textarea { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:var(--bg); color:var(--text); }
+  .mk textarea { width:100%; min-height:110px; }
+  .mk .pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .mk .pic { border:1px solid var(--line); border-radius:10px; padding:6px; font-size:.78rem; } .mk .pic img { width:100%; height:110px; object-fit:cover; border-radius:6px; }
+  .mk .pic.on { border-color:#2563eb; box-shadow:0 0 0 2px #2563eb55; } .mk .pic input[type=number] { width:56px; }
+  .mk .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.75rem; border:1px solid var(--line); }
+  .mk .bad { color:#b91c1c; font-weight:650; } .mk .okc { color:#15803d; font-weight:650; }
+  .mk .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; } @media (max-width:760px){ .mk .two { grid-template-columns:1fr; } }
+  .mk table { width:100%; border-collapse:collapse; } .mk td { padding:6px 8px; border-top:1px solid var(--line); font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="mk" id="marketing-home">
+  <h1>Marketing posts</h1>
+  <p class="lead">Build a post from a finished job's photos. A job can be used only after the homeowner's OK to show their home is recorded. Every post is approved by the marketing director before anyone uses it.</p>
+  {% if waiting %}<div class="card"><b>Waiting for approval</b>
+    <table>{% for p in waiting %}<tr><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.job.site.city }}</td><td class="why">sent {{ p.submitted_at|date:"M j" }}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if mine %}<div class="card"><b>Drafts and posts that need changes</b>
+    <table>{% for p in mine %}<tr><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.get_status_display }}{% if p.review_note %}: {{ p.review_note }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if can_build %}<div class="card"><b>Start a post</b>
+    <form method="get" style="margin:8px 0"><input type="text" name="q" value="{{ q }}" placeholder="Search jobs by name, address, city or number"> <button class="btn" type="submit">Search</button></form>
+    <p class="why">Jobs with photos, newest first.</p>
+    <table>{% for j in jobs %}<tr><td>{{ j.primary_contact.name }}<br><span class="why">{{ j.site.address }}, {{ j.site.city }}</span></td><td class="why">{{ j.n_photos }} photo{{ j.n_photos|pluralize }}</td>
+      <td>{% if j.photos_ok %}<span class="okc">OK to show</span> <span class="why">{{ j.photos_ok_on|date:"M j, Y" }}</span>
+        {% if can_mark %}<form method="post" action="{% url 'marketing_job_ok' j.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="ok" value="0"><button class="btn" type="submit">Remove OK</button></form>{% endif %}
+      {% else %}<span class="bad">No OK yet</span>
+        {% if can_mark %}<form method="post" action="{% url 'marketing_job_ok' j.pk %}" style="display:inline" onsubmit="return confirm('Only record this if the homeowner said we may show photos of their home. Record it?')">{% csrf_token %}<input type="hidden" name="ok" value="1"><button class="btn" type="submit">Homeowner said yes</button></form>{% endif %}{% endif %}</td>
+      <td>{% if j.photos_ok %}<form method="post" action="{% url 'marketing_new' %}">{% csrf_token %}<input type="hidden" name="job" value="{{ j.pk }}"><button class="btn go" type="submit">New post</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td class="why">No jobs with photos match.</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if approved %}<div class="card"><b>Approved</b>
+    <table>{% for p in approved %}<tr><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.reviewed_at|date:"M j" }}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}

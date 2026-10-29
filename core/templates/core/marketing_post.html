@@ -1,0 +1,66 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mk { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
+  .dark .mk { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .mk h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .mk h2 { margin:20px 0 8px; font-size:1.02rem; font-weight:700; }
+  .mk .lead,.mk .why { color:var(--muted); font-size:.88rem; }
+  .mk .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin:10px 0; }
+  .mk .btn { min-height:36px; padding:3px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .mk .go { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .mk input[type=text],.mk input[type=number],.mk select,.mk textarea { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:var(--bg); color:var(--text); }
+  .mk textarea { width:100%; min-height:110px; }
+  .mk .pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .mk .pic { border:1px solid var(--line); border-radius:10px; padding:6px; font-size:.78rem; } .mk .pic img { width:100%; height:110px; object-fit:cover; border-radius:6px; }
+  .mk .pic.on { border-color:#2563eb; box-shadow:0 0 0 2px #2563eb55; } .mk .pic input[type=number] { width:56px; }
+  .mk .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.75rem; border:1px solid var(--line); }
+  .mk .bad { color:#b91c1c; font-weight:650; } .mk .okc { color:#15803d; font-weight:650; }
+  .mk .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; } @media (max-width:760px){ .mk .two { grid-template-columns:1fr; } }
+  .mk table { width:100%; border-collapse:collapse; } .mk td { padding:6px 8px; border-top:1px solid var(--line); font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="mk" id="marketing-post">
+  <p><a href="{% url 'marketing_home' %}">&larr; All posts</a></p>
+  <h1>{{ post.job.primary_contact.name }}, {{ post.job.site.city }}</h1>
+  <p class="lead">Status: <b>{{ post.get_status_display }}</b>{% if post.review_note %} &middot; {{ post.review_note }}{% endif %}. {% if not ok %}<span class="bad">The homeowner's OK to show photos has been removed. This post cannot be used.</span>{% endif %}</p>
+  <form method="post">{% csrf_token %}
+  <div class="two">
+    <div>
+      <div class="card"><b>Picture</b><br>
+        <img src="{% url 'marketing_image' post.pk %}?v={{ stamp }}" alt="Preview" style="width:100%;max-width:520px;border-radius:8px;margin:8px 0;background:var(--bg-soft)">
+        {% if can_download and ok %}<p><a class="btn" href="{% url 'marketing_image' post.pk %}?download=1">Download picture</a></p>{% else %}<p class="why">The picture can be downloaded once the post is approved.</p>{% endif %}
+        {% if editable %}<p><label>Layout <select name="layout">{% for v,l in layouts %}<option value="{{ v }}"{% if post.layout == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label>Shape <select name="shape">{% for v,l in shapes %}<option value="{{ v }}"{% if post.shape == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label><br>
+        <label><input type="checkbox" name="logo" value="1"{% if post.logo %} checked{% endif %}> Our logo on the picture</label></p>
+        <p><label>Title (only for finding it later) <input type="text" name="title" value="{{ post.title }}" maxlength="120"></label></p>{% endif %}
+      </div>
+      {% if editable %}<div class="card"><b>Pictures from this job</b>
+        <p class="why">Tick the ones to use and number them in the order to show (before first). To hide a house number, a license plate or a face, fill in a blur box for that picture: how far in from the left and top, and how wide and tall, as percents of the picture. Press Save to see it.</p>
+        <div class="pics">{% for p in photos %}<div class="pic{% if p.on %} on{% endif %}"><img src="{% if p.thumb %}{{ p.thumb.url }}{% else %}{{ p.file.url }}{% endif %}" alt="" loading="lazy">
+          <label><input type="checkbox" name="photo" value="{{ p.pk }}"{% if p.on %} checked{% endif %}> Use</label> <input type="number" name="order_{{ p.pk }}" value="{{ p.pos }}" min="1" max="4" aria-label="Order"><br>
+          {% if p.tag_list %}<span class="tag">{{ p.tag_list }}</span><br>{% endif %}
+          <span class="why">Blur box %</span><br>
+          <input type="number" name="blur_{{ p.pk }}_x" value="{{ p.blur.0 }}" placeholder="left" style="width:48px" min="0" max="100"><input type="number" name="blur_{{ p.pk }}_y" value="{{ p.blur.1 }}" placeholder="top" style="width:48px" min="0" max="100"><input type="number" name="blur_{{ p.pk }}_w" value="{{ p.blur.2 }}" placeholder="wide" style="width:48px" min="0" max="100"><input type="number" name="blur_{{ p.pk }}_h" value="{{ p.blur.3 }}" placeholder="tall" style="width:48px" min="0" max="100"></div>
+        {% empty %}<p class="why">This job has no photos.</p>{% endfor %}</div></div>{% endif %}
+    </div>
+    <div>
+      <div class="card"><b>Captions</b>
+        {% if editable %}<p><button class="btn" type="submit" name="action" value="suggest">Write captions for me</button> <span class="why">Replaces what is below. Only the city is used, never the street address or the customer's name.</span></p>{% endif %}
+        {% for n, label, text, limit in networks %}<p><label><b>{{ label }}</b></label>{% if not editable and text %} <button type="button" class="btn" onclick="navigator.clipboard.writeText(document.getElementById('cap_{{ n }}').value)">Copy</button>{% endif %}<br>
+          <textarea id="cap_{{ n }}" name="caption_{{ n }}" maxlength="{{ limit }}"{% if not editable %} readonly{% endif %}>{{ text }}</textarea></p>{% endfor %}
+        {% if post.status == "approved" and builder %}<p class="why">Copy a caption and download the picture to post them yourself. Editing anything sends the post back for approval.</p>{% endif %}
+      </div>
+      <div class="card">
+        {% if editable %}<button class="btn" type="submit" name="action" value="save">Save</button>
+          {% if post.status != "waiting" and post.status != "approved" %} <button class="btn go" type="submit" name="action" value="submit">Send for approval</button>{% endif %}{% endif %}
+        {% if approver and post.status == "waiting" %}<p><label>Note (optional) <input type="text" name="note" size="40" maxlength="300"></label><br>
+          <button class="btn go" type="submit" name="action" value="approve">Approve</button> <button class="btn" type="submit" name="action" value="changes">Send back for changes</button></p>{% endif %}
+        {% if can_delete %}<button class="btn" type="submit" name="action" value="delete" onclick="return confirm('Delete this post?')">Delete</button>{% endif %}
+      </div>
+    </div>
+  </div>
+  </form>
+</div>
+{% endblock %}
