@@ -187,6 +187,29 @@ def transcribe_call(data, filename="call.mp3"):
     return " ".join(str((out or {}).get("text") or "").split())
 
 
+def chat(system, user, limit=3000, max_chars=6000, temperature=0.3):
+    """One chat answer for the writing helper (r247). Raises VoiceError. Without a key, only demo mode answers (with a fixed sample)."""
+    if not configured():
+        if getattr(settings, "DEMO_MODE", False):
+            return DEMO_CHAT
+        raise VoiceError("The writing helper needs the dictation key (TRANSCRIBE_API_KEY) set on the server.")
+    payload = {"model": _env("CALL_SUMMARY_MODEL") or SUMMARY_MODEL, "temperature": temperature,
+               "messages": [{"role": "system", "content": system}, {"role": "user", "content": user[-max_chars:]}]}
+    try:
+        out = _post_json(_chat_url(), _env("TRANSCRIBE_API_KEY"), payload)
+    except urllib.error.HTTPError as exc:
+        raise _http_error(exc)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise VoiceError("Could not reach the writing service.", retry=True)
+    try:
+        return str(out["choices"][0]["message"]["content"]).strip()[:limit]
+    except (KeyError, IndexError, TypeError):
+        raise VoiceError("The answer came back in a form Topside could not read.")
+
+
+DEMO_CHAT = "Subject: Following up on your roof\n\nHi, thanks for getting in touch. We would be glad to come take a look. What day this week works for you?"
+
+
 def summarize_call(text):
     """A few sentences about the call from its words, or '' when there is too little to say."""
     if len((text or "").split()) < 12:

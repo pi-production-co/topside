@@ -23,6 +23,11 @@
   <p class="lead">Where leads come from, and what they turn into. A lead counts in the period it arrived; sales and money follow those same jobs afterwards.</p>
   <form method="get" class="ls-card"><label>Period <select name="period" onchange="this.form.submit()">{% for k, name in periods %}<option value="{{ k }}"{% if k == period %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
     <span class="why">{{ start|date:"M j, Y" }} to {{ end|date:"M j, Y" }}</span></form>
+  <div class="ls-card" id="lead-funnel"><b>Lead funnel</b> <span class="why">Leads that arrived in this period and how far they got. The last two steps follow the customers those leads became.</span>
+    {% for s in funnel %}<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:.9rem"><span>{{ s.label }}</span><span><b>{{ s.count }}</b>{% if s.pct_of_prev is not None and not forloop.first %} <span class="why">&nbsp;{{ s.pct_of_prev }}% of the step before</span>{% endif %}</span></div>
+      <div style="height:10px;border-radius:6px;background:var(--bg-soft);border:1px solid var(--line)"><div style="height:100%;width:{{ s.pct_of_first }}%;border-radius:6px;background:var(--accent)"></div></div></div>{% endfor %}
+    <p class="why" style="margin:6px 0 0">{{ not_a_fit }} marked not a fit.</p>
+  </div>
   <div class="ls-card ls-wrap">
     <table>
       <thead><tr><th>Source</th><th class="num">Prospects</th><th class="num">Became customers</th><th class="num">Jobs started</th><th class="num">Sold</th><th class="num">Close rate</th><th class="num">Sold $</th><th class="num">Money collected $</th></tr></thead>

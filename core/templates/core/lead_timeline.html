@@ -39,10 +39,22 @@
         <input type="text" name="text" maxlength="1000" placeholder="What they said, what is next">
         <label class="why">Follow up on <input type="date" name="follow_up"></label>
         <button class="btn" type="submit">Save call</button></form>{% endif %}
-      {% if can_edit and can_email %}<details class="lt-card" id="lt-reply"{% if unseen %} open{% endif %}><summary><b>Reply by email</b> <span class="why">to {{ p.email }}</span></summary>
+      {% if ai_on and can_edit %}<div class="lt-card" id="lt-ai"><h2>Writing helper</h2>
+        {% if p.ai_summary %}<div class="notes" style="margin:0 0 6px">{{ p.ai_summary }}</div><p class="why" style="margin:0 0 6px">Written {{ p.ai_summary_at|date:"M j, g:i a" }} from this lead's history. Check it against the timeline.</p>{% endif %}
+        <form method="post" action="{% url 'lead_summarize' p.pk %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit">{% if p.ai_summary %}Update the summary{% else %}Summarize this lead{% endif %}</button></form>
+        <form method="post" action="{% url 'lead_draft' p.pk %}" style="margin-top:8px">{% csrf_token %}
+          <select name="kind"><option value="email">an email</option><option value="text">a text</option></select>
+          <input type="text" name="instruction" maxlength="300" placeholder="What should it do? (optional) e.g. ask for a good day to visit" style="width:55%">
+          <button class="btn" type="submit">Draft a reply</button></form>
+        <p class="why" style="margin-top:6px">Drafts are only a starting point. Nothing is sent until you press send.</p></div>{% endif %}
+      {% if can_edit and can_text %}<details class="lt-card" id="lt-text"{% if draft.kind == "text" %} open{% endif %}><summary><b>Text them</b> <span class="why">{{ p.phone }}</span></summary>
+        <form method="post" action="{% url 'lead_text' p.pk %}" style="margin-top:8px">{% csrf_token %}
+          <textarea name="body" rows="3" maxlength="1000" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;margin-bottom:6px" placeholder="Write a text" required>{% if draft.kind == "text" %}{{ draft.body }}{% endif %}</textarea>
+          <button class="btn" type="submit">Send text</button> <span class="why">Their reply shows up on the Texts page.</span></form></details>{% endif %}
+      {% if can_edit and can_email %}<details class="lt-card" id="lt-reply"{% if unseen or draft.kind == "email" %} open{% endif %}><summary><b>Reply by email</b> <span class="why">to {{ p.email }}</span></summary>
         <form method="post" action="{% url 'prospect_reply' p.pk %}" style="margin-top:8px">{% csrf_token %}
           <input type="text" name="subject" value="{{ reply_subject }}" maxlength="200" placeholder="Subject">
-          <textarea name="body" rows="5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;margin-bottom:6px" placeholder="Write your reply"></textarea>
+          <textarea name="body" rows="5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;margin-bottom:6px" placeholder="Write your reply">{% if draft.kind == "email" %}{{ draft.body }}{% endif %}</textarea>
           <button class="btn" type="submit" onclick="return confirm('Send this email to {{ p.name|escapejs }}?')">Send</button>
           <span class="why">Sent from the company address; their reply comes back here.</span></form></details>{% endif %}
       <div class="lt-card" id="lt-events"><h2>Timeline</h2>

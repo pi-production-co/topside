@@ -218,3 +218,25 @@ def source_report(start, end):
     tot["sold_dollars"], tot["revenue_dollars"] = Decimal(tot["sold_cents"]) / 100, Decimal(tot["revenue_cents"]) / 100
     tot["close_rate"] = (Decimal(tot["sold"]) * 100 / tot["jobs"]).quantize(Decimal("0.1")) if tot["jobs"] else None
     return out, tot
+
+
+def funnel(start, end):
+    """The lead funnel for leads that arrived between start and end: how many reached each stage.
+    [{'label','count','pct_of_first','pct_of_prev'}] plus the number marked not a fit. Estimates and sales follow the customers these leads became."""
+    from django.db.models import Q
+    ps = Prospect.objects.filter(created_at__date__gte=start, created_at__date__lte=end)
+    S = Prospect.Status
+    contacts = list(ps.filter(status=S.CONVERTED, converted_contact__isnull=False).values_list("converted_contact_id", flat=True))
+    stages = [
+        ("New leads", ps.count()),
+        ("Reached or worked", ps.filter(Q(first_contact_at__isnull=False) | ~Q(status=S.NEW)).count()),
+        ("Qualified", ps.filter(status__in=[S.QUALIFIED, S.CONVERTED]).count()),
+        ("Became customers", ps.filter(status=S.CONVERTED).count()),
+        ("Estimate sent", Job.objects.filter(primary_contact_id__in=contacts, estimates__status__in=["sent", "accepted"]).values("primary_contact_id").distinct().count() if contacts else 0),
+        ("Sold", Job.objects.filter(primary_contact_id__in=contacts, sold_at__isnull=False).values("primary_contact_id").distinct().count() if contacts else 0),
+    ]
+    out, first, prev = [], stages[0][1], None
+    for label, n in stages:
+        out.append({"label": label, "count": n, "pct_of_first": round(n * 100 / first) if first else 0, "pct_of_prev": (round(n * 100 / prev) if prev else None) if prev is not None else None})
+        prev = n
+    return out, ps.filter(status=S.NOT_A_FIT).count()

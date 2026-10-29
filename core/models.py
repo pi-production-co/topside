@@ -482,6 +482,8 @@ class Prospect(Timestamped):
     notes = models.TextField(blank=True, help_text="What they asked for, what you learned when vetting, why they are not a fit.")
     first_contact_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the first call to this person was logged (Log a call). Used by the Response times report.")
     email_opt_out = models.BooleanField("Do not email", default=False, help_text="They asked to stop (or you were asked to). The automatic emails never go to them.")
+    ai_summary = models.TextField(blank=True, editable=False, help_text="A short summary of this lead written by the writing helper (r247).")
+    ai_summary_at = models.DateTimeField(null=True, blank=True, editable=False)
     sequence_stopped = models.BooleanField("Stop the automatic emails", default=False, help_text="Ticked automatically once you speak with them; tick it yourself to stop the emails for this person.")
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="They replied STOP, or asked not to get texts. Topside will not text this person.")
     converted_contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="from_prospects", editable=False)
@@ -2879,6 +2881,8 @@ class CallSettings(models.Model):
     retention_months = models.PositiveSmallIntegerField("Keep recordings for (months, 0 = forever)", default=12)
     texting = models.BooleanField("Let people text customers and leads from Topside", default=False,
                                   help_text="Turns on the reply box on the Texts page. Texts that customers send to your Twilio number are always kept, whether this is on or not.")
+    ai_assist = models.BooleanField("Writing helper for leads", default=False,
+                                    help_text="Adds 'Summarize this lead' and 'Draft a reply' to a lead's page. A lead's history is sent to the same AI service as dictation and calls. Drafts are never sent without a person.")
     transcribe = models.BooleanField("Write out what was said on each recorded call", default=False,
                                      help_text="After a call, the recording is sent to the speech-to-text service for a written transcript and a short summary. Off by default. They are kept only as long as the recording.")
 

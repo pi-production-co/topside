@@ -109,7 +109,8 @@ def lead_sources_page(request):
     key = request.GET.get("period") if request.GET.get("period") in {o[0] for o in options} else "90"
     _k, label, start, end = next(o for o in options if o[0] == key)
     rows, total = leads.source_report(start, end)
-    ctx = {**admin.site.each_context(request), "title": "Lead sources", "rows": rows, "total": total, "periods": [(o[0], o[1]) for o in options], "period": key,
+    funnel, not_a_fit = leads.funnel(start, end)
+    ctx = {**admin.site.each_context(request), "title": "Lead sources", "funnel": funnel, "not_a_fit": not_a_fit, "rows": rows, "total": total, "periods": [(o[0], o[1]) for o in options], "period": key,
            "label": label, "start": start, "end": end, "form_url": request.build_absolute_uri(reverse("request_estimate"))}
     return render(request, "core/lead_sources.html", ctx)
 
@@ -126,9 +127,15 @@ def prospect_timeline(request, pk):
     if unseen and request.user.has_perm("core.change_prospect"):
         prospect.emails.filter(seen=False).update(seen=True)
     last_reply = prospect.emails.first()
+    from . import ai_assist, sms
+    from .models import CallSettings
+    draft = request.session.pop(f"ai_draft_{pk}", None)
     ctx = {**admin.site.each_context(request), "title": prospect.name, "p": prospect, "events": events, "unseen": unseen, "can_email": bool(prospect.email) and not prospect.email_opt_out,
            "reply_subject": ("Re: " + last_reply.subject.removeprefix("Re: ")) if last_reply and last_reply.subject else "", "score": lead_score.score(prospect),
-           "outcomes": leads.OUTCOMES, "snippets": _snippets_for(prospect, request.user), "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord")}
+           "outcomes": leads.OUTCOMES, "snippets": _snippets_for(prospect, request.user), "can_edit": request.user.has_perm("core.change_prospect"), "can_hear": request.user.has_perm("core.view_callrecord"),
+           "ai_on": ai_assist.enabled(), "draft": draft, "can_text": CallSettings.current().texting and sms.configured() and bool(sms.normalize(prospect.phone)) and not prospect.sms_opt_out}
+    if draft and draft.get("kind") == "email" and draft.get("subject"):
+        ctx["reply_subject"] = draft["subject"]
     return render(request, "core/lead_timeline.html", ctx)
 
 
