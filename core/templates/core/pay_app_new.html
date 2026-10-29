@@ -2,11 +2,11 @@
 {% load static %}
 {% block content %}
 <div class="hi" id="pay-app-new">
-  <p class="lead">{% if editing %}Editing a draft. {% endif %}{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %} {% if back_url %}<a href="{{ back_url }}" id="back-to-invoice">Back to the invoice</a> {% endif %}<a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
+  <p class="lead">{% if editing %}Editing a draft. {% endif %}{% if job_url %} <a class="pp-backbtn" href="{{ job_url }}">&larr; Back to job</a>{% endif %} {% if back_url %}<a href="{{ back_url }}" id="back-to-invoice">Back to the invoice</a> {% endif %}<a href="{{ setup_url }}" id="setup-link">Items and retainage</a></p>
   {% if error %}<div class="hi-note" id="pay-app-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
   {% if draft %}<div class="hi-note" id="pay-app-draft">Application No. {{ draft.application_no }} is still a draft. <a href="{% url 'pay_app_edit' draft.pk %}" id="edit-draft-link">Edit it</a>, <a href="{% url 'invoice_print' draft.pk %}">open it</a> to send it, or void it, before making another.</div>{% else %}
 
-  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
   <form method="post" id="pay-app-form">{% csrf_token %}
   <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
     <div class="pp-head">

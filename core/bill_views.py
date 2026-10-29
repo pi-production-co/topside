@@ -138,6 +138,9 @@ def bill_detail(request, pk):
            "can_void": request.user.has_perm("core.change_bill") and bill.status == Bill.Status.OPEN and not any(p.status == "ok" for p in payments),
            "payments": payments, "can_pay": request.user.has_perm("core.add_billpayment") and bill.status == Bill.Status.OPEN and bill.balance_cents > 0,
            "can_void_payment": request.user.has_perm("core.change_billpayment"), "paper": {"letterhead": paper.letterhead(request)}}
+    job_ids = {ln.job_id for ln in lines}        # a button back to the job when every line of the bill belongs to the same one (r242)
+    if len(job_ids) == 1 and None not in job_ids and request.user.has_perm("core.view_job"):
+        ctx["job_url"] = reverse("job_overview", args=[job_ids.pop()])
     return render(request, "core/bill_detail.html", ctx)
 
 

@@ -56,3 +56,11 @@ class BackToJobButtonTests(DashboardBase):
         for name, obj in (("estimate", est), ("invoice", inv), ("contract", con)):
             html = self.client.get(reverse(f"admin:core_{name}_change", args=[obj.pk])).content.decode()
             self.assertIn('class="pp-backbtn" href="%s"' % back, html, name)
+
+
+class BackToJobMoreTests(PayAppBase):
+    def test_setup_and_pay_app_pages_have_the_button(self):
+        back = reverse("job_overview", args=[self.job.pk])
+        for name in ("progress_setup", "pay_app_new"):
+            html = self.client.get(reverse(name, args=[self.job.pk])).content.decode()
+            self.assertIn('class="pp-backbtn" href="%s"' % back, html, name)

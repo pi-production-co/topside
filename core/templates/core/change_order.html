@@ -8,6 +8,7 @@
   <p class="muted"><a href="{{ job_url }}">{{ job_label }}</a> &middot; <a href="{% url 'change_orders' %}">All change orders</a></p>
 
   <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
+  {% if job_url %}<a class="pp-backbtn" href="{{ job_url }}">&larr; Back to job</a>{% endif %}
   <form method="post" action="{{ action_url }}" id="co-form">{% csrf_token %}
   <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
     <div class="pp-head">

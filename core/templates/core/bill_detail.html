@@ -3,6 +3,7 @@
 {% block content %}
 <div class="hi" id="bill-detail">
   <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
+  {% if job_url %}<a class="pp-backbtn" href="{{ job_url }}">&larr; Back to job</a> {% endif %}
   <p class="lead"><a href="{% url 'payables' %}">Back to bills owed</a></p>
   {% if bill.status == "void" %}<div class="hi-note" id="bill-void-note" style="border-color:var(--bad)">Voided {{ bill.voided_at|date:"M j, Y" }}{% if bill.voided_by %} by {{ bill.voided_by.get_username }}{% endif %}: {{ bill.void_reason }}</div>{% endif %}
   <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">

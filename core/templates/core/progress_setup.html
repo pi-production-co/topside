@@ -2,13 +2,14 @@
 {% load static %}
 {% block content %}
 <div class="hi" id="progress-setup">
+  {% if perms.core.view_job %}<a class="pp-backbtn" href="{% url 'job_overview' job.pk %}">&larr; Back to job</a>{% endif %}
   <h1>Progress billing setup</h1>
   <p class="lead">For <b>{{ job.primary_contact.name }}</b>, {{ job.site.address }}. Larger jobs are billed in applications for payment, each measured against this list of work items (the schedule of values).{% if job_url %} <a href="{{ job_url }}">Back to the job</a>{% endif %}</p>
   {% if error %}<div class="hi-note" id="setup-error" style="border-color:var(--bad)">{{ error }}</div>{% endif %}
   {% if from_estimate %}<div class="hi-note" id="setup-from-estimate">These items come from the accepted estimate, scaled so they add up to the contract total (${{ contract }}). Rename, split or change them before the first application; they lock once one is made.</div>{% endif %}
   {% if mismatch %}<div class="hi-note" id="setup-mismatch">The items add up to ${{ sov_total }}, but the job's contract total is ${{ contract }}. Applications are measured against the items.</div>{% endif %}
 
-  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'core/paper.css' %}?v=8">
   <form method="post" id="setup-form">{% csrf_token %}
   <div class="pp-sheet" id="pp-sheet" style="--accent: {{ paper.letterhead.color }}">
     <div class="pp-head">
