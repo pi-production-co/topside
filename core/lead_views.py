@@ -137,10 +137,14 @@ def _snippets_for(prospect, user):
     from .models import Snippet
     brand = branding.current()
     out = []
+    from . import sms
+    from .models import CallSettings
+    texting_on = CallSettings.current().texting and sms.configured()
     for s in Snippet.objects.filter(active=True):
         subject, body = snippets.render(s, prospect, brand, user)
         out.append({"id": s.pk, "name": s.name, "kind": s.kind, "kind_label": s.get_kind_display(), "subject": subject, "body": body,
-                    "can_send": s.kind == "email" and bool(prospect.email) and not prospect.email_opt_out})
+                    "can_send": s.kind == "email" and bool(prospect.email) and not prospect.email_opt_out,
+                    "can_text": s.kind == "text" and texting_on and bool(sms.normalize(prospect.phone)) and not prospect.sms_opt_out})
     return out
 
 

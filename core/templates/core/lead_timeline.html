@@ -60,6 +60,7 @@
         {% if s.subject %}<p class="why" style="margin:6px 0 2px">Subject: <span class="sn-subject">{{ s.subject }}</span></p>{% endif %}
         <div class="notes sn-body" style="margin:4px 0">{{ s.body }}</div>
         <button type="button" class="link sn-copy" style="cursor:pointer">Copy</button>
+        {% if s.can_text and can_edit %}<form method="post" action="{% url 'snippet_send_text' p.pk s.id %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit" onclick="return confirm('Text this to {{ p.name|escapejs }}?')">Send this text</button></form>{% endif %}
         {% if s.can_send and can_edit %}<form method="post" action="{% url 'snippet_send' p.pk s.id %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit" onclick="return confirm('Email this to {{ p.name|escapejs }}?')">Send this email</button></form>{% endif %}
       </details>{% endfor %}</div>
     <script>document.querySelectorAll(".sn-copy").forEach(function(b){b.addEventListener("click",function(){var t=b.parentNode.querySelector(".sn-body").textContent;if(navigator.clipboard){navigator.clipboard.writeText(t);b.textContent="Copied"}})})</script>{% endif %}

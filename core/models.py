@@ -3078,6 +3078,9 @@ class LeadAlertSettings(models.Model):
     by_email = models.BooleanField("Send an email", default=True)
     nudge_minutes = models.PositiveSmallIntegerField("Nudge if nobody has called within (minutes, 0 = never)", default=30)
     watchers = models.ManyToManyField("Employee", blank=True, related_name="+", help_text="Hear about every new lead, and get the nudge, even when someone else is assigned.")
+    route_enabled = models.BooleanField("Hand new web leads out in turn", default=False, help_text="Each new web inquiry is assigned to the next person in the list below, round and round (r246).")
+    route_to = models.ManyToManyField("Employee", blank=True, related_name="+", help_text="Who takes turns getting new web leads.")
+    last_routed = models.ForeignKey("Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     def __str__(self):
         return "New lead alerts"

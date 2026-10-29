@@ -103,8 +103,9 @@ def request_estimate(name, phone, email, address, city, zip_code, need, message,
         existing.save(update_fields=fields)
         lead_alerts.mark(existing, now)
         return {"prospect": existing, "repeat": True, "texts": texts, "customer": customer}
+    from . import routing
     p = Prospect.objects.create(name=name, phone=phone, email=email, address=address, city=city, zip_code=zip_code, source=SOURCE, interest=need,
-                                notes=block, follow_up_on=timezone.localdate(now))
+                                notes=block, follow_up_on=timezone.localdate(now), assigned_to=routing.next_rep())
     lead_alerts.mark(p, now)
     return {"prospect": p, "repeat": False, "texts": texts, "customer": customer}
 

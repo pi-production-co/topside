@@ -25,6 +25,8 @@
     <p><label>Nudge if nobody has called within <input type="number" name="nudge_minutes" value="{{ s.nudge_minutes }}" min="0" max="1440"> minutes <span class="why">(0 = never). The nudge is checked by the hourly job, so it can arrive up to an hour after that time.</span></label></p>
     <p style="margin-bottom:4px"><b>Also tell these people about every new lead</b> <span class="why">(for leads nobody is assigned to, and as a backup)</span></p>
     {% for e in staff %}<label class="opt" style="margin:3px 0"><input type="checkbox" name="watchers" value="{{ e.pk }}"{% if e.pk in watching %} checked{% endif %}><span>{{ e.name }} <span class="why">{% if not e.phone and not e.email %}no phone or email on file{% endif %}</span></span></label>{% endfor %}
+    <label class="opt" style="margin-top:14px"><input type="checkbox" name="route_enabled"{% if s.route_enabled %} checked{% endif %}><span><b>Hand new web leads out in turn</b><br><span class="why">Each new web inquiry is assigned to the next person ticked below, round and round, so every lead has an owner right away. Imported and hand-added leads are not touched. Assigned people get the alert even if they are not ticked above.</span></span></label>
+    {% for e in staff %}<label class="opt" style="margin:3px 0"><input type="checkbox" name="route_to" value="{{ e.pk }}"{% if e.pk in routing %} checked{% endif %}><span>{{ e.name }}</span></label>{% endfor %}
     <p style="margin-top:12px"><button class="btn go" type="submit">Save</button></p>
   </form>
   <form method="post" class="la-card">{% csrf_token %}<input type="hidden" name="test" value="1">

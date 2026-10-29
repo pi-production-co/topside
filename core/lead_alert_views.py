@@ -47,9 +47,11 @@ def alerts_page(request):
         if s.enabled and not was:
             s.enabled_on = timezone.now()
         s.save()
+        s.route_enabled = bool(request.POST.get("route_enabled"))
+        s.route_to.set(Employee.objects.filter(pk__in=[int(v) for v in request.POST.getlist("route_to") if v.isdigit()], active=True))
         s.watchers.set(Employee.objects.filter(pk__in=[int(v) for v in request.POST.getlist("watchers") if v.isdigit()], active=True))
         messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("lead_alerts"))
-    ctx = {**admin.site.each_context(request), "title": "New lead alerts", "s": s, "staff": staff, "watching": set(s.watchers.values_list("pk", flat=True)),
+    ctx = {**admin.site.each_context(request), "title": "New lead alerts", "s": s, "staff": staff, "watching": set(s.watchers.values_list("pk", flat=True)), "routing": set(s.route_to.values_list("pk", flat=True)),
            "text_ready": sms.configured(), "email_ready": estimates.email_ready()}
     return render(request, "core/lead_alerts.html", ctx)

@@ -252,6 +252,7 @@ urlpatterns = [
     path("app/prospects/<int:pk>/reply/", admin.site.admin_view(lead_views.prospect_reply), name="prospect_reply"),
     path("app/snippets/", admin.site.admin_view(snippet_views.snippets_page), name="snippets"),
     path("app/prospects/<int:pk>/snippet/<int:snippet_id>/send/", admin.site.admin_view(snippet_views.snippet_send), name="snippet_send"),
+    path("app/prospects/<int:pk>/snippet/<int:snippet_id>/text/", admin.site.admin_view(snippet_views.snippet_send_text), name="snippet_send_text"),
     path("app/lead-alerts/", admin.site.admin_view(lead_alert_views.alerts_page), name="lead_alerts"),
     path("app/lead-duplicates/", admin.site.admin_view(lead_dupe_views.dupes_page), name="lead_duplicates"),
     path("app/import-leads/", admin.site.admin_view(lead_import_views.import_page), name="import_leads"),

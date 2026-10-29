@@ -13,6 +13,7 @@
   .tt textarea { width:100%; min-height:80px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); }
   .tt .btn { min-height:36px; padding:4px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); cursor:pointer; }
   .tt input[type=text] { min-height:36px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .tt select { min-height:34px; padding:3px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
   .tt .note { padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); margin:10px 0; }
 </style>
 {% endblock %}
@@ -32,11 +33,14 @@
   </form>{% endif %}
   {% if off %}<p class="note">Sending is turned off. An owner can turn it on in Setup &gt; Calling.</p>
   {% elif unready %}<p class="note">Texting is not set up on the server yet (the Twilio keys and number).</p>
-  {% elif block %}<p class="note">{{ block }}</p>
+  {% elif held %}<p class="note">{{ held }}</p>
   {% elif can_send %}
   <form method="post">{% csrf_token %}
-    <textarea name="body" maxlength="{{ limit }}" placeholder="Write a reply" required></textarea>
+    {% if canned %}<p style="margin:0 0 6px"><select id="tt-canned"><option value="">Use a saved text...</option>{% for c in canned %}<option value="{{ forloop.counter0 }}">{{ c.name }}</option>{% endfor %}</select></p>{% endif %}
+    <textarea name="body" id="tt-body" maxlength="{{ limit }}" placeholder="Write a reply" required></textarea>
     <p><button class="btn" type="submit">Send text</button> <span class="why">Keep it about their job or estimate. They can reply STOP at any time.</span></p>
   </form>{% endif %}
 </div>
+{{ canned|json_script:"tt-canned-data" }}
+<script>(function(){var s=document.getElementById("tt-canned");if(!s)return;var d=JSON.parse(document.getElementById("tt-canned-data").textContent);s.addEventListener("change",function(){if(s.value!==""){document.getElementById("tt-body").value=d[+s.value].body;s.value="";}});})();</script>
 {% endblock %}

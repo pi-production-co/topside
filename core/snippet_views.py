@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from . import snippets
+from . import snippets, texting
 from .models import Prospect, Snippet
 
 
@@ -54,5 +54,24 @@ def snippet_send(request, pk, snippet_id):
         subject = snippets.send_email(sn, p, request.user)
         messages.success(request, f"Emailed {p.name}: {subject}")
     except snippets.SnippetError as exc:
+        messages.error(request, str(exc))
+    return HttpResponseRedirect(reverse("prospect_timeline", args=[pk]))
+
+
+def snippet_send_text(request, pk, snippet_id):
+    """Send a text snippet to a lead through Topside (r246). The same consent and STOP rules as the Texts page apply."""
+    if request.method != "POST":
+        raise Http404
+    if not request.user.has_perm("core.change_prospect"):
+        raise PermissionDenied
+    p = Prospect.objects.filter(pk=pk).first()
+    sn = Snippet.objects.filter(pk=snippet_id, active=True, kind=Snippet.Kind.TEXT).first()
+    if not p or not sn:
+        raise Http404
+    _, body = snippets.render(sn, p, user=request.user)
+    try:
+        texting.send(request.user, p.phone, body)
+        messages.success(request, f"Texted {p.name}.")
+    except texting.TextError as exc:
         messages.error(request, str(exc))
     return HttpResponseRedirect(reverse("prospect_timeline", args=[pk]))

@@ -31,6 +31,7 @@ API = "https://api.twilio.com/2010-04-01/Accounts/{sid}"
 RING_SECONDS = 25
 MAX_VOICEMAIL_SECONDS = 180
 MIN_TRANSCRIBE_SECONDS = 10         # shorter recordings are only a greeting or a hang-up
+MIN_VOICEMAIL_SECONDS = 3           # a voicemail can be a short "call me back"
 MAX_TRANSCRIBE_TRIES = 3
 
 
@@ -343,7 +344,7 @@ def transcribe_call(record, force=False):
         raise CallError("There is no recording for this call.")
     if record.transcript_status in ("done", "short") and not force:
         return record.transcript_status
-    if record.recording_seconds < MIN_TRANSCRIBE_SECONDS:
+    if record.recording_seconds < (MIN_VOICEMAIL_SECONDS if record.voicemail else MIN_TRANSCRIBE_SECONDS):
         record.transcript_status = "short"
         record.save(update_fields=["transcript_status"])
         return "short"

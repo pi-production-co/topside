@@ -70,8 +70,13 @@ def thread_page(request, number):
     msgs = list(TextMessage.objects.filter(phone=phone).select_related("employee").order_by("created_at", "id"))
     s = CallSettings.current()
     block = texting.consent_block(phone)
-    ctx = {**admin.site.each_context(request), "title": f"Texts with {name}", "name": name, "kind": kind, "link": link, "phone": phone, "msgs": msgs,
-           "can_send": s.texting and sms.configured(), "off": not s.texting, "unready": s.texting and not sms.configured(), "block": block,
+    from types import SimpleNamespace
+    from . import snippets as sn
+    from .models import Snippet
+    person = Prospect.objects.filter(phone=phone).first() or SimpleNamespace(name=name, address="")
+    canned = [{"name": s.name, "body": sn.render(s, person, user=request.user)[1]} for s in Snippet.objects.filter(active=True, kind=Snippet.Kind.TEXT)]
+    ctx = {**admin.site.each_context(request), "title": f"Texts with {name}", "canned": canned, "name": name, "kind": kind, "link": link, "phone": phone, "msgs": msgs,
+           "can_send": s.texting and sms.configured(), "off": not s.texting, "unready": s.texting and not sms.configured(), "held": block,
            "can_add": not kind, "phone_digits": texting.digits(phone), "limit": texting.MAX_LENGTH}
     return render(request, "core/text_thread.html", ctx)
 
