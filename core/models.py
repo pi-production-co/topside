@@ -3331,3 +3331,17 @@ class MailboxLink(models.Model):
 
     def __str__(self):
         return self.address
+
+class OnCallWeek(Timestamped):
+    """Who is on call for after-hours emergencies, Monday through Sunday (core/oncall.py). Usually one estimator and two service techs."""
+    week_start = models.DateField(unique=True, help_text="The Monday the week starts.")
+    estimator = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    techs = models.ManyToManyField(Employee, blank=True, related_name="+")
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["week_start"]
+
+    def __str__(self):
+        return f"On call, week of {self.week_start:%b %-d}"
+

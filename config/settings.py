@@ -316,6 +316,7 @@ UNFOLD = {
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
                     {"title": "Weather watch", "icon": "thunderstorm", "link": reverse_lazy("weather_watch"), "permission": "core.roles.sees_reminders"},
+                    {"title": "On call", "icon": "emergency", "link": reverse_lazy("on_call"), "permission": "core.roles.sees_schedule"},
                     {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                 ],
             },

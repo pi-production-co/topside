@@ -52,6 +52,7 @@
   <a href="{{ next_url }}">Day after &rarr;</a>
   <a href="{{ back_url }}">Schedule</a>
 </div>
+{% if oncall %}<div class="crew" style="padding:10px 32px"><b>On call this week (after hours):</b> {{ oncall }}</div>{% endif %}
 
 {% for g in sheet.groups %}
 <div class="crew">

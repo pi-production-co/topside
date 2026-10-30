@@ -217,6 +217,7 @@
   </div>
 
   <div id="sb-live">
+  {% for w in oncall %}<div class="sb-chips"><span class="sb-chip" title="After-hours emergencies, Monday through Sunday">&#9742; On call {{ w.week|date:"M j" }} - {{ w.end|date:"M j" }}: {{ w.words }}</span></div>{% endfor %}
   <div class="sb-chips">
     <span class="sb-chip">{{ board.entry_count }} visit{{ board.entry_count|pluralize }}</span>
     {% if picker.filtered %}<span class="sb-chip filt">Showing {{ picker.picked }} of {{ picker.total }} {% if mode == 'people' %}people &amp; subs{% else %}crews &amp; subs{% endif %} &middot; <a href="{{ nav.everyone }}" id="sb-everyone">Show everyone</a></span>{% endif %}

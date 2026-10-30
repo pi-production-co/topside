@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import credits, weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
-from . import schedule as sched
+from . import oncall, schedule as sched
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
 
@@ -105,6 +105,8 @@ def schedule_board(request):
         "mode": mode,
         "kinds": ScheduleEntry.Kind.choices,
         "picker": _lane_picker(board, request.user),
+        "oncall": [dict(w, words=oncall.words(w)) for w in oncall.for_days([d["date"] for d in board.days])],
+        "oncall_url": reverse("on_call"),
     }
     return render(request, "core/schedule_board.html", context)
 
@@ -1445,6 +1447,8 @@ def day_sheet(request):
         "today_url": f"{base}?date={local.date()}", "tomorrow_url": f"{base}?date={local.date() + timedelta(days=1)}",
         "company": branding.site_title(request), "back_url": reverse("schedule_board"),
     }
+    oc = oncall.for_date(day)
+    context["oncall"] = oncall.words(oc) if oc else ""
     return render(request, "core/day_sheet.html", context)
 
 
@@ -1663,8 +1667,7 @@ def landing(request):
     from . import branding
     b = branding.current(request)
     return render(request, "core/landing.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR,
-                                                 "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
-                                                 "stock": branding.is_stock_name(b.company_name) and not b.logo})
+                                                 "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})
 
 
 def legacy_admin_redirect(request, rest=""):
