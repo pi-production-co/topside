@@ -3016,6 +3016,7 @@ class Workflow(Timestamped):
         ("estimate_waiting", "An estimate has had no answer for some days"),
         ("invoice_overdue", "An invoice is past due by some days"),
         ("job_stage", "A job moves into a stage"),
+        ("job_done", "A job was finished some days ago"),
     ]
     ACTIONS = [
         ("task", "Add a task"),
@@ -3024,6 +3025,7 @@ class Workflow(Timestamped):
         ("email", "Email the lead a saved email"),
         ("follow_up", "Put the lead in the call queue"),
         ("assign", "Assign the lead to someone"),
+        ("review", "Ask the customer for a review"),
     ]
     name = models.CharField(max_length=120)
     enabled = models.BooleanField(default=False)

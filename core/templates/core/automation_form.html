@@ -23,7 +23,7 @@
     <label>Name</label><input type="text" name="name" value="{{ wf.name }}" maxlength="120" placeholder="e.g. Chase quiet leads">
     <label>When this happens</label>
     <select name="trigger" id="af-trigger">{% for k, v in triggers %}<option value="{{ k }}"{% if wf.trigger == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-    <div data-show="lead_quiet estimate_waiting invoice_overdue"><label>For how many days</label><input type="number" name="days" value="{{ wf.days }}" min="1" max="365"> <span class="why">days (quiet, no answer, or past due)</span></div>
+    <div data-show="lead_quiet estimate_waiting invoice_overdue job_done"><label>For how many days</label><input type="number" name="days" value="{{ wf.days }}" min="1" max="365"> <span class="why">days (quiet, no answer, past due, or since the job was finished)</span></div>
     <div data-show="job_stage"><label>Which stage</label><select name="stage"><option value="">Pick a stage</option>{% for s in stages %}<option value="{{ s.pk }}"{% if wf.stage_id == s.pk %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>
     <div data-show="lead_new lead_quiet lead_reply"><label>Only leads from (optional)</label><input type="text" name="only_source" value="{{ wf.only_source }}" maxlength="100" placeholder="part of the source, e.g. Website"></div>
     <label>Do this</label>

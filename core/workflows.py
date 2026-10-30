@@ -16,17 +16,17 @@ from types import SimpleNamespace
 
 from django.utils import timezone
 
-from . import branding, estimates, lead_alerts, lead_stall, sms, snippets, texting
-from .models import Estimate, Invoice, JobStageHistory, LeadEmail, Prospect, TextMessage, Workflow, WorkflowRun
+from . import branding, estimates, reviews, lead_alerts, lead_stall, sms, snippets, texting
+from .models import Estimate, Invoice, Job, JobStageHistory, LeadEmail, Prospect, TextMessage, Workflow, WorkflowRun
 
 log = logging.getLogger(__name__)
 MAX_PER_RUN = 30
 OPEN_HOUR, CLOSE_HOUR = 8, 18
 LEAD_TRIGGERS = ("lead_new", "lead_quiet", "lead_reply")
-JOB_TRIGGERS = ("estimate_waiting", "invoice_overdue", "job_stage")
+JOB_TRIGGERS = ("estimate_waiting", "invoice_overdue", "job_stage", "job_done")
 LEAD_ONLY_ACTIONS = ("email", "follow_up", "assign")
-NEEDS_DAYS = ("lead_quiet", "estimate_waiting", "invoice_overdue")
-OUTWARD = ("text", "email")                      # actions that reach a customer
+NEEDS_DAYS = ("lead_quiet", "estimate_waiting", "invoice_overdue", "job_done")
+OUTWARD = ("text", "email", "review")                      # actions that reach a customer
 
 
 class Skip(Exception):
@@ -52,6 +52,10 @@ def validate(data):
         raise ValueError("Pick the stage.")
     if t in NEEDS_DAYS and int(data.get("days") or 0) < 1:
         raise ValueError("Days must be at least 1.")
+    if a == "review" and t != "job_done":
+        raise ValueError("Asking for a review only works with \"A job was finished some days ago\".")
+    if t == "job_done" and a not in ("review", "task", "notify", "text"):
+        raise ValueError("For a finished job, pick a review request, a task, a notice or a text.")
     if a in ("task", "notify", "text") and not (data.get("text") or "").strip():
         raise ValueError("Write the task, the notice or the message.")
     if a == "email" and not data.get("snippet"):
@@ -70,6 +74,7 @@ def describe(wf):
         "lead_reply": "a lead texts or emails back",
         "estimate_waiting": f"an estimate has had no answer for {wf.days} days",
         "invoice_overdue": f"an invoice is {wf.days} days past due",
+        "job_done": f"a job was finished {wf.days} day{'s' if wf.days != 1 else ''} ago",
         "job_stage": f"a job moves into {wf.stage.label if wf.stage_id else 'a stage'}",
     }.get(wf.trigger, wf.trigger)
     who = wf.employee.name if wf.employee_id else "the person already assigned"
@@ -77,6 +82,7 @@ def describe(wf):
         "task": f"add a task for {who}",
         "notify": f"tell {who} by text and email",
         "text": "text the customer",
+        "review": "ask the customer for a review (text if they agreed to texts, otherwise email)",
         "email": f"email the lead \"{wf.snippet.name if wf.snippet_id else '?'}\"",
         "follow_up": "put the lead in today's call queue" if not wf.follow_in_days else f"put the lead in the call queue in {wf.follow_in_days} days",
         "assign": f"assign the lead to {who}",
@@ -134,6 +140,13 @@ def find(wf, now):
             at = timezone.make_aware(datetime.combine(inv.due_date + timedelta(days=wf.days), time.min))
             if at >= start and inv.balance_cents > 0:
                 out.append(_job(inv.job, f"invoice:{inv.pk}", at))
+    elif t == "job_done":
+        today = timezone.localdate(now)
+        first = timezone.localdate(start) - timedelta(days=wf.days)
+        for j in Job.objects.filter(completed_at__isnull=False, completed_at__gte=max(first, today - timedelta(days=reviews.WINDOW_DAYS)), completed_at__lte=today - timedelta(days=wf.days)).exclude(stage__key="lost").select_related("primary_contact", "sales_rep", "project_manager", "site"):
+            at = timezone.make_aware(datetime.combine(j.completed_at + timedelta(days=wf.days), time.min))
+            if at >= start - timedelta(days=1) and j.primary_contact_id:
+                out.append(_job(j, f"done:{j.pk}", at))
     elif t == "job_stage" and wf.stage_id:
         for h in JobStageHistory.objects.filter(to_stage_id=wf.stage_id, changed_at__gte=start).select_related("job__primary_contact", "job__sales_rep", "job__project_manager"):
             out.append(_job(h.job, f"stage:{h.pk}", h.changed_at))
@@ -189,6 +202,8 @@ def perform(wf, subj, now):
         except texting.TextError as exc:
             raise Skip(str(exc)) from exc
         return "texted"
+    if a == "review":
+        return _ask_review(subj, now)
     if a == "email":
         p = subj.prospect
         if not p or not p.email:
@@ -222,6 +237,33 @@ def perform(wf, subj, now):
         p.save(update_fields=["assigned_to", "updated_at"])
         return f"assigned to {wf.employee.name}"
     raise Skip("unknown action")
+
+
+def _ask_review(subj, now):
+    """Text the review link when the customer agreed to texts, otherwise email it. Photos ride along on the page the link opens."""
+    from .models import ReviewRequest
+    req = ReviewRequest.objects.filter(job=subj.job).first()
+    if req and req.asked_at:
+        raise Skip("already asked for a review")
+    contact = subj.job.primary_contact
+    why = []
+    if sms.normalize(contact.phone) and not contact.sms_opt_out and not texting.auto_block(contact.phone, now):
+        if not texting.auto_ready():
+            raise Later()
+        try:
+            reviews.text(subj.job.pk, None, send=True)
+            return "asked for a review by text"
+        except reviews.ReviewError as exc:
+            why.append(str(exc))
+    if (contact.email or "").strip():
+        if not estimates.email_ready():
+            raise Later()
+        try:
+            reviews.email(subj.job.pk, None, send=True)
+            return "asked for a review by email"
+        except reviews.ReviewError as exc:
+            why.append(str(exc))
+    raise Skip(why[0] if why else "no phone or email to ask on")
 
 
 def run_all(now=None):
