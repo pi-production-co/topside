@@ -3088,6 +3088,8 @@ class FacebookConnection(models.Model):
     page_id = models.CharField(max_length=40, blank=True)
     page_name = models.CharField(max_length=200, blank=True)
     page_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
+    instagram_id = models.CharField(max_length=40, blank=True, editable=False)
+    instagram_name = models.CharField(max_length=100, blank=True, editable=False)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DISCONNECTED)
     connected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     connected_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -3144,6 +3146,10 @@ class MarketingPost(Timestamped):
     facebook_error = models.CharField(max_length=300, blank=True, editable=False)
     scheduled_for = models.DateTimeField(null=True, blank=True)
     scheduled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    schedule_networks = models.CharField(max_length=40, default="facebook", blank=True, editable=False)
+    instagram_post_id = models.CharField(max_length=60, blank=True, editable=False)
+    instagram_posted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    instagram_error = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]

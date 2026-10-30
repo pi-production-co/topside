@@ -67,7 +67,7 @@ class Connecting(FbBase):
         self.client.force_login(self.boss)
         self.client.get(reverse("facebook_connect"))
         state = self.client.session["fb_state"]
-        replies = [{"access_token": "short"}, {"access_token": "long"}, {"data": [{"id": "999", "name": "P.I. Roofing", "access_token": "pagetok"}]}]
+        replies = [{"access_token": "short"}, {"access_token": "long"}, {"data": [{"id": "999", "name": "P.I. Roofing", "access_token": "pagetok"}]}, {}]
         with mock.patch.object(facebook, "_get", side_effect=replies):
             r = self.client.get(reverse("facebook_callback"), {"code": "c", "state": state}, follow=True)
         self.assertContains(r, "Connected to P.I. Roofing")
@@ -158,7 +158,7 @@ class Publishing(FbBase):
         with mock.patch.object(facebook, "_post_multipart", return_value={"post_id": "9_9"}):
             r = self.client.post(url, {"action": "facebook"}, follow=True)
         self.assertContains(r, "Posted on Facebook")
-        self.assertContains(r, "Open on Facebook")
+        self.assertContains(r, "https://www.facebook.com/9_9")
         self.assertNotContains(r, "Post now</button>")
 
     def test_builder_without_approval_right_cannot_post(self):

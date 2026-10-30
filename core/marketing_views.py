@@ -123,21 +123,36 @@ def post_page(request, pk):
                 marketing.unpublish_web(post)
                 messages.success(request, "Taken off the website portfolio.")
             elif act == "schedule":
+                nets = P.getlist("net")
                 if P.get("when") == "next" or not P.get("when_at"):
-                    when = marketing_schedule.schedule(post, request.user, None)
+                    when = marketing_schedule.schedule(post, request.user, None, networks=nets)
                 else:
                     from datetime import datetime
                     try:
                         naive = datetime.strptime(P["when_at"], "%Y-%m-%dT%H:%M")
                     except ValueError:
                         raise MarketingError("That date and time was not understood.")
-                    when = marketing_schedule.schedule(post, request.user, timezone.make_aware(naive))
+                    when = marketing_schedule.schedule(post, request.user, timezone.make_aware(naive), networks=nets)
                 messages.success(request, "Scheduled for " + timezone.localtime(when).strftime("%a %b %-d at %-I:%M %p") + ". It goes out within the hour after that.")
             elif act == "unschedule":
                 if not marketing.can_approve(request.user):
                     raise PermissionDenied
                 marketing_schedule.unschedule(post)
                 messages.success(request, "Taken off the schedule.")
+            elif act == "post_now":
+                done, problems = [], []
+                for net in marketing_schedule.clean_networks(P.getlist("net")):
+                    if getattr(post, f"{net}_post_id"):
+                        continue
+                    try:
+                        marketing_schedule.post_to(post, request.user, net)
+                        done.append(net.capitalize())
+                    except facebook.FacebookError as exc:
+                        problems.append(f"{net.capitalize()}: {exc}")
+                if done:
+                    messages.success(request, "Posted on " + " and ".join(done) + ".")
+                for text in problems:
+                    messages.error(request, text)
             elif act == "facebook":
                 facebook.publish(post, request.user)
                 messages.success(request, "Posted on Facebook.")
@@ -163,7 +178,7 @@ def post_page(request, pk):
            "editable": editable, "ok": post.job.photos_ok, "networks": [(n, label, getattr(post, f"caption_{n}"), marketing.CAPTION_LIMITS[n]) for n, label in marketing.NETWORKS],
            "layouts": MarketingPost.Layout.choices, "shapes": MarketingPost.Shape.choices, "can_mark": marketing.can_mark_ok(request.user),
            "can_delete": request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk,
-           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "fb": facebook.connected(), "can_fb": approver and post.status == "approved" and not post.facebook_post_id,
+           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "fb": facebook.connected(), "can_fb": approver and post.status == "approved" and (not post.facebook_post_id or (bool(facebook.instagram_ready()) and not post.instagram_post_id)), "ig": facebook.instagram_ready(),
            "next_slot": _next_slot_text(), "now_local": timezone.localtime().strftime("%Y-%m-%dT%H:%M"), "stamp": int(post.updated_at.timestamp())}
     return render(request, "core/marketing_post.html", ctx)
 
@@ -204,7 +219,7 @@ def marketing_settings(request):
     page = request.build_absolute_uri(reverse("portfolio_page"))
     embed = request.build_absolute_uri(reverse("portfolio_embed"))
     return render(request, "core/marketing_settings.html", {**admin.site.each_context(request), "title": "Marketing settings", "ms": ms,
-                                                           "fb_conn": facebook.FacebookConnection.current(), "fb_ready": facebook.configured(), "fb_redirect": facebook.redirect_uri(request), "page_url": page, "embed_code": marketing.embed_code(embed), "n_site": len(marketing.portfolio())})
+                                                           "fb_conn": facebook.FacebookConnection.current(), "ig_scopes": facebook.SCOPES, "fb_ready": facebook.configured(), "fb_redirect": facebook.redirect_uri(request), "page_url": page, "embed_code": marketing.embed_code(embed), "n_site": len(marketing.portfolio())})
 
 
 # ---- connecting the Facebook Page (rules in core/facebook.py) ------------------------
@@ -274,3 +289,18 @@ def _next_slot_text():
         return timezone.localtime(marketing_schedule.next_slot()).strftime("%a %b %-d at %-I:%M %p")
     except MarketingError:
         return ""
+
+
+def instagram_image(request, token):
+    """The picture for one Instagram post, for Instagram's servers to fetch. The link is signed and works for an hour, and only for an approved post
+    whose job still carries the homeowner's OK."""
+    post = facebook.image_post_for(token)
+    if post is None:
+        raise Http404
+    try:
+        data = marketing.render(post)
+    except MarketingError:
+        raise Http404
+    resp = HttpResponse(data, content_type="image/jpeg")
+    resp["Cache-Control"] = "no-store"
+    return resp

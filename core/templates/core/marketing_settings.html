@@ -34,6 +34,7 @@
     <button class="btn go" type="submit">Save</button></form>
   <div class="card" id="fb-card"><b>Facebook</b>
     {% if fb_conn.status == "connected" %}<p class="okc">Connected to {{ fb_conn.page_name }}.</p>
+      {% if fb_conn.instagram_id %}<p class="okc">Instagram linked{% if fb_conn.instagram_name %}: @{{ fb_conn.instagram_name }}{% endif %}.</p>{% else %}<p class="why">No Instagram account found on this Page. In the Meta app, add instagram_basic and instagram_content_publish to the use case and the login configuration, make sure the Instagram account is a professional account linked to the Page, then press Connect a different Page to refresh.</p>{% endif %}
       <form method="post" action="{% url 'facebook_disconnect' %}" style="display:inline">{% csrf_token %}<button class="btn" type="submit">Disconnect</button></form>
       <a class="btn" href="{% url 'facebook_connect' %}">Connect a different Page</a>
     {% else %}{% if fb_conn.status == "reconnect" %}<p class="bad">The connection needs to be redone. {{ fb_conn.last_error }}</p>{% endif %}

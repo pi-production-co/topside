@@ -34,6 +34,7 @@ urlpatterns = [
     path("c/<str:token>/photo/<int:item>/", checklist_share_views.checklist_public_photo, name="checklist_public_photo"),
     path("portfolio/", portfolio_views.portfolio_page, name="portfolio_page"),
     path("portfolio/embed/", portfolio_views.portfolio_embed, name="portfolio_embed"),
+    path("portfolio/ig/<str:token>.jpg", marketing_views.instagram_image, name="instagram_image"),
     path("portfolio/p/<str:token>.jpg", portfolio_views.portfolio_image, name="portfolio_image"),
     path("r/<str:token>/", review_views.review_public, name="review_public"),
     path("r/<str:token>/go/", review_views.review_go, name="review_go"),

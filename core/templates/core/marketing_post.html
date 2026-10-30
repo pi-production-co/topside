@@ -52,15 +52,22 @@
           <textarea id="cap_{{ n }}" name="caption_{{ n }}" maxlength="{{ limit }}"{% if not editable %} readonly{% endif %}>{{ text }}</textarea></p>{% endfor %}
         {% if post.status == "approved" and builder %}<p class="why">Copy a caption and download the picture to post them yourself. Editing anything sends the post back for approval.</p>{% endif %}
       </div>
-      {% if post.facebook_post_id %}<div class="card"><b>Facebook</b><p class="okc">Posted {{ post.facebook_posted_at|date:"M j, g:i a" }}. <a href="https://www.facebook.com/{{ post.facebook_post_id }}" target="_blank" rel="noopener">Open on Facebook</a></p></div>
-      {% elif can_fb %}<div class="card"><b>Facebook</b>
-        {% if post.facebook_error %}<p class="bad">{{ post.facebook_error }}</p>{% endif %}
-        {% if fb %}{% if post.scheduled_for %}<p class="okc">Scheduled for {{ post.scheduled_for|date:"D M j, g:i a" }}.</p>
+      {% if post.facebook_post_id or post.instagram_post_id %}<div class="card"><b>Posted</b>
+        {% if post.facebook_post_id %}<p class="okc">Facebook, {{ post.facebook_posted_at|date:"M j, g:i a" }}. <a href="https://www.facebook.com/{{ post.facebook_post_id }}" target="_blank" rel="noopener">Open</a></p>{% endif %}
+        {% if post.instagram_post_id %}<p class="okc">Instagram, {{ post.instagram_posted_at|date:"M j, g:i a" }}.</p>{% endif %}</div>{% endif %}
+      {% if can_fb %}<div class="card"><b>Post</b>
+        {% if post.facebook_error %}<p class="bad">Facebook: {{ post.facebook_error }}</p>{% endif %}
+        {% if post.instagram_error %}<p class="bad">Instagram: {{ post.instagram_error }}</p>{% endif %}
+        {% if fb %}{% if post.scheduled_for %}<p class="okc">Scheduled for {{ post.scheduled_for|date:"D M j, g:i a" }} ({{ post.schedule_networks }}).</p>
           <button class="btn" type="submit" name="action" value="unschedule">Take off the schedule</button>
-        {% else %}<p class="why">Posts the picture and the Facebook caption to {{ fb.page_name }}.</p>
-          <p><button class="btn go" type="submit" name="action" value="schedule">Schedule for {{ next_slot }}</button> <input type="hidden" name="when" value="next"></p>
-          <p class="why">Or pick a time: <input type="datetime-local" name="when_at" min="{{ now_local }}"> <button class="btn" type="submit" name="action" value="schedule" onclick="this.form.when.value=''">Schedule</button></p>{% endif %}
-          <button class="btn" type="submit" name="action" value="facebook" onclick="return confirm('Post this to the {{ fb.page_name|escapejs }} Facebook Page now?')">Post now</button>
+        {% else %}<p>Post to:
+          {% if not post.facebook_post_id %}<label><input type="checkbox" name="net" value="facebook" checked> Facebook ({{ fb.page_name }})</label>{% endif %}
+          {% if ig and not post.instagram_post_id %} <label style="margin-left:10px"><input type="checkbox" name="net" value="instagram" checked> Instagram{% if ig.instagram_name %} (@{{ ig.instagram_name }}){% endif %}</label>{% endif %}</p>
+          {% if not ig %}<p class="why">Instagram is not linked. Link it to the Facebook Page, then connect the Page again in Marketing settings.</p>{% endif %}
+          <p><button class="btn go" type="submit" name="action" value="schedule">Schedule for {{ next_slot }}</button>
+          <input type="hidden" name="when" value="next"></p>
+          <p class="why">Or pick a time: <input type="datetime-local" name="when_at" min="{{ now_local }}"> <button class="btn" type="submit" name="action" value="schedule" onclick="this.form.when.value=''">Schedule</button></p>
+          <button class="btn" type="submit" name="action" value="post_now" onclick="return confirm('Post this now to the ticked networks?')">Post now</button>{% endif %}
         {% else %}<p class="why">No Facebook Page is connected yet. An owner can connect one in Marketing settings.</p>{% endif %}</div>{% endif %}
       {% if can_web %}<div class="card"><b>Website portfolio</b>
         {% if post.on_website %}<p class="okc">On the website now.</p>{% endif %}

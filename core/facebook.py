@@ -26,7 +26,7 @@ from . import marketing
 from .models import FacebookConnection, MarketingPost
 
 DEFAULT_VERSION = "v23.0"
-SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts"
+SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish"
 CHOOSE_SALT = "topside-facebook-choose"
 
 
@@ -227,8 +227,19 @@ def unpack(blob):
         raise FacebookError("That took too long. Start again from Marketing settings.")
 
 
+def instagram_for(page_id, page_token):
+    """(Instagram account id, username) linked to the Page, or ("", "") when none is linked or Facebook will not say."""
+    try:
+        data = _get(f"/{page_id}", {"access_token": page_token, "fields": "instagram_business_account{id,username}"})
+    except FacebookError:
+        return "", ""
+    ig = data.get("instagram_business_account") or {}
+    return str(ig.get("id") or ""), (ig.get("username") or "")[:100]
+
+
 def save_page(page, user):
     conn = FacebookConnection.current()
+    conn.instagram_id, conn.instagram_name = instagram_for(page["id"], page["access_token"])
     conn.page_id, conn.page_name = page["id"], (page.get("name") or "")[:200]
     conn.page_token = encrypt(page["access_token"])
     conn.status, conn.connected_by, conn.connected_at, conn.last_error = FacebookConnection.Status.CONNECTED, user, timezone.now(), ""
@@ -238,7 +249,7 @@ def save_page(page, user):
 
 def disconnect():
     conn = FacebookConnection.current()
-    conn.page_id = conn.page_name = conn.page_token = conn.last_error = ""
+    conn.page_id = conn.page_name = conn.page_token = conn.last_error = conn.instagram_id = conn.instagram_name = ""
     conn.status = FacebookConnection.Status.DISCONNECTED
     conn.save()
 
@@ -249,6 +260,90 @@ def connected():
 
 
 # ---- publishing ----------------------------------------------------------------------
+IG_SALT = "topside-instagram-image"
+IG_MAX_AGE = 3600
+
+
+def instagram_ready():
+    conn = connected()
+    return conn if conn and conn.instagram_id else None
+
+
+def image_token(post):
+    return signing.dumps(post.pk, salt=IG_SALT)
+
+
+def image_post_for(token):
+    """The post a short-lived Instagram picture link was made for, or None."""
+    try:
+        pk = signing.loads(token, salt=IG_SALT, max_age=IG_MAX_AGE)
+    except signing.BadSignature:
+        return None
+    return MarketingPost.objects.filter(pk=pk, status=MarketingPost.Status.APPROVED, job__photos_ok=True).select_related("job").first()
+
+
+def image_url(post):
+    from django.urls import reverse
+    base = getattr(settings, "PUBLIC_URL", "").rstrip("/")
+    if not base:
+        raise FacebookError("PUBLIC_URL is not set on the server, so Instagram cannot fetch the picture.")
+    return base + reverse("instagram_image", args=[image_token(post)])
+
+
+def _checks(post, user, scheduled):
+    if not (user and marketing.can_approve(user)):
+        raise FacebookError("Only the marketing director can post." if not scheduled else "The person who scheduled this no longer has approval rights.")
+    if post.status != MarketingPost.Status.APPROVED:
+        raise FacebookError("Only an approved post can be posted.")
+    try:
+        marketing.require_ok(post.job)
+    except marketing.MarketingError as exc:
+        raise FacebookError(str(exc)) from exc
+
+
+def publish_instagram(post, user, scheduled=False):
+    """Post the approved picture and the Instagram caption to the linked Instagram account. Returns the Instagram media id."""
+    _checks(post, user, scheduled)
+    if post.instagram_post_id:
+        raise FacebookError("This post is already on Instagram.")
+    conn = instagram_ready()
+    if not conn:
+        raise FacebookError("No Instagram account is linked. Link the Instagram account to the Facebook Page, then connect the Page again in Marketing settings.")
+    caption = post.caption_instagram.strip()
+    if not caption:
+        raise FacebookError("This post has no Instagram caption.")
+    token = decrypt(conn.page_token)
+    try:
+        made = _post_form(f"/{conn.instagram_id}/media", {"image_url": image_url(post), "caption": caption[:2200], "access_token": token})
+        cid = made.get("id")
+        if not cid:
+            raise FacebookError("Instagram did not accept the picture.")
+        for _ in range(5):                                     # normally ready at once; wait briefly otherwise
+            state = _get(f"/{cid}", {"fields": "status_code", "access_token": token}).get("status_code", "FINISHED")
+            if state == "FINISHED":
+                break
+            if state in ("ERROR", "EXPIRED"):
+                raise FacebookError("Instagram could not process the picture.")
+            _sleep(2)
+        else:
+            raise FacebookError("Instagram is still processing the picture. Try again in a few minutes.")
+        out = _post_form(f"/{conn.instagram_id}/media_publish", {"creation_id": cid, "access_token": token})
+    except FacebookError as exc:
+        post.instagram_error = str(exc)[:300]
+        post.save(update_fields=["instagram_error", "updated_at"])
+        raise
+    mid = str(out.get("id") or "")
+    if not mid:
+        raise FacebookError("Instagram did not confirm the post. Check the account before trying again.")
+    post.instagram_post_id, post.instagram_posted_at, post.instagram_error = mid[:60], timezone.now(), ""
+    post.save(update_fields=["instagram_post_id", "instagram_posted_at", "instagram_error", "updated_at"])
+    return mid
+
+
+def _sleep(seconds):
+    import time
+    time.sleep(seconds)
+
 def publish(post, user, scheduled=False):
     """Post the approved picture and Facebook caption to the Page. Returns the Facebook post id."""
     if not (user and marketing.can_approve(user)):
