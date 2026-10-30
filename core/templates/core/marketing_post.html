@@ -55,8 +55,12 @@
       {% if post.facebook_post_id %}<div class="card"><b>Facebook</b><p class="okc">Posted {{ post.facebook_posted_at|date:"M j, g:i a" }}. <a href="https://www.facebook.com/{{ post.facebook_post_id }}" target="_blank" rel="noopener">Open on Facebook</a></p></div>
       {% elif can_fb %}<div class="card"><b>Facebook</b>
         {% if post.facebook_error %}<p class="bad">{{ post.facebook_error }}</p>{% endif %}
-        {% if fb %}<p class="why">Posts the picture and the Facebook caption to {{ fb.page_name }} right away.</p>
-          <button class="btn go" type="submit" name="action" value="facebook" onclick="return confirm('Post this to the {{ fb.page_name|escapejs }} Facebook Page now?')">Post to Facebook</button>
+        {% if fb %}{% if post.scheduled_for %}<p class="okc">Scheduled for {{ post.scheduled_for|date:"D M j, g:i a" }}.</p>
+          <button class="btn" type="submit" name="action" value="unschedule">Take off the schedule</button>
+        {% else %}<p class="why">Posts the picture and the Facebook caption to {{ fb.page_name }}.</p>
+          <p><button class="btn go" type="submit" name="action" value="schedule">Schedule for {{ next_slot }}</button> <input type="hidden" name="when" value="next"></p>
+          <p class="why">Or pick a time: <input type="datetime-local" name="when_at" min="{{ now_local }}"> <button class="btn" type="submit" name="action" value="schedule" onclick="this.form.when.value=''">Schedule</button></p>{% endif %}
+          <button class="btn" type="submit" name="action" value="facebook" onclick="return confirm('Post this to the {{ fb.page_name|escapejs }} Facebook Page now?')">Post now</button>
         {% else %}<p class="why">No Facebook Page is connected yet. An owner can connect one in Marketing settings.</p>{% endif %}</div>{% endif %}
       {% if can_web %}<div class="card"><b>Website portfolio</b>
         {% if post.on_website %}<p class="okc">On the website now.</p>{% endif %}

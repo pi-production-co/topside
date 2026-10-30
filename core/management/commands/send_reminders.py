@@ -37,6 +37,13 @@ class Command(BaseCommand):
         except Exception as exc:                                    # an automation problem must never stop the other jobs
             self.stdout.write(f"Automations: not run ({exc.__class__.__name__}).")
         try:
+            from core import marketing_schedule
+            m = marketing_schedule.run_due()
+            if m["posted"] or m["failed"]:
+                self.stdout.write(f"Scheduled posts: {m['posted']} posted, {m['failed']} failed.")
+        except Exception as exc:                                    # a marketing problem must never stop the other jobs
+            self.stdout.write(f"Scheduled posts: not run ({exc.__class__.__name__}).")
+        try:
             n = ninety_sync.auto_push()
         except Exception as exc:                                    # the Ninety push must never stop the reminders above
             self.stdout.write(f"Ninety: not sent ({exc.__class__.__name__}).")

@@ -28,6 +28,8 @@
     <table>{% for p in waiting %}<tr><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.job.site.city }}</td><td class="why">sent {{ p.submitted_at|date:"M j" }}</td></tr>{% endfor %}</table></div>{% endif %}
   {% if mine %}<div class="card"><b>Drafts and posts that need changes</b>
     <table>{% for p in mine %}<tr><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.get_status_display }}{% if p.review_note %}: {{ p.review_note }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% if queue %}<div class="card"><b>Scheduled</b>
+    <table>{% for p in queue %}<tr><td>{{ p.scheduled_for|date:"D M j, g:i a" }}</td><td><a href="{% url 'marketing_post' p.pk %}">{{ p.title|default:p.job.primary_contact.name }}</a></td><td class="why">{{ p.job.site.city }}</td></tr>{% endfor %}</table></div>{% endif %}
   {% if ready %}<div class="card"><b>Ready to showcase ({{ ready|length }})</b>
     <p class="why">Finished jobs with photos and the homeowner's OK that have no post yet.</p>
     <table>{% for j in ready %}<tr><td>{{ j.primary_contact.name }}<br><span class="why">{{ j.site.city }} &middot; {{ j.n_photos }} photo{{ j.n_photos|pluralize }}</span></td>

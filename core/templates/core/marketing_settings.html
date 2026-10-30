@@ -29,6 +29,7 @@
     <p><label><b>Area we serve</b></label><br><input type="text" name="area" value="{{ ms.area }}" size="40" placeholder="Central Arkansas"></p>
     <p><label><b>Hashtags</b></label><br><input type="text" name="hashtags" value="{{ ms.hashtags }}" size="60" placeholder="#roofing #arkansas"></p>
     <p><label><b>Closing line</b></label><br><input type="text" name="call_to_action" value="{{ ms.call_to_action }}" size="60" placeholder="Free inspections. Call (501) 555-0100."></p>
+    <p><label><b>Usual posting hour</b> (0 to 23)</label><br><input type="number" name="post_hour" value="{{ ms.post_hour }}" min="0" max="23" style="width:70px"> <label style="margin-left:10px"><input type="checkbox" name="weekdays_only" value="1"{% if ms.weekdays_only %} checked{% endif %}> Weekdays only</label></p>
     <p><label><input type="checkbox" name="logo_on" value="1"{% if ms.logo_on %} checked{% endif %}> Put our logo on pictures</label></p>
     <button class="btn go" type="submit">Save</button></form>
   <div class="card" id="fb-card"><b>Facebook</b>

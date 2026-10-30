@@ -5,10 +5,11 @@ from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import facebook, marketing
+from . import facebook, marketing, marketing_schedule
 from .marketing import MarketingError
 from .models import Job, MarketingPost, MarketingSettings
 
@@ -41,7 +42,7 @@ def marketing_home(request):
     posts = list(MarketingPost.objects.select_related("job", "job__site", "job__primary_contact"))
     ctx = {**admin.site.each_context(request), "title": "Marketing posts", "q": q, "jobs": jobs,
            "waiting": [p for p in posts if p.status == "waiting"], "mine": [p for p in posts if p.status in ("draft", "changes")],
-           "approved": [p for p in posts if p.status == "approved"][:20], "ready": marketing.ready_jobs() if marketing.can_build(request.user) else [],
+           "approved": [p for p in posts if p.status == "approved"][:20], "ready": marketing.ready_jobs() if marketing.can_build(request.user) else [], "queue": marketing_schedule.queue(),
            "can_build": marketing.can_build(request.user), "can_approve": marketing.can_approve(request.user), "can_mark": marketing.can_mark_ok(request.user)}
     return render(request, "core/marketing_home.html", ctx)
 
@@ -121,6 +122,22 @@ def post_page(request, pk):
                     raise PermissionDenied
                 marketing.unpublish_web(post)
                 messages.success(request, "Taken off the website portfolio.")
+            elif act == "schedule":
+                if P.get("when") == "next" or not P.get("when_at"):
+                    when = marketing_schedule.schedule(post, request.user, None)
+                else:
+                    from datetime import datetime
+                    try:
+                        naive = datetime.strptime(P["when_at"], "%Y-%m-%dT%H:%M")
+                    except ValueError:
+                        raise MarketingError("That date and time was not understood.")
+                    when = marketing_schedule.schedule(post, request.user, timezone.make_aware(naive))
+                messages.success(request, "Scheduled for " + timezone.localtime(when).strftime("%a %b %-d at %-I:%M %p") + ". It goes out within the hour after that.")
+            elif act == "unschedule":
+                if not marketing.can_approve(request.user):
+                    raise PermissionDenied
+                marketing_schedule.unschedule(post)
+                messages.success(request, "Taken off the schedule.")
             elif act == "facebook":
                 facebook.publish(post, request.user)
                 messages.success(request, "Posted on Facebook.")
@@ -146,7 +163,8 @@ def post_page(request, pk):
            "editable": editable, "ok": post.job.photos_ok, "networks": [(n, label, getattr(post, f"caption_{n}"), marketing.CAPTION_LIMITS[n]) for n, label in marketing.NETWORKS],
            "layouts": MarketingPost.Layout.choices, "shapes": MarketingPost.Shape.choices, "can_mark": marketing.can_mark_ok(request.user),
            "can_delete": request.user.has_perm("core.delete_marketingpost") or post.created_by_id == request.user.pk,
-           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "fb": facebook.connected(), "can_fb": approver and post.status == "approved" and not post.facebook_post_id, "stamp": int(post.updated_at.timestamp())}
+           "can_download": post.status == "approved" or approver, "can_web": approver and post.status == "approved", "fb": facebook.connected(), "can_fb": approver and post.status == "approved" and not post.facebook_post_id,
+           "next_slot": _next_slot_text(), "now_local": timezone.localtime().strftime("%Y-%m-%dT%H:%M"), "stamp": int(post.updated_at.timestamp())}
     return render(request, "core/marketing_post.html", ctx)
 
 
@@ -175,6 +193,11 @@ def marketing_settings(request):
         P = request.POST
         ms.voice, ms.area, ms.hashtags = P.get("voice", "")[:1500], P.get("area", "")[:200], P.get("hashtags", "")[:300]
         ms.call_to_action, ms.logo_on = P.get("call_to_action", "")[:200], P.get("logo_on") == "1"
+        try:
+            ms.post_hour = max(0, min(23, int(P.get("post_hour") or ms.post_hour)))
+        except ValueError:
+            pass
+        ms.weekdays_only = P.get("weekdays_only") == "1"
         ms.save()
         messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("marketing_settings"))
@@ -244,3 +267,10 @@ def facebook_disconnect(request):
     facebook.disconnect()
     messages.success(request, "Disconnected from Facebook.")
     return HttpResponseRedirect(reverse("marketing_settings"))
+
+
+def _next_slot_text():
+    try:
+        return timezone.localtime(marketing_schedule.next_slot()).strftime("%a %b %-d at %-I:%M %p")
+    except MarketingError:
+        return ""

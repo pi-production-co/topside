@@ -297,6 +297,7 @@ def save_choices(post, *, photo_ids, layout, shape, logo, blurs, title="", capti
     if post.status in (MarketingPost.Status.APPROVED, MarketingPost.Status.WAITING, MarketingPost.Status.CHANGES):
         post.status = MarketingPost.Status.DRAFT          # any change starts the approval over
         post.reviewed_by = post.reviewed_at = None
+        post.scheduled_for = post.scheduled_by = None
     post.save()
 
 

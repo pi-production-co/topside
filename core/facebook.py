@@ -249,10 +249,10 @@ def connected():
 
 
 # ---- publishing ----------------------------------------------------------------------
-def publish(post, user):
+def publish(post, user, scheduled=False):
     """Post the approved picture and Facebook caption to the Page. Returns the Facebook post id."""
-    if not marketing.can_approve(user):
-        raise FacebookError("Only the marketing director can post.")
+    if not (user and marketing.can_approve(user)):
+        raise FacebookError("Only the marketing director can post." if not scheduled else "The person who scheduled this no longer has approval rights.")
     if post.status != MarketingPost.Status.APPROVED:
         raise FacebookError("Only an approved post can be posted.")
     if post.facebook_post_id:
@@ -281,5 +281,6 @@ def publish(post, user):
     if not fid:
         raise FacebookError("Facebook did not confirm the post. Check the Page before trying again.")
     post.facebook_post_id, post.facebook_posted_at, post.facebook_error = fid[:60], timezone.now(), ""
-    post.save(update_fields=["facebook_post_id", "facebook_posted_at", "facebook_error", "updated_at"])
+    post.scheduled_for = None
+    post.save(update_fields=["facebook_post_id", "facebook_posted_at", "facebook_error", "scheduled_for", "updated_at"])
     return fid

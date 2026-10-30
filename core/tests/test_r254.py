@@ -154,19 +154,19 @@ class Publishing(FbBase):
         self.connect()
         self.client.force_login(self.boss)
         url = reverse("marketing_post", args=[p.pk])
-        self.assertContains(self.client.get(url), "Post to Facebook")
+        self.assertContains(self.client.get(url), "Post now")
         with mock.patch.object(facebook, "_post_multipart", return_value={"post_id": "9_9"}):
             r = self.client.post(url, {"action": "facebook"}, follow=True)
         self.assertContains(r, "Posted on Facebook")
         self.assertContains(r, "Open on Facebook")
-        self.assertNotContains(r, "Post to Facebook</button>")
+        self.assertNotContains(r, "Post now</button>")
 
     def test_builder_without_approval_right_cannot_post(self):
         p = self.approved()
         self.connect()
         u = self.limited_user("view_marketingpost", "add_marketingpost", "change_marketingpost", "view_jobfile", "view_job")
         self.client.force_login(u)
-        self.assertNotContains(self.client.get(reverse("marketing_post", args=[p.pk])), "Post to Facebook")
+        self.assertNotContains(self.client.get(reverse("marketing_post", args=[p.pk])), "Post now")
         with mock.patch.object(facebook, "_post_multipart") as m:
             self.client.post(reverse("marketing_post", args=[p.pk]), {"action": "facebook"})
         m.assert_not_called()

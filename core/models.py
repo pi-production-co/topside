@@ -3066,6 +3066,8 @@ class MarketingSettings(models.Model):
     hashtags = models.CharField(max_length=300, blank=True, help_text="Example: #roofing #arkansas #piroofing")
     call_to_action = models.CharField("Closing line", max_length=200, blank=True, help_text="Example: Free inspections. Call (501) 555-0100.")
     logo_on = models.BooleanField("Put our logo on pictures", default=True)
+    post_hour = models.PositiveSmallIntegerField("Usual posting hour", default=11, help_text="0 to 23. Scheduled posts go out within the hour after this time. Used by Schedule for the next open day.")
+    weekdays_only = models.BooleanField("Weekdays only", default=True, help_text="Skip Saturday and Sunday when picking the next open day.")
 
     class Meta:
         verbose_name = "marketing settings"
@@ -3140,6 +3142,8 @@ class MarketingPost(Timestamped):
     facebook_post_id = models.CharField(max_length=60, blank=True, editable=False)
     facebook_posted_at = models.DateTimeField(null=True, blank=True, editable=False)
     facebook_error = models.CharField(max_length=300, blank=True, editable=False)
+    scheduled_for = models.DateTimeField(null=True, blank=True)
+    scheduled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     class Meta:
         ordering = ["-created_at"]
