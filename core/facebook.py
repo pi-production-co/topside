@@ -142,9 +142,49 @@ def exchange(request, code, state):
     return long.get("access_token") or token
 
 
+def _usable(rows):
+    return [p for p in rows if p.get("id") and p.get("access_token")]
+
+
+def selected_page_ids(user_token):
+    """Page ids the person ticked in the sign-in window (Facebook records them against the permission)."""
+    try:
+        data = _get("/debug_token", {"input_token": user_token, "access_token": f"{_env('META_APP_ID')}|{_env('META_APP_SECRET')}"}).get("data", {})
+    except FacebookError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    ids = []
+    for g in data.get("granular_scopes") or []:
+        if g.get("scope") in ("pages_show_list", "pages_manage_posts", "pages_read_engagement"):
+            ids += [str(i) for i in g.get("target_ids") or []]
+    return list(dict.fromkeys(ids))
+
+
 def pages_for(user_token):
-    data = _get("/me/accounts", {"access_token": user_token, "fields": "id,name,access_token", "limit": 50})
-    return [p for p in data.get("data", []) if p.get("id") and p.get("access_token")]
+    """Pages we can post to: the normal list first, then the ones ticked in the sign-in window, then the ones under the person's business portfolios."""
+    found = _usable(_get("/me/accounts", {"access_token": user_token, "fields": "id,name,access_token", "limit": 50}).get("data", []))
+    if found:
+        return found
+    for pid in selected_page_ids(user_token)[:10]:
+        try:
+            one = _get(f"/{pid}", {"access_token": user_token, "fields": "id,name,access_token"})
+        except FacebookError:
+            continue
+        found += _usable([one])
+    if found:
+        return found
+    try:
+        businesses = _get("/me/businesses", {"access_token": user_token, "fields": "id,name", "limit": 10}).get("data", [])
+    except FacebookError:
+        businesses = []
+    for b in businesses:
+        for edge in ("owned_pages", "client_pages"):
+            try:
+                found += _usable(_get(f"/{b['id']}/{edge}", {"access_token": user_token, "fields": "id,name,access_token", "limit": 25}).get("data", []))
+            except FacebookError:
+                continue
+    return list({p["id"]: p for p in found}.values())
 
 
 def granted(user_token):
@@ -168,7 +208,11 @@ def why_no_pages(user_token):
     if missing:
         return (base + " Facebook only allowed: " + (", ".join(sorted(ok)) or "nothing") + ". Not allowed: " + ", ".join(missing) +
                 ". In the sign-in window, choose the company Page and keep every permission switched on. If the window never asked which Page, the Meta app's login configuration needs fixing.")
-    return base + " The permissions were granted, but no Page was chosen or the account has no access to one. Sign in again and select the company Page in the window, and check you have full control of it."
+    ids = selected_page_ids(user_token)
+    if not ids:
+        return base + " The permissions were granted, but no Page was ticked in the sign-in window. Sign in again and tick the company Page."
+    return (base + f" You did tick {len(ids)} Page{'s' if len(ids) != 1 else ''} in the sign-in window, but Facebook would not hand over a posting key for "
+            "them. That happens when this Facebook account only has partial access to the Page. In Meta Business Suite, give this account full control (Facebook access) over the Page, then try again.")
 
 
 def pack(user_token):

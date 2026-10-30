@@ -173,12 +173,19 @@ class Publishing(FbBase):
 
 
 class NoPages(FbBase):
-    def _run(self, perms):
+    def _run(self, perms, granular=None):
         self.client.force_login(self.boss)
         self.client.get(reverse("facebook_connect"))
         state = self.client.session["fb_state"]
-        replies = [{"access_token": "s"}, {"access_token": "l"}, {"data": []}, {"data": perms}]
-        with mock.patch.object(facebook, "_get", side_effect=replies):
+        def fake(path, params):
+            if path == "/oauth/access_token":
+                return {"access_token": "t"}
+            if path == "/me/permissions":
+                return {"data": perms}
+            if path == "/debug_token":
+                return {"data": {"granular_scopes": granular or []}}
+            return {"data": []}
+        with mock.patch.object(facebook, "_get", side_effect=fake):
             return self.client.get(reverse("facebook_callback"), {"code": "c", "state": state}, follow=True)
 
     def test_message_names_missing_permissions(self):
@@ -188,4 +195,40 @@ class NoPages(FbBase):
 
     def test_message_when_all_granted_but_no_page(self):
         r = self._run([{"permission": p, "status": "granted"} for p in ("pages_show_list", "pages_manage_posts", "pages_read_engagement")])
-        self.assertContains(r, "no Page was chosen")
+        self.assertContains(r, "no Page was ticked")
+
+    def test_ticked_pages_but_no_key_explains_partial_access(self):
+        full = [{"permission": p, "status": "granted"} for p in ("pages_show_list", "pages_manage_posts", "pages_read_engagement")]
+        r = self._run(full, granular=[{"scope": "pages_manage_posts", "target_ids": ["777"]}])
+        self.assertContains(r, "partial access")
+
+
+class Fallbacks(FbBase):
+    def _token(self, routes):
+        def fake(path, params):
+            if path in routes:
+                v = routes[path]
+                if isinstance(v, Exception):
+                    raise v
+                return v
+            return {"data": []}
+        return mock.patch.object(facebook, "_get", side_effect=fake)
+
+    def test_uses_pages_ticked_in_the_window_when_list_is_empty(self):
+        routes = {"/debug_token": {"data": {"granular_scopes": [{"scope": "pages_show_list", "target_ids": ["42"]}]}},
+                  "/42": {"id": "42", "name": "P.I. Roofing", "access_token": "pt"}}
+        with self._token(routes):
+            pages = facebook.pages_for("u")
+        self.assertEqual([(p["id"], p["name"]) for p in pages], [("42", "P.I. Roofing")])
+
+    def test_falls_back_to_business_portfolio_pages(self):
+        routes = {"/me/businesses": {"data": [{"id": "b1", "name": "PI"}]},
+                  "/b1/owned_pages": {"data": [{"id": "5", "name": "Page", "access_token": "pt"}]}}
+        with self._token(routes):
+            pages = facebook.pages_for("u")
+        self.assertEqual([p["id"] for p in pages], ["5"])
+
+    def test_normal_list_wins(self):
+        routes = {"/me/accounts": {"data": [{"id": "1", "name": "A", "access_token": "x"}]}}
+        with self._token(routes):
+            self.assertEqual(len(facebook.pages_for("u")), 1)
