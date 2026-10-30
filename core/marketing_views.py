@@ -213,7 +213,7 @@ def facebook_callback(request):
         messages.error(request, str(exc))
         return back
     if not pages:
-        messages.error(request, "Facebook did not list any Pages you manage. Make sure you have full control of the company Page and a role on the app.")
+        messages.error(request, facebook.why_no_pages(token))
         return back
     if len(pages) == 1:
         conn = facebook.save_page(pages[0], request.user)

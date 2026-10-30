@@ -170,3 +170,22 @@ class Publishing(FbBase):
         with mock.patch.object(facebook, "_post_multipart") as m:
             self.client.post(reverse("marketing_post", args=[p.pk]), {"action": "facebook"})
         m.assert_not_called()
+
+
+class NoPages(FbBase):
+    def _run(self, perms):
+        self.client.force_login(self.boss)
+        self.client.get(reverse("facebook_connect"))
+        state = self.client.session["fb_state"]
+        replies = [{"access_token": "s"}, {"access_token": "l"}, {"data": []}, {"data": perms}]
+        with mock.patch.object(facebook, "_get", side_effect=replies):
+            return self.client.get(reverse("facebook_callback"), {"code": "c", "state": state}, follow=True)
+
+    def test_message_names_missing_permissions(self):
+        r = self._run([{"permission": "public_profile", "status": "granted"}, {"permission": "pages_show_list", "status": "declined"}])
+        self.assertContains(r, "Not allowed: pages_manage_posts, pages_read_engagement, pages_show_list")
+        self.assertContains(r, "public_profile")
+
+    def test_message_when_all_granted_but_no_page(self):
+        r = self._run([{"permission": p, "status": "granted"} for p in ("pages_show_list", "pages_manage_posts", "pages_read_engagement")])
+        self.assertContains(r, "no Page was chosen")

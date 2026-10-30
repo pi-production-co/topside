@@ -147,6 +147,30 @@ def pages_for(user_token):
     return [p for p in data.get("data", []) if p.get("id") and p.get("access_token")]
 
 
+def granted(user_token):
+    """({granted permissions}, {declined permissions}) the person gave this app, or None when Facebook will not say."""
+    try:
+        rows = _get("/me/permissions", {"access_token": user_token}).get("data", [])
+    except FacebookError:
+        return None
+    return ({r.get("permission") for r in rows if r.get("status") == "granted"}, {r.get("permission") for r in rows if r.get("status") != "granted"})
+
+
+def why_no_pages(user_token):
+    """A plain sentence for when Facebook lists no Pages, saying what was and was not granted."""
+    info = granted(user_token)
+    base = "Facebook did not list any Pages you manage."
+    if info is None:
+        return base + " Make sure you have full control of the company Page and a role on the app."
+    ok, no = info
+    need = {"pages_show_list", "pages_manage_posts", "pages_read_engagement"}
+    missing = sorted(need - ok)
+    if missing:
+        return (base + " Facebook only allowed: " + (", ".join(sorted(ok)) or "nothing") + ". Not allowed: " + ", ".join(missing) +
+                ". In the sign-in window, choose the company Page and keep every permission switched on. If the window never asked which Page, the Meta app's login configuration needs fixing.")
+    return base + " The permissions were granted, but no Page was chosen or the account has no access to one. Sign in again and select the company Page in the window, and check you have full control of it."
+
+
 def pack(user_token):
     """A signed, short-lived note carrying the user token between the two connect steps (so nothing is kept on the server meanwhile)."""
     return signing.dumps(encrypt(user_token), salt=CHOOSE_SALT)
