@@ -275,6 +275,7 @@ UNFOLD = {
     "COLORS": {"primary": "core.branding.primary_palette"},
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
     "COMMAND": {"search_callback": "core.search.command_results"},
+    "STYLES": [lambda request: static("core/admin_fixes.css")],        # small layout fixes (core/static/core/admin_fixes.css)
     "SCRIPTS": [lambda request: static("core/time_choices.js")],        # a fuller time picker on every time box (see the file)
     "SIDEBAR": {
         "show_search": True,

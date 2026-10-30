@@ -44,7 +44,7 @@ from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewReq
 log = logging.getLogger(__name__)
 
 MAX_ROWS = 250_000
-MAX_PROPERTIES_PER_CUSTOMER = 25
+MAX_PROPERTIES_PER_CUSTOMER = 500      # property managers can have many (r260: was 25)
 VISIT_HOURS = 4
 BATCH = 300
 STALE_SECONDS = 120

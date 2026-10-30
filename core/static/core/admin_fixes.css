@@ -1,0 +1,4 @@
+/* Form boxes that stick out past the page edge (r260): a date + time pair in a form row (like Sent at on an invoice) may wrap and never pushes wider than its row. */
+form .vDateField, form .vTimeField, form input[type="time"], form input[type="date"] { max-width: 100%; min-width: 0; box-sizing: border-box; }
+form .field-box:has(input.vTimeField), form .form-row div:has(> input.vTimeField), form div:has(> .vTimeField):has(> .vDateField) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+form .datetimeshortcuts { white-space: nowrap; }

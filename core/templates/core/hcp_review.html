@@ -103,7 +103,7 @@
       {% if p.bad_email %}<li>{{ p.bad_email }} email address{{ p.bad_email|pluralize:"es" }} looked invalid and will be left blank.</li>{% endif %}
       {% if p.bad_phone %}<li>{{ p.bad_phone }} phone number{{ p.bad_phone|pluralize }} did not have 10 digits and are kept as typed.</li>{% endif %}
       {% if p.no_address_job %}<li>{{ p.no_address_job }} job{{ p.no_address_job|pluralize }} had no address.</li>{% endif %}
-      {% if p.truncated_addresses %}<li>{{ p.truncated_addresses }} customer{{ p.truncated_addresses|pluralize }} had more than 25 addresses; only the first 25 are kept.</li>{% endif %}
+      {% if p.truncated_addresses %}<li>{{ p.truncated_addresses }} customer{{ p.truncated_addresses|pluralize }} had more than 500 addresses; only the first 500 are kept.</li>{% endif %}
       {% if p.bad_amount %}<li>{{ p.bad_amount }} job amount{{ p.bad_amount|pluralize }} could not be read and were treated as $0.</li>{% endif %}
       {% if p.bad_date %}<li>{{ p.bad_date }} job{{ p.bad_date|pluralize }} had no readable created date.</li>{% endif %}
       {% for name, n in p.unknown_status.items %}<li>{{ n }} job{{ n|pluralize }} with status &ldquo;{{ name }}&rdquo; left out (not a status this importer knows).</li>{% endfor %}
