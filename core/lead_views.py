@@ -1,4 +1,4 @@
-"""Phase A views: the public Request an estimate page, Log a call on a prospect, and Sales & money > Lead sources (rules in core/leads.py)."""
+"""Phase A views: the public Request an estimate page, Log a call on a prospect, and Reports > Lead sources (rules in core/leads.py)."""
 from datetime import date
 from urllib.parse import quote
 

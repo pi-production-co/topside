@@ -1,4 +1,4 @@
-"""Customers > Sales hub: one page that gathers the Close-style sales tools, with a live count where one helps."""
+"""Sales > Sales hub: one page that gathers the Close-style sales tools, with a live count where one helps."""
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render

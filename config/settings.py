@@ -315,10 +315,11 @@ UNFOLD = {
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
                     {"title": "Weather watch", "icon": "thunderstorm", "link": reverse_lazy("weather_watch"), "permission": "core.roles.sees_reminders"},
+                    {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
                 ],
             },
             {
-                "title": "Customers",
+                "title": "Sales",
                 "separator": True,
                 "items": [
                     {"title": "Sales hub", "icon": "hub", "link": reverse_lazy("sales_hub"), "permission": "core.sales_hub_views.can_see"},
@@ -327,8 +328,12 @@ UNFOLD = {
                     {"title": "Texts", "icon": "forum", "link": reverse_lazy("texts"), "permission": "core.roles.sees_prospect"},
                     {"title": "Import leads", "icon": "move_to_inbox", "link": reverse_lazy("import_leads"), "permission": "core.roles.sees_prospect"},
                     {"title": "Customers", "icon": "people", "link": reverse_lazy("customer_directory"), "permission": "core.roles.sees_contact"},
-                    {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
-                    {"title": "Reminder texts", "icon": "sms", "link": reverse_lazy("reminders"), "permission": "core.roles.sees_reminders"},
+                    {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
+                    {"title": "Estimate follow-ups", "icon": "mark_email_unread", "link": reverse_lazy("follow_ups"), "permission": "core.roles.sees_estimate"},
+                    {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist"), "permission": "core.roles.sees_measurement"},
+                    {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("claims_tracker"), "permission": "core.roles.sees_claims_page"},
+                    {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
+                    {"title": "Unpaid invoices", "icon": "payments", "link": reverse_lazy("unpaid_invoices"), "permission": "core.roles.sees_invoice"},
                 ],
             },
             {
@@ -336,19 +341,8 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Marketing posts", "icon": "photo_library", "link": reverse_lazy("marketing_home"), "permission": "core.marketing_views.can_see"},
+                    {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
                     {"title": "Marketing settings", "icon": "tune", "link": reverse_lazy("marketing_settings"), "permission": "core.marketing_views.can_settings"},
-                ],
-            },
-            {
-                "title": "Sales & money",
-                "separator": True,
-                "items": [
-                    {"title": "Estimates", "icon": "request_quote", "link": reverse_lazy("admin:core_estimate_changelist"), "permission": "core.roles.sees_estimate"},
-                    {"title": "Estimate follow-ups", "icon": "mark_email_unread", "link": reverse_lazy("follow_ups"), "permission": "core.roles.sees_estimate"},
-                    {"title": "Invoices", "icon": "receipt_long", "link": reverse_lazy("admin:core_invoice_changelist"), "permission": "core.roles.sees_invoice"},
-                    {"title": "Unpaid invoices", "icon": "payments", "link": reverse_lazy("unpaid_invoices"), "permission": "core.roles.sees_invoice"},
-                    {"title": "Insurance claims", "icon": "policy", "link": reverse_lazy("claims_tracker"), "permission": "core.roles.sees_claims_page"},
-                    {"title": "Measurement reports", "icon": "straighten", "link": reverse_lazy("admin:core_measurementreport_changelist"), "permission": "core.roles.sees_measurement"},
                 ],
             },
             {
