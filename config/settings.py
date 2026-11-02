@@ -453,6 +453,7 @@ UNFOLD = {
                     {"title": "Job stages", "icon": "format_list_numbered", "link": reverse_lazy("admin:core_stagedefinition_changelist"), "permission": "core.roles.sees_stage"},
                     {"title": "Checklist templates", "icon": "checklist", "link": reverse_lazy("admin:core_checklisttemplate_changelist"), "permission": "core.roles.sees_checklist_template"},
                     {"title": "Task templates", "icon": "playlist_add_check", "link": reverse_lazy("admin:core_tasktemplate_changelist"), "permission": "core.roles.sees_task_template"},
+                    {"title": "Job kits", "icon": "luggage", "link": reverse_lazy("admin:core_jobkit_changelist"), "permission": "core.roles.sees_job_kit"},
                     {"title": "Phase templates", "icon": "account_tree", "link": reverse_lazy("admin:core_phasetemplate_changelist"), "permission": "core.roles.sees_phase_template"},
                     {"title": "Material list templates", "icon": "inventory_2", "link": reverse_lazy("admin:core_materialtemplate_changelist"), "permission": "core.roles.sees_material_template"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},

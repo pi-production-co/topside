@@ -203,6 +203,22 @@
       {% if add_visit_url %}<p style="margin:10px 0 0"><a href="{{ add_visit_url }}">+ Add a visit</a></p>{% endif %}
     </section>
 
+    {% if kit_choices or kit_uses %}
+    <section class="jo-card" id="jo-kits">
+      <h2>Job kit</h2>
+      <p class="sm" style="margin:0 0 6px">One click adds a standard set of checklists, tasks, project timeline and material list for this kind of job. Anything the job already has is left alone.</p>
+      {% if kit_uses %}<ul class="plain">{% for u in kit_uses %}<li><b>{{ u.name }}</b> <span class="sm">&middot; {{ u.applied_at|date:"M j" }}{% if u.applied_by %} by {{ u.applied_by.get_full_name|default:u.applied_by.get_username }}{% endif %}</span><div class="sm">{{ u.summary }}</div></li>{% endfor %}</ul>{% endif %}
+      {% if kit_choices %}<form method="post" action="{% url 'job_kit_apply' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;max-width:100%">{% csrf_token %}
+        <select name="kit" aria-label="Kit to apply" class="jo-sel">{% for c in kit_choices %}<option value="{{ c.kit.pk }}">{{ c.kit.name }}{% if c.match %} (fits this job type){% endif %}: {{ c.text }}</option>{% endfor %}</select>
+        <label class="sm">Timeline starts <input type="date" name="start_on" class="jo-sel"></label>
+        <button type="submit" class="jo-btn">+ Apply kit</button></form>
+      <details class="sm" style="margin-top:6px"><summary>Only some parts?</summary><form method="post" action="{% url 'job_kit_apply' job.pk %}" style="margin-top:6px">{% csrf_token %}
+        <select name="kit" class="jo-sel">{% for c in kit_choices %}<option value="{{ c.kit.pk }}">{{ c.kit.name }}</option>{% endfor %}</select>
+        {% for k, v in kit_parts %}<label style="margin-left:8px"><input type="checkbox" name="parts" value="{{ k }}" checked> {{ v }}</label>{% endfor %}
+        <label style="margin-left:8px">Timeline starts <input type="date" name="start_on" class="jo-sel"></label> <button type="submit" class="jo-btn">Apply</button></form></details>{% endif %}
+    </section>
+    {% endif %}
+
     <section class="jo-card" id="jo-checklists">
       <h2>Checklists</h2>
       {% if checklist_rows %}<ul class="plain">{% for c in checklist_rows %}<li><a href="{% url 'checklist_page' c.id %}"><b>{{ c.name }}</b></a> &middot; {% if c.complete %}<span style="color:#047857;font-weight:650">done &#10003;</span>{% else %}{{ c.done }} of {{ c.total }} done{% endif %}{% if c.holds %} <span class="sm" style="color:#b45309">&middot; holds the job from {{ c.holds }}</span>{% endif %}</li>{% endfor %}</ul>

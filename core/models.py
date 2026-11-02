@@ -3375,3 +3375,36 @@ class ReportEmail(Timestamped):
     def __str__(self):
         return self.name
 
+class JobKit(Timestamped):
+    """A bundle for a kind of job ("Standard re-roof", "PMP visit"): checklists, tasks, a project timeline and a material list, applied to a job in one click
+    (core/jobkit.py). Each part is a template that already exists; the kit only picks which ones go together. Applying copies them, so editing a template
+    later never changes a job that already has it."""
+    name = models.CharField(max_length=120, unique=True)
+    job_type = models.CharField(max_length=12, choices=Job.JobType.choices, blank=True, help_text="Optional. Jobs of this type see this kit first in the list.")
+    checklists = models.ManyToManyField(ChecklistTemplate, blank=True, related_name="+", help_text="Checklists to add to the job.")
+    task_templates = models.ManyToManyField(TaskTemplate, blank=True, related_name="+", help_text="Tasks to add to the job (due dates count from the day the kit is applied).")
+    phase_template = models.ForeignKey(PhaseTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="The project timeline, laid out from the start day you pick.")
+    material_template = models.ForeignKey(MaterialTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="The starting material list.")
+    notes = models.CharField(max_length=300, blank=True, help_text="Shown with the kit when someone picks it, like \"Use for single-visit re-roofs\".")
+    active = models.BooleanField(default=True, help_text="Untick to stop offering it without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class JobKitUse(models.Model):
+    """A kit applied to a job: what it added and who did it (so the same kit is not added twice by accident)."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="kit_uses")
+    kit = models.ForeignKey(JobKit, null=True, blank=True, on_delete=models.SET_NULL, related_name="uses")
+    name = models.CharField(max_length=120)
+    summary = models.TextField(blank=True)
+    applied_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    applied_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-applied_at", "-id"]
+

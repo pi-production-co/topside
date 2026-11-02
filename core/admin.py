@@ -1944,3 +1944,23 @@ def _autocomplete_view(request):
 
 
 admin.site.autocomplete_view = _autocomplete_view
+
+
+@admin.register(m.JobKit)
+class JobKitAdmin(ModelAdmin):
+    """Job kits (Setup > Job kits): pick which existing templates go together. Applying one to a job copies them; editing a kit never changes jobs that have it."""
+    list_display = ("name", "job_type", "active", "sort_order")
+    list_editable = ("active", "sort_order")
+    list_filter = ("job_type", "active")
+    search_fields = ("name",)
+    filter_horizontal = ("checklists", "task_templates")
+    fields = ("name", "job_type", "notes", "checklists", "task_templates", "phase_template", "material_template", "active", "sort_order")
+
+
+@admin.register(m.JobKitUse)
+class JobKitUseAdmin(ModelAdmin):
+    list_display = ("job", "name", "applied_by", "applied_at")
+    readonly_fields = ("job", "kit", "name", "summary", "applied_by", "applied_at")
+
+    def has_add_permission(self, request):
+        return False
