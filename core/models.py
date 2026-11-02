@@ -2497,6 +2497,7 @@ class BrandSettings(models.Model):
     license_number = models.CharField("License number", max_length=60, blank=True, help_text="Contractor license, printed on estimates.")
     estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
     invoice_terms = models.TextField("Invoice payment details", blank=True, help_text="Printed at the bottom of every invoice: how to pay (checks payable to..., where to mail them), late fees, thank-you note. Have your own paperwork or a lawyer confirm the wording.")
+    require_signature = models.BooleanField("Customers must sign", default=False, help_text="Customers have to draw their signature to accept an estimate or approve a change order online. A signed PDF is saved on the job either way when they sign.")
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     text_sender_name = models.CharField("Text sender name", max_length=40, default="Topside CRM", blank=True, help_text="The name the text-message service is registered under. The text sign-up page, its agreement wording and the confirmation text say the texts come from this name on behalf of your company. Leave empty to use just the company name.")
     texts_need_consent = models.BooleanField("Only text customers who agreed", default=False, help_text="When on, reminder and review texts sent from here go only to customers whose contact shows they agreed to texts (the sign-up page fills this in; staff can record a verbal or written yes on the contact). Strongly recommended.")
@@ -3474,3 +3475,38 @@ class ProspectPhoto(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class SignedPaper(Timestamped):
+    """A document a customer signed online (r271): what they saw (kept as text), who signed, when and from where, and the signed PDF filed on the job.
+    The hash is a fingerprint of the document text, so it is clear later exactly which wording was signed."""
+    class Kind(models.TextChoices):
+        ESTIMATE = "estimate", "Estimate"
+        CHANGE_ORDER = "change_order", "Change order"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="signed_papers")
+    kind = models.CharField(max_length=14, choices=Kind.choices)
+    estimate = models.ForeignKey("Estimate", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    change_order = models.ForeignKey("ChangeOrder", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    title = models.CharField(max_length=200)
+    doc_text = models.TextField(help_text="The wording and prices exactly as the customer saw them.")
+    doc_hash = models.CharField(max_length=64)
+    consent_text = models.CharField(max_length=300, blank=True)
+    pdf = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    emailed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class PaperSignature(models.Model):
+    paper = models.ForeignKey(SignedPaper, on_delete=models.CASCADE, related_name="signatures")
+    name = models.CharField(max_length=120)
+    role = models.CharField(max_length=12, default="customer")        # customer or cosigner
+    image = models.FileField(upload_to="signatures/%Y/%m/")
+    signed_at = models.DateTimeField(default=timezone.now)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["id"]

@@ -9,4 +9,5 @@ Pillow==12.3.0
 django-storages[s3]==1.14.6
 boto3==1.43.109
 qrcode==8.2
+reportlab==5.0.1
 cryptography==50.0.1

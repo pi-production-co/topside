@@ -1725,7 +1725,7 @@ class BrandSettingsAdmin(ModelAdmin):
         }),
         ("On printed estimates and invoices", {
             "description": "Your contact details and terms, printed on every estimate and invoice you give or email to a customer.",
-            "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms", "invoice_terms"),
+            "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms", "invoice_terms", "require_signature"),
         }),
         ("Subcontractor purchase orders", {
             "description": "The agreement printed on every subcontractor purchase order, after the job description.",

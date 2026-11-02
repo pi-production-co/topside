@@ -1,0 +1,33 @@
+{% comment %}A drawn-signature box (r271). Include inside a form. Needs "require_signature" in the page context. Sends hidden fields "signature" and (optionally) "cosigner_signature" + "cosigner_name".{% endcomment %}
+<div class="sigwrap" id="sig-wrap">
+  <label class="f" style="display:block;font-weight:650;margin:12px 0 4px">Draw your signature{% if not require_signature %} <span style="font-weight:400;opacity:.7">(optional)</span>{% endif %}</label>
+  <div class="sigpad" data-field="signature"><canvas width="900" height="260" aria-label="Signature box: draw with your finger or mouse"></canvas><input type="hidden" name="signature" value="">
+    <button type="button" class="sigclear">Clear</button></div>
+  <details style="margin-top:8px"><summary style="cursor:pointer">A second person needs to sign (a spouse or co-owner)</summary>
+    <label class="f" style="display:block;margin:8px 0 4px" for="cosigner-name">Their full name</label>
+    <input id="cosigner-name" type="text" name="cosigner_name" maxlength="120" style="width:100%;min-height:44px;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:1rem">
+    <label class="f" style="display:block;margin:8px 0 4px">Their signature</label>
+    <div class="sigpad" data-field="cosigner_signature"><canvas width="900" height="260" aria-label="Second signature box"></canvas><input type="hidden" name="cosigner_signature" value="">
+      <button type="button" class="sigclear">Clear</button></div>
+  </details>
+  <style>
+    .sigpad { position:relative; border:2px dashed #9ca3af; border-radius:10px; background:#fff; touch-action:none; }
+    .sigpad canvas { display:block; width:100%; height:130px; cursor:crosshair; touch-action:none; }
+    .sigpad .sigclear { position:absolute; top:6px; right:6px; padding:3px 10px; border:1px solid #d1d5db; border-radius:6px; background:#fff; color:#111827; font-size:.85rem; cursor:pointer; }
+  </style>
+  <script>
+  (function () {
+    document.querySelectorAll('.sigpad').forEach(function (box) {
+      var c = box.querySelector('canvas'), f = box.querySelector('input'), g = c.getContext('2d'), down = false, ink = false;
+      g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111827';
+      function at(e) { var r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+      c.addEventListener('pointerdown', function (e) { e.preventDefault(); down = true; ink = true; var p = at(e); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + .1, p[1] + .1); g.stroke(); try { c.setPointerCapture(e.pointerId); } catch (x) {} });
+      c.addEventListener('pointermove', function (e) { if (!down) return; e.preventDefault(); var p = at(e); g.lineTo(p[0], p[1]); g.stroke(); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { c.addEventListener(n, function () { down = false; }); });
+      box.querySelector('.sigclear').addEventListener('click', function () { g.clearRect(0, 0, c.width, c.height); ink = false; f.value = ''; });
+      var form = box.closest('form');
+      form.addEventListener('submit', function () { f.value = ink ? c.toDataURL('image/png') : ''; });
+    });
+  })();
+  </script>
+</div>

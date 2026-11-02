@@ -185,9 +185,13 @@ def _contracted_stage(job):
     return stage
 
 
-def accept(estimate, option_id, name, agreed, ip=None, brand=None):
+def accept(estimate, option_id, name, agreed, ip=None, brand=None, sign=None):
     with changelog.actor("Customer (online link)"):
-        return _accept(estimate, option_id, name, agreed, ip, brand)
+        chosen = _accept(estimate, option_id, name, agreed, ip, brand)
+    if sign:                                                # r271: a drawn signature makes a signed PDF on the job
+        from . import esign
+        esign.record(chosen, " ".join(str(name or "").split())[:NAME_MAX], sign, ip=ip, brand=brand)
+    return chosen
 
 
 def _accept(estimate, option_id, name, agreed, ip=None, brand=None):

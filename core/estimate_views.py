@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import send_link, branding, estimate_share as share, estimates
+from . import send_link, branding, estimate_share as share, estimates, esign
 from .models import Estimate
 
 
@@ -98,7 +98,8 @@ def estimate_public(request, token):
         ip = share.client_ip(request)
         try:
             if action == "accept":
-                share.accept(est, request.POST.get("option"), request.POST.get("name"), request.POST.get("agree") == "1", ip=ip, brand=brand)
+                sign = esign.read_post(request.POST, request, brand.require_signature)
+                share.accept(est, request.POST.get("option"), request.POST.get("name"), request.POST.get("agree") == "1", ip=ip, brand=brand, sign=sign)
                 messages.success(request, "Thank you! Your acceptance was received. We'll be in touch soon to schedule the work.")
             elif action == "decline":
                 share.decline(est, request.POST.get("reason"), ip=ip, brand=brand)
@@ -108,7 +109,7 @@ def estimate_public(request, token):
                 messages.success(request, "Your question was sent. We'll get back to you soon.")
             else:
                 messages.error(request, "That button was not understood.")
-        except share.ShareError as exc:
+        except (share.ShareError, esign.SignError) as exc:
             messages.error(request, str(exc))
         return _public(request, HttpResponseRedirect(reverse("estimate_public", args=[token])))
     if request.method == "GET":
@@ -120,7 +121,7 @@ def estimate_public(request, token):
         "doc": doc, "company": doc["company"], "phone": doc["phone"], "color": doc["color"], "state": current,
         "accepted": next((o for o in doc["options"] if accepted and o["id"] == accepted.pk), None),
         "accepted_name": accepted.decided_name if accepted else "", "accepted_on": share._when(accepted.accepted_at) if accepted else "",
-        "flash": list(messages.get_messages(request)), "token": token,
+        "flash": list(messages.get_messages(request)), "token": token, "require_signature": brand.require_signature,
         "default_option": doc["options"][0]["id"] if len(doc["options"]) == 1 else "",
     }
     return _public(request, render(request, "core/estimate_public.html", context))

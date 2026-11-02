@@ -125,9 +125,10 @@
       {% endif %}
       <label class="f" for="a-name">Type your full name to sign</label>
       <input id="a-name" type="text" name="name" maxlength="120" required autocomplete="name" placeholder="First and last name">
-      <label class="agree"><input type="checkbox" name="agree" value="1" required><span>I accept this estimate and agree to the terms shown on it.</span></label>
+      {% include "core/_sign_pad.html" %}
+      <label class="agree"><input type="checkbox" name="agree" value="1" required><span>I accept this estimate and agree to the terms shown on it. I agree that my drawn signature and typed name are my legal signature.</span></label>
       <button type="submit" class="btn block">Accept estimate</button>
-      <p class="small" style="margin:8px 0 0">Your name, the date and time are saved as your signature. We will contact you to schedule the work.</p>
+      <p class="small" style="margin:8px 0 0">Your signature, name, the date and time are saved, and we will email you a signed copy. We will contact you to schedule the work.</p>
     </form>
     <details>
       <summary>Not for me</summary>

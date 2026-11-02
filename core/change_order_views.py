@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, change_orders as co_rules, estimate_share, job_finder, myday, paper, send_link
+from . import branding, change_orders as co_rules, esign, estimate_share, job_finder, myday, paper, send_link
 from .models import ChangeOrder, Communication, Job
 
 S = ChangeOrder.Status
@@ -164,7 +164,10 @@ def change_order_public(request, token):
         act = request.POST.get("action")
         try:
             if act == "approve":
+                sign = esign.read_post(request.POST, request, brand.require_signature)
                 co_rules.approve(co, ChangeOrder.How.ONLINE, request.POST.get("name"), ip=ip, agreed=request.POST.get("agree") == "1")
+                if sign:
+                    esign.record(ChangeOrder.objects.get(pk=co.pk), " ".join(str(request.POST.get("name") or "").split())[:co_rules.NAME_MAX], sign, ip=ip, brand=brand)
                 co_rules.notify(co, "approved")
                 messages.success(request, "Thank you! Your approval was received. We'll add this work to the schedule.")
             elif act == "decline":
@@ -173,7 +176,7 @@ def change_order_public(request, token):
                 messages.success(request, "Thank you for letting us know.")
             else:
                 messages.error(request, "That button was not understood.")
-        except co_rules.ChangeOrderError as exc:
+        except (co_rules.ChangeOrderError, esign.SignError) as exc:
             messages.error(request, str(exc))
         return _public(request, HttpResponseRedirect(reverse("change_order_public", args=[token])))
     job = co.job
@@ -184,7 +187,7 @@ def change_order_public(request, token):
         "tax_pct": (co.tax_rate * 100).normalize() if co.tax_rate else "", "total": total, "customer": job.primary_contact.name,
         "before": co_rules.original_contract(job) + sum(c.approved_total_cents or 0 for c in job.change_orders.filter(status=S.APPROVED, applied=True, number__lt=co.number)),
         "approved": co.status == S.APPROVED, "declined": co.status == S.DECLINED, "waiting": co.status == S.SENT,
-        "decided": estimate_share._when(co.decided_at), "flash": list(messages.get_messages(request)), "token": token,
+        "decided": estimate_share._when(co.decided_at), "flash": list(messages.get_messages(request)), "token": token, "require_signature": brand.require_signature,
     }
     ctx["after"] = ctx["before"] + total
     return _public(request, render(request, "core/change_order_public.html", ctx))
