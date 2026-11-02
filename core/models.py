@@ -83,6 +83,7 @@ class Contact(Timestamped):
     name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
+    no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Tick for a customer who had a bad experience. They will never be sent a review request, by hand or by an automation, and never appear in the Ready to ask list.")
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
     sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
     sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")], help_text="Verbal and written agreements are recorded here by your staff.")
@@ -3344,4 +3345,28 @@ class OnCallWeek(Timestamped):
 
     def __str__(self):
         return f"On call, week of {self.week_start:%b %-d}"
+
+class ReportEmail(Timestamped):
+    """A report that is emailed on a schedule to chosen people (core/report_mail.py). Nobody receives a report their own account could not open."""
+    KINDS = [("sales", "Sales report (leads, estimates, jobs sold, by estimator)"), ("margin", "Quoted vs actual margin"), ("saved", "A saved Report builder report")]
+    FREQUENCIES = [("daily", "Every day"), ("weekly", "Every week"), ("monthly", "Every month")]
+    name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=10, choices=KINDS)
+    saved_report = models.ForeignKey(SavedReport, null=True, blank=True, on_delete=models.CASCADE, related_name="emails")
+    period = models.CharField(max_length=10, default="ytd", help_text="For the margin report: which jobs.")
+    frequency = models.CharField(max_length=10, choices=FREQUENCIES, default="weekly")
+    weekday = models.PositiveSmallIntegerField(default=0, help_text="For weekly: 0 = Monday ... 6 = Sunday.")
+    month_day = models.PositiveSmallIntegerField(default=1, help_text="For monthly: day of the month, 1 to 28.")
+    send_hour = models.PositiveSmallIntegerField(default=7, help_text="Goes out in the first hourly check at or after this hour (0 to 23).")
+    recipients = models.ManyToManyField(Employee, blank=True, related_name="+")
+    enabled = models.BooleanField(default=False)
+    last_sent_on = models.DateField(null=True, blank=True, editable=False)
+    last_result = models.CharField(max_length=300, blank=True, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return self.name
 

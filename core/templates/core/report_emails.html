@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .re { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:960px; }
+  .dark .re { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; }
+  .re h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .re .lead,.re .why { color:var(--muted); font-size:.88rem; }
+  .re .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin:10px 0; }
+  .re .btn { min-height:34px; padding:3px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); cursor:pointer; text-decoration:none; font-size:.85rem; display:inline-flex; align-items:center; }
+  .re .on { color:#15803d; font-weight:650; } .re .off { color:var(--muted); font-weight:650; }
+  .re form { display:inline; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="re" id="report-emails">
+  <h1>Report emails</h1>
+  <p class="lead">Pick a report, how often, and who gets it. Each person is emailed the key numbers, with the full table attached. People only receive reports their own login can open.</p>
+  {% for m in messages %}<p style="font-weight:600">{{ m }}</p>{% endfor %}
+  <p><a class="btn" href="{% url 'report_email_new' %}">New report email</a></p>
+  {% for r in rows %}
+  <div class="card">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>{{ r.s.name }}</b>
+      <span class="{% if r.s.enabled %}on{% else %}off{% endif %}">{% if r.s.enabled %}On{% else %}Off{% endif %}</span></div>
+    <div class="why">{{ r.kind }}{% if r.s.saved_report %}: {{ r.s.saved_report.name }}{% endif %} &middot; {{ r.when }} &middot; to {{ r.people }}</div>
+    {% if r.s.last_result %}<div class="why">Last: {% if r.s.last_sent_on %}{{ r.s.last_sent_on|date:"M j" }}. {% endif %}{{ r.s.last_result }}</div>{% endif %}
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+      <a class="btn" href="{% url 'report_email_edit' r.s.pk %}">Edit</a>
+      <form method="post" action="{% url 'report_email_action' r.s.pk %}">{% csrf_token %}<button class="btn" name="do" value="toggle">{% if r.s.enabled %}Switch off{% else %}Switch on{% endif %}</button></form>
+      <form method="post" action="{% url 'report_email_action' r.s.pk %}">{% csrf_token %}<button class="btn" name="do" value="test">Email me a test</button></form>
+      <form method="post" action="{% url 'report_email_action' r.s.pk %}" onsubmit="return confirm('Email this report to everyone on the list now?')">{% csrf_token %}<button class="btn" name="do" value="now">Send now to everyone</button></form>
+      <form method="post" action="{% url 'report_email_action' r.s.pk %}" onsubmit="return confirm('Delete this report email?')">{% csrf_token %}<button class="btn" name="do" value="delete">Delete</button></form>
+    </div>
+  </div>
+  {% empty %}<div class="card why">Nothing set up yet. Try the Sales report to the owner every Monday morning.</div>{% endfor %}
+</div>
+{% endblock %}

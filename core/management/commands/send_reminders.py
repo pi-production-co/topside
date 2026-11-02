@@ -37,6 +37,13 @@ class Command(BaseCommand):
         except Exception as exc:                                    # an automation problem must never stop the other jobs
             self.stdout.write(f"Automations: not run ({exc.__class__.__name__}).")
         try:
+            from core import report_mail
+            r = report_mail.run_due()
+            if r["sent"] or r["failed"]:
+                self.stdout.write(f"Report emails: {r['sent']} sent, {r['failed']} failed.")
+        except Exception as exc:                                    # a report email problem must never stop the other jobs
+            self.stdout.write(f"Report emails: not run ({exc.__class__.__name__}).")
+        try:
             from core import marketing_schedule
             m = marketing_schedule.run_due()
             if m["posted"] or m["failed"]:

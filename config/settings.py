@@ -387,6 +387,7 @@ UNFOLD = {
                     {"title": "Sales report", "icon": "leaderboard", "link": reverse_lazy("sales_report"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Job profit", "icon": "monitoring", "link": reverse_lazy("profit_report"), "permission": "core.roles.sees_profit"},
                     {"title": "Quoted vs actual margin", "icon": "compare_arrows", "link": reverse_lazy("margin_report"), "permission": "core.roles.sees_margin_report"},
+                    {"title": "Report emails", "icon": "schedule_send", "link": reverse_lazy("report_emails"), "permission": "core.report_mail_views.can_see"},
                     {"title": "Report builder", "icon": "table_chart", "link": reverse_lazy("report_builder"), "permission": "core.roles.sees_report_builder"},
                 ],
             },

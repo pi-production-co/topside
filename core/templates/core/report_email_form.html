@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .rf { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; color:var(--text); max-width:720px; }
+  .dark .rf { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; }
+  .rf h1 { margin:0 0 10px; font-size:1.5rem; font-weight:750; }
+  .rf label.l { display:block; font-weight:650; margin:12px 0 4px; }
+  .rf select, .rf input[type=text] { max-width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .rf .why { color:var(--muted); font-size:.84rem; }
+  .rf .err { color:#b91c1c; font-weight:650; }
+  .rf .ppl { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:4px 12px; }
+  .rf .btn { padding:7px 16px; border-radius:8px; border:1px solid var(--color-primary-600,#7c3aed); background:var(--color-primary-600,#7c3aed); color:#fff; font-weight:650; cursor:pointer; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="rf">
+  <h1>{% if s.pk %}Edit{% else %}New{% endif %} report email</h1>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label class="l">Name</label><input type="text" name="name" value="{{ s.name }}" maxlength="120" placeholder="e.g. Monday sales numbers">
+    <label class="l">Which report</label>
+    <select name="kind" id="rf-kind">{% for k, v in kinds %}<option value="{{ k }}"{% if s.kind == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <div data-kind="saved"><label class="l">Saved report</label><select name="saved_report"><option value="">Pick one</option>{% for x in saved %}<option value="{{ x.pk }}"{% if s.saved_report_id == x.pk %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>
+      <div class="why">Save a report in the Report builder first, then pick it here.</div></div>
+    <div data-kind="margin"><label class="l">Which jobs</label><select name="period">{% for k, v in periods %}<option value="{{ k }}"{% if s.period == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <label class="l">How often</label>
+    <select name="frequency" id="rf-freq">{% for k, v in frequencies %}<option value="{{ k }}"{% if s.frequency == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <span data-freq="weekly"> on <select name="weekday">{% for i, d in weekdays %}<option value="{{ i }}"{% if s.weekday == i %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></span>
+    <span data-freq="monthly"> on day <select name="month_day">{% for n in monthdays %}<option value="{{ n }}"{% if s.month_day == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></span>
+    at <select name="send_hour">{% for h, t in hours %}<option value="{{ h }}"{% if s.send_hour == h %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <label class="l">Who gets it</label>
+    <div class="ppl">{% for p in people %}<label><input type="checkbox" name="recipients" value="{{ p.e.pk }}"{% if p.on %} checked{% endif %}> {{ p.e.name }}{% if not p.email %} <span class="why">(no email)</span>{% endif %}</label>{% endfor %}</div>
+    <div class="why">Only people whose Topside login can open this report can be picked. Add emails on the Employees page.</div>
+    <p style="margin-top:16px"><button class="btn" type="submit">Save</button> &nbsp; <a href="{% url 'report_emails' %}">Cancel</a></p>
+  </form>
+</div>
+<script>(function(){var k=document.getElementById("rf-kind"),f=document.getElementById("rf-freq");function sync(){document.querySelectorAll("[data-kind]").forEach(function(d){d.style.display=d.dataset.kind===k.value?"":"none";});document.querySelectorAll("[data-freq]").forEach(function(d){d.style.display=d.dataset.freq===f.value?"":"none";});}k.addEventListener("change",sync);f.addEventListener("change",sync);sync();})();</script>
+{% endblock %}
