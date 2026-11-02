@@ -242,6 +242,8 @@ def perform(wf, subj, now):
 def _ask_review(subj, now):
     """Text the review link when the customer agreed to texts, otherwise email it. Photos ride along on the page the link opens."""
     from .models import ReviewRequest
+    if subj.job.primary_contact.no_review:
+        raise Skip("marked Do not ask for reviews")
     req = ReviewRequest.objects.filter(job=subj.job).first()
     if req and req.asked_at:
         raise Skip("already asked for a review")

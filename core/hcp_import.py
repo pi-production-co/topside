@@ -601,7 +601,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
                 continue
         fresh.append(c)
     if fresh:
-        Contact.objects.bulk_create([Contact(name=c["name"], contact_person=c.get("cp", "")[:200], phone=c["ph"][:40], email=c["em"], preferred_contact=c["pref"], sms_opt_out=c["oo"],
+        Contact.objects.bulk_create([Contact(name=c["name"], contact_person=c.get("cp", "")[:200], phone=c["ph"][:40], email=c["em"], preferred_contact=c["pref"], sms_opt_out=c["oo"], no_review=bool(c.get("nr")),
                                              source=c["so"][:100], hcp_id=c["id"]) for c in fresh])
         made = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for c in fresh])}
         stamp = []

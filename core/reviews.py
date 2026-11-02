@@ -84,7 +84,7 @@ def _balance(job, bal=None):
 def _eligible(today):
     return (Job.objects.select_related("primary_contact", "site", "stage")
             .filter(completed_at__isnull=False, completed_at__gte=today - timedelta(days=WINDOW_DAYS), completed_at__lte=today)
-            .exclude(stage__key="lost"))
+            .exclude(stage__key="lost").exclude(primary_contact__no_review=True))
 
 
 def _row(job, req, request, brand, bal=None):
@@ -159,6 +159,8 @@ def _checked(job_id, brand, channel_check=None):
         raise ReviewError("That job no longer exists. Refresh the page.")
     if not brand.review_url:
         raise ReviewError("Add your Google review link in Setup -> Branding first, so there is somewhere to send customers.")
+    if job.primary_contact_id and job.primary_contact.no_review:
+        raise ReviewError(f"{job.primary_contact.name} is marked Do not ask for reviews. Untick it on their customer page first.")
     req = ensure_request(job)
     if req.status == ReviewRequest.Status.SKIPPED:
         raise ReviewError("You chose not to ask this customer. Use 'Ask anyway' first.")

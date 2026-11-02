@@ -559,6 +559,10 @@ class ContactAdmin(ModelAdmin):
     inlines = [PropertyInline]
     fieldsets = (
         (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
+        ("Reviews", {
+            "description": "Tick this for a customer who had a bad experience: they are never sent a review request, by hand or by an automation.",
+            "fields": ("no_review",),
+        }),
         ("Text messages", {
             "description": "Customers can agree to texts on your text sign-up page, which fills this in for them. If someone says yes out loud or on a form, pick how below and the date is filled in when you save. Reminder and review texts go only to customers who agreed (Setup > Branding).",
             "fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out"),

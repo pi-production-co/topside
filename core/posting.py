@@ -19,6 +19,7 @@ Automatic ledger postings and the switch that turns the ledger on (accounting C2
   the ledger never disagrees with the records.
 * Card payments also go to the bank account for now. Credit-card accounts arrive with bank and card statement import (phase D).
 """
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Sum
@@ -31,6 +32,8 @@ REQUIRED_ROLES = ("receivable", "payable", "income", "bank")
 
 
 def start():
+    if not getattr(settings, "ACCOUNTING_SUITE", True):
+        return None                         # accounting suite switched off (core/accounting_switch.py): nothing posts
     b = BrandSettings.objects.filter(pk=1).first()
     return b.ledger_start if b else None
 

@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from . import credits, weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
 from . import oncall, schedule as sched
+from .accounting_switch import on as accounting_on
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
 
@@ -1422,9 +1423,9 @@ def invoice_print(request, pk):
         "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
         "pay_url": reverse("payment_new", args=[inv.pk]) if request.user.has_perm("core.add_payment") and inv.status != Invoice.Status.VOID else "",
-        "credit_url": reverse("credit_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and inv.status == Invoice.Status.SENT else "",
-        "refund_url": reverse("refund_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and credits.refundable_cents(inv) > 0 else "",
-        "owed_back": _est.money(credits.refundable_cents(inv)), "can_void_credit": request.user.has_perm("core.change_creditmemo"),
+        "credit_url": reverse("credit_new", args=[inv.pk]) if accounting_on() and request.user.has_perm("core.add_creditmemo") and inv.status == Invoice.Status.SENT else "",
+        "refund_url": reverse("refund_new", args=[inv.pk]) if accounting_on() and request.user.has_perm("core.add_creditmemo") and credits.refundable_cents(inv) > 0 else "",
+        "owed_back": _est.money(credits.refundable_cents(inv)), "can_void_credit": accounting_on() and request.user.has_perm("core.change_creditmemo"),
         "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
     }
     return render(request, "core/invoice_print.html", context)

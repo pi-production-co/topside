@@ -68,6 +68,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.accounting_switch.AccountingSwitch",     # accounting suite master switch (below)
     "core.middleware.RememberWho",                 # who is signed in, for the change history
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -86,6 +87,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.accounting_switch.context",
             ],
         },
     },
@@ -473,3 +475,9 @@ UNFOLD = {
         ],
     },
 }
+
+# --- Accounting suite master switch -------------------------------------------------------------------------------------------------------
+# OFF unless CRM_ACCOUNTING is set to on/1/true/yes (the tests always run with it on). See core/accounting_switch.py.
+ACCOUNTING_SUITE = os.environ.get("CRM_ACCOUNTING", "").strip().lower() in ("1", "true", "yes", "on") or "test" in sys.argv[1:2]
+if not ACCOUNTING_SUITE:
+    UNFOLD["SIDEBAR"]["navigation"] = [g for g in UNFOLD["SIDEBAR"]["navigation"] if g.get("title") != "Accounting"]

@@ -15,7 +15,7 @@
     {% if row.text_link %}<a class="up-btn" href="{{ row.text_link }}">Text reminder</a>{% else %}<span class="up-btn dim" title="No number, or they asked not to get texts">Text reminder</span>{% endif %}
     {% if row.mail_link %}<a class="up-btn" href="{{ row.mail_link }}">Email reminder</a>{% else %}<span class="up-btn dim" title="No email on file">Email reminder</span>{% endif %}
     <a class="up-btn" href="{% url 'invoice_print' row.id %}">Print invoice</a>
-    <a class="up-btn" href="{% url 'statement' row.contact_id %}">Statement</a>
+    {% if accounting_suite %}<a class="up-btn" href="{% url 'statement' row.contact_id %}">Statement</a>{% endif %}
     {% if perms.core.add_payment %}<a class="up-btn record-payment" href="{% url 'payment_new' row.id %}">Record payment</a>{% endif %}
     <a class="up-btn" href="{% url 'admin:core_invoice_change' row.id %}">Open invoice</a>
   </div>
