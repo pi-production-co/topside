@@ -829,7 +829,8 @@ class EmployeeAdmin(ModelAdmin):
             password = form.cleaned_data.get("login_password") or ""
             generated = not password
             if generated:
-                password = secrets.token_urlsafe(9)
+                from .password_rules import generate
+                password = generate()
             first, _, last = obj.name.partition(" ")
             user = get_user_model().objects.create_user(form.cleaned_data["_username"], email=obj.email, password=password, first_name=first, last_name=last, is_staff=True)
             obj.user = user

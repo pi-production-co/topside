@@ -124,6 +124,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {
+        "NAME": "core.password_rules.ComplexityValidator",       # uppercase + number + special character (r264)
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
