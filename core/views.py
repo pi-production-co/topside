@@ -9,9 +9,8 @@ from django.utils.safestring import mark_safe
 from django.urls import reverse
 from django.utils import timezone
 
-from . import credits, weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, myday, visit_list, weather
+from . import credits, weather_plan, profit, roles, saved_filters, attention, backup, corrections, branding, day_sheet as daysheet, invoices, receivables, reminders, sms, dashboard as dash, directory, logs, moves, geofence, myday, visit_list, weather
 from . import oncall, schedule as sched
-from .accounting_switch import on as accounting_on
 from .models import Employee, Invoice, Job, ScheduleEntry, TimeEntry
 
 
@@ -1051,6 +1050,7 @@ def my_day(request):
         context["date_line"] = f"{context['day'].today:%A}, {context['day'].today:%B} {context['day'].today.day}"
         context["weather_note"] = weather.today_note(context["day"].today) if not read_only else ""
         context["clock_url"] = reverse("myday_clock")
+        context["geofence_on"] = geofence.enabled(request)
         context["visit_url"] = reverse("myday_visit")
         context["item_url"] = reverse("visit_item")
         context["correction_url"] = reverse("myday_correction")
@@ -1105,7 +1105,7 @@ def field_mode(request):
             day=day, myday_url=reverse("myday") + (f"?as={emp.pk}" if read_only else ""),
             office_phone=phone, office_tel="".join(ch for ch in phone if ch.isdigit() or ch == "+"),
             date_line=f"{day.today:%A}, {day.today:%B} {day.today.day}",
-            clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"), omw_url=reverse("myday_on_my_way"), note_cfg=_crew_note_cfg(request.user) if not read_only else None,
+            geofence_on=geofence.enabled(request), clock_url=reverse("myday_clock"), search_url=reverse("field_job_search"), note_url=reverse("myday_note"), omw_url=reverse("myday_on_my_way"), note_cfg=_crew_note_cfg(request.user) if not read_only else None,
             omw_minutes=on_my_way_minutes(),
         )
     return render(request, "core/field_mode.html", context)
@@ -1173,10 +1173,10 @@ def my_day_clock(request):
     action = data.get("action")
     try:
         if action == "in":
-            res = myday.clock_in(emp, data.get("job"), data.get("visit"), activity=data.get("activity") or "job")
+            res = myday.clock_in(emp, data.get("job"), data.get("visit"), activity=data.get("activity") or "job", geo=geofence.read(data))
             return JsonResponse({"ok": True, "summary": res["summary"] + (" Visit started." if res["started_visit"] else ""), "undo": {"action": "undo", "kind": "in", "entry": res["entry"].pk}})
         if action == "out":
-            res = myday.clock_out(emp, data.get("break_minutes", 0))
+            res = myday.clock_out(emp, data.get("break_minutes", 0), geo=geofence.read(data))
             return JsonResponse({"ok": True, "summary": res["summary"], "undo": {"action": "undo", "kind": "out", "entry": res["entry"].pk}})
         if action == "undo":
             kind = myday.undo_clock(emp, data.get("kind"), data.get("entry"))
@@ -1423,9 +1423,9 @@ def invoice_print(request, pk):
         "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",
         "pay_url": reverse("payment_new", args=[inv.pk]) if request.user.has_perm("core.add_payment") and inv.status != Invoice.Status.VOID else "",
-        "credit_url": reverse("credit_new", args=[inv.pk]) if accounting_on() and request.user.has_perm("core.add_creditmemo") and inv.status == Invoice.Status.SENT else "",
-        "refund_url": reverse("refund_new", args=[inv.pk]) if accounting_on() and request.user.has_perm("core.add_creditmemo") and credits.refundable_cents(inv) > 0 else "",
-        "owed_back": _est.money(credits.refundable_cents(inv)), "can_void_credit": accounting_on() and request.user.has_perm("core.change_creditmemo"),
+        "credit_url": reverse("credit_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and inv.status == Invoice.Status.SENT else "",
+        "refund_url": reverse("refund_new", args=[inv.pk]) if request.user.has_perm("core.add_creditmemo") and credits.refundable_cents(inv) > 0 else "",
+        "owed_back": _est.money(credits.refundable_cents(inv)), "can_void_credit": request.user.has_perm("core.change_creditmemo"),
         "job_url": reverse("admin:core_job_change", args=[inv.job_id]) if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job") else "",
     }
     return render(request, "core/invoice_print.html", context)

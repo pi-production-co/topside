@@ -1769,6 +1769,17 @@ class TimeEntry(Timestamped):
     approved_at = models.DateTimeField(null=True, blank=True)
     source = models.CharField(max_length=12, choices=Source.choices, default=Source.MANUAL)
     external_id = models.CharField(max_length=100, blank=True, help_text="ID from the source system, to make re-imports idempotent")
+    # r272 geofencing: where the phone was at the moment of the punch (never tracked in between), and how far that was from the job site
+    in_lat = models.FloatField(null=True, blank=True, editable=False)
+    in_lng = models.FloatField(null=True, blank=True, editable=False)
+    in_accuracy_m = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    in_distance_m = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    out_lat = models.FloatField(null=True, blank=True, editable=False)
+    out_lng = models.FloatField(null=True, blank=True, editable=False)
+    out_accuracy_m = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    out_distance_m = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    geo_flag = models.CharField(max_length=12, blank=True, default="", editable=False, help_text="far = punched away from the job site; no_location = the phone would not say where it was.")
+    geo_reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-clock_in"]
@@ -2497,6 +2508,8 @@ class BrandSettings(models.Model):
     license_number = models.CharField("License number", max_length=60, blank=True, help_text="Contractor license, printed on estimates.")
     estimate_valid_days = models.PositiveSmallIntegerField("Estimates are good for (days)", default=30, help_text="Printed as 'Valid until ...'. Use 0 to leave it off.")
     invoice_terms = models.TextField("Invoice payment details", blank=True, help_text="Printed at the bottom of every invoice: how to pay (checks payable to..., where to mail them), late fees, thank-you note. Have your own paperwork or a lawyer confirm the wording.")
+    geofence_on = models.BooleanField("Check where crews clock in", default=False, help_text="When a crew member clocks in or out on a job, their phone is asked where it is, once, at that moment. Punches far from the job site are flagged for you to review. Nobody is ever blocked from clocking in. Tell your crews first.")
+    geofence_feet = models.PositiveIntegerField("Counts as at the job within (feet)", default=500, null=True, blank=True, help_text="About 500 feet fits most home lots. Use more for big commercial or rural jobs.")
     require_signature = models.BooleanField("Customers must sign", default=False, help_text="Customers have to draw their signature to accept an estimate or approve a change order online. A signed PDF is saved on the job either way when they sign.")
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     text_sender_name = models.CharField("Text sender name", max_length=40, default="Topside CRM", blank=True, help_text="The name the text-message service is registered under. The text sign-up page, its agreement wording and the confirmation text say the texts come from this name on behalf of your company. Leave empty to use just the company name.")

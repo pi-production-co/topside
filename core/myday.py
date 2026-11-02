@@ -260,7 +260,7 @@ def _elapsed(entry, now):
 OTHER_ACTIVITIES = ("shop", "travel", "training")
 
 
-def clock_in(emp, job_id, visit_id=None, now=None, activity="job"):
+def clock_in(emp, job_id, visit_id=None, now=None, activity="job", geo=None):
     now = now or timezone.now()
     if activity not in ("job",) + OTHER_ACTIVITIES:
         raise ClockError("The request was not understood. Refresh the page and try again.")
@@ -282,6 +282,8 @@ def clock_in(emp, job_id, visit_id=None, now=None, activity="job"):
             entry = TimeEntry.objects.create(employee=emp, job=job, activity=activity, schedule_entry=visit, clock_in=now, source=SOURCE)
     except IntegrityError:
         raise ClockError("You are already clocked in. Refresh the page.")
+    from . import geofence
+    geofence.apply(entry, "in", geo)                    # r272: record where the phone was; never blocks the punch
     started = False
     if visit and visit.status in ("planned", "confirmed") and timezone.localtime(visit.starts_at).date() <= timezone.localtime(now).date():
         moves.set_status(visit, "in_progress")
@@ -289,7 +291,7 @@ def clock_in(emp, job_id, visit_id=None, now=None, activity="job"):
     return {"entry": entry, "visit": visit, "started_visit": started, "summary": f"Clocked in at {_clock_label(now)} on {entry.where}."}
 
 
-def clock_out(emp, break_minutes=0, now=None):
+def clock_out(emp, break_minutes=0, now=None, geo=None):
     now = now or timezone.now()
     if isinstance(break_minutes, bool) or not isinstance(break_minutes, int) or not 0 <= break_minutes <= MAX_BREAK:
         raise ClockError(f"Break must be a whole number of minutes from 0 to {MAX_BREAK}.")
@@ -300,6 +302,8 @@ def clock_out(emp, break_minutes=0, now=None):
         raise ClockError("That break is longer than the time you have been clocked in.")
     entry.clock_out, entry.break_minutes = now, break_minutes
     entry.save()
+    from . import geofence
+    geofence.apply(entry, "out", geo)
     return {"entry": entry, "summary": f"Clocked out at {_clock_label(now)}: {fmt_hours(entry.hours)} on {entry.where}."}
 
 

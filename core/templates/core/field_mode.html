@@ -118,6 +118,7 @@
   {% endif %}
 </div>
 {% include "core/_board_toast.html" %}
+{% include "core/_geo_punch.html" %}
 {% if note_cfg %}{% include "core/_crew_note.html" with cn_root="fm-root" %}{% endif %}
 <script>
 (function () {
@@ -151,10 +152,12 @@
     if (b.dataset.clock === 'in') {
       var body = { action: 'in', job: +b.dataset.job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
       if (b.dataset.activity) body = { action: 'in', activity: b.dataset.activity };
-      return send(body, b).then(function (r) { if (r) done(r); });
+      if (GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
+      return GeoPunch.attach(body).then(function (body2) { return send(body2, b); }).then(function (r) { if (r) done(r); });
     }
     if (!b.classList.contains('armed')) { disarm(); b.classList.add('armed'); b.textContent = 'Tap again to clock out'; setTimeout(disarm, 5000); return; }
-    send({ action: 'out', break_minutes: +document.getElementById('fm-break').value }, b).then(function (r) { if (r) done(r); });
+    if (GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
+    GeoPunch.attach({ action: 'out', break_minutes: +document.getElementById('fm-break').value }).then(function (body2) { return send(body2, b); }).then(function (r) { if (r) done(r); });
   });
   var q = document.getElementById('fm-q'), hits = document.getElementById('fm-hits'), timer = null, seq = 0;
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }

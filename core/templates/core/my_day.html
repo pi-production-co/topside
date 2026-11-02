@@ -252,6 +252,7 @@
 </div>
 
 {% include "core/_board_toast.html" %}
+{% include "core/_geo_punch.html" %}
 {% if note_cfg %}{% include "core/_crew_note.html" with cn_root="md-root" %}{% endif %}
 <script>
 (function () {
@@ -307,10 +308,12 @@
       var job = b.dataset.job ? +b.dataset.job : +(document.getElementById('md-job') || {}).value;
       var body = { action: 'in', job: job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
       if (b.dataset.activity) body = { action: 'in', activity: b.dataset.activity };
-      return send(root.dataset.clockUrl, body, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
+      if (window.GeoPunch && GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
+      return GeoPunch.attach(body).then(function (body2) { return send(root.dataset.clockUrl, body2, b); }).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
     }
     if (b.dataset.clock === 'out') {
-      return send(root.dataset.clockUrl, { action: 'out', break_minutes: +document.getElementById('md-break').value }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
+      if (window.GeoPunch && GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
+      return GeoPunch.attach({ action: 'out', break_minutes: +document.getElementById('md-break').value }).then(function (body2) { return send(root.dataset.clockUrl, body2, b); }).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok', [], function () { undo(r.undo); }); }); });
     }
     if (b.dataset.item) {
       return send(root.dataset.itemUrl, { item: +b.dataset.item, done: b.dataset.done !== '1' }, b).then(function (r) { if (r) swap(); });

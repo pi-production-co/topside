@@ -1141,11 +1141,27 @@ class ScheduleEntryAdmin(ModelAdmin):
 class TimeEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
     list_select_related = ("employee", "job", "job__site")
-    list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source")
-    list_filter = ("activity", "source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter))
+    list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source", "where_flag")
+    list_filter = ("activity", "source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter), "geo_flag")
     date_hierarchy = "clock_in"
     autocomplete_fields = ("job", "schedule_entry")
-    actions = ["approve_selected"]
+    actions = ["approve_selected", "location_ok"]
+
+    @admin.display(description="Location")
+    def where_flag(self, obj):
+        from . import geofence
+        text = geofence.label(obj)
+        if not text:
+            return "-"
+        if obj.geo_flag and not obj.geo_reviewed_at:
+            word = "Far from the job" if obj.geo_flag == "far" else "No location"
+            return format_html('<b style="color:#b45309">{}</b><br><span style="opacity:.75">{}</span>', word, text)
+        return format_html('<span style="opacity:.75">{}{}</span>', text, " (reviewed)" if obj.geo_flag else "")
+
+    @admin.action(description="Location looks fine: mark flagged punches reviewed", permissions=["change"])
+    def location_ok(self, request, queryset):
+        from . import geofence
+        self.message_user(request, f"{geofence.review(queryset)} flagged punches marked reviewed.")
 
     @admin.display(description="Hours")
     def hours_display(self, obj):
@@ -1726,6 +1742,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("On printed estimates and invoices", {
             "description": "Your contact details and terms, printed on every estimate and invoice you give or email to a customer.",
             "fields": ("company_phone", "company_email", "company_address", "license_number", "estimate_valid_days", "estimate_terms", "invoice_terms", "require_signature"),
+        }),
+        ("Time clock location", {
+            "description": "Crews' phones are asked where they are at the moment they clock in or out on a job (once, never tracked in between). Punches far from the job's address are flagged on the Time entries list; nobody is blocked. Jobs need a map point on their address: Setup > Map locations fills in any that are missing. Jobs without one are never flagged.",
+            "fields": ("geofence_on", "geofence_feet"),
         }),
         ("Subcontractor purchase orders", {
             "description": "The agreement printed on every subcontractor purchase order, after the job description.",

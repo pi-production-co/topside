@@ -1,0 +1,21 @@
+{% comment %}r272: asks the phone where it is, once, when someone taps Clock in or Clock out. Never blocks the punch. Needs "geofence_on" in the page context.{% endcomment %}
+{% if geofence_on %}<p id="geo-note" style="margin:14px 16px;font-size:.85rem;opacity:.75">When you tap Clock in or Clock out, your phone is asked where it is, one time. It is not tracked in between.</p>{% endif %}
+<script>
+window.GeoPunch = (function () {
+  var on = {% if geofence_on %}true{% else %}false{% endif %};
+  // Resolves with the punch body plus a "geo" part. Always resolves: a refused or slow phone just sends the reason instead of a position.
+  function attach(body) {
+    if (!on) return Promise.resolve(body);
+    return new Promise(function (resolve) {
+      if (!navigator.geolocation) { body.geo = { err: 'unavailable' }; return resolve(body); }
+      var settled = false, t = setTimeout(function () { finish({ err: 'timeout' }); }, 9000);
+      function finish(g) { if (settled) return; settled = true; clearTimeout(t); body.geo = g; resolve(body); }
+      navigator.geolocation.getCurrentPosition(
+        function (p) { finish({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); },
+        function (e) { finish({ err: e && e.code === 1 ? 'denied' : 'unavailable' }); },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 20000 });
+    });
+  }
+  return { on: on, attach: attach };
+})();
+</script>
