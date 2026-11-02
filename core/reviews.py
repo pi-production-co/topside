@@ -61,7 +61,9 @@ def ensure_request(job):
 
 def public_url(req, request=None):
     path = reverse("review_public", args=[req.token])
-    return request.build_absolute_uri(path) if request is not None else path
+    if request is not None:
+        return request.build_absolute_uri(path)
+    return (getattr(settings, "PUBLIC_URL", "") or "") + path        # r265: the automation has no request, and a link without the website address is useless in a text
 
 
 def _balances(job_ids):

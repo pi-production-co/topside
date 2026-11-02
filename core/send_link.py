@@ -136,7 +136,9 @@ def default_subject(t, request=None):
 
 def _url(t, request):
     p = _path(t)
-    return request.build_absolute_uri(p) if request is not None else p
+    if request is not None:
+        return request.build_absolute_uri(p)
+    return (getattr(settings, "PUBLIC_URL", "") or "") + p          # r265: automations have no request
 
 
 def _log(t, channel, to, body):

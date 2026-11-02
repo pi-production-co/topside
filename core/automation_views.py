@@ -57,7 +57,7 @@ def automation_edit(request, pk=None):
         data = {"name": (P.get("name") or "").strip()[:120], "trigger": P.get("trigger", ""), "action": P.get("action", ""), "days": num("days", 7),
                 "stage": StageDefinition.objects.filter(pk=P.get("stage") or 0).first(), "only_source": (P.get("only_source") or "").strip()[:100],
                 "employee": Employee.objects.filter(pk=P.get("employee") or 0, active=True).first(), "text": (P.get("text") or "").strip()[:2000],
-                "snippet": Snippet.objects.filter(pk=P.get("snippet") or 0, kind="email").first(), "follow_in_days": num("follow_in_days", 0)}
+                "snippet": Snippet.objects.filter(pk=P.get("snippet") or 0, kind="email").first(), "follow_in_days": num("follow_in_days", 0), "deposit_percent": num("deposit_percent", 50)}
         for k, v in data.items():
             setattr(wf, k, v)
         try:

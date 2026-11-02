@@ -23,10 +23,10 @@ log = logging.getLogger(__name__)
 MAX_PER_RUN = 30
 OPEN_HOUR, CLOSE_HOUR = 8, 18
 LEAD_TRIGGERS = ("lead_new", "lead_quiet", "lead_reply")
-JOB_TRIGGERS = ("estimate_waiting", "invoice_overdue", "job_stage", "job_done")
+JOB_TRIGGERS = ("estimate_waiting", "invoice_overdue", "job_stage", "job_done", "estimate_draft", "estimate_accepted")
 LEAD_ONLY_ACTIONS = ("email", "follow_up", "assign")
-NEEDS_DAYS = ("lead_quiet", "estimate_waiting", "invoice_overdue", "job_done")
-OUTWARD = ("text", "email", "review")                      # actions that reach a customer
+NEEDS_DAYS = ("lead_quiet", "estimate_waiting", "invoice_overdue", "job_done", "estimate_draft")
+OUTWARD = ("text", "email", "review", "deposit")                      # actions that reach a customer
 
 
 class Skip(Exception):
@@ -52,6 +52,15 @@ def validate(data):
         raise ValueError("Pick the stage.")
     if t in NEEDS_DAYS and int(data.get("days") or 0) < 1:
         raise ValueError("Days must be at least 1.")
+    if a == "deposit":
+        if t != "estimate_accepted":
+            raise ValueError("Sending the deposit link only works with \"An estimate was accepted\".")
+        if not 1 <= int(data.get("deposit_percent") or 0) <= 100:
+            raise ValueError("The deposit must be a whole number from 1 to 100 percent.")
+    if t == "estimate_accepted" and a not in ("deposit", "task", "notify", "text"):
+        raise ValueError("For an accepted estimate, pick the deposit link, a task, a notice or a text.")
+    if t == "estimate_draft" and a not in ("task", "notify"):
+        raise ValueError("For an estimate left in draft, pick a task or a notice for the estimator (the customer has not seen it).")
     if a == "review" and t != "job_done":
         raise ValueError("Asking for a review only works with \"A job was finished some days ago\".")
     if t == "job_done" and a not in ("review", "task", "notify", "text"):
@@ -74,6 +83,8 @@ def describe(wf):
         "lead_reply": "a lead texts or emails back",
         "estimate_waiting": f"an estimate has had no answer for {wf.days} days",
         "invoice_overdue": f"an invoice is {wf.days} days past due",
+        "estimate_draft": f"an estimate has sat in draft for {wf.days} day{'s' if wf.days != 1 else ''}",
+        "estimate_accepted": "an estimate is accepted",
         "job_done": f"a job was finished {wf.days} day{'s' if wf.days != 1 else ''} ago",
         "job_stage": f"a job moves into {wf.stage.label if wf.stage_id else 'a stage'}",
     }.get(wf.trigger, wf.trigger)
@@ -82,6 +93,7 @@ def describe(wf):
         "task": f"add a task for {who}",
         "notify": f"tell {who} by text and email",
         "text": "text the customer",
+        "deposit": f"send the customer the deposit invoice link ({wf.deposit_percent}% if there is no deposit invoice yet; text if they agreed to texts, otherwise email)",
         "review": "ask the customer for a review (text if they agreed to texts, otherwise email)",
         "email": f"email the lead \"{wf.snippet.name if wf.snippet_id else '?'}\"",
         "follow_up": "put the lead in today's call queue" if not wf.follow_in_days else f"put the lead in the call queue in {wf.follow_in_days} days",
@@ -140,6 +152,15 @@ def find(wf, now):
             at = timezone.make_aware(datetime.combine(inv.due_date + timedelta(days=wf.days), time.min))
             if at >= start and inv.balance_cents > 0:
                 out.append(_job(inv.job, f"invoice:{inv.pk}", at))
+    elif t == "estimate_draft":
+        cutoff = now - timedelta(days=wf.days)
+        for e in Estimate.objects.filter(status=Estimate.Status.DRAFT, created_at__lte=cutoff, created_at__gte=start - timedelta(days=wf.days)).exclude(job__stage__key="lost").select_related("job__primary_contact", "job__sales_rep", "job__project_manager"):
+            if Estimate.objects.filter(job_id=e.job_id).exclude(status=Estimate.Status.DRAFT).exists():
+                continue                                      # another version already went out; this draft is moot
+            out.append(_job(e.job, f"draft:{e.pk}", e.created_at + timedelta(days=wf.days)))
+    elif t == "estimate_accepted":
+        for e in Estimate.objects.filter(status=Estimate.Status.ACCEPTED, accepted_at__gte=start).select_related("job__primary_contact", "job__sales_rep", "job__project_manager"):
+            out.append(_job(e.job, f"accepted:{e.pk}", e.accepted_at))
     elif t == "job_done":
         today = timezone.localdate(now)
         first = timezone.localdate(start) - timedelta(days=wf.days)
@@ -204,6 +225,8 @@ def perform(wf, subj, now):
         return "texted"
     if a == "review":
         return _ask_review(subj, now)
+    if a == "deposit":
+        return _send_deposit(wf, subj, now)
     if a == "email":
         p = subj.prospect
         if not p or not p.email:
@@ -239,9 +262,59 @@ def perform(wf, subj, now):
     raise Skip("unknown action")
 
 
+def _send_deposit(wf, subj, now):
+    """When an estimate is accepted: make sure the job has a deposit invoice, then send its link (text if they agreed, otherwise email)."""
+    from django.conf import settings
+    from . import invoice_new, send_link
+    from .models import Invoice, InvoiceLine
+    if not getattr(settings, "PUBLIC_URL", ""):
+        raise Later()                                         # a link without the website address would be useless
+    job = subj.job
+    contact = job.primary_contact
+    if contact.no_deposit_link:
+        raise Skip("marked Do not send deposit links automatically")
+    est = Estimate.objects.filter(pk=int(subj.key.split(":")[1]), status=Estimate.Status.ACCEPTED).first()
+    if est is None:
+        raise Skip("the estimate is no longer accepted")
+    live = job.invoices.exclude(status=Invoice.Status.VOID)
+    inv = live.filter(kind=Invoice.Kind.DEPOSIT).first()
+    if inv is None:
+        if live.exists():
+            raise Skip("the job already has an invoice")
+        total = est.accepted_total_cents or est.total_cents
+        if total <= invoice_new.DEPOSIT_OVER_CENTS:
+            raise Skip(f"under the ${invoice_new.DEPOSIT_OVER_CENTS // 100:,} minimum for a deposit")
+        inv = Invoice.objects.create(job=job, kind=Invoice.Kind.DEPOSIT, status=Invoice.Status.DRAFT)
+        InvoiceLine.objects.create(invoice=inv, description=f"Deposit ({wf.deposit_percent}%)", quantity=1, unit_price_cents=total * wf.deposit_percent // 100)
+    elif inv.status == Invoice.Status.SENT:
+        raise Skip("the deposit invoice was already sent")
+    t = send_link.target("invoice", inv.pk)
+    why = ""
+    if sms.normalize(contact.phone) and not contact.sms_opt_out and not texting.auto_block(contact.phone, now):
+        if not texting.auto_ready():
+            raise Later()
+        try:
+            send_link.send_text(t, contact.phone, "")
+            return "sent the deposit link by text"
+        except send_link.SendLinkError as exc:
+            why = str(exc)
+    if (contact.email or "").strip():
+        if not estimates.email_ready():
+            raise Later()
+        try:
+            send_link.send_email(t, contact.email.strip(), "", "")
+            return "sent the deposit link by email"
+        except send_link.SendLinkError as exc:
+            why = str(exc)
+    raise Skip(why or "no phone or email to send it to")
+
+
 def _ask_review(subj, now):
     """Text the review link when the customer agreed to texts, otherwise email it. Photos ride along on the page the link opens."""
+    from django.conf import settings
     from .models import ReviewRequest
+    if not getattr(settings, "PUBLIC_URL", ""):
+        raise Later()                                         # a link without the website address would be useless
     if subj.job.primary_contact.no_review:
         raise Skip("marked Do not ask for reviews")
     req = ReviewRequest.objects.filter(job=subj.job).first()

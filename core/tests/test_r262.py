@@ -6,6 +6,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.core import mail
+from django.test import override_settings
 from django.urls import reverse
 
 from .. import reviews as rev, sms, workflows
@@ -34,6 +35,7 @@ class Flag(ReviewBase):
         r = self.act("mark_text")
         self.assertFalse(ReviewRequest.objects.filter(job=self.job, status="asked").exists())
 
+    @override_settings(PUBLIC_URL="https://app.example.test")
     def test_the_automation_skips_them(self):
         for p in (mock.patch.dict(os.environ, {"TWILIO_ACCOUNT_SID": "AC", "TWILIO_AUTH_TOKEN": "t", "TWILIO_FROM": "+15015550100"}), mock.patch.object(sms, "_post", return_value={"sid": "S"}), mock.patch("core.estimates.email_ready", return_value=True)):
             p.start()

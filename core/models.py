@@ -84,6 +84,7 @@ class Contact(Timestamped):
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
     no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Tick for a customer who had a bad experience. They will never be sent a review request, by hand or by an automation, and never appear in the Ready to ask list.")
+    no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Tick for a customer whose deposit request should come from a person, not from an automation.")
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
     sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
     sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")], help_text="Verbal and written agreements are recorded here by your staff.")
@@ -3018,6 +3019,8 @@ class Workflow(Timestamped):
         ("invoice_overdue", "An invoice is past due by some days"),
         ("job_stage", "A job moves into a stage"),
         ("job_done", "A job was finished some days ago"),
+        ("estimate_draft", "An estimate has sat in draft for some days"),
+        ("estimate_accepted", "An estimate was accepted"),
     ]
     ACTIONS = [
         ("task", "Add a task"),
@@ -3027,6 +3030,7 @@ class Workflow(Timestamped):
         ("follow_up", "Put the lead in the call queue"),
         ("assign", "Assign the lead to someone"),
         ("review", "Ask the customer for a review"),
+        ("deposit", "Send the customer the deposit invoice link"),
     ]
     name = models.CharField(max_length=120)
     enabled = models.BooleanField(default=False)
@@ -3040,6 +3044,7 @@ class Workflow(Timestamped):
     text = models.TextField(blank=True, help_text="The task title, the notice, or the text message. You can use {first_name}, {name}, {company}, {phone} and {job}.")
     snippet = models.ForeignKey("Snippet", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text="For 'email the lead': which saved email.")
     follow_in_days = models.PositiveSmallIntegerField(default=0, help_text="For the call queue: in how many days (0 = today).")
+    deposit_percent = models.PositiveSmallIntegerField(default=50, help_text="For the deposit link: what share of the contract to ask for when the job has no deposit invoice yet.")
 
     class Meta:
         ordering = ["name", "id"]

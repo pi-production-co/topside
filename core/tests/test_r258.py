@@ -6,6 +6,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.core import mail
+from django.test import override_settings
 from django.utils import timezone
 
 from .. import sms, workflows
@@ -17,6 +18,7 @@ WED_10 = datetime(2026, 10, 28, 10, 0, tzinfo=TZ)
 ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100"}
 
 
+@override_settings(PUBLIC_URL="https://app.example.test")
 class Auto(ReviewBase):
     def setUp(self):
         super().setUp()
@@ -41,7 +43,7 @@ class Auto(ReviewBase):
         out = workflows.run_all(WED_10)
         self.assertEqual(out["done"], 1)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("/r/", mail.outbox[0].body)
+        self.assertIn("https://app.example.test/r/", mail.outbox[0].body)
         req = ReviewRequest.objects.get(job=self.job)
         self.assertEqual((req.status, req.channel), ("asked", "email"))
         self.assertEqual(WorkflowRun.objects.get().detail, "asked for a review by email")

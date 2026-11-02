@@ -23,7 +23,7 @@
     <label>Name</label><input type="text" name="name" value="{{ wf.name }}" maxlength="120" placeholder="e.g. Chase quiet leads">
     <label>When this happens</label>
     <select name="trigger" id="af-trigger">{% for k, v in triggers %}<option value="{{ k }}"{% if wf.trigger == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-    <div data-show="lead_quiet estimate_waiting invoice_overdue job_done"><label>For how many days</label><input type="number" name="days" value="{{ wf.days }}" min="1" max="365"> <span class="why">days (quiet, no answer, past due, or since the job was finished)</span></div>
+    <div data-show="lead_quiet estimate_waiting invoice_overdue job_done estimate_draft"><label>For how many days</label><input type="number" name="days" value="{{ wf.days }}" min="1" max="365"> <span class="why">days (quiet, no answer, past due, or since the job was finished)</span></div>
     <div data-show="job_stage"><label>Which stage</label><select name="stage"><option value="">Pick a stage</option>{% for s in stages %}<option value="{{ s.pk }}"{% if wf.stage_id == s.pk %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>
     <div data-show="lead_new lead_quiet lead_reply"><label>Only leads from (optional)</label><input type="text" name="only_source" value="{{ wf.only_source }}" maxlength="100" placeholder="part of the source, e.g. Website"></div>
     <label>Do this</label>
@@ -32,6 +32,7 @@
       <span class="why">For "assign the lead", pick a person.</span></div>
     <div data-act="task notify text"><label>Wording</label><textarea name="text">{{ wf.text }}</textarea><span class="why">You can use {first_name}, {name}, {company}, {phone} and {job}. A text can be up to 320 letters.</span></div>
     <div data-act="email"><label>Which saved email</label><select name="snippet"><option value="">Pick one</option>{% for s in emails %}<option value="{{ s.pk }}"{% if wf.snippet_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div data-act="deposit"><label>Deposit share (%)</label><input type="number" name="deposit_percent" value="{{ wf.deposit_percent }}" min="1" max="100"> <span class="why">Used only when the job has no deposit invoice yet. A customer marked "Do not send deposit links automatically" is skipped. Jobs of $1,000 or less are skipped.</span></div>
     <div data-act="follow_up"><label>In how many days</label><input type="number" name="follow_in_days" value="{{ wf.follow_in_days }}" min="0" max="365"> <span class="why">0 = today</span></div>
     <p style="margin-top:16px"><button class="btn" type="submit">Save</button></p>
     <p class="why">Texting and emailing customers only work for the matching triggers: emailing, the call queue and assigning are for leads only.</p>
