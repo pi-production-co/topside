@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import branding, call_queue, call_views, estimate_share, lead_lists, leads, text_consent
+from . import branding, call_queue, call_views, estimate_share, intake, lead_lists, leads, text_consent
 from .models import Prospect
 from .roles import sees_sales_report
 
@@ -22,19 +22,31 @@ def request_estimate_page(request):
     company = branding.site_title(request)
     ctx = {"name": company, "color": b.primary_color or branding.STOCK_COLOR, "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
            "wording": text_consent.wording(company, b.text_sender_name), "email": b.company_email, "phone": b.company_phone, "needs": leads.NEEDS,
-           "form": {}, "error": "", "done": False, "texts": False}
+           "form": {}, "error": "", "done": False, "texts": False, "questions": intake.questions(), "max_photos": intake.MAX_PHOTOS, "photo_note": ""}
     if request.method == "POST":
         p = request.POST
         ctx["form"] = {k: p.get(k, "") for k in ("name", "phone", "email", "address", "city", "zip_code", "need", "message")}
         ctx["form"]["consent"] = bool(p.get("consent"))
+        try:
+            answers, values = intake.collect(p, ctx["questions"])
+        except intake.IntakeError as exc:
+            answers, values = [], {}
+            ctx["error"] = str(exc)
+        ctx["form"].update(values or {f"q_{q.pk}": (p.get(f"q_{q.pk}") or "") for q in ctx["questions"]})
         if p.get("website"):                                   # a hidden box only robots fill in
             ctx["done"] = True
+        elif ctx["error"]:
+            pass
         else:
             try:
                 res = leads.request_estimate(p.get("name"), p.get("phone"), p.get("email"), p.get("address"), p.get("city"), p.get("zip_code"), p.get("need"),
-                                             p.get("message"), bool(p.get("consent")), estimate_share.client_ip(request), company, sender=b.text_sender_name)
+                                             p.get("message"), bool(p.get("consent")), estimate_share.client_ip(request), company, sender=b.text_sender_name, answers=answers)
                 ctx["done"], ctx["texts"] = True, res["texts"]
                 pr = res["prospect"]
+                intake.save_answers(pr, answers)
+                saved, skipped = intake.save_photos(pr, request.FILES.getlist("photos"))
+                if skipped:
+                    ctx["photo_note"] = f"{skipped} file{'s' if skipped != 1 else ''} could not be used (only pictures, up to {intake.MAX_PHOTOS})."
                 link = request.build_absolute_uri(reverse("admin:core_prospect_change", args=[pr.pk]))
                 estimate_share.notify_staff(
                     f"New website request: {pr.name[:80]}" + (" (asked again)" if res["repeat"] else ""),
@@ -43,6 +55,9 @@ def request_estimate_page(request):
                     f"Open it: {link}")
             except leads.LeadError as exc:
                 ctx["error"] = str(exc)
+    for q in ctx["questions"]:
+        q.value = ctx["form"].get(f"q_{q.pk}", "")
+        q.field = f"q_{q.pk}"
     return render(request, "core/request_estimate.html", ctx)
 
 

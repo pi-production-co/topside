@@ -625,7 +625,9 @@ class ProspectAdmin(ModelAdmin):
     def change_view(self, request, object_id, form_url="", extra_context=None):
         from . import leads
         from . import call_views
-        return super().change_view(request, object_id, form_url, {**(extra_context or {}), "call_outcomes": leads.OUTCOMES, "can_call": call_views.can_call(request)})
+        from . import intake
+        p = m.Prospect.objects.filter(pk=object_id).first() if str(object_id).isdigit() else None
+        return super().change_view(request, object_id, form_url, {**(extra_context or {}), "call_outcomes": leads.OUTCOMES, "can_call": call_views.can_call(request), "intake": intake.for_prospect(p) if p else None})
 
     @admin.display(description="Phone", ordering="phone")
     def call_link(self, obj):
@@ -1955,6 +1957,14 @@ class JobKitAdmin(ModelAdmin):
     search_fields = ("name",)
     filter_horizontal = ("checklists", "task_templates")
     fields = ("name", "job_type", "notes", "checklists", "task_templates", "phase_template", "material_template", "active", "sort_order")
+
+
+@admin.register(m.IntakeQuestion)
+class IntakeQuestionAdmin(ModelAdmin):
+    """The questions on the public Request an estimate page (Setup > Intake questions). Answers already given are kept as the person saw them."""
+    list_display = ("label", "kind", "required", "active", "sort_order")
+    list_editable = ("required", "active", "sort_order")
+    fields = ("label", "kind", "choices", "help_text", "required", "active", "sort_order")
 
 
 @admin.register(m.JobKitUse)

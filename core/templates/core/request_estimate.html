@@ -35,11 +35,11 @@
   {% if logo %}<img class="logo" src="{{ logo }}" alt="{{ name }}">{% endif %}
   <h1>Request an estimate</h1>
   {% if done %}
-  <div class="ok" id="lead-done"><p style="margin:0 0 6px"><b>Thank you, we got your request.</b></p><p style="margin:0">Someone from {{ name }} will be in touch soon.{% if texts %} You'll also get appointment reminders and job updates by text. You can reply STOP at any time to opt out.{% endif %}</p></div>
+  <div class="ok" id="lead-done"><p style="margin:0 0 6px"><b>Thank you, we got your request.</b></p><p style="margin:0">Someone from {{ name }} will be in touch soon.{% if photo_note %} <span class="opt">{{ photo_note }}</span>{% endif %}{% if texts %} You'll also get appointment reminders and job updates by text. You can reply STOP at any time to opt out.{% endif %}</p></div>
   {% else %}
   <p class="lead">Tell us a little about your roof and we'll get back to you.</p>
   {% if error %}<p class="err" id="lead-error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" action="{% url 'request_estimate' %}">{% csrf_token %}
+  <form method="post" action="{% url 'request_estimate' %}" enctype="multipart/form-data">{% csrf_token %}
     <label class="f">Your name<input type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="120" required></label>
     <label class="f">Phone number <span class="opt">(phone or email, one is enough)</span><input type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(501) 555-0123"></label>
     <label class="f">Email<input type="email" name="email" value="{{ form.email }}" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
@@ -49,6 +49,15 @@
       <label class="f">ZIP<input type="text" name="zip_code" value="{{ form.zip_code }}" autocomplete="postal-code" inputmode="numeric" maxlength="10"></label>
     </div>
     <label class="f">What do you need?<select name="need">{% for k, v in needs %}<option value="{{ k }}"{% if form.need == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    {% for q in questions %}
+    <div class="f" style="font-weight:650"><label for="q_{{ q.pk }}" style="display:block">{{ q.label }}{% if not q.required %} <span class="opt">(optional)</span>{% endif %}</label>
+      {% if q.kind == "long" %}<textarea id="q_{{ q.pk }}" name="q_{{ q.pk }}" maxlength="1500" style="min-height:90px">{{ q.value }}</textarea>
+      {% elif q.kind == "yesno" %}<select id="q_{{ q.pk }}" name="q_{{ q.pk }}"><option value="">Choose</option><option value="Yes"{% if q.value == "Yes" %} selected{% endif %}>Yes</option><option value="No"{% if q.value == "No" %} selected{% endif %}>No</option></select>
+      {% elif q.kind == "choice" %}<select id="q_{{ q.pk }}" name="q_{{ q.pk }}"><option value="">Choose</option>{% for c in q.choice_list %}<option value="{{ c }}"{% if q.value == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      {% else %}<input type="text" id="q_{{ q.pk }}" name="q_{{ q.pk }}" maxlength="1500" value="{{ q.value }}">{% endif %}
+      {% if q.help_text %}<span class="opt" style="display:block">{{ q.help_text }}</span>{% endif %}</div>
+    {% endfor %}
+    <label class="f">Photos of the roof or damage <span class="opt">(optional, up to {{ max_photos }} pictures)</span><input type="file" name="photos" accept="image/*" multiple style="display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)"></label>
     <label class="f">Anything else we should know? <span class="opt">(optional)</span><textarea name="message" maxlength="2000">{{ form.message }}</textarea></label>
     <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="optnote"><b>Text messages are optional.</b> You can send this form without agreeing to texts, and we'll still help you.</p>

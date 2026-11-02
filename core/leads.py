@@ -54,7 +54,7 @@ def _find_open(phone_number, email):
     return None
 
 
-def request_estimate(name, phone, email, address, city, zip_code, need, message, consent, ip, company, sender="", now=None):
+def request_estimate(name, phone, email, address, city, zip_code, need, message, consent, ip, company, sender="", now=None, answers=None):
     """The public form. Returns {'prospect': Prospect, 'repeat': bool, 'texts': bool, 'customer': bool}. Raises LeadError."""
     name, phone, email = _clean(name, 120), _clean(phone, 40), _clean(email, 254)
     address, city, zip_code = _clean(address, 200), _clean(city, 100), _clean(zip_code, 10)
@@ -90,6 +90,8 @@ def request_estimate(name, phone, email, address, city, zip_code, need, message,
         block += "Address: " + ", ".join(x for x in (address, city, zip_code) if x) + "\n"
     if message:
         block += f"They wrote: {message}\n"
+    if answers:
+        block += "Their answers:\n" + "".join(f"- {q}: {a}\n" for q, a in answers)
     block += f"Agreed to texts: {'yes' if texts else 'no'}" + (f" {tag}" if tag else "")
     existing = _find_open(number, email)
     customer = bool((number and text_consent._matches(number)) or (email and Contact.objects.filter(email__iexact=email).exists()))

@@ -3426,3 +3426,51 @@ class DailyReport(Timestamped):
 
     def __str__(self):
         return f"{self.job_id} {self.day}"
+
+
+class IntakeQuestion(Timestamped):
+    """A question on the public Request an estimate page (Setup > Intake questions, r270). Answers are copied onto the prospect, so changing or removing a question never changes what people already answered."""
+    class Kind(models.TextChoices):
+        TEXT = "text", "Short answer"
+        LONG = "long", "Long answer"
+        YESNO = "yesno", "Yes or no"
+        CHOICE = "choice", "Pick one"
+
+    label = models.CharField(max_length=200, help_text="What the customer sees, like \"Is the roof leaking right now?\"")
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.TEXT)
+    choices = models.TextField(blank=True, help_text="For \"Pick one\": one choice per line.")
+    help_text = models.CharField(max_length=200, blank=True, help_text="Small print under the question (optional).")
+    required = models.BooleanField(default=False)
+    active = models.BooleanField(default=True, help_text="Untick to stop asking it without deleting it.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.label
+
+    def choice_list(self):
+        return [c.strip() for c in self.choices.splitlines() if c.strip()]
+
+
+class IntakeAnswer(models.Model):
+    prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="intake_answers")
+    label = models.CharField(max_length=200)
+    answer = models.TextField()
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "sort_order", "id"]
+
+
+class ProspectPhoto(models.Model):
+    """A picture a possible customer sent with the request form."""
+    prospect = models.ForeignKey(Prospect, on_delete=models.CASCADE, related_name="photos")
+    file = models.FileField(upload_to="intake/%Y/%m/")
+    thumb = models.FileField(upload_to="intake/thumbs/%Y/%m/", blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "id"]
