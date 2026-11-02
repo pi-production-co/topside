@@ -530,6 +530,27 @@
     files.forEach(function (f) { posterOf(f).then(function (poster) { addVideo(f, poster, new Date(f.lastModified || Date.now()).toISOString()); }); });
   });
 
+  /* ---------- drag and drop (r267): drop pictures or videos anywhere on the page ---------- */
+  if (cfg.canAdd) {
+    var dropRoot = $('ph-root'), dragDepth = 0;
+    function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+    function dropMark(on) { dropRoot.style.outline = on ? '3px dashed #2a7de1' : ''; dropRoot.style.outlineOffset = '-6px'; }
+    window.addEventListener('dragenter', function (e) { if (hasFiles(e)) { e.preventDefault(); dragDepth++; dropMark(true); } });
+    window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('dragleave', function (e) { if (hasFiles(e)) { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropMark(false); } });
+    window.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); dragDepth = 0; dropMark(false);
+      var skipped = 0;
+      Array.prototype.forEach.call(e.dataTransfer.files, function (f) {
+        if (/^image\//.test(f.type)) enqueue(f, { tags: [], taken_at: new Date(f.lastModified || Date.now()).toISOString() }, null);
+        else if (/^video\//.test(f.type)) posterOf(f).then(function (poster) { addVideo(f, poster, new Date(f.lastModified || Date.now()).toISOString()); });
+        else skipped++;
+      });
+      if (skipped) Kit.show(skipped + ' file' + (skipped > 1 ? 's' : '') + ' skipped: only pictures and videos go on this page. Documents go on the job page, under Files.', 'error');
+    });
+  }
+
   var vr = { stream: null, rec: null, chunks: [], timer: null, t0: 0, facing: 'environment', poster: null };
   function vrStop(save) {
     clearInterval(vr.timer); vr.timer = null;

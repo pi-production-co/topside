@@ -203,6 +203,60 @@
       {% if add_visit_url %}<p style="margin:10px 0 0"><a href="{{ add_visit_url }}">+ Add a visit</a></p>{% endif %}
     </section>
 
+    {% if docs %}
+    <section class="jo-card" id="jo-files">
+      <h2>Files <small class="sm">({{ docs.rows|length }})</small></h2>
+      {% if docs.rows %}<ul class="plain" id="jo-file-list">{% for r in docs.rows %}<li data-id="{{ r.file.pk }}"><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.name }}</a>
+        <span class="sm">&middot; {{ r.file.get_kind_display }} &middot; {{ r.file.created_at|date:"M j, Y" }}{% if r.file.uploaded_by %} &middot; {{ r.file.uploaded_by.get_full_name|default:r.file.uploaded_by.get_username }}{% endif %}</span>
+        {% if r.can_delete %}<button type="button" class="jo-btn jo-file-del" data-url="{% url 'job_file_delete' r.file.pk %}" data-name="{{ r.name }}">Remove</button>{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="sm" style="margin:0 0 6px">No files yet: contracts, permits, receipts, reports.</p>{% endif %}
+      {% if docs.can_add %}
+      <div id="jo-drop" tabindex="0" role="button" aria-label="Add files: drop them here or press Enter to choose" style="margin-top:8px;border:2px dashed var(--line, #b8b8b8);border-radius:10px;padding:16px;text-align:center;cursor:pointer">
+        <b>Drop files here</b> <span class="sm">or click to choose (up to {{ docs.max_mb }} MB each)</span>
+        <input type="file" id="jo-drop-input" multiple accept="{{ docs.accept }}" hidden>
+      </div>
+      <label class="sm" style="display:block;margin-top:6px">Type <select id="jo-drop-kind" class="jo-sel"><option value="">Pick from the file name</option>{% for k, lab in docs.kinds %}<option value="{{ k }}">{{ lab }}</option>{% endfor %}</select></label>
+      <ul class="plain sm" id="jo-drop-status" aria-live="polite"></ul>
+      <script>
+      (function () {
+        var zone = document.getElementById('jo-drop'), input = document.getElementById('jo-drop-input'), status = document.getElementById('jo-drop-status'), kind = document.getElementById('jo-drop-kind');
+        var csrf = '{{ csrf_token }}', url = '{% url "job_file_upload" job.pk %}', left = 0, failed = 0;
+        function row(name) { var li = document.createElement('li'); li.textContent = name + ': waiting'; status.appendChild(li); return li; }
+        function send(f) {
+          var li = row(f.name); left++;
+          var fd = new FormData(); fd.append('file', f); fd.append('kind', kind.value); fd.append('csrfmiddlewaretoken', csrf);
+          var x = new XMLHttpRequest(); x.open('POST', url);
+          x.setRequestHeader('X-CSRFToken', csrf);
+          x.upload.onprogress = function (e) { if (e.lengthComputable) li.textContent = f.name + ': ' + Math.round(100 * e.loaded / e.total) + '%'; };
+          x.onload = function () {
+            var r = {}; try { r = JSON.parse(x.responseText); } catch (e) {}
+            if (x.status === 200 && r.ok) li.textContent = f.name + ': added'; else { failed++; li.textContent = f.name + ': ' + (r.error || 'could not be added'); li.style.color = '#b00020'; }
+            finish();
+          };
+          x.onerror = function () { failed++; li.textContent = f.name + ': the connection dropped'; li.style.color = '#b00020'; finish(); };
+          x.send(fd);
+        }
+        function finish() { left--; if (!left && !failed) location.hash = '#jo-files'; location.reload(); }
+        function take(files) { failed = 0; Array.prototype.forEach.call(files, send); }
+        zone.addEventListener('click', function () { input.click(); });
+        zone.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+        input.addEventListener('change', function () { take(input.files); input.value = ''; });
+        ['dragenter', 'dragover'].forEach(function (n) { zone.addEventListener(n, function (e) { e.preventDefault(); zone.style.background = 'rgba(0,120,255,.08)'; }); });
+        ['dragleave', 'drop'].forEach(function (n) { zone.addEventListener(n, function (e) { e.preventDefault(); zone.style.background = ''; }); });
+        zone.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) take(e.dataTransfer.files); });
+      })();
+      </script>
+      {% endif %}
+      <script>
+      document.querySelectorAll('.jo-file-del').forEach(function (b) { b.addEventListener('click', function () {
+        if (!confirm('Remove ' + b.dataset.name + ' from this job? This cannot be undone.')) return;
+        fetch(b.dataset.url, { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } }).then(function (r) { return r.json(); }).then(function (r) {
+          if (r.ok) b.closest('li').remove(); else alert(r.error || 'Could not remove it.'); });
+      }); });
+      </script>
+    </section>
+    {% endif %}
+
     {% if kit_choices or kit_uses %}
     <section class="jo-card" id="jo-kits">
       <h2>Job kit</h2>
