@@ -28,8 +28,40 @@ def portal_public(request, token):
     if job is None:
         return _public(render(request, "core/portal_public.html", {"gone": True, "company": company, "phone": brand.company_phone, "color": color}, status=404))
     ctx = {"gone": False, "company": branding.site_title(request), "phone": brand.company_phone, "email": brand.company_email, "color": color, "logo": branding._url(brand.logo),
-           "address": job.site.address, "customer": job.primary_contact.name, "data": portal.view(job)}
+           "address": job.site.address, "customer": job.primary_contact.name, "data": portal.view(job), "token": token}
     return _public(render(request, "core/portal_public.html", ctx))
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def portal_photo(request, token, pk):
+    """One photo from a published daily report, for that job's customer only."""
+    import mimetypes
+
+    from django.http import FileResponse
+
+    from . import cloud
+    job = portal.find(token)
+    photo = None
+    if job:
+        from .models import DailyReport
+        r = DailyReport.objects.filter(job=job, published_at__isnull=False, photos__pk=pk).first()
+        photo = r.photos.filter(pk=pk, kind="photo").first() if r else None
+    if photo is None:
+        raise Http404
+    f = photo.thumb if photo.thumb and "thumb" in request.GET else photo.file
+    if cloud.active():
+        store = cloud.storage()
+        if store.exists(f.name):
+            return _public(HttpResponseRedirect(store.signed_url(f.name, expire=900, content_type="image/jpeg")))
+    try:
+        fh = f.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404
+    ctype = mimetypes.guess_type(f.name)[0] or "image/jpeg"
+    if not ctype.startswith("image/") or ctype == "image/svg+xml":
+        raise Http404
+    return _public(FileResponse(fh, content_type=ctype))
 
 
 @require_POST

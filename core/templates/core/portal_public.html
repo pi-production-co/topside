@@ -22,6 +22,8 @@
   .item .w.open { color: var(--warn); font-weight: 650; } .item .w.accepted, .item .w.approved, .item .w.paid, .item .w.done { color: var(--good); }
   .item .go { color: var(--accent); font-weight: 700; white-space: nowrap; }
   .owed { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 10px 14px; margin-top: 14px; }
+  .upd { border-top: 1px solid #eef0f3; padding: 12px 4px; } .upd:first-of-type { border-top: 0; } .upd .t { font-weight: 650; } .upd .sum { margin: 4px 0 8px; }
+  .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; } .pics img { display: block; width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 6px; }
   .gone { text-align: center; padding: 40px 20px; }
 </style>
 </head>
@@ -37,11 +39,15 @@
     <h1>Your project</h1>
     <div class="small">{{ customer }} &middot; {{ address }}</div>
     {% if data.owed %}<div class="owed" id="portal-owed"><b>{{ data.owed|cents_fmt }}</b> is still owed. Open the invoice below to see the details.</div>{% endif %}
+    {% if data.updates %}<h2 id="portal-updates">Daily updates</h2>
+      {% for u in data.updates %}<div class="upd"><div class="t">{{ u.day|date:"l, F j" }}</div>
+        {% if u.summary %}<p class="sum">{{ u.summary|linebreaksbr }}</p>{% endif %}
+        {% if u.photos %}<div class="pics">{% for pk in u.photos %}<a href="{% url 'portal_photo' token pk %}" target="_blank" rel="noopener"><img src="{% url 'portal_photo' token pk %}?thumb=1" alt="Photo from {{ u.day|date:'F j' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}</div>{% endfor %}{% endif %}
     {% for name, rows in data.sections %}
       <h2>{{ name }}</h2>
       {% for r in rows %}<a class="item" href="{{ r.path }}"><span><span class="t">{{ r.title }}</span><br><span class="w {{ r.state }}">{{ r.word }}{% if r.total is not None %} &middot; {{ r.total|cents_fmt }}{% endif %}{% if r.options %} &middot; {{ r.options }} options{% endif %}{% if r.balance %} &middot; {{ r.balance|cents_fmt }} due{% endif %}</span></span><span class="go">Open &rsaquo;</span></a>{% endfor %}
     {% empty %}
-      <p class="small" style="margin-top:18px">Nothing has been shared yet. When we send you an estimate, an invoice or the schedule, it will show up here.</p>
+      {% if not data.updates %}<p class="small" style="margin-top:18px">Nothing has been shared yet. When we send you an estimate, an invoice or the schedule, it will show up here.</p>{% endif %}
     {% endfor %}
   </div>
   <p class="small" style="text-align:center;margin-top:12px">Questions? {% if phone %}Call {{ phone }}{% else %}Contact {{ company }}{% endif %}.</p>

@@ -42,7 +42,7 @@ ALL_CORE = [
     "invoice", "invoiceline", "payment", "jobfile", "permit", "warranty", "note", "communication", "brandsettings",
     "checklisttemplate", "checklisttemplateitem", "jobchecklist", "jobchecklistitem",
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord", "leadalertsettings", "leadlog", "snippet", "leademail", "inboxstatus", "mailboxlink",
-    "task", "tasktemplate", "tasktemplateitem", "jobkit", "jobkituse", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
+    "task", "tasktemplate", "tasktemplateitem", "jobkit", "jobkituse", "dailyreport", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
     "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin", "marketingsettings", "marketingpost",
 ]
 
@@ -64,10 +64,10 @@ ROLE_TABLE = {
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
         "stagedefinition": "v", "stagemessage": "v", "stagemessagesent": "v", "checklists": "vacd", "expenseaccount": "v", "bill": "v", "billline": "v", "billpayment": "v", "creditmemo": "v", "account": "v", "accountmap": "v", "journalentry": "v", "journalline": "v", "bankaccount": "v", "bankimport": "v", "banktransaction": "v", "reconciliation": "v", "monthclose": "v",
-        "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobkit": "vacd", "jobkituse": "v", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
+        "task": "vacd", "tasktemplate": "vacd", "tasktemplateitem": "vacd", "jobkit": "vacd", "jobkituse": "v", "dailyreport": "vacd", "jobphase": "vacd", "phasetemplate": "vacd", "phasetemplateitem": "vacd",
     },
     "dispatcher": {
-        "task": "vac", "jobphase": "v",
+        "task": "vac", "dailyreport": "vac", "jobphase": "v",
         "scheduleentry": "vacd", "visitline": "vacd", "contact": "vac", "property": "vac", "building": "vac", "job": "v", "jobstagehistory": "v", "jobfile": "v",
         "note": "vac", "communication": "vac", "crew": "vac", "employee": "v", "timeentry": "v", "subcontractor": "v", "subworkorder": "v",
         "materialorder": "v", "materialorderline": "v", "materiallist": "v", "materiallistitem": "v", "stagedefinition": "v",

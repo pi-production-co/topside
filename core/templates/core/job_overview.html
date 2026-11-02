@@ -203,6 +203,17 @@
       {% if add_visit_url %}<p style="margin:10px 0 0"><a href="{{ add_visit_url }}">+ Add a visit</a></p>{% endif %}
     </section>
 
+    {% if daily %}
+    <section class="jo-card" id="jo-daily">
+      <h2>Daily reports</h2>
+      <p class="sm" style="margin:0 0 6px">A short note and photos for each day of work. The customer sees published ones on their project page.</p>
+      {% if daily.rows %}<ul class="plain">{% for r in daily.rows %}<li><a href="{% url 'daily_report' job.pk %}?day={{ r.day|date:'Y-m-d' }}"><b>{{ r.day|date:"D, M j" }}</b></a>
+        <span class="sm">&middot; {% if r.published_at %}shown to the customer{% else %}draft{% endif %}{% if r.photos.all %} &middot; {{ r.photos.all|length }} photo{{ r.photos.all|length|pluralize }}{% endif %}</span>
+        {% if r.summary %}<div class="sm">{{ r.summary|truncatechars:110 }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if daily.can_manage %}<p style="margin:8px 0 0"><a class="jo-btn primary" href="{% url 'daily_report' job.pk %}" id="jo-daily-new">Write today's report</a></p>{% endif %}
+    </section>
+    {% endif %}
+
     {% if docs %}
     <section class="jo-card" id="jo-files">
       <h2>Files <small class="sm">({{ docs.rows|length }})</small></h2>

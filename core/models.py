@@ -3408,3 +3408,21 @@ class JobKitUse(models.Model):
     class Meta:
         ordering = ["-applied_at", "-id"]
 
+
+class DailyReport(Timestamped):
+    """What got done on a job today, for the customer's portal (r268): a short note and the photos picked for it. Only published reports are shown to the customer."""
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="daily_reports")
+    day = models.DateField()
+    visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    summary = models.TextField(blank=True)
+    photos = models.ManyToManyField("JobFile", blank=True, related_name="+")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    published_at = models.DateTimeField(null=True, blank=True, help_text="Empty means a draft the customer cannot see.")
+    notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-day", "-id"]
+        constraints = [models.UniqueConstraint(fields=["job", "day"], name="one_daily_report_per_day")]
+
+    def __str__(self):
+        return f"{self.job_id} {self.day}"

@@ -12,7 +12,7 @@ import secrets
 from django.urls import reverse
 from django.utils import timezone
 
-from . import estimate_share, estimates, invoice_share, invoices, timeline_share
+from . import daily_reports, estimate_share, estimates, invoice_share, invoices, timeline_share
 from .models import ChangeOrder, Estimate, Inspection, Invoice, Job, JobChecklist
 
 
@@ -110,5 +110,6 @@ def view(job, today=None):
     sections = [("Estimates", _estimates(job)), ("Change orders", _change_orders(job)), ("Invoices", _invoices(job)),
                 ("Schedule", [tl] if tl else []), ("Checklists", _checklists(job)), ("Inspection reports", _inspections(job))]
     sections = [(name, rows) for name, rows in sections if rows]
+    updates = daily_reports.public_rows(job)
     owed = sum(r["balance"] for name, rows in sections if name == "Invoices" for r in rows)
-    return {"sections": sections, "count": sum(len(r) for _, r in sections), "owed": owed}
+    return {"sections": sections, "updates": updates, "count": sum(len(r) for _, r in sections) + len(updates), "owed": owed}

@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .dr { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; color:var(--text); max-width:760px; }
+  .dark .dr { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; }
+  .dr h1 { margin:0 0 4px; font-size:1.5rem; font-weight:750; }
+  .dr label.l { display:block; font-weight:650; margin:14px 0 4px; }
+  .dr textarea { width:100%; max-width:100%; min-height:140px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  .dr input[type=date] { padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .dr .why { color:var(--muted); font-size:.86rem; } .dr .err { color:#b91c1c; font-weight:650; }
+  .dr .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; }
+  .dr .grid label { display:block; position:relative; cursor:pointer; border:2px solid var(--line); border-radius:8px; overflow:hidden; }
+  .dr .grid img { display:block; width:100%; aspect-ratio:1/1; object-fit:cover; }
+  .dr .grid input { position:absolute; top:6px; left:6px; width:20px; height:20px; }
+  .dr .btn { padding:7px 16px; border-radius:8px; border:1px solid var(--color-primary-600,#7c3aed); background:var(--bg); color:var(--text); font-weight:650; cursor:pointer; }
+  .dr .btn.primary { background:var(--color-primary-600,#7c3aed); color:#fff; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="dr">
+  <h1>Daily report</h1>
+  <p class="why" style="margin:0 0 8px">{{ job.primary_contact.name }} &middot; {{ job.site.address }} &middot; <a href="{{ job_url }}">Back to the job</a></p>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="get" style="margin:0 0 6px"><label class="l" for="dr-day" style="display:inline">Day</label> <input type="date" id="dr-day" name="day" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" onchange="this.form.submit()"></form>
+  <form method="post" id="dr-form">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+    <label class="l" for="dr-summary">What got done</label>
+    <textarea id="dr-summary" name="summary" maxlength="4000" placeholder="Torn off the north slope and dried it in. Tomorrow: shingles on the south side.">{{ summary }}</textarea>
+    <div class="why">The customer reads this on their project page. Keep it plain, no prices or crew gossip.{% if not existing and summary %} Started from the work items marked done that day.{% endif %}</div>
+    <label class="l">Photos to show the customer</label>
+    {% if photos %}<div class="grid">{% for p in photos %}<label><img src="{{ p.thumb.url }}" alt="Job photo {{ forloop.counter }}" loading="lazy"><input type="checkbox" name="photo" value="{{ p.pk }}"{% if p.pk in chosen %} checked{% endif %}></label>{% endfor %}</div>
+    <div class="why">Only ticked pictures are shown. Untick any that show damage, people, or anything private.</div>
+    {% else %}<p class="why">No photos from this day yet. Add them on the <a href="{% url 'job_photos' job.pk %}">photos page</a>, then come back.</p>{% endif %}
+    <label style="display:block;margin-top:14px"><input type="checkbox" name="notify" value="1"> When I publish, also tell the customer (a text, or an email if they can't get texts)</label>
+    {% if not has_portal %}<div class="why">This will also turn on the customer's project page link.</div>{% endif %}
+    <p style="margin-top:16px">
+      <button class="btn primary" type="submit" name="action" value="publish">{% if existing.published_at %}Save and keep published{% else %}Publish to the customer{% endif %}</button>
+      <button class="btn" type="submit" name="action" value="draft">{% if existing.published_at %}Save without notifying{% else %}Save as a draft{% endif %}</button>
+    </p>
+    {% if existing %}<p class="why">{% if existing.published_at %}Published {{ existing.published_at|date:"M j, g:i a" }}.{% else %}Draft: the customer cannot see this yet.{% endif %}
+      {% if existing.published_at %}<button class="btn" type="submit" name="action" value="unpublish">Hide from the customer</button>{% endif %}
+      <button class="btn" type="submit" name="action" value="delete" onclick="return confirm('Delete this day\'s report?')">Delete</button></p>{% endif %}
+  </form>
+</div>
+{% endblock %}
