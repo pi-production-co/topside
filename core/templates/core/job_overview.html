@@ -5,7 +5,8 @@
 {% block extrastyle %}{{ block.super }}
 <style>.mention { background: rgba(124,58,237,.14); border-radius: 4px; padding: 0 3px; font-weight: 650; }</style>
 <style>
-  .jo { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; color:var(--text); max-width:1100px; }
+  .jo { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; --bad:#b91c1c; --t:var(--text); --l:var(--line); --m:var(--muted); --acc:var(--accent); color:var(--text); max-width:1100px; }
+  .jo input[readonly] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; }
   .dark .jo { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; --bad:#f87171; }
   .jo * { box-sizing:border-box; }
   .jo-top { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:12px; padding:12px 18px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
