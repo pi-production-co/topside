@@ -22,6 +22,12 @@ class Command(BaseCommand):
             self.stdout.write(f"New lead alerts: {a['alerts']} sent, {a['nudges']} nudges. {a['note']}".strip())
         except Exception as exc:                                    # an alert problem must never stop the other jobs
             self.stdout.write(f"New lead alerts: not run ({exc.__class__.__name__}).")
+        try:
+            from core import storms
+            st = storms.run_auto()
+            self.stdout.write(f"Storm texts: {st['new_events']} new storms, {st['sent']} sent, {st['failed']} failed, {st['skipped']} skipped. {st['note']}".strip())
+        except Exception as exc:                                    # a storm-text problem must never stop the other jobs
+            self.stdout.write(f"Storm texts: not run ({exc.__class__.__name__}).")
         if lead_inbox.imap_configured():
             r = lead_inbox.poll()                                   # poll() never raises
             self.stdout.write(f"Email inbox: {r['found']} replies from leads. {r['error']}".strip())

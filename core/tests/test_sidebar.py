@@ -23,7 +23,7 @@ class MenuLayoutTests(EstimateBase):
     def test_no_link_is_listed_twice(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
         self.assertEqual(len(titles), len(set(titles)))
-        self.assertEqual(len(titles), 115)
+        self.assertEqual(len(titles), 116)
 
     def test_contacts_and_properties_are_not_in_the_menu(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
@@ -47,7 +47,7 @@ class MenuLayoutTests(EstimateBase):
         where = {i["title"]: g["title"] for g in nav() for i in g["items"]}
         self.assertEqual(where["Review requests"], "Marketing")
         self.assertEqual(where["Reminder texts"], "Schedule & deliveries")
-        self.assertEqual([i["title"] for g in nav() if g["title"] == "Sales" for i in g["items"]], ["Sales hub", "Prospects", "Call queue", "Texts", "Import leads", "Customers", "Estimates", "Estimate follow-ups", "Measurement reports", "Insurance claims", "Invoices", "Unpaid invoices"])
+        self.assertEqual([i["title"] for g in nav() if g["title"] == "Sales" for i in g["items"]], ["Sales hub", "Prospects", "Call queue", "Texts", "Storm texts", "Import leads", "Customers", "Estimates", "Estimate follow-ups", "Measurement reports", "Insurance claims", "Invoices", "Unpaid invoices"])
         self.assertEqual(where["Sort employees and subs"], "Time & payroll")
         self.assertEqual(where["Job numbers"], "Imports & cleanup")
         self.assertEqual(where["Failed sign-ins"], "Setup")

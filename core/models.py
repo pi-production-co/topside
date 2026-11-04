@@ -3492,6 +3492,88 @@ class ProspectPhoto(models.Model):
         ordering = ["created_at", "id"]
 
 
+DEFAULT_STORM_TEXT = ("Hi {first}, it's {company}. Storms came through your area on {date}. If you'd like a free roof check, just reply YES "
+                      "and we'll reach out. Reply STOP to opt out.")
+
+
+class StormSettings(models.Model):
+    """Storm texts to past customers who agreed to texts (core/storms.py). One row. Off until an owner switches it on."""
+    enabled = models.BooleanField("Watch for storms", default=False, help_text="Checks the National Weather Service every hour for warnings in your state. Nothing is ever texted without a person approving a batch.")
+    state = models.CharField("State to watch", max_length=2, default="AR", help_text="Two-letter state, like AR.")
+    min_hail_in = models.DecimalField("Hail at least (inches)", max_digits=3, decimal_places=2, default=1, help_text="Severe thunderstorm warnings that mention hail this big or bigger. 1.00 is about a quarter.")
+    min_wind_mph = models.PositiveSmallIntegerField("Wind at least (mph)", default=60, help_text="Or wind gusts this strong or stronger.")
+    include_tornado = models.BooleanField("Include tornado warnings", default=True)
+    batch_cap = models.PositiveSmallIntegerField("Most people in one batch", default=500, help_text="A batch is never larger than this.")
+    send_from_hour = models.PositiveSmallIntegerField("Send texts from (hour, 24h)", default=9)
+    send_to_hour = models.PositiveSmallIntegerField("Stop sending at (hour, 24h)", default=19)
+    repeat_days = models.PositiveSmallIntegerField("Skip anyone storm-texted in the last (days)", default=30)
+    message = models.TextField("Message", default=DEFAULT_STORM_TEXT, help_text="Placeholders: {first} {company} {date}. 'Reply STOP' is added if you leave it out.")
+    last_checked_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_error = models.CharField(max_length=200, blank=True, editable=False)
+
+    class Meta:
+        verbose_name_plural = "storm settings"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class StormEvent(models.Model):
+    """One qualifying National Weather Service warning. Ready to text about once it has expired (the storm has passed)."""
+    nws_id = models.CharField(max_length=200, unique=True)
+    event = models.CharField(max_length=80)
+    headline = models.CharField(max_length=300, blank=True)
+    area = models.CharField(max_length=300, blank=True)
+    hail_in = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
+    wind_mph = models.PositiveSmallIntegerField(null=True, blank=True)
+    onset = models.DateTimeField(null=True, blank=True)
+    expires = models.DateTimeField()
+    geometry = models.TextField(blank=True, help_text="The warned area as GeoJSON. Blank when the weather service sent no map shape.")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-expires", "-id"]
+
+    def __str__(self):
+        return f"{self.event} {self.expires:%b %d %H:%M}"
+
+
+class StormBatch(models.Model):
+    """A reviewed group of people to storm-text. Frozen when made; a person approves it before anything is sent."""
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Waiting for approval"
+        APPROVED = "approved", "Approved, sending"
+        DONE = "done", "Finished"
+        CANCELLED = "cancelled", "Cancelled"
+
+    events = models.ManyToManyField(StormEvent, related_name="batches")
+    message = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    over_cap = models.PositiveIntegerField(default=0, help_text="People who qualified but did not fit under the batch limit.")
+    skipped = models.TextField(blank=True, help_text="Why others in the area were left out, as JSON.")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class StormRecipient(models.Model):
+    batch = models.ForeignKey(StormBatch, on_delete=models.CASCADE, related_name="recipients")
+    contact = models.ForeignKey(Contact, null=True, on_delete=models.SET_NULL, related_name="+")
+    phone = models.CharField(max_length=20, db_index=True)
+    status = models.CharField(max_length=8, default="pending", help_text="pending, sent, failed, skipped")
+    reason = models.CharField(max_length=200, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    text = models.ForeignKey("TextMessage", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["id"]
+
+
 class SignedPaper(Timestamped):
     """A document a customer signed online (r271): what they saw (kept as text), who signed, when and from where, and the signed PDF filed on the job.
     The hash is a fingerprint of the document text, so it is clear later exactly which wording was signed."""

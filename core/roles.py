@@ -44,6 +44,7 @@ ALL_CORE = [
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord", "leadalertsettings", "leadlog", "snippet", "leademail", "inboxstatus", "mailboxlink",
     "task", "tasktemplate", "tasktemplateitem", "jobkit", "jobkituse", "dailyreport", "intakequestion", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
     "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin", "marketingsettings", "marketingpost",
+    "stormsettings", "stormevent", "stormbatch", "stormrecipient",
 ]
 
 
@@ -60,6 +61,7 @@ def _expand(spec):
 ROLE_TABLE = {
     "owner": {**{m: "vacd" for m in ALL_CORE}, "marketingpost": "vacdp"},
     "office": {
+        "stormsettings": "vac", "stormevent": "vac", "stormbatch": "vac", "stormrecipient": "v",
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
@@ -329,6 +331,18 @@ def may_pmp_scan(user):
 
 def sees_pmp_scan(request):
     return may_pmp_scan(request.user)
+
+
+def may_storms(user):
+    return user.has_perm("core.change_stormbatch") and user.has_perm("core.add_stormbatch")
+
+
+def sees_storms(request):
+    return may_storms(request.user)
+
+
+def may_storm_settings(user):
+    return user.has_perm("core.change_stormsettings")
 
 
 def may_estimator_fix(user):

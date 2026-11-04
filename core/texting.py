@@ -105,6 +105,12 @@ def ingest(from_number, body, sid="", num_media=0, now=None):
                 p.save(update_fields=["sms_opt_out"])
     if job and contact:
         Communication.objects.create(job=job, contact=contact, channel="sms", direction="in", body=text[:2000], sent_at=now)
+    if prospect is None and contact is not None and not flood:
+        from . import storms
+        prospect = storms.reply_lead(n, contact, text, now)       # an answer to a storm text becomes a lead (r275)
+        if prospect:
+            rec.prospect = prospect
+            rec.save(update_fields=["prospect"])
     if prospect and not flood:
         fields = ["updated_at"]
         prospect.sequence_stopped = True

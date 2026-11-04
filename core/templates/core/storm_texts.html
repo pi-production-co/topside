@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:1000px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .cm-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm td.n, .cm th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .cm textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--bg); color:var(--text); font:inherit; min-height:90px; }
+  .cm input[type=number] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); width:90px; }
+  .cm select { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+  .cm input[type=text] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); width:100%; min-width:140px; }
+  .cm td small, .cm .sm { color:var(--muted); font-size:.8rem; }
+  .cm label.ch { display:inline-flex; gap:6px; align-items:center; margin-right:12px; white-space:nowrap; }
+  .cm tr.off input[type=text] { opacity:.35; }
+  @media (max-width: 640px) {                       /* phone: each job is a card instead of a three-column table */
+    .cm-card { padding: 8px 12px; }
+    .cm table, .cm tbody { display:block; }
+    .cm tr:first-child { display:none; }
+    .cm tr { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+    .cm tr > td { display:block; border:0; padding:0; }
+    .cm tr > td:nth-child(2) { flex:1 1 0; min-width:0; font-weight:700; }
+    .cm tr > td:nth-child(3) { flex:0 0 100%; }
+    .cm tr > td:nth-child(4) { flex:0 0 100%; }
+  }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm" id="storm-texts">
+  <h1>Storm texts</h1>
+  <p class="lead">After a storm, text past customers who agreed to get texts and live in the area that was hit. Topside watches National Weather Service warnings and tells you when a storm has passed. You pick the storms, read the message, and approve. Nothing is sent until you do, and anyone who replies becomes a lead.</p>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not texting_ready %}<div class="cm-note">Texting is not switched on yet (Setup &gt; Calling), so approved batches will wait.</div>{% endif %}
+  {% if not s.enabled %}<div class="cm-note">Storm watching is <b>off</b>. Turn it on below to start collecting storms.</div>{% endif %}
+  {% if s.last_error %}<div class="cm-note">The last weather check did not work: {{ s.last_error }}. It tries again every hour.</div>{% endif %}
+
+  <div class="cm-card">
+    <h2>Storms</h2>
+    {% if rows %}
+    <form method="post" action="{% url 'storm_prepare' %}">{% csrf_token %}
+    <table>
+      <tr><th></th><th>Storm</th><th>When</th><th class="n">People who can be texted</th></tr>
+      {% for r in rows %}<tr>
+        <td>{% if r.ready %}<input type="checkbox" name="event" value="{{ r.e.pk }}" aria-label="Include {{ r.e.event }}">{% endif %}</td>
+        <td>{{ r.e.event }}{% if r.e.hail_in %} &middot; hail {{ r.e.hail_in }} in{% endif %}{% if r.e.wind_mph %} &middot; wind {{ r.e.wind_mph }} mph{% endif %}<br><small>{{ r.e.area|truncatechars:90 }}</small></td>
+        <td><small>{{ r.e.expires|date:"D M j, g:i A" }}{% if r.waiting %}<br>still in effect{% elif r.no_map %}<br>no map area from the weather service{% elif not r.ready %}<br>too old{% endif %}</small></td>
+        <td class="n">{% if r.ready %}{{ r.count }}{% else %}-{% endif %}</td>
+      </tr>{% endfor %}
+    </table>
+    <p class="sm">Tick one or more storms that have passed. People inside more than one are counted once.</p>
+    <p><button class="cm-btn" type="submit">Prepare a batch</button></p>
+    </form>
+    {% else %}<p class="sm">No storms yet. {% if s.enabled %}Warnings that meet your limits show up here within an hour of being issued.{% endif %}</p>{% endif %}
+  </div>
+
+  {% if batches %}
+  <div class="cm-card">
+    <h2>Recent batches</h2>
+    <table>
+      <tr><th>Made</th><th>Status</th><th class="n">People</th><th></th></tr>
+      {% for b in batches %}<tr><td>{{ b.created_at|date:"M j, g:i A" }}</td><td>{{ b.get_status_display }}</td><td class="n">{{ b.recipients.count }}</td><td><a href="{% url 'storm_batch' b.pk %}">Open</a></td></tr>{% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if can_settings %}
+  <div class="cm-card">
+    <h2>Settings</h2>
+    <form method="post">{% csrf_token %}
+      <p><label class="ch"><input type="checkbox" name="enabled" {% if s.enabled %}checked{% endif %}> Watch for storms</label>
+         <label class="ch"><input type="checkbox" name="include_tornado" {% if s.include_tornado %}checked{% endif %}> Include tornado warnings</label></p>
+      <p>State <input type="text" name="state" value="{{ s.state }}" maxlength="2" style="width:60px">
+         &nbsp; Hail at least <input type="number" name="min_hail_in" value="{{ s.min_hail_in }}" step="0.25" min="0"> in
+         &nbsp; or wind at least <input type="number" name="min_wind_mph" value="{{ s.min_wind_mph }}" min="0"> mph</p>
+      <p>Most people per batch <input type="number" name="batch_cap" value="{{ s.batch_cap }}" min="1" max="1000">
+         &nbsp; Send between <input type="number" name="send_from_hour" value="{{ s.send_from_hour }}" min="0" max="23"> and <input type="number" name="send_to_hour" value="{{ s.send_to_hour }}" min="1" max="24"> o'clock
+         &nbsp; Skip anyone storm-texted in the last <input type="number" name="repeat_days" value="{{ s.repeat_days }}" min="0"> days</p>
+      <p class="sm">Message. Use {first}, {company} and {date}. "Reply STOP" is added if you leave it out.</p>
+      <textarea name="message" maxlength="320">{{ s.message }}</textarea>
+      <p><button class="cm-btn" type="submit">Save settings</button></p>
+    </form>
+    <p class="sm">Only customers whose record shows they agreed to texts are ever included, and anyone who replied STOP is left out. Customers need a mapped address (Setup &gt; Map locations) to be matched to a storm.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
