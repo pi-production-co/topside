@@ -247,6 +247,15 @@ def _activity():
 # --------------------------------------------------------------------------
 # The whole page
 # --------------------------------------------------------------------------
+EARLY_DAYS = 5          # through the 5th of a month, "this month" is too thin to mean much
+
+
+def default_range(today=None):
+    """What the dashboard opens on when nobody picked a range: the last 30 days in the first few days of a month, else this month."""
+    today = today or timezone.localdate()
+    return "last30" if today.day <= EARLY_DAYS else "month"
+
+
 def build_dashboard(range_key="month", *, schedule=True, pipeline=True, money=True, activity=True, today=None):
     """
     Each flag says whether the viewer may see that group; a group they may not

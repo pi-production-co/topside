@@ -930,7 +930,7 @@ def dashboard(request):
         from django.shortcuts import redirect
         return redirect("myday")                    # crew members have no company numbers: their day is their home page
     d = dash.build_dashboard(
-        request.GET.get("range", "month"),
+        request.GET.get("range") or dash.default_range(),
         schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], activity=show["activity"],
     )
     for row in (d.schedule or {}).get("today", []):
