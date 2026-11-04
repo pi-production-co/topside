@@ -329,3 +329,11 @@ def may_pmp_scan(user):
 
 def sees_pmp_scan(request):
     return may_pmp_scan(request.user)
+
+
+def may_estimator_fix(user):
+    return user.has_perm("core.change_job")
+
+
+def sees_estimator_fix(request):
+    return may_estimator_fix(request.user)

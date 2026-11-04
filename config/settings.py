@@ -476,6 +476,7 @@ UNFOLD = {
                     {"title": "Find insurance jobs", "icon": "manage_search", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},
                     {"title": "Review job types", "icon": "label", "link": reverse_lazy("review_job_types"), "permission": "core.roles.sees_job_class_review"},
                     {"title": "Find PMP jobs", "icon": "cleaning_services", "link": reverse_lazy("pmp_scan"), "permission": "core.roles.sees_pmp_scan"},
+                    {"title": "Put estimators back", "icon": "person_pin", "link": reverse_lazy("estimator_fix"), "permission": "core.roles.sees_estimator_fix"},
                     {"title": "Map locations", "icon": "pin_drop", "link": reverse_lazy("map_locations"), "permission": "core.roles.sees_hcp_import"},
                 ],
             },

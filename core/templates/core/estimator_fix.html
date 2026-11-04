@@ -1,0 +1,88 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:1000px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .cm-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm td.n, .cm th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .cm select { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+  .cm input[type=text] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); width:100%; min-width:140px; }
+  .cm td small, .cm .sm { color:var(--muted); font-size:.8rem; }
+  .cm label.ch { display:inline-flex; gap:6px; align-items:center; margin-right:12px; white-space:nowrap; }
+  .cm tr.off input[type=text] { opacity:.35; }
+  @media (max-width: 640px) {                       /* phone: each job is a card instead of a three-column table */
+    .cm-card { padding: 8px 12px; }
+    .cm table, .cm tbody { display:block; }
+    .cm tr:first-child { display:none; }
+    .cm tr { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+    .cm tr > td { display:block; border:0; padding:0; }
+    .cm tr > td:nth-child(2) { flex:1 1 0; min-width:0; font-weight:700; }
+    .cm tr > td:nth-child(3) { flex:0 0 100%; }
+    .cm tr > td:nth-child(4) { flex:0 0 100%; }
+  }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm" id="estimator-fix">
+  <h1>Put estimators back</h1>
+  <p class="lead">When the Housecall Pro estimates came over, the name of the person who gave each estimate was saved only in the estimate's notes. This reads those names and fills in the Estimator on the job, so reports, follow-up timers and "my leads" can see it. Jobs that already have an estimator are never changed. Past appointments are not rebuilt (Housecall Pro's reports do not include them).</p>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if f.clear or f.conflicts %}
+  <form method="post">{% csrf_token %}
+  {% if f.clear %}
+  <div class="cm-card">
+    <h2>{{ f.clear }} job{{ f.clear|pluralize }} with a clear answer</h2>
+    <p class="sm">Every estimate on these jobs names the same person, and that person is on your employee list.</p>
+    <table>
+      <tr><th>Estimator</th><th class="n">Jobs</th></tr>
+      {% for e, n in f.by_person %}<tr><td>{{ e.name }}</td><td class="n">{{ n }}</td></tr>{% endfor %}
+    </table>
+    <p><button class="cm-btn" type="submit" name="all_clear" value="1">Fill in all {{ f.clear }}</button></p>
+  </div>
+  {% endif %}
+  {% if f.rows %}
+  <div class="cm-card">
+    <h2>{{ f.conflicts }} job{{ f.conflicts|pluralize }} to decide</h2>
+    <p class="sm">The estimates on these jobs name different people, or name two people at once. The first choice is the accepted estimate's person, otherwise the newest. Pick who to use, or leave it on "Skip".{% if f.conflicts > f.shown %} Showing the first {{ f.shown }}; apply these and come back for the rest.{% endif %}</p>
+    <table>
+      <tr><th>Job</th><th>Estimator</th></tr>
+      {% for r in f.rows %}
+      <tr>
+        <td>{{ r.job.job_number }}<br><small>{{ r.job.primary_contact.name }}</small></td>
+        <td><select name="pick_{{ r.job.pk }}" aria-label="Estimator for job {{ r.job.job_number }}"><option value="">Skip</option>{% for e in r.choices %}<option value="{{ e.pk }}">{{ e.name }}</option>{% endfor %}</select></td>
+      </tr>{% endfor %}
+    </table>
+    <p><button class="cm-btn" type="submit">Apply my choices</button></p>
+  </div>
+  {% endif %}
+  </form>
+  {% else %}<div class="cm-card">Nothing to fill in right now. Either every imported job already has an estimator, or no estimate notes name someone on your employee list.</div>{% endif %}
+  {% if f.unmatched %}
+  <div class="cm-card">
+    <h2>Names that are not on your employee list</h2>
+    <p class="sm">These came from Housecall Pro but match nobody in Topside, so they were left out. If they are people who left, add them under Employees (same spelling) and come back to this page. Counts are estimates.</p>
+    <table>
+      <tr><th>Name in Housecall Pro</th><th class="n">Estimates</th></tr>
+      {% for name, n in f.unmatched %}<tr><td>{{ name }}</td><td class="n">{{ n }}</td></tr>{% endfor %}
+    </table>
+    {% if f.unmatched_total > 40 %}<p class="sm">Showing the 40 most common of {{ f.unmatched_total }}.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
