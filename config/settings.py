@@ -390,6 +390,7 @@ UNFOLD = {
                     {"title": "Predicted vs actual", "icon": "query_stats", "link": reverse_lazy("close_forecast"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Lead sources", "icon": "campaign", "link": reverse_lazy("lead_sources"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Sales report", "icon": "leaderboard", "link": reverse_lazy("sales_report"), "permission": "core.roles.sees_sales_report"},
+                    {"title": "Money summary", "icon": "paid", "link": reverse_lazy("money_summary"), "permission": "core.roles.sees_profit"},
                     {"title": "Job profit", "icon": "monitoring", "link": reverse_lazy("profit_report"), "permission": "core.roles.sees_profit"},
                     {"title": "Quoted vs actual margin", "icon": "compare_arrows", "link": reverse_lazy("margin_report"), "permission": "core.roles.sees_margin_report"},
                     {"title": "Report emails", "icon": "schedule_send", "link": reverse_lazy("report_emails"), "permission": "core.report_mail_views.can_see"},

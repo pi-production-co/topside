@@ -158,6 +158,18 @@ def cash(start, end):
     return _dollars(sum(v for k, v in net.items() if k in ids))
 
 
+def received(start, end):
+    """Money in that week (refunds taken off). Works without the accounting suite."""
+    return _dollars(Payment.objects.filter(received_at__gte=start, received_at__lte=end).aggregate(t=Sum("amount_cents"))["t"])
+
+
+def spent(start, end):
+    """Money out that week on jobs: materials ordered, in-house labor, and sub payments. Works without the accounting suite."""
+    from . import lite_books
+    rep = lite_books.build_range(start, end)
+    return _dollars(rep)
+
+
 def unclassified(start, end):
     """(jobs sold that week, payment dollars received that week) that belong to a job with no work type: they are in no work type row."""
     sold = _sold(start, end).filter(work_type="").count()
@@ -179,6 +191,8 @@ MEASURES.update({
     "backlog": ("Backlog", "dollar", "Contract value of sold jobs that are not finished (started or not), as of the moment you send.", backlog, True),
     "ar": ("A/R", "dollar", "What customers still owe on sent invoices, as of the moment you send.", ar, True),
     "ap": ("A/P", "dollar", "What we still owe on open bills, as of the moment you send.", ap, True),
+    "received": ("Money Received", "dollar", "Payments received that week, refunds taken off.", received, False),
+    "spent": ("Job Costs Paid", "dollar", "Materials ordered, in-house labor and subcontractor payments that week.", spent, False),
     "cash": ("Cash on Hand", "dollar", "Bank account balances in the books, as of the moment you send.", cash, True),
     "scheduled_reroof": ("Re-Roofs Scheduled", "number", "Re-roof jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("reroof"), True),
     "scheduled_repair": ("Repairs Scheduled", "number", "Repair jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("repair"), True),

@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load margin_tags %}
+
+{% block extrastyle %}{{ block.super }}
+{% include "core/_profit_styles.html" %}
+<style>
+  .pr-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .pr-filters select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .9rem; }
+  .pr-btn { min-height: 38px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text) !important; font-weight: 650; font-size: .88rem; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="pr" style="max-width: 1100px">
+  <h1>Money summary</h1>
+  <p class="lead">Money in, money out and what is still owed, worked from invoices, payments, material orders, hours and sub payments. It counts money on the day it was received or paid. Vendor bills are not included. Office only.</p>
+  <form class="pr-filters" method="get" id="pr-form">
+    <select name="period" aria-label="Period">{% for k, label in periods %}<option value="{{ k }}"{% if r.name == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <span class="sub" style="color:var(--muted)">{{ r.first|date:"M j, Y" }} to {{ r.last|date:"M j, Y" }}</span>
+    <span style="flex:1"></span>
+    <a class="pr-btn" href="?period={{ r.name }}&format=csv">Download CSV</a>
+  </form>
+
+  <div class="pr-tiles">
+    <div class="pr-tile"><div class="l">Received</div><div class="v">{{ r.total.received|add:r.total.refunds|money }}</div><div class="s">refunds taken off</div></div>
+    <div class="pr-tile"><div class="l">Job costs paid</div><div class="v">{{ r.total.cost|money }}</div><div class="s">materials, labor, subs</div></div>
+    <div class="pr-tile {% if r.total.net < 0 %}bad{% endif %}"><div class="l">Net</div><div class="v">{{ r.total.net|money }}</div><div class="s">received minus costs</div></div>
+    <div class="pr-tile"><div class="l">Billed</div><div class="v">{{ r.total.billed|money }}</div><div class="s">invoices sent in the period</div></div>
+    <div class="pr-tile {% if r.overdue %}bad{% endif %}"><div class="l">Owed to us now</div><div class="v">{{ r.owed|money }}</div><div class="s">{{ r.overdue|money }} overdue</div></div>
+  </div>
+  {% if r.unapproved %}<ul class="pr-notes"><li>{{ r.unapproved }} time entr{{ r.unapproved|pluralize:"y,ies" }} in this period {{ r.unapproved|pluralize:"is,are" }} not approved yet, so labor may change.</li></ul>{% endif %}
+
+  <div class="pr-h">By month</div>
+  <div class="pr-wrap"><table class="pr-t">
+    <thead><tr><th>Month</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Refunds</th><th class="n">Materials</th><th class="n">Labor</th><th class="n">Subs</th><th class="n">Net</th></tr></thead>
+    <tbody>{% for m in r.rows %}<tr><td>{{ m.label }}</td><td class="n">{{ m.billed|money }}</td><td class="n">{{ m.received|money }}</td><td class="n">{{ m.refunds|money }}</td><td class="n">{{ m.materials|money }}</td><td class="n">{{ m.labor|money }}</td><td class="n">{{ m.subs|money }}</td><td class="n{% if m.net < 0 %} neg{% endif %}">{{ m.net|money }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td>Total</td><td class="n">{{ r.total.billed|money }}</td><td class="n">{{ r.total.received|money }}</td><td class="n">{{ r.total.refunds|money }}</td><td class="n">{{ r.total.materials|money }}</td><td class="n">{{ r.total.labor|money }}</td><td class="n">{{ r.total.subs|money }}</td><td class="n{% if r.total.net < 0 %} neg{% endif %}">{{ r.total.net|money }}</td></tr></tfoot>
+  </table></div>
+
+  <div class="pr-h">By job type</div>
+  {% if r.by_type %}<div class="pr-wrap"><table class="pr-t">
+    <thead><tr><th>Type</th><th class="n">Received</th><th class="n">Costs</th><th class="n">Net</th></tr></thead>
+    <tbody>{% for x in r.by_type %}<tr><td>{{ x.name }}</td><td class="n">{{ x.received|money }}</td><td class="n">{{ x.cost|money }}</td><td class="n{% if x.net < 0 %} neg{% endif %}">{{ x.net|money }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="pr-empty">Nothing in this period.</div>{% endif %}
+
+  <div class="pr-h">How customers paid</div>
+  {% if r.by_method %}<div class="pr-wrap"><table class="pr-t"><tbody>{% for x in r.by_method %}<tr><td>{{ x.name }}</td><td class="n">{{ x.cents|money }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="pr-empty">No payments in this period.</div>{% endif %}
+
+  <div class="pr-h">Who owes us (as of today)</div>
+  <div class="pr-tiles">{% for b in r.aging %}<div class="pr-tile"><div class="l">{{ b.label }}</div><div class="v">{{ b.cents|money }}</div><div class="s">{{ b.count }} invoice{{ b.count|pluralize }}</div></div>{% endfor %}
+    <div class="pr-tile"><div class="l">Not due yet</div><div class="v">{{ r.not_due|money }}</div></div></div>
+  {% if r.top_owing %}<div class="pr-wrap"><table class="pr-t">
+    <thead><tr><th>Customer</th><th class="n">Owes</th><th class="n">Overdue</th></tr></thead>
+    <tbody>{% for x in r.top_owing %}<tr><td><a href="{% url 'customer_page' x.contact_id %}">{{ x.customer }}</a></td><td class="n">{{ x.total }}</td><td class="n">{{ x.overdue }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+  <p class="pr-foot">For one job's numbers see Job profit. For the full list of unpaid invoices with reminders see Money owed.</p>
+</div>
+<script>(function(){var f=document.getElementById('pr-form');if(f)f.querySelector('select').addEventListener('change',function(){f.submit();});})();</script>
+{% endblock %}
