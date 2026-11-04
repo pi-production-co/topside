@@ -3485,6 +3485,8 @@ class ProspectPhoto(models.Model):
     file = models.FileField(upload_to="intake/%Y/%m/")
     thumb = models.FileField(upload_to="intake/thumbs/%Y/%m/", blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+    copied_to = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False,
+                                  help_text="The job file this picture was copied to when the customer's job was made (core/intake_carry.py).")
 
     class Meta:
         ordering = ["created_at", "id"]

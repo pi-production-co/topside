@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
+from . import roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, intake_carry, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, qbo_notes, roles, tasks
 from .models import Job, JobHold, Task
 from .views import _availability_card
 
@@ -66,7 +66,7 @@ def job_overview_page(request, pk):
         "qbo_notes_on": qbo_notes.ready() and u.has_perm("core.change_note"),
         "can_see_money": u.has_perm("core.view_invoice") or u.has_perm("core.change_invoice"), "can_see_costs": roles.may_profit(u),
         "kit_choices": [{"kit": k, "text": jobkit.describe(k), "match": k.job_type == job.job_type} for k in jobkit.kits_for(job)] if can_edit else [],
-        "kit_uses": list(job.kit_uses.all()[:5]), "kit_parts": jobkit.PARTS, **job_docs.card(u, job), **daily_reports.card(u, job),
+        "kit_uses": list(job.kit_uses.all()[:5]), "kit_parts": jobkit.PARTS, **job_docs.card(u, job), **daily_reports.card(u, job), "request_photos": intake_carry.pending_count(job) if job_docs.can_add(u, job) else 0,
         "checklist_rows": checklists.summaries(job), "checklist_templates": checklists.templates_for_picker() if checklists.can_add(u, job) else [],
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,
         "materials_url": reverse("material_page", args=[job.pk]),

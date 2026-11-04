@@ -20,6 +20,9 @@ class CoreConfig(AppConfig):
         from .models import Employee
         pre_save.connect(_remember_login, sender=Employee, dispatch_uid="core_employee_pre")
         post_save.connect(_sync_login, sender=Employee, dispatch_uid="core_employee_post")
+        from .models import Job as _Job
+        from . import intake_carry
+        post_save.connect(intake_carry.job_created, sender=_Job, dispatch_uid="core_intake_carry")
         from .models import ScheduleEntry
         post_save.connect(_mark_new_visit, sender=ScheduleEntry, dispatch_uid="core_visit_new")
         from django.db.models.signals import post_delete

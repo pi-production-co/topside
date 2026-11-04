@@ -1,9 +1,12 @@
 """Add and remove job documents (r267)."""
-from django.http import JsonResponse
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import job_docs, photos
+from . import intake_carry, job_docs, photos
 from .models import Job, JobFile
 
 
@@ -24,6 +27,17 @@ def upload(request, pk):
     except job_docs.DocError as e:
         return _fail(str(e))
     return JsonResponse({"ok": True, "id": row.pk, "name": job_docs.label(row)})
+
+
+@require_POST
+def request_photos(request, pk):
+    """Copy the photos the customer sent with the request form onto this job."""
+    job = get_object_or_404(Job, pk=pk)
+    if not job_docs.can_add(request.user, job):
+        raise PermissionDenied
+    n = intake_carry.copy_to_job(job, request.user)
+    messages.success(request, f"Added {n} photo{'s' if n != 1 else ''} from the request form." if n else "There were no request-form photos waiting.")
+    return HttpResponseRedirect(reverse("job_overview", args=[job.pk]) + "#jo-files")
 
 
 @require_POST

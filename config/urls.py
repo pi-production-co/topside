@@ -45,6 +45,7 @@ urlpatterns = [
     path("brand/favicon.svg", views.brand_favicon, name="brand_favicon"),
     # Must come before admin.site.urls, which has a catch-all.
     path("app/jobs/<int:pk>/files/", admin.site.admin_view(job_docs_views.upload), name="job_file_upload"),
+    path("app/jobs/<int:pk>/request-photos/", admin.site.admin_view(job_docs_views.request_photos), name="job_request_photos"),
     path("app/job-files/<int:pk>/delete/", admin.site.admin_view(job_docs_views.delete), name="job_file_delete"),
     path("app/jobs/<int:pk>/daily/", admin.site.admin_view(daily_report_views.daily_report_edit), name="daily_report"),
     path("app/jobs/<int:pk>/kit/", admin.site.admin_view(jobkit_views.apply_kit), name="job_kit_apply"),

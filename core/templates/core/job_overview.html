@@ -222,6 +222,12 @@
         <span class="sm">&middot; {{ r.file.get_kind_display }} &middot; {{ r.file.created_at|date:"M j, Y" }}{% if r.file.uploaded_by %} &middot; {{ r.file.uploaded_by.get_full_name|default:r.file.uploaded_by.get_username }}{% endif %}</span>
         {% if r.can_delete %}<button type="button" class="jo-btn jo-file-del" data-url="{% url 'job_file_delete' r.file.pk %}" data-name="{{ r.name }}">Remove</button>{% endif %}</li>{% endfor %}</ul>
       {% else %}<p class="sm" style="margin:0 0 6px">No files yet: contracts, permits, receipts, reports.</p>{% endif %}
+      {% if docs.can_add and request_photos %}
+      <form method="post" action="{% url 'job_request_photos' job.pk %}" style="margin-top:8px">{% csrf_token %}
+        <span class="sm">{{ request_photos }} photo{{ request_photos|pluralize }} the customer sent with their request form {{ request_photos|pluralize:"is,are" }} not on a job yet.</span>
+        <button type="submit" class="jo-btn">Add to this job</button>
+      </form>
+      {% endif %}
       {% if docs.can_add %}
       <div id="jo-drop" tabindex="0" role="button" aria-label="Add files: drop them here or press Enter to choose" style="margin-top:8px;border:2px dashed var(--line, #b8b8b8);border-radius:10px;padding:16px;text-align:center;cursor:pointer">
         <b>Drop files here</b> <span class="sm">or click to choose (up to {{ docs.max_mb }} MB each)</span>
