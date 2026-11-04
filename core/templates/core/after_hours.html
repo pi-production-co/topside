@@ -1,0 +1,83 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:1000px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin-bottom:14px; }
+  .cm-card h2 { margin:0 0 8px; font-size:1rem; font-weight:750; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm td.n, .cm th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .cm textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--bg); color:var(--text); font:inherit; min-height:90px; }
+  .cm input[type=number] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); width:90px; }
+  .cm select { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+  .cm input[type=text] { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--bg); color:var(--text); width:100%; min-width:140px; }
+  .cm td small, .cm .sm { color:var(--muted); font-size:.8rem; }
+  .cm label.ch { display:inline-flex; gap:6px; align-items:center; margin-right:12px; white-space:nowrap; }
+  .cm tr.off input[type=text] { opacity:.35; }
+  @media (max-width: 640px) {                       /* phone: each job is a card instead of a three-column table */
+    .cm-card { padding: 8px 12px; }
+    .cm table, .cm tbody { display:block; }
+    .cm tr:first-child { display:none; }
+    .cm tr { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+    .cm tr > td { display:block; border:0; padding:0; }
+    .cm tr > td:nth-child(2) { flex:1 1 0; min-width:0; font-weight:700; }
+    .cm tr > td:nth-child(3) { flex:0 0 100%; }
+    .cm tr > td:nth-child(4) { flex:0 0 100%; }
+  }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm" id="after-hours">
+  <h1>After-hours alerts</h1>
+  <p class="lead">Outside the work day, tell whoever is on call the moment something needs them, instead of waiting for morning. The on-call estimator hears about web requests, voicemails and texts; a request that says the roof is leaking right now also goes to the on-call techs. Set who is on call under <a href="{{ on_call_url }}">Schedule &gt; On call</a>.</p>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not text_ready and s.by_text %}<div class="cm-note">Texting is not set up on the server yet, so alerts will go by email only.</div>{% endif %}
+  <div class="cm-card">
+    <h2>On call right now{% if now_after %} (after hours){% endif %}</h2>
+    {% if note %}<p class="sm">{{ note }}</p>{% endif %}
+    <p>{% for e in who %}{{ e.name }}{% if not forloop.last %}, {% endif %}{% empty %}Nobody is set, and there are no owners or alert watchers to fall back on.{% endfor %}
+    {% if techs and techs != who %}<br><span class="sm">Leaking-now requests also go to: {% for e in techs %}{{ e.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</p>
+  </div>
+  <form method="post">{% csrf_token %}
+  <div class="cm-card">
+    <h2>Settings</h2>
+    <p><label class="ch"><input type="checkbox" name="enabled" {% if s.enabled %}checked{% endif %}> Alert the on-call person after hours</label></p>
+    <p>Work day is from <input type="number" name="day_start_hour" value="{{ s.day_start_hour }}" min="0" max="23"> to <input type="number" name="day_end_hour" value="{{ s.day_end_hour }}" min="1" max="24"> o'clock
+       &nbsp; <label class="ch"><input type="checkbox" name="weekends_count" {% if s.weekends_count %}checked{% endif %}> Weekends count as after hours</label></p>
+    <p>Tell them about:<br>
+       <label class="ch"><input type="checkbox" name="on_web" {% if s.on_web %}checked{% endif %}> New web requests</label>
+       <label class="ch"><input type="checkbox" name="on_leak" {% if s.on_leak %}checked{% endif %}> "Leaking now" requests (also the on-call techs)</label>
+       <label class="ch"><input type="checkbox" name="on_voicemail" {% if s.on_voicemail %}checked{% endif %}> Voicemails</label>
+       <label class="ch"><input type="checkbox" name="on_text" {% if s.on_text %}checked{% endif %}> Texts from customers and leads</label></p>
+    <p>How: <label class="ch"><input type="checkbox" name="by_text" {% if s.by_text %}checked{% endif %}> Text</label>
+       <label class="ch"><input type="checkbox" name="by_email" {% if s.by_email %}checked{% endif %}> Email</label></p>
+    <p>If nobody has answered within <input type="number" name="nudge_minutes" value="{{ s.nudge_minutes }}" min="0" max="1440"> minutes (0 = never), send one nudge
+       <label class="ch"><input type="checkbox" name="nudge_owner" {% if s.nudge_owner %}checked{% endif %}> also to the owner</label></p>
+    <p class="sm">Answering means texting back, calling, or logging a call on the lead. Texts go to the phone number on each person's employee record.</p>
+    <p><button class="cm-btn" type="submit">Save</button></p>
+  </div>
+  </form>
+  {% if recent %}
+  <div class="cm-card">
+    <h2>Recent alerts</h2>
+    <table><tr><th>When</th><th>What</th><th>Sent to</th></tr>
+    {% for a in recent %}<tr><td>{{ a.created_at|date:"M j, g:i A" }}</td><td><small>{{ a.summary }}</small></td><td><small>{% if a.alerted_at %}{{ a.sent_to }}{% else %}not delivered{% endif %}{% if a.nudged_at %}<br>nudged {{ a.nudged_at|date:"g:i A" }}{% endif %}</small></td></tr>{% endfor %}
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

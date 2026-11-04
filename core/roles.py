@@ -44,7 +44,7 @@ ALL_CORE = [
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord", "leadalertsettings", "leadlog", "snippet", "leademail", "inboxstatus", "mailboxlink",
     "task", "tasktemplate", "tasktemplateitem", "jobkit", "jobkituse", "dailyreport", "intakequestion", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
     "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin", "marketingsettings", "marketingpost",
-    "stormsettings", "stormevent", "stormbatch", "stormrecipient",
+    "stormsettings", "stormevent", "stormbatch", "stormrecipient", "afterhourssettings", "afterhoursalert",
 ]
 
 
@@ -62,6 +62,7 @@ ROLE_TABLE = {
     "owner": {**{m: "vacd" for m in ALL_CORE}, "marketingpost": "vacdp"},
     "office": {
         "stormsettings": "vac", "stormevent": "vac", "stormbatch": "vac", "stormrecipient": "v",
+        "afterhourssettings": "vac", "afterhoursalert": "v",
         # Office may delete everything it works with, except money (invoices, payments, contracts), which only the owner can remove.
         "customers": "vacd", "prospect": "vacd", "job": "vacd", "jobstagehistory": "v", "jobfiles": "vacd", "estimates": "vacd", "money": "vac", "claims": "vacd",
         "scheduleentry": "vacd", "visitline": "vacd", "timeentry": "vacd", "employee": "vac", "crew": "v", "materials": "vacd", "subs": "vacd", "paperwork": "vacd",
@@ -331,6 +332,14 @@ def may_pmp_scan(user):
 
 def sees_pmp_scan(request):
     return may_pmp_scan(request.user)
+
+
+def may_after_hours(user):
+    return user.has_perm("core.change_afterhourssettings")
+
+
+def sees_after_hours(request):
+    return may_after_hours(request.user)
 
 
 def may_storms(user):

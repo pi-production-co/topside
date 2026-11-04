@@ -3365,6 +3365,48 @@ class OnCallWeek(Timestamped):
     def __str__(self):
         return f"On call, week of {self.week_start:%b %-d}"
 
+class AfterHoursSettings(models.Model):
+    """After-hours alerts to whoever is on call (core/after_hours.py). One row. Off until an owner turns it on."""
+    enabled = models.BooleanField("Alert the on-call person after hours", default=False)
+    day_start_hour = models.PositiveSmallIntegerField("Work day starts (hour, 24h)", default=7)
+    day_end_hour = models.PositiveSmallIntegerField("Work day ends (hour, 24h)", default=18)
+    weekends_count = models.BooleanField("Saturday and Sunday count as after hours", default=True)
+    on_web = models.BooleanField("New web requests", default=True)
+    on_leak = models.BooleanField("Web requests that say the roof is leaking now", default=True)
+    on_voicemail = models.BooleanField("Voicemails", default=True)
+    on_text = models.BooleanField("Texts from customers and leads", default=True)
+    by_text = models.BooleanField("Send a text", default=True)
+    by_email = models.BooleanField("Send an email", default=True)
+    nudge_minutes = models.PositiveSmallIntegerField("Nudge if nobody has answered within (minutes, 0 = never)", default=30)
+    nudge_owner = models.BooleanField("The nudge also goes to the owner", default=True)
+
+    class Meta:
+        verbose_name_plural = "after-hours settings"
+
+    def __str__(self):
+        return "After-hours alerts"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("id").first() or cls.objects.create()
+
+
+class AfterHoursAlert(models.Model):
+    """One after-hours alert that was (or tried to be) sent to the on-call people."""
+    kind = models.CharField(max_length=10, help_text="web, leak, voicemail or text")
+    summary = models.CharField(max_length=300)
+    prospect = models.ForeignKey(Prospect, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    phone = models.CharField(max_length=20, blank=True, db_index=True)
+    sent_to = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    alerted_at = models.DateTimeField(null=True, blank=True)
+    nudged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
 class ReportEmail(Timestamped):
     """A report that is emailed on a schedule to chosen people (core/report_mail.py). Nobody receives a report their own account could not open."""
     KINDS = [("sales", "Sales report (leads, estimates, jobs sold, by estimator)"), ("margin", "Quoted vs actual margin"), ("saved", "A saved Report builder report")]

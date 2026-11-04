@@ -45,6 +45,8 @@ def request_estimate_page(request):
                 pr = res["prospect"]
                 intake.save_answers(pr, answers)
                 saved, skipped = intake.save_photos(pr, request.FILES.getlist("photos"))
+                from . import after_hours
+                after_hours.web_request(pr, res["repeat"])                       # after hours: tell whoever is on call (never raises)
                 if skipped:
                     ctx["photo_note"] = f"{skipped} file{'s' if skipped != 1 else ''} could not be used (only pictures, up to {intake.MAX_PHOTOS})."
                 link = request.build_absolute_uri(reverse("admin:core_prospect_change", args=[pr.pk]))

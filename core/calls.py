@@ -301,6 +301,9 @@ def finalize(record, force=False):
     if record.voicemail and not force and not record.recording_sid:
         return
     text = summary(record)
+    if record.voicemail and record.direction == "in":
+        from . import after_hours
+        after_hours.voicemail(record)                                     # after hours: tell whoever is on call (never raises)
     if record.job_id or record.contact_id:
         Communication.objects.create(job=record.job, contact=record.contact or (record.job.primary_contact if record.job else None),
                                      channel="call", direction=record.direction, body=text, sent_at=record.started_at,

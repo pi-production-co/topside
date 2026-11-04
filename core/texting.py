@@ -118,6 +118,9 @@ def ingest(from_number, body, sid="", num_media=0, now=None):
         fields += ["sequence_stopped", "follow_up_on"]
         prospect.save(update_fields=fields)
         _tell_team(prospect, rec, now)
+    if not flood:
+        from . import after_hours
+        after_hours.text(rec, contact, prospect, now)                    # after hours: tell whoever is on call (never raises)
     return rec
 
 
