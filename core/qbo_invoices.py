@@ -124,6 +124,31 @@ def _item_id(name):
     raise PushError(f"QuickBooks has no item named \"{name}\". Add one with that name in QuickBooks (Sales > Products and services), or change the name in Topside's QuickBooks settings.")
 
 
+def class_for(job, conn):
+    """The QuickBooks class name for this job, or "" when classes are off or the job has no customer/work type yet."""
+    from .models import Job
+    if conn.class_source == "customer_type":
+        value, labels = job.customer_type, dict(Job.CustomerType.choices)
+    elif conn.class_source == "work_type":
+        value, labels = job.work_type, dict(Job.WorkType.choices)
+    else:
+        return ""
+    if not value:
+        return ""
+    name = (conn.class_names or {}).get(value) or labels.get(value, value)
+    return _clean(name)[:100]
+
+
+def _class_id(name):
+    for row in _find("Class", f"Name = '{_q(name)}'"):
+        if row.get("Active", True):
+            return str(row["Id"])
+    for row in _find("Class", f"FullyQualifiedName = '{_q(name)}'"):
+        if row.get("Active", True):
+            return str(row["Id"])
+    raise PushError(f"QuickBooks has no class named \"{name}\". Add it in QuickBooks (Settings > All lists > Classes), or change the name in Topside's QuickBooks settings. Class tracking must also be turned on in QuickBooks.")
+
+
 # --------------------------------------------------------------------------
 # What is sent
 # --------------------------------------------------------------------------
@@ -150,7 +175,7 @@ def _facts(invoice, conn):
     job = invoice.job
     return {"number": invoices.number(invoice), "kind": invoice.get_kind_display(), "due": invoice.due_date.isoformat() if invoice.due_date else "",
             "customer": customer_name(job.primary_contact), "job": job_name(job, conn.job_label), "email": job.primary_contact.email,
-            "items": [conn.item_name, conn.tax_item_name], "pay": bool(conn.online_pay), "lines": _lines(invoice)}
+            "items": [conn.item_name, conn.tax_item_name], "class": class_for(job, conn), "pay": bool(conn.online_pay), "lines": _lines(invoice)}
 
 
 def fingerprint(invoice, conn=None):
@@ -159,12 +184,13 @@ def fingerprint(invoice, conn=None):
     return hashlib.sha256(json.dumps(_facts(invoice, conn), sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _payload(invoice, conn, customer_id, item_id, tax_item_id, with_pay=True):
+def _payload(invoice, conn, customer_id, item_id, tax_item_id, with_pay=True, class_id=""):
     lines = []
     for ln in _lines(invoice):
-        lines.append({"DetailType": "SalesItemLineItemDetail", "Description": ln["description"], "Amount": _dollars(ln["amount"]),
-                      "SalesItemLineItemDetail": {"ItemRef": {"value": tax_item_id if ln["tax"] else item_id}, "Qty": ln["qty"],
-                                                  "UnitPrice": _dollars(ln["unit"]), "TaxCodeRef": {"value": "NON"}}})
+        detail = {"ItemRef": {"value": tax_item_id if ln["tax"] else item_id}, "Qty": ln["qty"], "UnitPrice": _dollars(ln["unit"]), "TaxCodeRef": {"value": "NON"}}
+        if class_id:
+            detail["ClassRef"] = {"value": class_id}
+        lines.append({"DetailType": "SalesItemLineItemDetail", "Description": ln["description"], "Amount": _dollars(ln["amount"]), "SalesItemLineItemDetail": detail})
     when = timezone.localdate(invoice.sent_at) if invoice.sent_at else timezone.localdate()
     body = {"DocNumber": invoices.number(invoice), "CustomerRef": {"value": customer_id}, "TxnDate": when.isoformat(), "Line": lines,
             "PrivateNote": f"Made by Topside: {invoice.get_kind_display()} invoice {invoices.number(invoice)}", "EmailStatus": "NotSet"}
@@ -199,9 +225,11 @@ def _ids(invoice, conn, fresh=False):
 def _send(invoice, conn, fresh=False):
     """One attempt. Returns 'created' or 'updated'."""
     cust, item, tax_item = _ids(invoice, conn, fresh)
+    cls = class_for(invoice.job, conn)
+    class_id = _class_id(cls) if cls else ""
     digest = fingerprint(invoice, conn)
     for with_pay in (True, False):
-        body = _payload(invoice, conn, cust, item, tax_item, with_pay)
+        body = _payload(invoice, conn, cust, item, tax_item, with_pay, class_id)
         try:
             if invoice.qbo_id:
                 body.update({"Id": invoice.qbo_id, "SyncToken": invoice.qbo_sync_token or "0", "sparse": True})

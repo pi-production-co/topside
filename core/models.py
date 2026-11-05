@@ -2698,6 +2698,9 @@ class QboConnection(models.Model):
     job_label = models.CharField("Job name in QuickBooks", max_length=60, default="Roofing", help_text="Each job becomes a sub-customer named like \"Roofing 2026.07.16\".")
     online_pay = models.BooleanField("Let customers pay online", default=True)
     push_notes = models.BooleanField("Send job notes to QuickBooks", default=False, help_text="Keeps a block of each job's notes in the Notes box of the job's customer in QuickBooks (core/qbo_notes.py).")
+    # QuickBooks class on every invoice line (core/qbo_invoices.py class_for). The class comes from the job's customer type or work type.
+    class_source = models.CharField("Class on invoice lines", max_length=14, blank=True, default="", choices=[("", "Do not send a class"), ("customer_type", "Customer type (Residential, Commercial)"), ("work_type", "Work type (Re-roof, Repair, ...)")])
+    class_names = models.JSONField("QuickBooks class names", default=dict, blank=True, help_text="Which QuickBooks class goes with each customer type or work type. Blank means the type's own name.")
 
     def __str__(self):
         return f"QuickBooks ({self.get_status_display()})"

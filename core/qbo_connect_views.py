@@ -28,6 +28,9 @@ def qbo_connection(request):
            "two_step_url": reverse("two_step"), "log_url": reverse("qbo_log"), "import_url": reverse("qbo_import"),
            "contact_name": b.company_name, "contact_email": b.company_email, "contact_phone": b.company_phone,
            "redirect": qbo_api.redirect_uri(request), "connected": conn.status == QboConnection.Status.CONNECTED}
+    from .models import Job
+    ctx["class_sources"] = QboConnection._meta.get_field("class_source").choices
+    ctx["class_rows"] = [{"key": k, "label": label, "name": (conn.class_names or {}).get(k, "")} for k, label in Job.CustomerType.choices + Job.WorkType.choices]
     return render(request, "core/qbo_connection.html", ctx)
 
 
@@ -80,7 +83,12 @@ def qbo_invoice_settings(request):
     conn.item_name = clean("item_name", "Services")
     conn.tax_item_name = clean("tax_item_name", "Sales tax")
     conn.job_label = clean("job_label", "Roofing")[:60]
-    conn.save(update_fields=["push_invoices", "push_notes", "online_pay", "item_name", "tax_item_name", "job_label"])
+    from .models import Job
+    source = request.POST.get("class_source", "")
+    conn.class_source = source if source in ("customer_type", "work_type") else ""
+    values = Job.CustomerType.choices + Job.WorkType.choices
+    conn.class_names = {k: " ".join(request.POST.get(f"class_{k}", "").split())[:100] for k, _ in values if request.POST.get(f"class_{k}", "").strip()}
+    conn.save(update_fields=["push_invoices", "push_notes", "online_pay", "item_name", "tax_item_name", "job_label", "class_source", "class_names"])
     messages.success(request, "Saved. Invoices " + ("will now be sent to QuickBooks when they go to the customer." if conn.push_invoices else "are not being sent to QuickBooks."))
     return HttpResponseRedirect(reverse("qbo_connection"))
 

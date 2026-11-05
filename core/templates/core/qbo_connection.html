@@ -47,6 +47,11 @@
       <label>QuickBooks item used on every invoice line<br><input type="text" name="item_name" value="{{ conn.item_name }}" maxlength="100"></label>
       <label>QuickBooks item used for the sales tax line<br><input type="text" name="tax_item_name" value="{{ conn.tax_item_name }}" maxlength="100"></label>
       <label>Job name in QuickBooks (a date is added, like "{{ conn.job_label }} 2026.07.16")<br><input type="text" name="job_label" value="{{ conn.job_label }}" maxlength="60"></label>
+      <label>QuickBooks class on every invoice line<br><select name="class_source">{% for k, label in class_sources %}<option value="{{ k }}"{% if conn.class_source == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <details><summary>Class names (only if they differ from the type's own name)</summary>
+        {% for r in class_rows %}<label style="display:block;margin-top:6px">{{ r.label }}<br><input type="text" name="class_{{ r.key }}" value="{{ r.name }}" maxlength="100" placeholder="{{ r.label }}"></label>{% endfor %}
+      </details>
+      <p class="lead" style="margin:0">Classes must already exist in QuickBooks (and class tracking must be on). A job with no customer type or work type set is sent without a class.</p>
       <p class="lead" style="margin:0">Both items must already exist in QuickBooks with exactly these names. Customers are filed like <b>Hayes, Pat and Sam</b>, with each job under them. Topside looks for an existing customer first and only makes one when none matches.</p>
       <div><button class="hi-btn" type="submit">Save</button></div>
     </form>
