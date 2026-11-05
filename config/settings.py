@@ -306,6 +306,7 @@ UNFOLD = {
                 "title": "Jobs",
                 "separator": True,
                 "items": [
+                    {"title": "Jobs hub", "icon": "home_repair_service", "link": reverse_lazy("jobs_hub"), "permission": "core.hubs.can_see_jobs"},
                     {"title": "Pipeline", "icon": "view_kanban", "link": reverse_lazy("pipeline_board"), "permission": "core.roles.sees_job"},
                     {"title": "Jobs", "icon": "roofing", "link": reverse_lazy("admin:core_job_changelist"), "permission": "core.roles.sees_job"},
                     {"title": "Stuck and waiting", "icon": "hourglass_top", "link": reverse_lazy("stuck_jobs"), "permission": "core.roles.sees_job"},
@@ -318,6 +319,7 @@ UNFOLD = {
                 "title": "Schedule & deliveries",
                 "separator": True,
                 "items": [
+                    {"title": "Schedule hub", "icon": "event_note", "link": reverse_lazy("schedule_hub"), "permission": "core.hubs.can_see_schedule"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
@@ -349,6 +351,7 @@ UNFOLD = {
                 "title": "Marketing",
                 "separator": True,
                 "items": [
+                    {"title": "Marketing hub", "icon": "storefront", "link": reverse_lazy("marketing_hub"), "permission": "core.hubs.can_see_marketing"},
                     {"title": "Marketing posts", "icon": "photo_library", "link": reverse_lazy("marketing_home"), "permission": "core.marketing_views.can_see"},
                     {"title": "Review requests", "icon": "star", "link": reverse_lazy("review_requests"), "permission": "core.roles.sees_reviews"},
                     {"title": "Marketing settings", "icon": "tune", "link": reverse_lazy("marketing_settings"), "permission": "core.marketing_views.can_settings"},
@@ -384,6 +387,7 @@ UNFOLD = {
                 "separator": True,
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
+                    {"title": "Money hub", "icon": "insights", "link": reverse_lazy("money_hub"), "permission": "core.hubs.can_see_money"},
                     {"title": "Calls", "icon": "phone_in_talk", "link": reverse_lazy("calls"), "permission": "core.roles.sees_calls"},
                     {"title": "Response times", "icon": "timer", "link": reverse_lazy("response_times"), "permission": "core.roles.sees_sales_report"},
                     {"title": "Rep activity", "icon": "emoji_events", "link": reverse_lazy("rep_activity"), "permission": "core.roles.sees_sales_report"},
@@ -401,6 +405,7 @@ UNFOLD = {
                 "title": "Crews & labor",
                 "separator": True,
                 "items": [
+                    {"title": "People hub", "icon": "diversity_3", "link": reverse_lazy("people_hub"), "permission": "core.hubs.can_see_people"},
                     {"title": "Crews", "icon": "groups", "link": reverse_lazy("admin:core_crew_changelist"), "permission": "core.roles.sees_crew"},
                     {"title": "Employees", "icon": "badge", "link": reverse_lazy("admin:core_employee_changelist"), "permission": "core.roles.sees_employee"},
                     {"title": "Subcontractors", "icon": "engineering", "link": reverse_lazy("admin:core_subcontractor_changelist"), "permission": "core.roles.sees_sub"},
@@ -436,6 +441,7 @@ UNFOLD = {
                 "separator": True,
                 "start_closed": True,      # folded until you open it (or are on one of its pages)
                 "items": [
+                    {"title": "Setup hub", "icon": "settings_applications", "link": reverse_lazy("setup_hub"), "permission": "core.hubs.can_see_setup"},
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
                     {"title": "Two-step sign-in", "icon": "phonelink_lock", "link": reverse_lazy("two_step")},
