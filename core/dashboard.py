@@ -129,8 +129,9 @@ def _collected(start, end):
 
 
 def _count_created(model, start, end):
+    """New customers / jobs made in the range. Records brought in from Housecall Pro are not new, so they are left out."""
     lo, hi = _dt_range(start, end)
-    return model.objects.filter(created_at__gte=lo, created_at__lt=hi).count()
+    return model.objects.filter(created_at__gte=lo, created_at__lt=hi).filter(hcp_id="").count()
 
 
 def _pct(value, top):

@@ -14,7 +14,7 @@ from .models import Job, MaterialList, MaterialOrder, ScheduleEntry
 
 WORK_KINDS = ("tearoff", "install")
 DEAD_VISIT = ("done", "cancelled", "rained_out")
-CLOSED_STAGES = ("lost", "paid", "warranty")
+CLOSED_STAGES = ("lost", "paid", "warranty", "closed_out")
 SOON_DAYS = 7                  # "due this week"
 NEED_ORDER_DAYS = 14           # work scheduled within this many days with nothing ordered
 CRUNCH_DAYS = 3                # work this close and the materials are not here yet

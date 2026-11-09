@@ -19,6 +19,10 @@
   .dark .jo-sel option { background:var(--bg); color:var(--text); }
   .jo-btn { display:inline-flex; align-items:center; min-height:40px; padding:8px 18px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-weight:700; text-decoration:none; }
   .jo-btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .jo-sub { margin:-4px 2px 12px; font-size:.95rem; color:var(--text); }
+  details.jo-addmore { margin-top:16px; border:1px dashed var(--line); border-radius:12px; background:var(--bg); padding:2px 16px; }
+  details.jo-addmore > summary { cursor:pointer; padding:12px 0; font-weight:650; color:var(--accent); font-size:.92rem; }
+  details.jo-addmore[open] > summary { border-bottom:1px solid var(--line); margin-bottom:12px; }
   .jo-heads { border:1px solid var(--warn); background:var(--bg-soft); border-radius:10px; padding:10px 14px; margin-bottom:12px; color:var(--warn); font-weight:650; }
   .jo-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:14px; }
   .jo-card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; }
@@ -85,6 +89,7 @@
       {% if can_edit %}<a class="jo-btn primary" href="{{ edit_url }}">Edit</a>{% endif %}
     </div>
   </div>
+  <p class="jo-sub"><a href="{{ customer_url }}"><b>{{ job.primary_contact.name }}</b></a>{% if address %} &middot; {{ address_link }}{% endif %}{% if job.name %} &middot; <span class="sm">{{ job.name }}</span>{% endif %}</p>
   {% if job.heads_up %}<div class="jo-heads">&#9888; {{ job.heads_up }}</div>{% endif %}
   {% if roofview %}<section class="jo-card jo-roofview" id="jo-roofview"><a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%">{{ p.number }}</span>{% endfor %}</a>
     <div class="jo-rv-txt"><b>{% if roofview.open %}{{ roofview.open }} open pin{{ roofview.open|pluralize }} on the roof{% else %}The roof{% endif %}</b><p>{{ address }}</p><p><a href="{{ roof_url }}" style="color:var(--accent,#7c3aed)">Open roof pins</a>{% if not roofview.has_plan %} to start marking spots.{% endif %}</p></div></section>{% endif %}
@@ -140,7 +145,7 @@
         {% if job.lead_source %}<dt>Lead source</dt><dd>{{ job.lead_source }}</dd>{% endif %}
         {% if job.sold_at %}<dt>Sold</dt><dd>{{ job.sold_at|date:"M j, Y" }}</dd>{% endif %}
         {% if job.completed_at %}<dt>Completed</dt><dd>{{ job.completed_at|date:"M j, Y" }}</dd>{% endif %}
-        {% if job.hcp_id %}<dt>Housecall Pro</dt><dd>{{ job.hcp_id }}</dd>{% endif %}
+        {% if job.hcp_id %}<dt>Imported from</dt><dd>Housecall Pro <span class="sm">(ID {{ job.hcp_id }})</span></dd>{% endif %}
       </dl>
     </section>
 
@@ -205,7 +210,7 @@
     </section>
 
     {% if daily %}
-    <section class="jo-card" id="jo-daily">
+    <section class="jo-card{% if not daily.rows %} jo-empty{% endif %}" id="jo-daily">
       <h2>Daily reports</h2>
       <p class="sm" style="margin:0 0 6px">A short note and photos for each day of work. The customer sees published ones on their project page.</p>
       {% if daily.rows %}<ul class="plain">{% for r in daily.rows %}<li><a href="{% url 'daily_report' job.pk %}?day={{ r.day|date:'Y-m-d' }}"><b>{{ r.day|date:"D, M j" }}</b></a>
@@ -216,7 +221,7 @@
     {% endif %}
 
     {% if docs %}
-    <section class="jo-card" id="jo-files">
+    <section class="jo-card{% if not docs.rows %} jo-empty{% endif %}" id="jo-files">
       <h2>Files <small class="sm">({{ docs.rows|length }})</small></h2>
       {% if docs.rows %}<ul class="plain" id="jo-file-list">{% for r in docs.rows %}<li data-id="{{ r.file.pk }}"><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.name }}</a>
         <span class="sm">&middot; {{ r.file.get_kind_display }} &middot; {{ r.file.created_at|date:"M j, Y" }}{% if r.file.uploaded_by %} &middot; {{ r.file.uploaded_by.get_full_name|default:r.file.uploaded_by.get_username }}{% endif %}</span>
@@ -276,7 +281,7 @@
     {% endif %}
 
     {% if kit_choices or kit_uses %}
-    <section class="jo-card" id="jo-kits">
+    <section class="jo-card{% if not kit_uses %} jo-empty{% endif %}" id="jo-kits">
       <h2>Job kit</h2>
       <p class="sm" style="margin:0 0 6px">One click adds a standard set of checklists, tasks, project timeline and material list for this kind of job. Anything the job already has is left alone.</p>
       {% if kit_uses %}<ul class="plain">{% for u in kit_uses %}<li><b>{{ u.name }}</b> <span class="sm">&middot; {{ u.applied_at|date:"M j" }}{% if u.applied_by %} by {{ u.applied_by.get_full_name|default:u.applied_by.get_username }}{% endif %}</span><div class="sm">{{ u.summary }}</div></li>{% endfor %}</ul>{% endif %}
@@ -291,14 +296,14 @@
     </section>
     {% endif %}
 
-    <section class="jo-card" id="jo-checklists">
+    <section class="jo-card{% if not checklist_rows %} jo-empty{% endif %}" id="jo-checklists">
       <h2>Checklists</h2>
       {% if checklist_rows %}<ul class="plain">{% for c in checklist_rows %}<li><a href="{% url 'checklist_page' c.id %}"><b>{{ c.name }}</b></a> &middot; {% if c.complete %}<span style="color:#047857;font-weight:650">done &#10003;</span>{% else %}{{ c.done }} of {{ c.total }} done{% endif %}{% if c.holds %} <span class="sm" style="color:#b45309">&middot; holds the job from {{ c.holds }}</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}<p class="sm" style="margin:0 0 6px">No checklists on this job yet.</p>{% endif %}
       {% if checklist_templates %}<form method="post" action="{% url 'checklist_add' job.pk %}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%">{% csrf_token %}<select name="template" aria-label="Checklist to add" class="jo-sel">{% for t in checklist_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select><button type="submit" class="jo-btn">+ Add checklist</button></form>{% endif %}
     </section>
 
-    {% if tasks_on %}<section class="jo-card" id="jo-tasks">
+    {% if tasks_on %}<section class="jo-card{% if not task_rows %} jo-empty{% endif %}" id="jo-tasks">
       <h2>Tasks</h2>
       {% include "core/_task_styles.html" %}
       {% for t in task_rows %}{% include "core/_task_row.html" with t=t hide_job=True %}{% empty %}<p class="sm" style="margin:0 0 6px">No tasks on this job yet.</p>{% endfor %}
@@ -309,7 +314,7 @@
     </section>
 
     {% endif %}
-    <section class="jo-card" id="jo-phases">
+    <section class="jo-card{% if not phase_sum %} jo-empty{% endif %}" id="jo-phases">
       <h2>Project timeline</h2>
       {% if phase_sum %}<p style="margin:0 0 6px"><b>{{ phase_sum.done }}</b> of <b>{{ phase_sum.count }}</b> phases done{% if phase_sum.percent is not None %} &middot; {{ phase_sum.percent }}% overall{% endif %}<span class="sm"> &middot; {{ phase_sum.first|date:"M j" }} to {{ phase_sum.last|date:"M j" }}</span></p>
         <div class="jo-meter" role="img" aria-label="{{ phase_sum.percent }} percent done"><i style="width:{{ phase_sum.percent|default:0 }}%"></i></div>
@@ -321,14 +326,14 @@
         {% if phase_edit %}<p style="margin:0"><a class="jo-btn primary" href="{% url 'job_timeline' job.pk %}#gt-edit">Start a project timeline</a></p>{% endif %}{% endif %}
     </section>
 
-    {% if change_orders or can_co %}<section class="jo-card" id="jo-change-orders">
+    {% if change_orders or can_co %}<section class="jo-card{% if not change_orders %} jo-empty{% endif %}" id="jo-change-orders">
       <h2>Change orders</h2>
       {% for c in change_orders %}<p style="margin:0 0 6px"><a href="{% url 'change_order_page' c.pk %}">#{{ c.number }} {{ c.title }}</a> &middot; {{ c.total_cents|cents_fmt }} &middot; <span class="sm">{{ c.get_status_display }}</span></p>{% empty %}<p class="sm" style="margin:0 0 6px">No change orders on this job.</p>{% endfor %}
       {% if co_added %}<p class="sm" style="margin:0 0 6px">Approved change orders have added {{ co_added|cents_fmt }} to the contract.</p>{% endif %}
       {% if can_co %}<form method="post" action="{% url 'change_order_new' job.pk %}" style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap">{% csrf_token %}<input type="text" name="title" placeholder="New change order: what changed?" maxlength="200" style="flex:1;min-width:200px;min-height:36px;padding:4px 10px" aria-label="Change order title" required><button class="jo-btn primary" type="submit">Start change order</button></form>{% endif %}
     </section>{% endif %}
 
-    {% if inspections or can_inspect %}<section class="jo-card" id="jo-inspections">
+    {% if inspections or can_inspect %}<section class="jo-card{% if not inspections %} jo-empty{% endif %}" id="jo-inspections">
       <h2>Inspections</h2>
       {% for i in inspections %}<p style="margin:0 0 6px"><a href="{% url 'inspection_page' i.pk %}">{{ i.created_at|localtime|date:"M j, Y" }}</a> &middot; {% if i.completed_at %}Complete{% else %}In progress{% endif %}{% if i.inspector %} <span class="sm">&middot; {{ i.inspector }}</span>{% endif %}</p>{% empty %}<p class="sm" style="margin:0 0 6px">No inspections on this job yet.</p>{% endfor %}
       {% if can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}" style="margin:8px 0 0">{% csrf_token %}<button class="jo-btn primary" type="submit">Start an inspection</button></form>{% endif %}
@@ -359,7 +364,7 @@
       </details>
     </section>
 
-    {% if mat_orders or materials.total or not job.no_materials %}<section class="jo-card" id="jo-materials">
+    {% if mat_orders or materials.total or not job.no_materials %}<section class="jo-card{% if not mat_orders and not materials.total %} jo-empty{% endif %}" id="jo-materials">
       <h2>Materials</h2>
       {% if materials %}      {% if materials.exists and materials.total %}<p style="margin:0 0 6px"><a href="{{ materials_url }}"><b>Material list</b></a> &middot; {% if materials.complete %}<span style="color:#047857;font-weight:650">all checked off &#10003;</span>{% else %}{{ materials.checked }} of {{ materials.total }} checked off{% endif %}</p>
       {% else %}<p class="sm" style="margin:0 0 6px">No material list on this job yet.</p>{% endif %}
@@ -383,5 +388,22 @@
       </details>{% endif %}
     </section>
   </div>
+  <details class="jo-addmore" id="jo-addmore" hidden><summary></summary><div class="jo-grid"></div></details>
 </div>
+<script>
+(function () {
+  // Cards with nothing in them yet fold into one "Add: ..." row at the bottom, so the page shows only what has content.
+  var empties = document.querySelectorAll('.jo-card.jo-empty'), box = document.getElementById('jo-addmore');
+  if (!box || !empties.length) return;
+  var grid = box.querySelector('.jo-grid'), names = [];
+  Array.prototype.forEach.call(empties, function (c) {
+    var h = c.querySelector('h2');
+    if (h) names.push((h.firstChild ? h.firstChild.textContent : h.textContent).trim());
+    grid.appendChild(c);
+  });
+  box.querySelector('summary').textContent = 'Add: ' + names.join(', ');
+  box.hidden = false;
+  if (location.hash && box.querySelector(location.hash)) box.open = true;
+})();
+</script>
 {% endblock %}

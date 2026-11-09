@@ -14,7 +14,7 @@ from . import photos
 from .models import Job, JobPhase, PhaseTemplate, PhaseTemplateItem
 
 MAX_PHASES = 60
-CLOSED_STAGES = ("lost",)
+CLOSED_STAGES = ("lost", "closed_out")
 
 
 class PhaseError(Exception):
@@ -485,7 +485,7 @@ def jobs_with_phases(job_type="commercial", show_finished=False, today=None):
     out = []
     for j in jobs.prefetch_related("phases"):
         ph = sorted(j.phases.all(), key=lambda p: (p.start_on, p.sort_order, p.id))
-        if not show_finished and all(p.percent >= 100 for p in ph) and j.stage.key in ("paid", "warranty", "lost", "complete", "invoiced"):
+        if not show_finished and all(p.percent >= 100 for p in ph) and j.stage.key in ("paid", "warranty", "lost", "closed_out", "complete", "invoiced"):
             continue
         out.append((j, ph))
     out.sort(key=lambda t: (t[1][0].start_on, t[0].pk))

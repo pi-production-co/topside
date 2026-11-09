@@ -20,6 +20,7 @@ STAGES = [
     ("paid", "Paid", "both"),
     ("warranty", "Warranty", "both"),
     ("lost", "Lost / dead", "both"),
+    ("closed_out", "Closed out", "both"),
 ]
 
 

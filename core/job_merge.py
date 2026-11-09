@@ -24,7 +24,7 @@ from .models import Job, JobFile, Note, ScheduleEntry, TimeEntry
 
 SEGMENT = re.compile(r"^(.*\S)-(\d{1,3})$")
 DAY_HOURS = 8
-CLOSED_STAGES = {"paid", "lost", "complete", "invoiced"}
+CLOSED_STAGES = {"paid", "lost", "complete", "invoiced", "closed_out"}
 # Left behind on purpose (they go away with the segment job): its own stage log, plus its review request or claim when the main job already has one.
 DROP_WITH_CHILD = {"JobStageHistory"}
 

@@ -13,7 +13,7 @@ from django.db.models import Case, IntegerField, Q, When
 
 from .models import Job, ScheduleEntry
 
-CLOSED_KEYS = {"paid", "warranty", "lost"}
+CLOSED_KEYS = {"paid", "warranty", "lost", "closed_out"}
 WORK_KINDS = (ScheduleEntry.Kind.TEAROFF, ScheduleEntry.Kind.INSTALL, ScheduleEntry.Kind.CLEANUP,
               ScheduleEntry.Kind.WALKTHROUGH, ScheduleEntry.Kind.PUNCH_LIST)
 LIVE_STATUSES = (ScheduleEntry.Status.PLANNED, ScheduleEntry.Status.CONFIRMED, ScheduleEntry.Status.IN_PROGRESS)

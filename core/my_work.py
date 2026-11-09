@@ -12,7 +12,7 @@ from django.utils import timezone
 from . import estimates, followups, myday
 from .models import Estimate, Invoice, Job, ScheduleEntry
 
-DONE_STAGES = ("lost", "complete", "invoiced", "paid")
+DONE_STAGES = ("lost", "complete", "invoiced", "paid", "closed_out")
 LIVE_VISITS = (ScheduleEntry.Status.PLANNED, ScheduleEntry.Status.CONFIRMED, ScheduleEntry.Status.IN_PROGRESS)
 MAX_JOBS = 40
 VISIT_DAYS = 7

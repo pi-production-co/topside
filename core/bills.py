@@ -122,7 +122,7 @@ def void_bill(bill, user, reason):
 
 def open_jobs():
     """Jobs a bill line can be charged to (anything not paid, warranty or lost, plus the newest closed ones are left out on purpose)."""
-    return Job.objects.exclude(stage__key__in={"paid", "warranty", "lost"}).select_related("primary_contact").order_by("job_number")
+    return Job.objects.exclude(stage__key__in={"paid", "warranty", "lost", "closed_out"}).select_related("primary_contact").order_by("job_number")
 
 
 def orders_for(supplier):

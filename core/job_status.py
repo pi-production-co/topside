@@ -14,7 +14,7 @@ from . import deliveries, phases
 from .models import Job, JobHold, JobStageHistory, MaterialOrder, ScheduleEntry, StageDefinition, Task
 
 STALE_DAYS = 14                      # same as the pipeline board's "stuck" age
-CLOSED_KEYS = {"paid", "warranty", "lost"}
+CLOSED_KEYS = {"paid", "warranty", "lost", "closed_out"}
 LONG_HOLD_DAYS = 10                  # a hold with no expected date this old is flagged as forgotten
 DONE_VISIT = {"done"}
 DEAD_VISIT = {"cancelled", "rained_out"}

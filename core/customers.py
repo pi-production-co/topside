@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .models import Communication, Invoice, Job, MeasurementReport, Note, Payment, ScheduleEntry
 
-CLOSED_STAGE_KEYS = {"paid", "warranty", "lost"}
+CLOSED_STAGE_KEYS = {"paid", "warranty", "lost", "closed_out"}
 
 
 def money(cents):

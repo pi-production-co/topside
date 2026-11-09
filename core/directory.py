@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from .models import Building, Contact, InsuranceClaim, Job, Property, ScheduleEntry
 
-CLOSED_STAGE_KEYS = {"paid", "warranty", "lost"}
+CLOSED_STAGE_KEYS = {"paid", "warranty", "lost", "closed_out"}
 SKIP_VISIT_STATUSES = ("cancelled", "rained_out", "done")
 PER_PAGE = 40
 AUTO_OPEN_AT = 10          # when a search leaves this many results or fewer, open them all

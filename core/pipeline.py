@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from .models import Employee, Job, JobStageHistory, ScheduleEntry, StageDefinition
 
-CLOSED_KEYS = {"paid", "warranty", "lost"}
+CLOSED_KEYS = {"paid", "warranty", "lost", "closed_out"}
 STALE_DAYS = 14
 SORTS = {"stale": "Oldest in stage", "value": "Highest value", "newest": "Newest"}
 
