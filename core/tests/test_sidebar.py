@@ -115,7 +115,8 @@ class MenuTidyTests(TestCase):
         self.client.force_login(u)
         html = self.client.get("/app/").content.decode()
         self.assertEqual(html.count('x-on:click="toggle()"'), len(self.groups()))
-        self.assertIn("topside-menu:setup", html)
+        self.assertIn("key: 'setup'", html)
+        self.assertIn("topside-menu-open", html)
 
 
 class PhoneJobListTests(TestCase):
