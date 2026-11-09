@@ -40,7 +40,7 @@
   .db-tile.warn { border-top-color: var(--warn); }
   .db-tile.bad { border-top-color: var(--bad); }
   .db-delta { font-size: .78rem; font-weight: 650; }
-  .db-delta.up { color: var(--good); } .db-delta.down { color: var(--bad); } .db-delta.same, .db-delta.none { color: var(--muted); }
+  .db-delta.up { color: var(--good); } .db-delta.down { color: var(--bad); } .db-delta.dip { color: var(--warn); } .db-delta.same, .db-delta.none { color: var(--muted); }
 
   .db-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
   .db-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px 16px; min-width: 0; }
@@ -163,7 +163,7 @@
       <div class="lbl">{{ s.label }}</div>
       <div class="val">{% if s.money %}{{ s.value|dollars }}{% else %}{{ s.value }}{% endif %}</div>
       {% if s.sub %}<div class="sub">{{ s.sub }}</div>{% endif %}
-      <div class="db-delta {% if s.change is None %}none{% else %}{{ s.direction }}{% endif %}">
+      <div class="db-delta {% if s.change is None %}none{% else %}{{ s.tone }}{% endif %}">
         {% if s.change is None %}{% if s.value %}&#9650; new vs. {% if s.money %}$0{% else %}0{% endif %} before{% else %}&mdash; nothing yet{% endif %}
         {% elif s.direction == "up" %}&#9650; {{ s.change }}% (was {% if s.money %}{{ s.prev|dollars }}{% else %}{{ s.prev }}{% endif %})
         {% elif s.direction == "down" %}&#9660; {{ s.change|cut:"-" }}% (was {% if s.money %}{{ s.prev|dollars }}{% else %}{{ s.prev }}{% endif %})

@@ -17,7 +17,7 @@ import calendar
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import Substr, TruncMonth
 from django.utils import timezone
 
@@ -31,6 +31,9 @@ TOP_REPS = 5
 TODAY_LIMIT = 8
 ACTIVITY_LIMIT = 8
 HISTORY_MONTHS = 6
+SMALL_MOVE_PCT = 5       # a change this small is shown in grey
+BIG_DROP_PCT = 25        # a drop this big is red; smaller drops are amber
+TINY_COUNT = 5           # counts below this on both sides are too small to colour
 
 
 # --------------------------------------------------------------------------
@@ -85,6 +88,18 @@ class Stat:
         if not self.prev:
             return None
         return round((self.value - self.prev) / abs(self.prev) * 100)
+
+    @property
+    def tone(self):
+        """How loudly to colour the change: small moves and tiny numbers stay grey, a mild drop is amber, only a big drop is red."""
+        ch = self.change
+        if ch is None or abs(ch) <= SMALL_MOVE_PCT:
+            return "same"
+        if not self.money and max(self.value, self.prev) < TINY_COUNT:
+            return "same"
+        if self.value > self.prev:
+            return "up"
+        return "down" if ch <= -BIG_DROP_PCT else "dip"
 
     @property
     def direction(self):
@@ -230,7 +245,9 @@ def _activity():
         else:
             text = f"{h.from_stage.label} → {h.to_stage.label}"
         items.append({"at": h.changed_at, "kind": "Stage", "who": h.job.primary_contact.name, "job_id": h.job_id, "job": h.job.job_number or f"#{h.job_id}", "text": text})
-    for n in Note.objects.select_related("job__primary_contact").defer("body").annotate(snip=Substr("body", 1, 90)).order_by("-created_at")[:ACTIVITY_LIMIT]:
+    # Notes that came in with the Housecall Pro import (no author, on an imported job) would bury what the team just did.
+    real = ~(Q(author__isnull=True) & ~Q(job__hcp_id=""))
+    for n in Note.objects.filter(real).select_related("job__primary_contact").defer("body").annotate(snip=Substr("body", 1, 90)).order_by("-created_at")[:ACTIVITY_LIMIT]:
         items.append({"at": n.created_at, "kind": "Note", "who": n.job.primary_contact.name, "job_id": n.job_id, "job": n.job.job_number or f"#{n.job_id}", "text": n.snip})
     for c in Communication.objects.select_related("contact", "job").order_by("-sent_at")[:ACTIVITY_LIMIT]:
         arrow = "from" if c.direction == "in" else "to"
