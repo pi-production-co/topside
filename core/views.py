@@ -1836,7 +1836,7 @@ def search_page(request):
     allow = gsearch.allowed(request.user)
     found = gsearch.search(q, limit=25, **allow)
     link = {"customers": lambda r: reverse("customer_page", args=[r["id"]]),
-            "jobs": lambda r: reverse("admin:core_job_change", args=[r["id"]]),
+            "jobs": lambda r: reverse("job_overview", args=[r["id"]]),
             "estimates": lambda r: reverse("admin:core_estimate_change", args=[r["id"]]),
             "invoices": lambda r: reverse("admin:core_invoice_change", args=[r["id"]]),
             "notes": lambda r: reverse("job_overview", args=[r["job_id"]])}

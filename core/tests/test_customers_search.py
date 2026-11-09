@@ -727,7 +727,7 @@ class GlobalSearchTests(PipelineTestBase):
         self.assertEqual(r.status_code, 200)
         html = r.content.decode()
         self.assertIn(reverse("customer_page", args=[self.hayes.primary_contact_id]), html)
-        self.assertIn(reverse("admin:core_job_change", args=[self.hayes.pk]), html)
+        self.assertIn(reverse("job_overview", args=[self.hayes.pk]), html)
 
     def test_palette_finds_a_customer_added_a_moment_ago(self):
         self.client.get(reverse("admin:search") + "?s=zed")

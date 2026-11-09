@@ -179,7 +179,7 @@ def command_results(request, term):
                                 link=reverse("customer_page", args=[r["id"]]), icon="person"))
     for r in found["jobs"]:
         out.append(SearchResult(title=r["title"], description=" · ".join(x for x in ["Job", r["sub"], r["extra"]] if x),
-                                link=reverse("admin:core_job_change", args=[r["id"]]), icon="roofing"))
+                                link=reverse("job_overview", args=[r["id"]]), icon="roofing"))
     for r in found["estimates"]:
         out.append(SearchResult(title=r["title"], description=" · ".join(x for x in ["Estimate", r["sub"], r["extra"]] if x),
                                 link=reverse("admin:core_estimate_change", args=[r["id"]]), icon="request_quote"))

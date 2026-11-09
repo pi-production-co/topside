@@ -1,0 +1,27 @@
+{% load unfold %}
+
+<div class="bg-white border-b border-base-200 mb-4 px-4 z-40 dark:bg-base-900 dark:border-base-800 dark:text-font-default-dark {% element_classes 'header' %}">
+    <div class="{% if not cl.model_admin.list_fullwidth and is_fullwidth != "1" and not is_popup %}container{% endif %} flex items-center h-16 mx-auto py-4 {% element_classes 'header_inner' %}">
+        <div id="header-inner" class="flex items-center relative w-full">
+            <div class="flex items-center w-full">
+                {% if has_permission and not is_popup %}
+                <form action="{% url 'search_page' %}" method="get" role="search" class="ts-hsearch" id="ts-hsearch">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search customers, jobs, phone, address&hellip;" aria-label="Search customers and jobs" autocomplete="off" minlength="2" maxlength="100">
+                </form>
+                {% endif %}
+                {% block usertools %}
+                    {% if has_permission %}
+                        {% block welcome-msg %}
+                            {% include 'unfold/helpers/welcomemsg.html' %}
+                        {% endblock %}
+
+                        {% block userlinks %}
+                            {% include 'unfold/helpers/userlinks.html' %}
+                        {% endblock %}
+                    {% endif %}
+                {% endblock %}
+            </div>
+        </div>
+    </div>
+</div>
