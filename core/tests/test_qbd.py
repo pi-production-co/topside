@@ -192,7 +192,10 @@ class SafetyAndPageTests(QbdBase):
         self.assertEqual(r.status_code, 400)
         r = self.client.post(reverse("qbd_service"), "not xml", content_type="text/xml")
         self.assertEqual(r.status_code, 400)
-        self.assertEqual(self.client.get(reverse("qbd_service")).status_code, 405)
+        r = self.client.get(reverse("qbd_service"))           # the Web Connector checks the certificate with a plain GET, which must succeed
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn(qbd.link().owner_id, r.content.decode())
+        self.assertEqual(self.client.put(reverse("qbd_service")).status_code, 405)
 
     def test_hostile_response_does_not_break_the_job(self):
         qbd.enqueue_reads(self.owner)
@@ -209,6 +212,7 @@ class SafetyAndPageTests(QbdBase):
         self.assertIn("https://testserver/qbd/service/", text)
         self.assertIn("<UserName>topside</UserName>", text)
         self.assertIn("<QBType>QBFS</QBType>", text)
+        self.assertIn("<CertURL>https://testserver/qbd/service/</CertURL>", text)
         self.assertIn("<AppID></AppID>", text)                  # the Web Connector refuses a file without an AppID, even an empty one
         names = re.findall(r"<(\w+)>", text)
         for need in ("AppName", "AppID", "AppURL", "AppDescription", "AppSupport", "UserName", "OwnerID", "FileID", "QBType"):

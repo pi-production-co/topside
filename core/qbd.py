@@ -105,6 +105,7 @@ def qwc_file(base_url):
         f"  <AppURL>{escape(url)}</AppURL>\n"
         "  <AppDescription>Sends Topside's bills, invoices and payments to QuickBooks.</AppDescription>\n"
         f"  <AppSupport>{escape(base_url.rstrip('/') + '/')}</AppSupport>\n"
+        f"  <CertURL>{escape(url)}</CertURL>\n"
         f"  <UserName>{escape(lk.username)}</UserName>\n"
         f"  <OwnerID>{lk.owner_id}</OwnerID>\n"
         f"  <FileID>{lk.file_id}</FileID>\n"

@@ -14,8 +14,12 @@ from .models import QbdJob, QbdRecord
 @csrf_exempt
 def service(request):
     """Answers the Web Connector. No sign-in cookie here: it proves itself with its own username and password inside the conversation."""
+    if request.method in ("GET", "HEAD"):
+        # The Web Connector first does a plain GET of this address to check the site's certificate; refusing it (405) stops it adding the app.
+        # Nothing about the setup is revealed here.
+        return HttpResponse("Topside QuickBooks link. This address is for the QuickBooks Web Connector.", content_type="text/plain")
     if request.method != "POST":
-        return HttpResponseNotAllowed(["POST"])
+        return HttpResponseNotAllowed(["GET", "POST"])
     try:
         out = qbd.soap_call(request.body)
     except qbd.QbdError:
