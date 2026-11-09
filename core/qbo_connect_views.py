@@ -94,6 +94,33 @@ def qbo_invoice_settings(request):
 
 
 @require_POST
+def qbo_cost_settings(request):
+    """Owner settings for pulling job costs from QuickBooks: on/off and the words that sort a cost into materials or subs."""
+    _check(request)
+    conn = QboConnection.current()
+    conn.pull_costs = request.POST.get("pull_costs") == "1"
+    for key in ("cost_materials_words", "cost_subs_words"):
+        words = ", ".join(w.strip() for w in request.POST.get(key, "").split(",") if w.strip())[:200]
+        setattr(conn, key, words or QboConnection._meta.get_field(key).default)
+    conn.save(update_fields=["pull_costs", "cost_materials_words", "cost_subs_words"])
+    messages.success(request, "Saved. Job costs " + ("will be pulled from QuickBooks every morning." if conn.pull_costs else "are not being pulled from QuickBooks."))
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@require_POST
+def qbo_pull_costs(request):
+    """Pull job costs from QuickBooks now (the same thing the daily run does)."""
+    _check(request)
+    from . import qbo_costs
+    r = qbo_costs.pull()
+    if r["ok"]:
+        messages.success(request, f"Done. {r['jobs']} jobs had costs in QuickBooks; {r['updated']} updated" + (f", {r['left_alone']} left alone because their cost was entered by hand or imported." if r["left_alone"] else "."))
+    else:
+        messages.error(request, r["error"])
+    return HttpResponseRedirect(reverse("qbo_connection"))
+
+
+@require_POST
 def qbo_send_notes(request):
     """Send the notes of every job that is already in QuickBooks (to catch up after turning notes on)."""
     from . import qbo_notes

@@ -2700,6 +2700,13 @@ class QboConnection(models.Model):
     push_notes = models.BooleanField("Send job notes to QuickBooks", default=False, help_text="Keeps a block of each job's notes in the Notes box of the job's customer in QuickBooks (core/qbo_notes.py).")
     # QuickBooks class on every invoice line (core/qbo_invoices.py class_for). The class comes from the job's customer type or work type.
     class_source = models.CharField("Class on invoice lines", max_length=14, blank=True, default="", choices=[("", "Do not send a class"), ("customer_type", "Customer type (Residential, Commercial)"), ("work_type", "Work type (Re-roof, Repair, ...)")])
+    # Pulling each job's costs back from QuickBooks (core/qbo_costs.py). Off until an owner turns it on; then once a day.
+    pull_costs = models.BooleanField("Pull job costs from QuickBooks every day", default=False)
+    cost_materials_words = models.CharField("Words that mark a material cost", max_length=200, default="material, supplies, shingle, lumber, roofing")
+    cost_subs_words = models.CharField("Words that mark a subcontractor cost", max_length=200, default="subcontract, contract labor, sub-contract, labor")
+    costs_pulled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    costs_error = models.CharField(max_length=300, blank=True, editable=False)
+    costs_summary = models.CharField(max_length=300, blank=True, editable=False)
     class_names = models.JSONField("QuickBooks class names", default=dict, blank=True, help_text="Which QuickBooks class goes with each customer type or work type. Blank means the type's own name.")
 
     def __str__(self):

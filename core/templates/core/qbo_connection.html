@@ -58,6 +58,21 @@
   </div>
   {% endif %}
 
+  {% if connected and not demo %}
+  <div class="hi-card" id="qbo-costs"><h2>Job costs from QuickBooks</h2>
+    <form method="post" action="{% url 'qbo_cost_settings' %}" style="display:grid;gap:10px;max-width:520px">{% csrf_token %}
+      <p class="lead" style="margin:0">Reads supplier bills, expenses, card charges and vendor credits that were filed to a job in QuickBooks, adds Topside's own crew hours, and uses the total as the job's "QuickBooks cost" in Job profit and the margin reports. Nothing is ever written to QuickBooks. A cost you typed in or imported from a report is never overwritten.</p>
+      <label><input type="checkbox" name="pull_costs" value="1"{% if conn.pull_costs %} checked{% endif %}> Pull job costs every morning</label>
+      <label>Words in an item or account name that mean <b>materials</b> (comma between)<br><input type="text" name="cost_materials_words" value="{{ conn.cost_materials_words }}" maxlength="200"></label>
+      <label>Words that mean <b>subcontractors</b><br><input type="text" name="cost_subs_words" value="{{ conn.cost_subs_words }}" maxlength="200"></label>
+      <div><button class="hi-btn" type="submit">Save</button></div>
+    </form>
+    <form method="post" action="{% url 'qbo_pull_costs' %}" style="margin-top:10px">{% csrf_token %}<button class="hi-btn" type="submit">Pull costs now</button></form>
+    {% if conn.costs_pulled_at %}<p class="lead" style="margin:8px 0 0">Last pull {{ conn.costs_pulled_at|date:"M j, g:i a" }}. {{ conn.costs_summary }}</p>{% endif %}
+    {% if conn.costs_error %}<p class="lead" style="margin:8px 0 0;color:#b91c1c">Last problem: {{ conn.costs_error }}</p>{% endif %}
+  </div>
+  {% endif %}
+
   {% if conn.push_notes %}<div class="hi-card"><h2>Job notes</h2>
     <form method="post" action="{% url 'qbo_send_notes' %}" style="max-width:520px">{% csrf_token %}
       <p class="lead" style="margin:0 0 8px">Notes go over as they are saved. To catch up the jobs that already have notes, send them all now. Topside only edits its own <b>[Topside notes]</b> block in each Notes box.</p>

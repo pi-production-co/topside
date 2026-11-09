@@ -2,7 +2,8 @@
 The live connection to QuickBooks Online / Intuit Enterprise Suite (OAuth 2.0 and the Accounting API).
 
 Rules this module keeps (they are also the answers given on Intuit's app questionnaire):
-- Nothing runs by itself. A call happens only when an owner clicks Connect, Import or Disconnect.
+- Nothing runs by itself unless an owner turned it on. A call happens when an owner clicks Connect, Import, Pull or Disconnect, or,
+  only after the owner ticks "Pull job costs every morning" (core/qbo_costs.py), once a day. That pull only reads.
 - Endpoints come from Intuit's discovery document (cached), with built-in fallbacks.
 - Access tokens last about an hour; one is refreshed just before a request when it is within 5 minutes of ending. Intuit
   issues a new refresh token each time, and it is saved at once.
