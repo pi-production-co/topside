@@ -36,6 +36,7 @@
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="password"><p><button type="submit" id="qbd-password">{% if lk.password_hash %}Make a new password{% else %}Make a password{% endif %}</button>
       <span class="muted">Shown once. You type it into the Web Connector the first time it asks.</span></p></form>
   </div>{% endif %}
+  <div class="card" id="qbd-matching"><b>Next step:</b> <a href="{% url 'qbd_match' %}">Match Topside's customers and jobs to QuickBooks</a> <span class="muted">(needs the lists above to have arrived)</span></div>
   <div class="card" id="qbd-install">
     <h2 style="margin:0 0 6px;font-size:1.1rem">On the office computer</h2>
     <ol class="muted"><li>Download <a href="{% url 'qbd_qwc' %}" id="qbd-qwc">Topside.qwc</a> (it points the Web Connector at {{ base }}/qbd/service/).</li>

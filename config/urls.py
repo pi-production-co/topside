@@ -103,6 +103,7 @@ urlpatterns = [
     path("app/reports/general-ledger/", admin.site.admin_view(close_views.general_ledger_page), name="general_ledger"),
     path("qbd/service/", qbd_views.service, name="qbd_service"),
     path("app/quickbooks-desktop/", admin.site.admin_view(qbd_views.link_page), name="qbd_link"),
+    path("app/quickbooks-desktop/match/", admin.site.admin_view(qbd_views.match_page), name="qbd_match"),
     path("app/quickbooks-desktop/Topside.qwc", admin.site.admin_view(qbd_views.qwc_download), name="qbd_qwc"),
     path("app/bank/", admin.site.admin_view(bank_views.bank_home), name="bank_home"),
     path("app/bank/review/", admin.site.admin_view(bank_views.bank_review), name="bank_review"),

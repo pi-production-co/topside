@@ -7,7 +7,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 
-from . import qbd
+from . import qbd, qbd_match
 from .models import QbdJob, QbdRecord
 
 
@@ -67,3 +67,37 @@ def link_page(request):
         "counts": [(qbd.LABELS[k], counts.get(r, 0)) for k, r in (("accounts", "account"), ("customers", "customer"), ("vendors", "vendor"), ("items", "item"))],
         "base": _base(request), "waiting": qbd.pending(),
     })
+
+
+def match_page(request):
+    """Review which QuickBooks record each live Topside customer and job is. Owner decides; everyone who can see the link page may look."""
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        try:
+            if act == "run":
+                s = qbd_match.run(u)
+                messages.success(request, f"Matched {s['customers']} customers and {s['jobs']} jobs by exact name; {s['customers_suggested'] + s['jobs_suggested']} suggestions are waiting for you.")
+            elif act in ("yes", "no"):
+                qbd_match.decide(int(request.POST.get("match") or 0), act == "yes", u)
+            elif act == "yes_close":
+                n = 0
+                for m in qbd_match.QbdMatch.objects.filter(confirmed=False, rejected=False, how="close"):
+                    qbd_match.decide(m.pk, True, u)
+                    n += 1
+                messages.success(request, f"Confirmed {n} that only differ by punctuation or spacing.")
+            else:
+                raise ValidationError("Unknown action.")
+        except (ValidationError, qbd_match.MatchError) as e:
+            messages.error(request, " ".join(getattr(e, "messages", None) or [str(e)]))
+        except qbd_match.QbdMatch.DoesNotExist:
+            messages.error(request, "That suggestion is gone.")
+        return HttpResponseRedirect(reverse("qbd_match"))
+    rv = qbd_match.review()
+    return render(request, "core/qbd_match.html", {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
+                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": rv["jobs_no_match"][:200]})

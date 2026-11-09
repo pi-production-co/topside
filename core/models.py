@@ -1298,6 +1298,37 @@ class QbdRecord(Timestamped):
         return self.full_name
 
 
+class QbdMatch(Timestamped):
+    """
+    Which QuickBooks Desktop record a Topside customer or job is. Exactly one of contact / job is set. `confirmed` is false for a suggestion waiting for a person
+    to say yes; `rejected` remembers a "no" so the same suggestion does not come back. Nothing is ever created in QuickBooks from a guess (rules in core/qbd_match.py).
+    """
+
+    class How(models.TextChoices):
+        EXACT = "exact", "Same name"
+        CLOSE = "close", "Looks the same"
+        MAYBE = "maybe", "Might be"
+        MANUAL = "manual", "Picked by hand"
+
+    contact = models.ForeignKey("Contact", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
+    job = models.ForeignKey("Job", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
+    record = models.ForeignKey(QbdRecord, on_delete=models.CASCADE, related_name="matches")
+    how = models.CharField(max_length=8, choices=How.choices, default=How.EXACT)
+    confirmed = models.BooleanField(default=False, db_index=True)
+    rejected = models.BooleanField(default=False)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["contact", "record"], condition=models.Q(contact__isnull=False), name="qbd_match_contact_record"),
+            models.UniqueConstraint(fields=["job", "record"], condition=models.Q(job__isnull=False), name="qbd_match_job_record"),
+            models.CheckConstraint(condition=models.Q(contact__isnull=False, job__isnull=True) | models.Q(contact__isnull=True, job__isnull=False), name="qbd_match_one_target"),
+        ]
+
+    def __str__(self):
+        return f"{self.contact or self.job} -> {self.record}"
+
+
 class BankAccount(Timestamped):
     """
     A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
