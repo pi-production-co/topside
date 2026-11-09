@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:980px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-btn.soft { background:transparent; color:inherit; border-color:var(--line); }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+  .cm .grp { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .cm .grp header { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; }
+  .cm .grp header b { font-size:1.05rem; }
+  .cm small, .cm .sm { color:var(--muted); font-size:.8rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm">
+  <h1>Fix label names</h1>
+  <p class="lead">Housecall Pro sometimes filled a customer's Company with a work category, so the customer shows up as "Repair" or "Home Solutions" and the real person is only the contact. Tick the ones to fix and the person's name becomes the customer's name. The old label goes into the customer's change history.</p>
+  <div class="cm-note">Listed here: customers whose name is a known work category, or the same name on {{ 3 }} or more customers, and who have a contact person. Nothing is ticked for you. A real business with several records may show up too: leave it unticked, or choose "Leave as they are".</div>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if groups %}
+  <form method="post">{% csrf_token %}
+    <div class="cm-bar">
+      <b>{{ total }}</b> customer{{ total|pluralize }}{% if total > shown %}, showing {{ shown }}; do these, then come back for the rest{% endif %}.
+    </div>
+    {% for g in groups %}
+    <div class="grp">
+      <header><b>{{ g.label }}</b> <small>{{ g.rows|length }} customer{{ g.rows|length|pluralize }}{% if g.known %} &middot; known work category{% endif %}</small>
+        <button type="button" class="cm-btn soft" data-tick="1" style="min-height:28px;padding:2px 12px">Tick all</button>
+        <button type="button" class="cm-btn soft" data-tick="0" style="min-height:28px;padding:2px 12px">Untick all</button></header>
+      <div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table>
+        <tr><th></th><th>Becomes</th><th>Phone</th><th>Jobs</th></tr>
+        {% for c in g.rows %}
+        <tr><td><input type="checkbox" name="contact" value="{{ c.pk }}" aria-label="Rename {{ c.contact_person }}"></td>
+          <td><a href="{% url 'customer_page' c.pk %}">{{ c.contact_person }}</a></td><td>{{ c.phone }}</td><td>{{ c.jobs.count }}</td></tr>
+        {% endfor %}
+      </table></div>
+    </div>
+    {% endfor %}
+    <div class="cm-bar">
+      <button type="submit" name="action" value="rename" class="cm-btn">Rename ticked to the person's name</button>
+      <button type="submit" name="action" value="fine" class="cm-btn soft">Leave ticked as they are</button>
+    </div>
+  </form>
+  <script>
+    document.querySelectorAll('.cm [data-tick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.closest('.grp').querySelectorAll('input[name=contact]').forEach(function (i) { i.checked = b.dataset.tick === '1'; });
+      });
+    });
+  </script>
+  {% else %}
+  <p class="lead">No customers are named after a job label. Nothing to fix.</p>
+  {% endif %}
+</div>
+{% endblock %}

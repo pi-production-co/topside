@@ -38,7 +38,7 @@ from django.core.validators import validate_email
 from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
-from . import job_numbers, insurance_scan, job_merge
+from . import job_numbers, insurance_scan, job_merge, label_names
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
@@ -133,6 +133,8 @@ def name_and_person(first, last, display, company="", business=False):
             display = f"{b.strip()} {a.strip()}".strip()
         person = display
     company = company.strip()
+    if company and label_names.is_label(company):                 # a work category ("Repair", "Home Solutions"), not a business name
+        company = ""
     if company and (business or not last.strip()):
         return clean(company, 200), (clean(person, 200) if person and person.lower() != company.lower() else "")
     return clean(person, 200) or "Unnamed customer", ""

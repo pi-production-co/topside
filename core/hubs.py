@@ -129,6 +129,7 @@ HUBS = {
         ("Imports and cleanup", "QuickBooks connection", "Connect to QuickBooks Online.", None),
         ("Imports and cleanup", "Merge job segments", "Join split-up jobs.", None),
         ("Imports and cleanup", "Close out old imported jobs", "Clear out jobs nobody will touch again.", None),
+        ("Imports and cleanup", "Fix label names", "Give customers named Repair or Home Solutions their real name.", None),
         ("Imports and cleanup", "Job numbers", "Fix or fill in job numbers.", None),
         ("Imports and cleanup", "Find insurance jobs", "Spot insurance jobs in imported data.", None),
         ("Imports and cleanup", "Review job types", "Check job types on imported jobs.", None),
