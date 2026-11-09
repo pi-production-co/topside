@@ -29,10 +29,13 @@
 <div class="cm">
   <h1>Fix label names</h1>
   <p class="lead">Housecall Pro sometimes filled a customer's Company with a work category, so the customer shows up as "Repair" or "Home Solutions" and the real person is only the contact. Tick the ones to fix and the person's name becomes the customer's name. The old label goes into the customer's change history.</p>
-  <div class="cm-note">Listed here: customers whose name is a known work category, or the same name on {{ 3 }} or more customers, and who have a contact person. Nothing is ticked for you. A real business with several records may show up too: leave it unticked, or choose "Leave as they are".</div>
+  <form method="get" class="cm-bar"><input type="search" name="term" value="{{ term }}" placeholder="Search a word in the customer name (e.g. Repair)" style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--text)">
+    <button type="submit" class="cm-btn">Search</button>{% if term %}<a class="cm-btn soft" href="{% url 'label_names' %}" style="text-decoration:none;display:inline-flex;align-items:center">Clear</a>{% endif %}</form>
+  <div class="cm-note">{% if term %}Showing every customer whose name contains "{{ term }}".{% else %}Listed here: customers whose name is a known work category, or the same name on 3 or more customers.{% endif %}
+    The new name is taken from the contact person, or from the front of the address ("John Rickert 5607 Lakeview Road" gives John Rickert). Type over any suggestion. Nothing is ticked for you, and a customer with no suggestion needs a name typed in before it can be renamed. A real business may show up: leave it unticked, or choose "Leave as they are".</div>
   {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if groups %}
-  <form method="post">{% csrf_token %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="term" value="{{ term }}">
     <div class="cm-bar">
       <b>{{ total }}</b> customer{{ total|pluralize }}{% if total > shown %}, showing {{ shown }}; do these, then come back for the rest{% endif %}.
     </div>
@@ -42,14 +45,17 @@
         <button type="button" class="cm-btn soft" data-tick="1" style="min-height:28px;padding:2px 12px">Tick all</button>
         <button type="button" class="cm-btn soft" data-tick="0" style="min-height:28px;padding:2px 12px">Untick all</button></header>
       <div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table>
-        <tr><th></th><th>Becomes</th><th>Phone</th><th>Jobs</th></tr>
-        {% for c in g.rows %}
-        <tr><td><input type="checkbox" name="contact" value="{{ c.pk }}" aria-label="Rename {{ c.contact_person }}"></td>
-          <td><a href="{% url 'customer_page' c.pk %}">{{ c.contact_person }}</a></td><td>{{ c.phone }}</td><td>{{ c.jobs.count }}</td></tr>
+        <tr><th></th><th>New name</th><th>From</th><th>Address</th><th>Jobs</th></tr>
+        {% for r in g.rows %}
+        <tr><td><input type="checkbox" name="contact" value="{{ r.contact.pk }}" aria-label="Rename customer {{ r.contact.pk }}"></td>
+          <td><input type="text" name="name_{{ r.contact.pk }}" value="{{ r.suggest }}" maxlength="200" style="width:100%;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--bg);color:var(--text)"></td>
+          <td><small>{{ r.source|default:"-" }}</small></td><td><small>{% for pr in r.contact.properties.all|slice:":1" %}{{ pr.address }}{% endfor %}</small></td>
+          <td><a href="{% url 'customer_page' r.contact.pk %}">{{ r.contact.jobs.count }}</a></td></tr>
         {% endfor %}
       </table></div>
     </div>
     {% endfor %}
+    <div class="cm-bar"><label><input type="checkbox" name="clean_address" value="1" checked> Also take the name off the front of the address when it is there</label></div>
     <div class="cm-bar">
       <button type="submit" name="action" value="rename" class="cm-btn">Rename ticked to the person's name</button>
       <button type="submit" name="action" value="fine" class="cm-btn soft">Leave ticked as they are</button>
@@ -63,7 +69,7 @@
     });
   </script>
   {% else %}
-  <p class="lead">No customers are named after a job label. Nothing to fix.</p>
+  <p class="lead">{% if term %}No customers have "{{ term }}" in their name.{% else %}Nothing found under the usual labels. Try searching for a word above.{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

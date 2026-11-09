@@ -17,7 +17,8 @@ class LabelNameTests(PipelineTestBase):
         c = self.cust("Home Solutions", "John Rickert")
         groups = label_names.find()
         self.assertEqual([g["label"] for g in groups], ["Home Solutions"])
-        self.assertEqual(groups[0]["rows"], [c])
+        self.assertEqual([r["contact"] for r in groups[0]["rows"]], [c])
+        self.assertEqual(groups[0]["rows"][0]["suggest"], "John Rickert")
         self.assertTrue(groups[0]["known"])
 
     def test_a_shared_name_is_listed_even_when_not_known(self):
@@ -32,9 +33,28 @@ class LabelNameTests(PipelineTestBase):
         self.cust("Willow Creek Apartments", "Sam Jones")
         self.assertEqual(label_names.find(), [])
 
-    def test_no_contact_person_means_not_listed(self):
+    def test_no_contact_person_is_listed_with_the_name_from_the_address(self):
+        c = self.cust("Repair", "")
+        Property.objects.create(contact=c, address="Robin Ross 12830 S. Douglas Blvd.", city="Guthrie")
+        r = label_names.find()[0]["rows"][0]
+        self.assertEqual((r["suggest"], r["source"]), ("Robin Ross", "address"))
+
+    def test_no_person_anywhere_is_listed_with_nothing_suggested(self):
         self.cust("Repair", "")
-        self.assertEqual(label_names.find(), [])
+        self.assertEqual(label_names.find()[0]["rows"][0]["suggest"], "")
+
+    def test_person_from_address(self):
+        f = label_names.person_from_address
+        self.assertEqual(f("John Rickert 5607 Lakeview Road"), "John Rickert")
+        self.assertEqual(f("Bellevue Animal Clinic 7824 Cantrell Rd"), "Bellevue Animal Clinic")
+        self.assertEqual(f("5607 Lakeview Road"), "")
+        self.assertEqual(f("Lakeview Road"), "")
+        self.assertEqual(f(""), "")
+
+    def test_search_finds_any_name_containing_the_word(self):
+        self.cust("Gutter Guys Co", "")
+        self.cust("Pat Lee", "")
+        self.assertEqual([g["label"] for g in label_names.find("gutter")], ["Gutter Guys Co"])
 
     def test_checked_names_are_skipped(self):
         self.cust("Repair", "Pat Lee", name_reviewed=True)
@@ -43,17 +63,32 @@ class LabelNameTests(PipelineTestBase):
     def test_rename_moves_the_person_into_the_name_and_logs(self):
         c = self.cust("Gutters", "Robin Ross")
         calls = []
-        n = label_names.rename([c.pk], log=lambda ct, text: calls.append(text))
+        n = label_names.rename([(c.pk, "Robin Ross")], log=lambda ct, text: calls.append(text))
         c.refresh_from_db()
         self.assertEqual((n, c.name, c.contact_person, c.name_reviewed), (1, "Robin Ross", "", True))
         self.assertIn("Gutters", calls[0])
         self.assertEqual(label_names.find(), [])
 
-    def test_rename_ignores_customers_without_a_person_and_junk_ids(self):
+    def test_rename_ignores_blank_names_and_junk_ids(self):
         c = self.cust("Repair", "")
-        self.assertEqual(label_names.rename([c.pk, "x"]), 0)
+        self.assertEqual(label_names.rename([(c.pk, ""), ("x", "Pat")]), 0)
         c.refresh_from_db()
         self.assertEqual(c.name, "Repair")
+
+    def test_rename_can_clean_the_address(self):
+        c = self.cust("Repair", "")
+        pr = Property.objects.create(contact=c, address="Robin Ross 12830 S. Douglas Blvd.", city="Guthrie")
+        other = Property.objects.create(contact=c, address="99 Elm St", city="Guthrie")
+        label_names.rename([(c.pk, "Robin Ross")], clean_address=True)
+        pr.refresh_from_db(); other.refresh_from_db()
+        self.assertEqual((pr.address, other.address), ("12830 S. Douglas Blvd.", "99 Elm St"))
+
+    def test_rename_leaves_the_address_unless_asked(self):
+        c = self.cust("Repair", "")
+        pr = Property.objects.create(contact=c, address="Robin Ross 12830 S. Douglas Blvd.", city="Guthrie")
+        label_names.rename([(c.pk, "Robin Ross")])
+        pr.refresh_from_db()
+        self.assertEqual(pr.address, "Robin Ross 12830 S. Douglas Blvd.")
 
     def test_import_ignores_a_work_category_company(self):
         self.assertEqual(hcp_import.name_and_person("John", "Rickert", "", "Home Solutions", True), ("John Rickert", ""))
@@ -68,8 +103,8 @@ class LabelNameTests(PipelineTestBase):
         resp = self.client.get(reverse("label_names"))
         self.assertContains(resp, "Fix label names")
         self.assertContains(resp, f'value="{c.pk}"')
-        self.assertNotContains(resp, f'value="{c.pk}" checked')
-        resp = self.client.post(reverse("label_names"), {"contact": [c.pk], "action": "rename"}, follow=True)
+        self.assertNotContains(resp, f'name="contact" value="{c.pk}" checked')
+        resp = self.client.post(reverse("label_names"), {"contact": [c.pk], f"name_{c.pk}": "John Rickert", "action": "rename"}, follow=True)
         self.assertContains(resp, "Renamed 1 customer")
         c.refresh_from_db()
         self.assertEqual(c.name, "John Rickert")

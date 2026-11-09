@@ -5,11 +5,10 @@ The Housecall Pro import names a customer by their Company when one is filled in
 work category ("Home Solutions", "Repair", "Gutters"), so the customer shows under that label and the real person is only the
 contact person. This finds them and, when you tick them, puts the person's name back as the customer's name.
 
-A customer is listed when ALL of these are true:
-  - the name is a known label, or the same name sits on several customers (LABEL_MIN or more),
-  - each one has a contact person (that is who they really are),
-  - it is not already marked as checked.
-Nothing is changed until you tick it. The old label goes into the change history; nothing else is deleted.
+A customer is listed when the name is a known label, or the same name sits on several customers (LABEL_MIN or more), or when
+you search for a word in the name. The person's name comes from the contact person, or, when there is none, from the front of the
+address ("John Rickert 5607 Lakeview Road" -> John Rickert). You can type over any suggestion. Customers already marked as
+checked are left out. Nothing is changed until you tick it. The old label goes into the change history; nothing else is deleted.
 """
 from collections import defaultdict
 
@@ -33,36 +32,81 @@ def is_label(company):
     return " ".join((company or "").lower().split()) in known_labels()
 
 
-def find():
-    """-> list of groups [{label, rows:[Contact], known}], biggest first. Only customers with a contact person."""
-    base = Contact.objects.exclude(contact_person="").filter(name_reviewed=False, back_to_prospect_at__isnull=True)
-    shared = {r["n"] for r in Contact.objects.annotate(n=Lower("name")).values("n").annotate(c=Count("id")).filter(c__gte=LABEL_MIN)}
+def person_from_address(address):
+    """The words before the first number in an address line: 'John Rickert 5607 Lakeview Road' -> 'John Rickert'. '' if the line starts with a number or has no words."""
+    words = (address or "").split()
+    out = []
+    for w in words:
+        if w[:1].isdigit():
+            break
+        out.append(w)
+    name = " ".join(out).strip(" ,")
+    if not out or len(out) > 6 or len(out) == len(words) or not any(ch.isalpha() for ch in name):
+        return ""
+    return name[:200]
+
+
+def _suggest(c):
+    """(suggested name, where it came from, property whose address starts with it or None)."""
+    if (c.contact_person or "").strip():
+        return " ".join(c.contact_person.split())[:200], "contact person", None
+    for pr in c.properties.all():
+        name = person_from_address(pr.address)
+        if name and name.lower() not in known_labels():
+            return name, "address", pr
+    return "", "", None
+
+
+def find(term=""):
+    """-> list of groups [{label, rows:[{contact, suggest, source}], known}], biggest first."""
+    term = " ".join((term or "").split())
+    base = Contact.objects.filter(name_reviewed=False, back_to_prospect_at__isnull=True).prefetch_related("properties")
     known = known_labels()
+    if term:
+        qs = base.filter(name__icontains=term)
+    else:
+        shared = {r["n"] for r in Contact.objects.annotate(n=Lower("name")).values("n").annotate(c=Count("id")).filter(c__gte=LABEL_MIN)} - {"unnamed customer"}
+        qs = base.annotate(n=Lower("name")).filter(n__in=shared | known)
     groups = defaultdict(list)
-    for c in base.annotate(n=Lower("name")).filter(n__in=shared | known).order_by("name", "contact_person", "id"):
-        groups[c.n].append(c)
-    out = [{"label": rows[0].name, "rows": rows, "known": key in known} for key, rows in groups.items()]
+    for c in qs.order_by("name", "id")[:2000]:
+        sug, source, _ = _suggest(c)
+        groups[c.name.lower()].append({"contact": c, "suggest": sug, "source": source})
+    out = [{"label": rows[0]["contact"].name, "rows": rows, "known": key in known} for key, rows in groups.items()]
     out.sort(key=lambda g: (-len(g["rows"]), g["label"].lower()))
     return out
 
 
-def count():
-    return sum(len(g["rows"]) for g in find())
+def count(term=""):
+    return sum(len(g["rows"]) for g in find(term))
 
 
-def rename(contact_ids, user=None, log=None):
-    """Set each ticked customer's name to their contact person and clear the contact person. Returns how many changed.
-    `log(contact, text)` is called per customer to record the old name in the change history."""
+def rename(items, clean_address=False, log=None):
+    """items: [(contact id, new name)]. Sets each customer's name; clears the contact person when it was the source. With clean_address, a
+    property address that starts with the new name loses it. Returns how many changed. `log(contact, text)` records the old name."""
+    wanted = {}
+    for pk, name in items:
+        name = " ".join((name or "").split())[:200]
+        if str(pk).isdigit() and name:
+            wanted[int(pk)] = name
     done = 0
     with transaction.atomic():
-        for c in Contact.objects.select_for_update(of=("self",)).filter(pk__in=[int(i) for i in contact_ids if str(i).isdigit()]).exclude(contact_person=""):
-            old, person = c.name, " ".join(c.contact_person.split())[:200]
-            if not person:
+        for c in Contact.objects.select_for_update(of=("self",)).filter(pk__in=wanted).prefetch_related("properties"):
+            old, new = c.name, wanted[c.pk]
+            if new == old:
                 continue
-            c.name, c.contact_person, c.name_reviewed = person, "", True
+            c.name, c.name_reviewed = new, True
+            if " ".join((c.contact_person or "").split()).lower() == new.lower():
+                c.contact_person = ""
             c.save(update_fields=["name", "contact_person", "name_reviewed", "updated_at"])
+            cleaned = 0
+            if clean_address:
+                for pr in c.properties.all():
+                    if pr.address.lower().startswith(new.lower() + " ") and pr.address[len(new):].strip(" ,")[:1].isdigit():
+                        pr.address = pr.address[len(new):].strip(" ,")
+                        pr.save(update_fields=["address", "updated_at"])
+                        cleaned += 1
             if log:
-                log(c, f"Name changed from the job label \"{old}\" to {person} on the Fix label names page.")
+                log(c, f"Name changed from \"{old}\" to {new} on the Fix label names page." + (f" Removed the name from {cleaned} address{'es' if cleaned != 1 else ''}." if cleaned else ""))
             done += 1
     return done
 
