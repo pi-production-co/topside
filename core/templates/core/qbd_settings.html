@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl select, .cl button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl select { width:100%; box-sizing:border-box; } .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl .row { margin:0 0 14px; } .cl .row label { display:block; font-weight:650; margin-bottom:2px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-settings">
+  <h1>QuickBooks items and accounts</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; These are QuickBooks' own items and accounts, read from the lists it sent. Picking them here sends nothing. They tell Topside where invoices and payments will go once sending is turned on, using QuickBooks' exact records so nothing depends on a spelling.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not has_lists %}<div class="card"><b>QuickBooks has not sent its items and accounts yet.</b> Run the read-only check on the QuickBooks link page and let the Web Connector finish, then come back.</div>
+  {% else %}
+  <div class="card" id="qs-status">{% if missing %}Still to choose: <b>{{ missing|join:", " }}</b>.{% else %}<b>Everything needed is chosen.</b>{% endif %}</div>
+  <form method="post" class="card">{% csrf_token %}
+    {% for f in fields %}
+    <div class="row"><label for="f-{{ f.field }}">{{ f.label }}</label>
+      <select name="{{ f.field }}" id="f-{{ f.field }}"{% if not manage %} disabled{% endif %}>
+        <option value="">Not chosen</option>
+        {% for r in f.choices %}<option value="{{ r.pk }}"{% if f.current and f.current.pk == r.pk %} selected{% elif not f.current and f.suggested and f.suggested.pk == r.pk %} selected{% endif %}>{{ r.full_name }}{% if not f.current and f.suggested and f.suggested.pk == r.pk %} (suggested){% endif %}</option>{% endfor %}
+      </select>
+      <span class="muted">{{ f.help }}{% if not f.choices %} <b>QuickBooks has none of the right type.</b>{% endif %}</span></div>
+    {% endfor %}
+    {% if manage %}<button type="submit" id="qs-save">Save</button> <span class="muted">A choice marked "suggested" is only a guess from its name. Nothing is saved until you press Save.</span>{% endif %}
+  </form>{% endif %}
+</div>
+{% endblock %}

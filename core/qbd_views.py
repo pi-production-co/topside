@@ -7,7 +7,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 
-from . import qbd, qbd_match
+from . import qbd, qbd_match, qbd_settings
 from .models import QbdJob, QbdRecord
 
 
@@ -73,6 +73,25 @@ def link_page(request):
         "counts": [(qbd.LABELS[k], counts.get(r, 0)) for k, r in (("accounts", "account"), ("customers", "customer"), ("vendors", "vendor"), ("items", "item"))],
         "base": _base(request), "waiting": qbd.pending(), "refresh_choices": qbd.REFRESH_CHOICES, "writes_open": qbd.writes_open(lk),
     })
+
+
+def settings_page(request):
+    """Pick which QuickBooks items and accounts Topside will use. Everyone who can see the link page may look; the owner saves."""
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        try:
+            n = qbd_settings.save(u, request.POST)
+            messages.success(request, f"Saved ({n} change{'s' if n != 1 else ''}).") if n else messages.info(request, "Nothing changed.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return HttpResponseRedirect(reverse("qbd_settings"))
+    return render(request, "core/qbd_settings.html", {**admin.site.each_context(request), "title": "QuickBooks items and accounts", "manage": manage, "fields": qbd_settings.options(),
+                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists()})
 
 
 def match_page(request):
