@@ -198,10 +198,13 @@ def _rows(stream, needs, what):
     except (StopIteration, csv.Error, UnicodeDecodeError):
         raise ImportFileError(f"The {what} file looks empty or isn't a CSV file.")
     header = [h.strip().lstrip("﻿") for h in header]
-    missing = [n for n in needs if n not in header]
+    have = {_norm_header(h) for h in header}
+    missing = [n for n in needs if _norm_header(n) not in have]
     if missing:
         raise ImportFileError(f"That doesn't look like the {what} export. Missing columns: {', '.join(missing)}.")
     index = {h: i for i, h in enumerate(header)}
+    for i, h in enumerate(header):                           # the same column found whatever the capitals, spaces or underscores
+        index.setdefault(_norm_header(h), i)
     count = 0
     try:
         for row in reader:
@@ -215,18 +218,48 @@ def _rows(stream, needs, what):
         raise ImportFileError(f"The {what} file couldn't be read. Export it again as CSV.")
 
 
+def _norm_header(name):
+    return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+
+
 def _cell(index, row, name):
     i = index.get(name)
+    if i is None:
+        i = index.get(_norm_header(name))
     return row[i] if i is not None and i < len(row) else ""
 
 
+# Housecall Pro has labelled these columns a few ways over time; the first one found with something in it wins.
+CONTACT_ALIASES = {
+    "mobile": ["Mobile Number", "Mobile Phone", "Mobile", "Cell Number", "Cell Phone", "Cell"],
+    "home": ["Home Number", "Home Phone", "Home"],
+    "work": ["Work Number", "Work Phone", "Work"],
+    "email": ["Email", "E-mail", "Email Address", "Primary Email", "Additional Email"],
+    "company": ["Company", "Company Name"],
+}
+
+
+class ParsedCustomers(list):
+    """The customer rows, plus which phone and email columns the file really had (so a missing column can be called out)."""
+    columns = frozenset()
+
+
+def _first(index, row, names):
+    for n in names:
+        v = _cell(index, row, n)
+        if v and v.strip():
+            return v
+    return ""
+
+
 def parse_customers(stream):
-    out = []
+    out = ParsedCustomers()
     address_cols = None
     for index, row in _rows(stream, CUSTOMER_NEEDS, "customer"):
         if address_cols is None:
-            slots = sorted({int(m.group(1)) for h in index for m in [re.fullmatch(r"Address_(\d+) Street Line 1", h)] if m})
+            slots = sorted({int(m.group(1)) for h in index for m in [re.fullmatch(r"address (\d+) street line 1", _norm_header(h))] if m})
             address_cols = slots
+            out.columns = frozenset(k for k, names in CONTACT_ALIASES.items() if any(n in index or _norm_header(n) in index for n in names))
         g = lambda name: _cell(index, row, name)
         addresses = []
         for n in address_cols:
@@ -240,8 +273,9 @@ def parse_customers(stream):
         tags = g("Tags").lower()
         out.append({
             "id": clean(g("ID"), 100), "first": clean(g("First Name")), "last": clean(g("Last Name")), "display": clean(g("Display Name")),
-            "company": clean(g("Company")), "business": business, "mobile": g("Mobile Number"), "home": g("Home Number"), "work": g("Work Number"),
-            "email": clean(g("Email")), "source": clean(g("Lead Source"), 100), "notes": clean(g("Notes")),
+            "company": clean(_first(index, row, CONTACT_ALIASES["company"])), "business": business, "mobile": _first(index, row, CONTACT_ALIASES["mobile"]),
+            "home": _first(index, row, CONTACT_ALIASES["home"]), "work": _first(index, row, CONTACT_ALIASES["work"]),
+            "email": clean(_first(index, row, CONTACT_ALIASES["email"])), "source": clean(g("Lead Source"), 100), "notes": clean(g("Notes")),
             "notify": g("Customer notifications enabled").strip().lower() != "false",
             "dns": g("Do Not Service").strip().lower() == "true", "created": g("Customer created at"),
             "no_review": "no review" in tags, "commercial": business or "commercial" in tags, "addresses": addresses,
@@ -448,6 +482,14 @@ def summarize(plan, now=None):
     have = set()
     for i in range(0, len(ids), 5000):
         have |= set(Contact.objects.filter(hcp_id__in=ids[i:i + 5000]).values_list("hcp_id", flat=True))
+    fill_phone = fill_email = 0
+    wanted = {c["id"]: c for c in cust if c["ph"] or c["em"]}
+    for i in range(0, len(ids), 5000):
+        for hid, ph, em in Contact.objects.filter(hcp_id__in=ids[i:i + 5000]).values_list("hcp_id", "phone", "email"):
+            c = wanted.get(hid)
+            if c:
+                fill_phone += bool(not ph and c["ph"])
+                fill_email += bool(not em and c["em"])
     phones = {digits(p): pk for pk, p in Contact.objects.filter(hcp_id="").exclude(phone="").values_list("pk", "phone")}
     linkable = sum(1 for c in cust if c["id"] not in have and c["ph"] and digits(c["ph"]) in phones)
     hids = [j["h"] for j in jobs]
@@ -464,6 +506,7 @@ def summarize(plan, now=None):
     by_stage = Counter(j["s"] for j in jobs)
     return {
         "customers": len(cust), "customers_new": len(cust) - len(have) - linkable, "customers_have": len(have), "customers_linked": linkable,
+        "fill_phone": fill_phone, "fill_email": fill_email,
         "customers_from_jobs": plan["counts"]["customers_from_jobs"], "properties": sum(len(c["pr"]) for c in cust),
         "jobs": len(jobs), "jobs_new": len(jobs) - len(jobs_have & set(hids)), "jobs_have": len(jobs_have & set(hids)),
         "jobs_open": sum(1 for j in jobs if j["s"] != "paid"), "jobs_done": sum(1 for j in jobs if j["s"] == "paid"),
@@ -479,6 +522,7 @@ def build_import(user, customers_stream, jobs_stream):
     """Read both files and save a plan for review. Raises ImportFileError for a wrong or unreadable file."""
     began = time.monotonic()
     customers = parse_customers(customers_stream)
+    contact_cols = customers.columns
     jobs = parse_jobs(jobs_stream)
     log.warning("HCP import: read %s customers and %s jobs in %.1fs", len(customers), len(jobs), time.monotonic() - began)
     if not customers:
@@ -491,6 +535,8 @@ def build_import(user, customers_stream, jobs_stream):
     log.warning("HCP import: plan built at %.1fs (%s customers, %s jobs)", time.monotonic() - began, len(plan["customers"]), len(plan["jobs"]))
     fresh_connection()
     summary = summarize(plan)
+    summary["no_phone_column"] = not ({"mobile", "home", "work"} & contact_cols)
+    summary["no_email_column"] = "email" not in contact_cols
     packed = pack(plan)
     log.warning("HCP import: plan packed at %.1fs (%.1f MB stored)", time.monotonic() - began, len(packed["gz"]) / 1e6)
     imp = HcpImport.objects.create(created_by=user if getattr(user, "pk", None) else None, payload=packed, summary=summary,
@@ -583,6 +629,21 @@ def run(import_id, batch=BATCH):
         HcpImport.objects.filter(pk=imp.pk).update(status=HcpImport.Status.FAILED, message=f"Stopped: {str(exc)[:240]}", heartbeat=timezone.now())
 
 
+def _fill_blanks(contact, c, totals):
+    """A customer already in Topside gets a phone number or email from the file only where Topside has none. Nothing that is filled in is ever overwritten."""
+    changed = []
+    if not contact.phone and c["ph"]:
+        contact.phone = c["ph"][:40]
+        changed.append("phone")
+        totals["phones_filled"] += 1
+    if not contact.email and c["em"]:
+        contact.email = c["em"][:254]
+        changed.append("email")
+        totals["emails_filled"] += 1
+    if changed:
+        contact.save(update_fields=changed + ["updated_at"])
+
+
 def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, totals):
     chunk = [(i, customers[i]) for i in rows]
     have = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for _, c in chunk])}
@@ -590,6 +651,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
     for _, c in chunk:
         if c["id"] in have:
             totals["customers_existing"] += 1
+            _fill_blanks(have[c["id"]], c, totals)
             continue
         pk = linked_phone.get(digits(c["ph"])) if c["ph"] else None
         if pk:
@@ -600,6 +662,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
                 have[c["id"]] = contact
                 linked_phone.pop(digits(c["ph"]), None)
                 totals["customers_linked"] += 1
+                _fill_blanks(contact, c, totals)
                 continue
         fresh.append(c)
     if fresh:

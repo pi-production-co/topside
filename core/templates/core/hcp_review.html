@@ -40,6 +40,8 @@
       <tr><td>New customers</td><td>{{ r.customers_created|default:0 }}</td></tr>
       <tr><td>Customers matched to someone already in the CRM</td><td>{{ r.customers_linked|default:0 }}</td></tr>
       <tr><td>Customers already imported earlier (skipped)</td><td>{{ r.customers_existing|default:0 }}</td></tr>
+      <tr><td>Phone numbers filled in for customers who had none</td><td>{{ r.phones_filled|default:0 }}</td></tr>
+      <tr><td>Emails filled in for customers who had none</td><td>{{ r.emails_filled|default:0 }}</td></tr>
       <tr><td>Addresses</td><td>{{ r.properties_created|default:0 }}</td></tr>
       <tr><td>Jobs</td><td>{{ r.jobs_created|default:0 }}</td></tr>
       <tr><td>Visits put on the schedule</td><td>{{ r.visits_created|default:0 }}</td></tr>
@@ -71,12 +73,16 @@
 
   {% else %}
     <p class="lead">Here is what the import would do. Nothing has been created yet.</p>
+    {% if s.no_phone_column %}<div class="hi-note bad"><b>No phone column found in the customer file.</b> It looks for Mobile Number, Home Number or Work Number (or Phone versions of those). Phone numbers will be blank unless you re-export with them.</div>{% endif %}
+    {% if s.no_email_column %}<div class="hi-note bad"><b>No email column found in the customer file.</b> It looks for a column called Email (or E-mail, Email Address). Emails will be blank unless you re-export with it.</div>{% endif %}
     {% if s.missing_stages %}<div class="hi-note bad"><b>Add these job stages first:</b> {{ s.missing_stages|join:", " }} (Setup &rarr; Job stages). The import can't start without them.</div>{% endif %}
     <div class="hi-card"><h2>Customers</h2><table>
       <tr><td>Customers that would be created</td><td>{{ s.customers_new }}</td></tr>
       <tr><td>&nbsp;&nbsp;of those, only known from old jobs (name and address only)</td><td>{{ s.customers_from_jobs }}</td></tr>
       <tr><td>Matched to someone already in the CRM by mobile number (not duplicated)</td><td>{{ s.customers_linked }}</td></tr>
-      <tr><td>Already imported before (skipped)</td><td>{{ s.customers_have }}</td></tr>
+      <tr><td>Already imported before (skipped, except blanks below)</td><td>{{ s.customers_have }}</td></tr>
+      <tr><td>&nbsp;&nbsp;phone numbers that would be filled in where Topside has none</td><td>{{ s.fill_phone|default:0 }}</td></tr>
+      <tr><td>&nbsp;&nbsp;emails that would be filled in where Topside has none</td><td>{{ s.fill_email|default:0 }}</td></tr>
       <tr><td>Addresses (properties)</td><td>{{ s.properties }}</td></tr>
       <tr><td>Marked &ldquo;Do not text&rdquo; (notifications were off)</td><td>{{ s.opted_out }}</td></tr>
       <tr><td>Marked &ldquo;Do not service&rdquo; (shown in the address notes)</td><td>{{ s.do_not_service }}</td></tr>
