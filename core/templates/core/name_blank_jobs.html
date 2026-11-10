@@ -38,5 +38,16 @@
   </table></div>
   <form method="post" style="margin-top:14px">{% csrf_token %}<button type="submit" class="cm-btn" id="name-jobs">Name all {{ total }} job{{ total|pluralize }}</button></form>
   {% else %}<p>Every job already has a name.</p>{% endif %}
+
+  <h2 style="margin:26px 0 4px;font-size:1.2rem">Names that say Commercial or Residential</h2>
+  <p class="lead">A name should say what the work is (Re-roof, Repair, General Construction, PMP), not who it is for. Jobs named like "Commercial 2026.11.10" or "Residential 2026.11.10" are changed to the kind of work, keeping the date. The kind of work is the job's Work type; if that is blank, the wording on its estimate, then what its job type implies (Re-roof when nothing says otherwise). Look the list over, and fix a job's Work type first if one is wrong.</p>
+  {% if wrong_total %}
+  <div class="cm-bar"><b>{{ wrong_total }}</b> job{{ wrong_total|pluralize }}{% if wrong_total > wrong_rows|length %}; the first {{ wrong_rows|length }} are shown{% endif %}.</div>
+  <div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table>
+    <tr><th>Job</th><th>Customer</th><th>Now</th><th>Will be</th></tr>
+    {% for job, name in wrong_rows %}<tr><td><a href="{% url 'admin:core_job_change' job.pk %}">{{ job.job_number|default:job.pk }}</a></td><td>{{ job.primary_contact.name }}</td><td>{{ job.name }}</td><td>{{ name }}</td></tr>{% endfor %}
+  </table></div>
+  <form method="post" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="action" value="relabel"><button type="submit" class="cm-btn" id="relabel-jobs">Rename these {{ wrong_total }} job{{ wrong_total|pluralize }}</button></form>
+  {% else %}<p>No job names say Commercial or Residential.</p>{% endif %}
 </div>
 {% endblock %}

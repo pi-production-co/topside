@@ -29,7 +29,9 @@ class JobNameTests(TestCase):
         self.assertEqual(job_names.suggest("retail", d), "Re-roof 2026.10.02")
         self.assertEqual(job_names.suggest("insurance", d), "Re-roof 2026.10.02")
         self.assertEqual(job_names.suggest("repair", d), "Repair 2026.10.02")
-        self.assertEqual(job_names.suggest("commercial", d), "Commercial 2026.10.02")
+        self.assertEqual(job_names.suggest("commercial", d), "Re-roof 2026.10.02")
+        self.assertEqual(job_names.suggest("commercial", d, "construction"), "General Construction 2026.10.02")
+        self.assertEqual(job_names.suggest("retail", d, "repair"), "Repair 2026.10.02")
 
     def test_new_job_gets_a_name_and_a_typed_one_is_kept(self):
         auto = self.mk(job_type="repair")
@@ -172,3 +174,26 @@ class FillBlankTests(JobNameTests):
         u = get_user_model().objects.create_user("nobody", password="x", is_staff=True)
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("name_blank_jobs")).status_code, 403)
+
+
+class RelabelTests(JobNameTests):
+    def test_commercial_and_residential_names_become_the_kind_of_work(self):
+        a = self.mk(job_type="commercial", work_type="construction", name="Commercial 2026.11.10")
+        b = self.mk(job_type="retail", name="Residential 2026.11.10")
+        c = self.mk(job_type="repair", name="Residential 2026.11.10 2")
+        d = self.mk(job_type="retail", name="Re-roof 2026.11.10")                     # already right: left alone
+        e = self.mk(job_type="retail", name="Garage 2026.11.10")                       # typed by hand: left alone
+        self.assertEqual(job_names.relabel(), 3)
+        got = {j.pk: j.name for j in Job.objects.all()}
+        self.assertEqual(got[a.pk], "General Construction 2026.11.10")
+        self.assertEqual(got[c.pk], "Repair 2026.11.10")
+        self.assertEqual(got[b.pk], "Re-roof 2026.11.10 2")                            # Re-roof 2026.11.10 is already this customer's
+        self.assertEqual((got[d.pk], got[e.pk]), ("Re-roof 2026.11.10", "Garage 2026.11.10"))
+        self.assertEqual(job_names.relabel(), 0)
+
+    def test_page_button(self):
+        j = self.mk(job_type="repair", name="Commercial 2026.11.10")
+        self.assertContains(self.client.get(reverse("name_blank_jobs")), "Repair 2026.11.10")
+        self.client.post(reverse("name_blank_jobs"), {"action": "relabel"})
+        j.refresh_from_db()
+        self.assertEqual(j.name, "Repair 2026.11.10")

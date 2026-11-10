@@ -366,7 +366,7 @@ class Job(Timestamped):
         is_new = not self.pk
         if not self.pk and not (self.name or "").strip():
             from . import job_names
-            self.name = job_names.suggest(self.job_type)            # a new job starts with the usual name; existing jobs are never renamed
+            self.name = job_names.suggest(self.job_type, work_type=self.work_type)            # a new job starts with the usual name; existing jobs are never renamed
         if is_new:
             from . import job_class
             job_class.fill_new_job(self)                            # only what the old job type settles for sure

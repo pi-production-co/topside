@@ -721,7 +721,7 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
                         hcp_id=j["h"], lead_source=c["so"][:100]))
     seen = Counter()
     for o in objs:                                                   # bulk_create skips save(), so the usual name is filled in here, from the day it started
-        base = job_names.suggest(o.job_type, o.sold_at)
+        base = job_names.suggest(o.job_type, o.sold_at, o.work_type)
         seen[(o.primary_contact_id, base)] += 1
         o.name = base if seen[(o.primary_contact_id, base)] == 1 else f"{base} {seen[(o.primary_contact_id, base)]}"
     Job.objects.bulk_create(objs)
