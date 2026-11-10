@@ -76,6 +76,19 @@ def reset_password(user):
     return pw
 
 
+def new_ids(user):
+    """Owner only. Fresh OwnerID and FileID, both at once: the Web Connector refuses a second app whose pair matches one it already has."""
+    if not user.has_perm("core.change_qbdlink"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    lk = link()
+    lk.owner_id = "{" + str(uuid.uuid4()).upper() + "}"
+    lk.file_id = "{" + str(uuid.uuid4()).upper() + "}"
+    lk.save(update_fields=["owner_id", "file_id", "updated_at"])
+    _log(user, "Made a new OwnerID and FileID for Topside.qwc.")
+    return lk
+
+
 REFRESH_CHOICES = (0, 1, 3, 6, 12, 24)
 
 

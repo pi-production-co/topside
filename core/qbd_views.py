@@ -58,6 +58,9 @@ def link_page(request):
                                   company_file=request.POST.get("company_file", ""), writes_allowed=bool(request.POST.get("writes_allowed")),
                                   refresh_hours=int(hours) if hours.isdigit() else -1)
                 messages.success(request, "Saved.")
+            elif act == "new_ids":
+                qbd.new_ids(u)
+                messages.success(request, "New IDs made. Download Topside.qwc again; the old file will no longer match.")
             elif act == "check":
                 qbd.enqueue_reads(u)
                 messages.success(request, "Queued. The Web Connector picks it up on its next run (or press Update Selected in the Web Connector).")

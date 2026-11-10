@@ -37,6 +37,8 @@
       <p><button type="submit" id="qbd-save">Save</button></p></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="password"><p><button type="submit" id="qbd-password">{% if lk.password_hash %}Make a new password{% else %}Make a password{% endif %}</button>
       <span class="muted">Shown once. You type it into the Web Connector the first time it asks.</span></p></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="new_ids"><p><button type="submit" id="qbd-new-ids">Make new IDs</button>
+      <span class="muted">For connecting a different company file (a new test copy, say), or when the Web Connector says <i>Unique OwnerID/FileID pair value required</i>. Changes both IDs inside Topside.qwc. Afterwards download the .qwc again, and remove the old Topside entry from the Web Connector first.</span></p></form>
   </div>{% endif %}
   <div class="card" id="qbd-matching"><b>Next step:</b> <a href="{% url 'qbd_match' %}">Match Topside's customers and jobs to QuickBooks</a> <span class="muted">(needs the lists above to have arrived)</span></div>
   <div class="card" id="qbd-settings-link"><b>Then:</b> <a href="{% url 'qbd_settings' %}">Choose the QuickBooks items and accounts Topside will use</a> <span class="muted">(invoice item, accounts receivable, undeposited funds, Stripe fees and payouts)</span></div>
