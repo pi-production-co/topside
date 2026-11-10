@@ -76,7 +76,10 @@ def reset_password(user):
     return pw
 
 
-def save_settings(user, *, username, enabled, read_only, company_file):
+REFRESH_CHOICES = (0, 1, 3, 6, 12, 24)
+
+
+def save_settings(user, *, username, enabled, read_only, company_file, writes_allowed=None, refresh_hours=None):
     from django.core.exceptions import PermissionDenied, ValidationError
     if not user.has_perm("core.change_qbdlink"):
         raise PermissionDenied
@@ -86,11 +89,22 @@ def save_settings(user, *, username, enabled, read_only, company_file):
     lk = link()
     if enabled and not lk.password_hash:
         raise ValidationError("Make a password first, then turn the link on.")
-    old = (lk.username, lk.enabled, lk.read_only, lk.company_file)
+    writes = lk.writes_allowed if writes_allowed is None else bool(writes_allowed)
+    hours = lk.refresh_hours if refresh_hours is None else refresh_hours
+    if writes and read_only:
+        raise ValidationError("Untick Read-only first: QuickBooks itself would refuse the changes, so allowing them here would do nothing.")
+    if int(hours) not in REFRESH_CHOICES:
+        raise ValidationError("Pick one of the refresh choices.")
+    old = (lk.username, lk.enabled, lk.read_only, lk.company_file, lk.writes_allowed, lk.refresh_hours)
     lk.username, lk.enabled, lk.read_only, lk.company_file = username, bool(enabled), bool(read_only), (company_file or "").strip()[:300]
+    lk.writes_allowed, lk.refresh_hours = writes, int(hours)
     lk.save()
-    if old != (lk.username, lk.enabled, lk.read_only, lk.company_file):
-        _log(user, f"Link {'on' if lk.enabled else 'off'}, {'read-only' if lk.read_only else 'may write'}.")
+    if not writes_open(lk):                                          # switching writes off also drops anything already waiting to be sent
+        for j in QbdJob.objects.filter(status=QbdJob.Status.QUEUED).exclude(kind__in=list(READS)):
+            _fail(j, "Not sent: changes to QuickBooks were switched off.")
+    if old != (lk.username, lk.enabled, lk.read_only, lk.company_file, lk.writes_allowed, lk.refresh_hours):
+        _log(user, f"Link {'on' if lk.enabled else 'off'}, {'read-only' if lk.read_only else 'not read-only'}, changes to QuickBooks {'allowed' if lk.writes_allowed else 'blocked'}, "
+                   f"refresh {'every %s hours' % lk.refresh_hours if lk.refresh_hours else 'only when asked'}.")
     return lk
 
 
@@ -130,6 +144,43 @@ def enqueue_reads(user=None):
             j.save(update_fields=["body", "updated_at"])
             jobs.append(j)
     return jobs
+
+
+def writes_open(lk=None):
+    """True only when someone deliberately allowed changes AND QuickBooks itself is not set read-only."""
+    lk = lk or link()
+    return bool(lk.enabled and lk.writes_allowed and not lk.read_only)
+
+
+def enqueue_write(kind, make_body, user=None):
+    """The ONLY way anything that changes QuickBooks gets queued. Refuses unless writes are deliberately on. make_body(pk) -> the request without the qbXML wrapper."""
+    from django.core.exceptions import ValidationError
+    if kind in READS:
+        raise ValidationError("That is a read, not a change.")
+    if not writes_open():
+        raise ValidationError("Changes to QuickBooks are switched off. An owner has to allow them on the QuickBooks link page first.")
+    with transaction.atomic():
+        j = QbdJob.objects.create(kind=kind, requested_by=user)
+        j.body = make_body(j.pk)
+        j.save(update_fields=["body", "updated_at"])
+    return j
+
+
+def maybe_refresh(now=None):
+    """Queue the read-only pull again when it is due. Called when the Web Connector signs in, so its own schedule drives it. Never stacks on waiting work."""
+    from django.core.exceptions import ValidationError
+    lk = link()
+    if not lk.refresh_hours:
+        return False
+    now = now or timezone.now()
+    last = QbdJob.objects.filter(kind="company").order_by("-id").values_list("created_at", flat=True).first()
+    if last is not None and now - last < timedelta(hours=lk.refresh_hours):
+        return False
+    try:
+        enqueue_reads(None)
+    except ValidationError:
+        return False
+    return True
 
 
 def _query_body(kind, pk, iterator_id=""):
@@ -174,6 +225,7 @@ def authenticate(username, password):
     QbdSession.objects.filter(created_at__lt=now - timedelta(days=2)).delete()
     ticket = uuid.uuid4().hex
     QbdSession.objects.create(ticket=ticket)
+    maybe_refresh(now)
     if not pending():
         return [ticket, "none"]
     return [ticket, lk.company_file]
@@ -212,6 +264,10 @@ def send_request(ticket, hcp="", company_file="", major="", minor=""):
     _note_host(lk, hcp)
     with transaction.atomic():
         queued = QbdJob.objects.select_for_update().filter(status=QbdJob.Status.QUEUED)
+        if not writes_open(lk):                                      # second lock: a change that somehow got queued is stopped here, never sent
+            for blocked in queued.exclude(kind__in=list(READS)):
+                _fail(blocked, "Not sent: changes to QuickBooks are switched off.")
+            queued = QbdJob.objects.select_for_update().filter(status=QbdJob.Status.QUEUED)
         job = queued.filter(body__contains='iterator="Continue"').order_by("id").first() or queued.order_by("id").first()      # finish a long list before starting the next
         if job is None:
             return ""

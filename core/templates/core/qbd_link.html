@@ -15,9 +15,9 @@
 {% block content %}
 <div class="cl" id="qbd-link">
   <h1>QuickBooks link</h1>
-  <p class="muted">Connects Topside to QuickBooks Desktop through the Web Connector on the office computer. This stage only <b>reads</b>: it pulls your accounts, customers and jobs, vendors and items so names can be matched before anything is sent.</p>
+  <p class="muted">Connects Topside to QuickBooks Desktop through the Web Connector on the office computer. Right now it only <b>reads</b>: it pulls your accounts, customers and jobs, vendors and items so names can be matched before anything is sent.{% if not writes_open %} Changes to QuickBooks are <b>blocked</b>.{% endif %}</p>
   <div class="card" id="qbd-status">
-    <p><b>{% if lk.enabled %}On{% else %}Off{% endif %}</b>{% if lk.read_only %} · read-only{% else %} · may write{% endif %}
+    <p><b>{% if lk.enabled %}On{% else %}Off{% endif %}</b>{% if lk.read_only %} · read-only{% else %} · not read-only{% endif %} · changes to QuickBooks {% if writes_open %}<b>allowed</b>{% else %}blocked{% endif %} · refresh {% if lk.refresh_hours %}every {{ lk.refresh_hours }} hour{{ lk.refresh_hours|pluralize }}{% else %}only when asked{% endif %}
       · last contact: {% if lk.last_contact %}{{ lk.last_contact|date:"M j, Y g:i a" }}{% else %}never{% endif %}</p>
     {% if lk.qb_product or lk.qb_company %}<p class="muted">{{ lk.qb_product }}{% if lk.qb_company %} · {{ lk.qb_company }}{% endif %}{% if lk.qbxml_version %} · qbXML {{ lk.qbxml_version }}{% endif %}</p>{% endif %}
     {% if lk.last_error %}<p style="color:var(--bad)" id="qbd-error">Last error: {{ lk.last_error }}</p>{% endif %}
@@ -30,7 +30,9 @@
         <tr><td style="width:200px">Username</td><td><input type="text" name="username" value="{{ lk.username }}" maxlength="60"></td></tr>
         <tr><td>Company file path</td><td><input type="text" name="company_file" value="{{ lk.company_file }}" maxlength="300" placeholder="Blank = the file that is open"></td></tr>
         <tr><td>Link is on</td><td><input type="checkbox" name="enabled" value="1"{% if lk.enabled %} checked{% endif %} style="width:auto"></td></tr>
-        <tr><td>Read-only (recommended)</td><td><input type="checkbox" name="read_only" value="1"{% if lk.read_only %} checked{% endif %} style="width:auto"> <span class="muted">QuickBooks itself refuses changes from this link.</span></td></tr>
+        <tr><td>Read-only</td><td><input type="checkbox" name="read_only" value="1"{% if lk.read_only %} checked{% endif %} style="width:auto"> <span class="muted">QuickBooks itself refuses changes from this link. It has to be off when you first add Topside to the Web Connector (QuickBooks counts its small file marker as a change).</span></td></tr>
+        <tr><td>Allow changes to QuickBooks</td><td><input type="checkbox" name="writes_allowed" value="1"{% if lk.writes_allowed %} checked{% endif %} style="width:auto"> <span class="muted">Off means Topside will not queue anything that changes QuickBooks, whatever else is set. Leave it off until invoices are ready to go to the test copy.</span></td></tr>
+        <tr><td>Refresh from QuickBooks</td><td><select name="refresh_hours" style="width:auto">{% for h in refresh_choices %}<option value="{{ h }}"{% if h == lk.refresh_hours %} selected{% endif %}>{% if h == 0 %}Only when I ask{% else %}Every {{ h }} hour{{ h|pluralize }}{% endif %}</option>{% endfor %}</select> <span class="muted">Re-reads the lists on its own (read-only), whenever the Web Connector next checks in.</span></td></tr>
       </tbody></table>
       <p><button type="submit" id="qbd-save">Save</button></p></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="password"><p><button type="submit" id="qbd-password">{% if lk.password_hash %}Make a new password{% else %}Make a password{% endif %}</button>

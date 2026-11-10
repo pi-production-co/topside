@@ -36,7 +36,8 @@ class AccountingSwitchTests(TestCase):
     def test_on_nothing_is_blocked(self):
         for path in ("/app/bills/", "/app/books/chart/", "/app/bank/", "/app/quickbooks-desktop/", "/app/reports/profit-loss/"):
             self.assertNotEqual(self.client.get(path).status_code, 404, path)
-        self.assertEqual(self.client.get("/qbd/service/").status_code, 405)          # reachable again (it only takes POST)
+        self.assertEqual(self.client.get("/qbd/service/").status_code, 200)          # reachable again (GET is the Web Connector's certificate check)
+        self.assertEqual(self.client.put("/qbd/service/").status_code, 405)
 
     def test_paths(self):
         for p in HIDDEN:

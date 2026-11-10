@@ -36,7 +36,7 @@ class QbdBase(CustomerBase):
     def setUp(self):
         super().setUp()
         self.pw = qbd.reset_password(self.owner)
-        qbd.save_settings(self.owner, username="topside", enabled=True, read_only=True, company_file="")
+        qbd.save_settings(self.owner, username="topside", enabled=True, read_only=True, company_file="", refresh_hours=0)
 
     def call(self, method, **args):
         r = self.client.post(reverse("qbd_service"), soap(method, **args), content_type="text/xml")

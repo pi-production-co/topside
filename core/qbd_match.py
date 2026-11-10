@@ -10,6 +10,7 @@ Rules:
     a person has to say yes. A "no" is remembered.
   * A job is only matched under the QuickBooks customer its Topside customer was matched to.
   * Nothing is created in QuickBooks here. Whatever has no match is listed so the office can see it.
+  * Vendors work the same way: Topside's suppliers and subcontractors are matched to QuickBooks vendors by name (same rules, nothing created).
   * Only "live" customers are looked at: ones with an open job or an unpaid sent invoice, so a 27,000-customer history does not drown the screen.
 """
 import difflib
@@ -18,7 +19,7 @@ import re
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 
-from .models import Contact, Invoice, Job, QbdMatch, QbdRecord  # noqa: F401
+from .models import Contact, Invoice, Job, QbdMatch, QbdRecord, Subcontractor, Supplier  # noqa: F401
 from .pipeline import CLOSED_KEYS
 from .qbo_invoices import _name_options, customer_name, job_name
 
@@ -95,7 +96,7 @@ def live_contacts():
 
 def _save(kind, target, record, how, user=None):
     """Make or update the match row for this target; never touches a decided 'no'."""
-    field = {"contact": "contact", "job": "job"}[kind]
+    field = {"contact": "contact", "job": "job", "supplier": "supplier", "subcontractor": "subcontractor"}[kind]
     existing = QbdMatch.objects.filter(**{field: target}, record=record).first()
     if existing:
         return existing
@@ -112,7 +113,7 @@ def run(user=None):
     for r in QbdRecord.objects.filter(kind="customer", active=True).exclude(parent_name=""):
         jobs_by_parent.setdefault(r.parent_name, []).append(r)
     cust_index = _Index(customers)
-    stats = {"customers": 0, "customers_suggested": 0, "jobs": 0, "jobs_suggested": 0}
+    stats = {"customers": 0, "customers_suggested": 0, "jobs": 0, "jobs_suggested": 0, "vendors": 0, "vendors_suggested": 0}
     with transaction.atomic():
         for contact in live_contacts().iterator(chunk_size=500):
             if QbdMatch.objects.filter(contact=contact, confirmed=True).exists():
@@ -159,7 +160,47 @@ def run(user=None):
                 if not QbdMatch.objects.filter(job=job, record=rec).exists():
                     _save("job", job, rec, QbdMatch.How.MAYBE)
                     stats["jobs_suggested"] += 1
+        _match_vendors(stats)
     return stats
+
+
+VENDOR_TARGETS = (("supplier", Supplier, "name"), ("subcontractor", Subcontractor, "company"))
+
+
+def _vendor_rows():
+    """[(kind, object, name)] for every supplier and every active subcontractor."""
+    for kind, model, attr in VENDOR_TARGETS:
+        qs = model.objects.all() if kind == "supplier" else model.objects.filter(active=True)
+        for obj in qs.order_by("pk"):
+            yield kind, obj, getattr(obj, attr)
+
+
+def _match_vendors(stats):
+    records = list(QbdRecord.objects.filter(kind="vendor", active=True))
+    if not records:
+        return
+    index = _Index(records)
+    for kind, obj, name in _vendor_rows():
+        field = kind
+        if QbdMatch.objects.filter(**{field: obj, "confirmed": True}).exists():
+            continue
+        rejected = set(QbdMatch.objects.filter(**{field: obj, "rejected": True}).values_list("record_id", flat=True))
+        names = [_squash(name)]
+        rec = index.exact(names)
+        if rec and rec.pk not in rejected:
+            _save(kind, obj, rec, QbdMatch.How.EXACT)
+            stats["vendors"] += 1
+            continue
+        rec = index.close(names)
+        if rec and rec.pk not in rejected:
+            if not QbdMatch.objects.filter(**{field: obj, "record": rec}).exists():
+                _save(kind, obj, rec, QbdMatch.How.CLOSE)
+                stats["vendors_suggested"] += 1
+            continue
+        for rec in index.maybe(names, exclude=rejected):
+            if not QbdMatch.objects.filter(**{field: obj, "record": rec}).exists():
+                _save(kind, obj, rec, QbdMatch.How.MAYBE)
+                stats["vendors_suggested"] += 1
 
 
 def _job_label():
@@ -171,10 +212,10 @@ def decide(match_id, yes, user):
     from django.core.exceptions import PermissionDenied
     if not user.has_perm("core.change_qbdlink"):
         raise PermissionDenied
-    m = QbdMatch.objects.select_related("contact", "job").get(pk=match_id)
+    m = QbdMatch.objects.select_related("contact", "job", "supplier", "subcontractor").get(pk=match_id)
     with transaction.atomic():
         if yes:
-            field = "contact" if m.contact_id else "job"
+            field = next(f for f in ("contact", "job", "supplier", "subcontractor") if getattr(m, f + "_id"))
             QbdMatch.objects.filter(**{field: getattr(m, field)}).exclude(pk=m.pk).filter(confirmed=False).delete()
             m.confirmed, m.rejected, m.decided_by = True, False, user
         else:
@@ -185,7 +226,7 @@ def decide(match_id, yes, user):
 
 def review():
     """Everything the review screen shows: suggestions to decide, and live customers/jobs with no match at all."""
-    pending = list(QbdMatch.objects.filter(confirmed=False, rejected=False).select_related("contact", "job__primary_contact", "record").order_by("contact__name", "job__primary_contact__name", "-id"))
+    pending = list(QbdMatch.objects.filter(confirmed=False, rejected=False).select_related("contact", "job__primary_contact", "supplier", "subcontractor", "record").order_by("contact__name", "job__primary_contact__name", "supplier__name", "subcontractor__company", "-id"))
     live = live_contacts()
     done = set(QbdMatch.objects.filter(contact__isnull=False, confirmed=True).values_list("contact_id", flat=True))
     waiting = {m.contact_id for m in pending if m.contact_id}
@@ -195,7 +236,14 @@ def review():
     parents = set(done)
     jobs_no_match = [j for j in Job.objects.filter(primary_contact_id__in=parents).exclude(stage__key__in=CLOSED_KEYS).select_related("primary_contact")
                      if j.pk not in jdone and j.pk not in jwait]
+    vdone = set(QbdMatch.objects.filter(confirmed=True).exclude(supplier=None, subcontractor=None).values_list("supplier_id", "subcontractor_id"))
+    vdone_s = {a for a, _ in vdone if a}
+    vdone_c = {b for _, b in vdone if b}
+    vwait = {(m.supplier_id, m.subcontractor_id) for m in pending if m.supplier_id or m.subcontractor_id}
+    vendors_no_match = [(kind, obj, name) for kind, obj, name in _vendor_rows()
+                        if obj.pk not in (vdone_s if kind == "supplier" else vdone_c) and ((obj.pk, None) if kind == "supplier" else (None, obj.pk)) not in vwait]
     return {
+        "vendors_no_match": vendors_no_match, "vendors_done": len(vdone), "has_vendors": QbdRecord.objects.filter(kind="vendor").exists(),
         "pending": pending, "customers_no_match": no_match, "jobs_no_match": jobs_no_match,
         "customers_done": len(done), "jobs_done": len(jdone), "live_customers": live.count(),
     }

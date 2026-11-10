@@ -1231,6 +1231,8 @@ class QbdLink(Timestamped):
     enabled = models.BooleanField(default=False, help_text="When off, the Web Connector is turned away.")
     read_only = models.BooleanField(default=True, help_text="Tells QuickBooks itself to refuse any change from this link. Leave on until the matching is checked.")
     company_file = models.CharField(max_length=300, blank=True, help_text="Full path of the company file as the Web Connector computer sees it. Blank means whichever file is open.")
+    writes_allowed = models.BooleanField(default=False, help_text="Topside refuses to queue anything that changes QuickBooks unless this is on (and Read-only is off).")
+    refresh_hours = models.PositiveSmallIntegerField(default=6, help_text="Pull QuickBooks' lists again on its own after this many hours. 0 = only when asked.")
     owner_id = models.CharField(max_length=40, editable=False)
     file_id = models.CharField(max_length=40, editable=False)
     last_contact = models.DateTimeField(null=True, blank=True, editable=False)
@@ -1300,7 +1302,7 @@ class QbdRecord(Timestamped):
 
 class QbdMatch(Timestamped):
     """
-    Which QuickBooks Desktop record a Topside customer or job is. Exactly one of contact / job is set. `confirmed` is false for a suggestion waiting for a person
+    Which QuickBooks Desktop record a Topside customer or job is. Exactly one of contact / job / supplier / subcontractor is set. `confirmed` is false for a suggestion waiting for a person
     to say yes; `rejected` remembers a "no" so the same suggestion does not come back. Nothing is ever created in QuickBooks from a guess (rules in core/qbd_match.py).
     """
 
@@ -1312,6 +1314,8 @@ class QbdMatch(Timestamped):
 
     contact = models.ForeignKey("Contact", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
     job = models.ForeignKey("Job", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
+    supplier = models.ForeignKey("Supplier", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
+    subcontractor = models.ForeignKey("Subcontractor", null=True, blank=True, on_delete=models.CASCADE, related_name="qbd_matches")
     record = models.ForeignKey(QbdRecord, on_delete=models.CASCADE, related_name="matches")
     how = models.CharField(max_length=8, choices=How.choices, default=How.EXACT)
     confirmed = models.BooleanField(default=False, db_index=True)
@@ -1322,11 +1326,17 @@ class QbdMatch(Timestamped):
         constraints = [
             models.UniqueConstraint(fields=["contact", "record"], condition=models.Q(contact__isnull=False), name="qbd_match_contact_record"),
             models.UniqueConstraint(fields=["job", "record"], condition=models.Q(job__isnull=False), name="qbd_match_job_record"),
-            models.CheckConstraint(condition=models.Q(contact__isnull=False, job__isnull=True) | models.Q(contact__isnull=True, job__isnull=False), name="qbd_match_one_target"),
+            models.UniqueConstraint(fields=["supplier", "record"], condition=models.Q(supplier__isnull=False), name="qbd_match_supplier_record"),
+            models.UniqueConstraint(fields=["subcontractor", "record"], condition=models.Q(subcontractor__isnull=False), name="qbd_match_sub_record"),
+            models.CheckConstraint(condition=(
+                models.Q(contact__isnull=False, job__isnull=True, supplier__isnull=True, subcontractor__isnull=True)
+                | models.Q(contact__isnull=True, job__isnull=False, supplier__isnull=True, subcontractor__isnull=True)
+                | models.Q(contact__isnull=True, job__isnull=True, supplier__isnull=False, subcontractor__isnull=True)
+                | models.Q(contact__isnull=True, job__isnull=True, supplier__isnull=True, subcontractor__isnull=False)), name="qbd_match_one_target_v2"),
         ]
 
     def __str__(self):
-        return f"{self.contact or self.job} -> {self.record}"
+        return f"{self.contact or self.job or self.supplier or self.subcontractor} -> {self.record}"
 
 
 class BankAccount(Timestamped):
