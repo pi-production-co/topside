@@ -495,6 +495,10 @@ UNFOLD = {
     },
 }
 
+# --- Executives never see Setup, Imports & cleanup, or the import/settings entries elsewhere (core/setup_gate.py wraps each menu check) -----
+from core.setup_gate import wrap_navigation  # noqa: E402
+wrap_navigation(UNFOLD["SIDEBAR"]["navigation"])
+
 # --- Accounting suite master switch -------------------------------------------------------------------------------------------------------
 # OFF unless CRM_ACCOUNTING is set to on/1/true/yes (the tests always run with it on). See core/accounting_switch.py.
 ACCOUNTING_SUITE = os.environ.get("CRM_ACCOUNTING", "").strip().lower() in ("1", "true", "yes", "on") or "test" in sys.argv[1:2]

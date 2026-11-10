@@ -16,7 +16,8 @@ KEYS = ("show", "jtype", "work", "customer", "q", "words", "min", "max", "year")
 
 
 def may_review(user):
-    return user.has_perm("core.change_job")
+    from .roles import is_executive
+    return user.has_perm("core.change_job") and not is_executive(user)
 
 
 def _query(source):

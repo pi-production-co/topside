@@ -15,7 +15,8 @@ KEY = "pricebook_plan"
 
 
 def may_import(user):
-    return user.has_perm("core.add_pricebookitem") and user.has_perm("core.change_pricebookitem")
+    from .roles import is_executive
+    return user.has_perm("core.add_pricebookitem") and user.has_perm("core.change_pricebookitem") and not is_executive(user)
 
 
 def _text(upload):

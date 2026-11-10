@@ -57,9 +57,24 @@ def _expand(spec):
     return out
 
 
+# The Executive role: sees and works almost everything, reports and the books included, but never deletes, and has none of the setup,
+# import or cleanup tools. Models left out here (or view-only) are the ones those tools edit.
+EXEC_VIEW_ONLY = [
+    "employee", "employeepayrate", "crew", "stagedefinition", "pricebookitem", "stormevent", "stormbatch", "stormrecipient", "afterhoursalert", "leadlog", "leademail", "snippet",
+    "callrecord", "calllisten", "tasktemplate", "tasktemplateitem", "checklisttemplate", "checklisttemplateitem", "intakequestion", "jobkit", "phasetemplate", "phasetemplateitem",
+    "materialtemplate", "materialtemplateitem", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline",
+    "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "jobstagehistory", "jobkituse",
+]
+EXEC_NONE = [
+    "brandsettings", "apikey", "stripesettings", "callsettings", "leadalertsettings", "marketingsettings", "stormsettings", "afterhourssettings", "mailboxlink", "inboxstatus",
+    "qbdlink", "qbdjob", "qbdrecord", "stagemessage", "stagemessagesent", "leadsequence", "leadsequencestep", "sequencesend",
+]
+EXECUTIVE = {**{m: "vac" for m in ALL_CORE if m not in EXEC_NONE}, **{m: "v" for m in EXEC_VIEW_ONLY}, "marketingpost": "vacp"}
+
 # role key (Employee.Role value) -> {model or family: operations}.  v=view a=add c=change d=delete
 ROLE_TABLE = {
     "owner": {**{m: "vacd" for m in ALL_CORE}, "marketingpost": "vacdp"},
+    "executive": EXECUTIVE,
     "office": {
         "stormsettings": "vac", "stormevent": "vac", "stormbatch": "vac", "stormrecipient": "v",
         "afterhourssettings": "vac", "afterhoursalert": "v",
@@ -117,6 +132,15 @@ ROLE_TABLE = {
 OWNER_AUTH = {"user": "vacd", "group": "vacd"}
 
 MANAGED = [PREFIX + dict(Employee.Role.choices)[k] for k in ROLE_TABLE]
+
+
+def is_executive(user):
+    """Executives never reach imports, cleanup or setup, even where an ordinary change permission would let them in."""
+    if not user.is_authenticated:
+        return False
+    if not hasattr(user, "_is_executive"):                  # the menu asks once per entry; ask the database once per request
+        user._is_executive = user.groups.filter(name=group_name("executive")).exists()
+    return user._is_executive
 
 
 def group_name(role):
@@ -306,7 +330,7 @@ sees_group = _sees("group", app="auth")
 
 
 def may_people_sort(user):
-    return user.has_perm("core.change_employee") and user.has_perm("core.add_subcontractor") and user.has_perm("core.change_scheduleentry")
+    return user.has_perm("core.change_employee") and user.has_perm("core.add_subcontractor") and user.has_perm("core.change_scheduleentry") and not is_executive(user)
 
 
 def sees_people_sort(request):
@@ -314,7 +338,7 @@ def sees_people_sort(request):
 
 
 def may_insurance_scan(user):
-    return user.has_perm("core.add_insuranceclaim") and user.has_perm("core.change_job")
+    return user.has_perm("core.add_insuranceclaim") and user.has_perm("core.change_job") and not is_executive(user)
 
 
 def sees_insurance_scan(request):
@@ -323,11 +347,11 @@ def sees_insurance_scan(request):
 
 def sees_job_class_review(request):
     """Cleanup > Review job types: anyone who can change jobs."""
-    return request.user.has_perm("core.change_job")
+    return request.user.has_perm("core.change_job") and not is_executive(request.user)
 
 
 def may_pmp_scan(user):
-    return user.has_perm("core.change_job")
+    return user.has_perm("core.change_job") and not is_executive(user)
 
 
 def sees_pmp_scan(request):
@@ -355,7 +379,7 @@ def may_storm_settings(user):
 
 
 def may_estimator_fix(user):
-    return user.has_perm("core.change_job")
+    return user.has_perm("core.change_job") and not is_executive(user)
 
 
 def sees_estimator_fix(request):

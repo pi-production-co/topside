@@ -152,6 +152,7 @@ class Building(Timestamped):
 class Employee(Timestamped):
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
+        EXECUTIVE = "executive", "Executive"
         OFFICE = "office", "Office"
         DISPATCHER = "dispatcher", "Dispatcher"
         SALES = "sales", "Sales"

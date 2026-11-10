@@ -797,7 +797,7 @@ class EmployeeAdmin(ModelAdmin):
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         if db_field.name == "role" and not self._boss(request):
-            kwargs["choices"] = [c for c in m.Employee.Role.choices if c[0] != "owner"]
+            kwargs["choices"] = [c for c in m.Employee.Role.choices if c[0] not in ("owner", "executive")]
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     def has_change_permission(self, request, obj=None):

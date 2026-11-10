@@ -12,7 +12,8 @@ from .models import Employee
 
 
 def _allowed(request):
-    return request.user.has_perm("core.add_prospect")
+    from .roles import is_executive
+    return request.user.has_perm("core.add_prospect") and not is_executive(request.user)
 
 
 def _mapping_from_post(post, headers):
