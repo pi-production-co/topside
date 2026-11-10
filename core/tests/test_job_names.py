@@ -142,3 +142,33 @@ class SiteFollowsCustomerTests(TestCase):
     def test_add_address_form_starts_with_the_customer(self):
         r = self.client.get(reverse("admin:core_property_add"), {"contact": self.a.pk, "_popup": 1})
         self.assertContains(r, f'<option value="{self.a.pk}" selected')
+
+
+class FillBlankTests(JobNameTests):
+    def blank(self, **kw):
+        j = self.mk(**kw)
+        Job.objects.filter(pk=j.pk).update(name="")
+        return Job.objects.get(pk=j.pk)
+
+    def test_blank_jobs_get_type_and_start_day_and_repeats_are_numbered(self):
+        a = self.blank(job_type="repair", sold_at=datetime.date(2026, 11, 2))
+        b = self.blank(job_type="repair", sold_at=datetime.date(2026, 11, 2))
+        c = self.blank(job_type="retail", sold_at=datetime.date(2025, 3, 9))
+        named = self.mk(job_type="repair", sold_at=datetime.date(2026, 11, 2), name="Mine")
+        self.assertEqual(job_names.fill_blank(), 3)
+        names = {j.pk: j.name for j in Job.objects.all()}
+        self.assertEqual(sorted([names[a.pk], names[b.pk]]), ["Repair 2026.11.02", "Repair 2026.11.02 2"])
+        self.assertEqual(names[c.pk], "Re-roof 2025.03.09")
+        self.assertEqual(names[named.pk], "Mine")
+        self.assertEqual(job_names.fill_blank(), 0)
+
+    def test_page_is_owner_only_and_fills(self):
+        j = self.blank(job_type="repair", sold_at=datetime.date(2026, 11, 2))
+        r = self.client.get(reverse("name_blank_jobs"))
+        self.assertContains(r, "Repair 2026.11.02")
+        self.client.post(reverse("name_blank_jobs"))
+        j.refresh_from_db()
+        self.assertEqual(j.name, "Repair 2026.11.02")
+        u = get_user_model().objects.create_user("nobody", password="x", is_staff=True)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(reverse("name_blank_jobs")).status_code, 403)

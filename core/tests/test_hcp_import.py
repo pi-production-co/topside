@@ -167,6 +167,7 @@ class HcpRunTests(HcpBase):
         self.assertEqual((job.contract_total_cents, job.stage.key, job.site, job.primary_contact), (198796, "paid", prop, contact))
         self.assertEqual((job.sold_at, job.completed_at, job.created_at.year), (date(2021, 3, 2), date(2021, 3, 3), 2021))
         self.assertEqual(job.job_number, "7")                  # the Housecall Pro number
+        self.assertEqual(job.name, "Repair 2021.03.02")         # named like a new job, from the day it started
         note = job.notes.get()
         self.assertIn("job #7", note.body)
         self.assertIn("Balance due when imported: $250.00", note.body)

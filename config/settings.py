@@ -483,6 +483,7 @@ UNFOLD = {
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Close out old imported jobs", "icon": "archive", "link": reverse_lazy("closeout"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Fix label names", "icon": "drive_file_rename_outline", "link": reverse_lazy("label_names"), "permission": "core.roles.sees_hcp_import"},
+                    {"title": "Name jobs that have none", "icon": "sort_by_alpha", "link": reverse_lazy("name_blank_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Job numbers", "icon": "tag", "link": reverse_lazy("job_numbers"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Find insurance jobs", "icon": "manage_search", "link": reverse_lazy("insurance_scan"), "permission": "core.roles.sees_insurance_scan"},
                     {"title": "Review job types", "icon": "label", "link": reverse_lazy("review_job_types"), "permission": "core.roles.sees_job_class_review"},

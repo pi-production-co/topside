@@ -38,7 +38,7 @@ from django.core.validators import validate_email
 from django.db import OperationalError, InterfaceError, close_old_connections, connection, transaction
 from django.utils import timezone
 
-from . import job_numbers, insurance_scan, job_merge, label_names
+from . import job_names, job_numbers, insurance_scan, job_merge, label_names
 from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
@@ -719,6 +719,11 @@ def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, t
         objs.append(Job(site=prop, primary_contact=contact, job_type=j["t"], stage=stages[j["s"]], contract_total_cents=max(j["a"], 0),
                         sold_at=datetime.fromisoformat(j["cr"]).date(), completed_at=date.fromisoformat(j["dn"]) if j["dn"] else None,
                         hcp_id=j["h"], lead_source=c["so"][:100]))
+    seen = Counter()
+    for o in objs:                                                   # bulk_create skips save(), so the usual name is filled in here, from the day it started
+        base = job_names.suggest(o.job_type, o.sold_at)
+        seen[(o.primary_contact_id, base)] += 1
+        o.name = base if seen[(o.primary_contact_id, base)] == 1 else f"{base} {seen[(o.primary_contact_id, base)]}"
     Job.objects.bulk_create(objs)
     made = {job.hcp_id: job for job in Job.objects.filter(hcp_id__in=[j["h"] for _, j in todo])}
     notes, visits, skips, stamp = [], [], [], []
