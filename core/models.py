@@ -1271,6 +1271,9 @@ class QbdJob(Timestamped):
     result_count = models.PositiveIntegerField(default=0)
     error = models.CharField(max_length=500, blank=True)
     response = models.TextField(blank=True, editable=False)
+    chain = models.CharField(max_length=80, blank=True, editable=False, help_text="The iterator id of a long list, so its batches can be told apart from another run of the same list.")
+    batch_sig = models.CharField(max_length=120, blank=True, editable=False, help_text="First and last record and how many came back; the same signature twice in a row means QuickBooks is repeating itself.")
+    remaining = models.IntegerField(null=True, blank=True, editable=False, help_text="How many QuickBooks said were still to come after this batch.")
 
     class Meta:
         ordering = ["id"]

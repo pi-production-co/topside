@@ -205,6 +205,17 @@ def _query_body(kind, pk, iterator_id=""):
     return f'<{tag}Rq requestID="{pk}" iterator="Start"><MaxReturned>{BATCH}</MaxReturned><ActiveStatus>All</ActiveStatus></{tag}Rq>'
 
 
+def clear_waiting(user=None):
+    """Owner's emergency brake: everything waiting or half sent is marked failed, so nothing more is asked of QuickBooks."""
+    n = 0
+    for j in QbdJob.objects.filter(status__in=[QbdJob.Status.QUEUED, QbdJob.Status.SENT]):
+        _fail(j, "Cleared by hand.")
+        n += 1
+    if n:
+        _log(user, f"Cleared {n} waiting QuickBooks request{'s' if n != 1 else ''}.")
+    return n
+
+
 def pending():
     return QbdJob.objects.filter(status=QbdJob.Status.QUEUED).exists()
 
@@ -368,13 +379,30 @@ def _handle(job, response):
         count = _store(kind, rs)
     job.result_count += count
     remaining, iterator = int(rs.get("iteratorRemainingCount", "0") or 0), rs.get("iteratorID", "")
+    tag = READS[kind][2]
+    sig = _signature(rs, (lambda e: e.tag == tag) if tag else (lambda e: e.tag.startswith("Item") and e.tag.endswith("Ret"))) if kind != "company" else ""
+    job.chain, job.batch_sig, job.remaining = iterator[:80], sig, remaining
     if len(job.response) < 20000:
         job.response = (job.response + response)[:20000]
+    if remaining > 0 and iterator:
+        earlier = list(QbdJob.objects.filter(kind=kind, chain=iterator).exclude(pk=job.pk).order_by("-id")[:MAX_BATCHES])
+        if len(earlier) >= MAX_BATCHES:
+            remaining, why = 0, f"Stopped: {MAX_BATCHES} batches of {kind} and QuickBooks still says {rs.get('iteratorRemainingCount')} to come."
+        elif earlier and sig and earlier[0].batch_sig == sig:
+            remaining, why = 0, f"Stopped: QuickBooks sent the same {count} {kind} again (it says {rs.get('iteratorRemainingCount')} still to come)."
+        elif earlier and earlier[0].remaining is not None and remaining >= earlier[0].remaining:
+            remaining, why = 0, f"Stopped: the count of {kind} still to come stopped going down ({rs.get('iteratorRemainingCount')})."
+        else:
+            why = ""
+        if why:
+            job.error = why                       # kept below: a stopped list is reported, not hidden
     if remaining > 0 and iterator:
         nxt = QbdJob.objects.create(kind=kind, requested_by=job.requested_by)
         nxt.body = _query_body(kind, nxt.pk, iterator)
         nxt.save(update_fields=["body", "updated_at"])
-    job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
+    job.status, job.finished_at = QbdJob.Status.DONE, timezone.now()
+    if "Stopped:" not in (job.error or ""):
+        job.error = ""
     job.save()
 
 
@@ -383,6 +411,14 @@ def _note_company(root):
     lk = link()
     lk.qb_company = name[:200]
     lk.save(update_fields=["qb_company", "updated_at"])
+
+
+MAX_BATCHES = 80          # a list longer than 80 x 500 records is not a real list; something is repeating
+
+
+def _signature(rs, tag_filter):
+    rows = [e.findtext("ListID", "") for e in rs if tag_filter(e)]
+    return f"{rows[0]}|{rows[-1]}|{len(rows)}" if rows else ""
 
 
 def _store(kind, rs):

@@ -236,3 +236,70 @@ class SafetyAndPageTests(QbdBase):
         self.client.force_login(self.staffer("laborer"))
         self.assertEqual(self.client.get(reverse("qbd_link")).status_code, 403)
         self.assertEqual(self.client.get(reverse("qbd_qwc")).status_code, 403)
+
+
+def crow(i, name):
+    return f"<CustomerRet><ListID>90000{i}-1</ListID><EditSequence>1</EditSequence><Name>{name}</Name><FullName>{name}</FullName><IsActive>true</IsActive></CustomerRet>"
+
+
+class RepeatingListTests(QbdBase):
+    """r296: a list that QuickBooks keeps repeating is stopped, and the rest of the queue gets its turn."""
+
+    def start(self):
+        qbd.enqueue_reads(None)
+        t, _ = self.login()
+        return t
+
+    def test_same_batch_stops_the_list_and_the_other_lists_still_arrive(self):
+        t = self.start()
+        self.send(t, HCP)
+        self.reply(t, rs("CompanyQuery", "<CompanyRet><CompanyName>X</CompanyName></CompanyRet>"))
+        self.send(t)
+        self.reply(t, rs("AccountQuery", acct(1, "Checking"), extra=' iteratorRemainingCount="0"'))
+        same = rs("CustomerQuery", crow(1, "Pat") + crow(2, "Lee"), extra=' iteratorRemainingCount="5" iteratorID="{LOOP}"')
+        for _ in range(6):
+            if not self.send(t):
+                break
+            self.reply(t, same)
+        stopped = QbdJob.objects.filter(kind="customers", error__startswith="Stopped:")
+        self.assertEqual(stopped.count(), 1)
+        self.assertIn("same 2 customers", stopped.first().error)
+        self.assertEqual(QbdJob.objects.filter(kind="customers").count(), 2)          # the start and one repeat, then it stops
+        self.assertFalse(QbdJob.objects.filter(status="queued", body__contains="Continue").exists())
+        self.assertEqual(QbdRecord.objects.filter(kind="account").count(), 1)
+
+    def test_a_count_that_does_not_fall_stops_the_list(self):
+        t = self.start()
+        self.send(t, HCP)
+        self.reply(t, rs("CompanyQuery", "<CompanyRet><CompanyName>X</CompanyName></CompanyRet>"))
+        self.send(t)
+        self.reply(t, rs("AccountQuery", acct(1, "Checking"), extra=' iteratorRemainingCount="0"'))
+        for i in range(4):                                  # new records each time, but 9 still to come every time
+            if not self.send(t):
+                break
+            self.reply(t, rs("CustomerQuery", crow(10 + i * 2, f"A{i}") + crow(11 + i * 2, f"B{i}"), extra=' iteratorRemainingCount="9" iteratorID="{R}"'))
+        self.assertTrue(QbdJob.objects.filter(kind="customers", error__contains="stopped going down").exists())
+
+    def test_a_list_that_ends_normally_is_untouched(self):
+        t = self.start()
+        self.send(t, HCP)
+        self.reply(t, rs("CompanyQuery", "<CompanyRet><CompanyName>X</CompanyName></CompanyRet>"))
+        self.send(t)
+        self.reply(t, rs("AccountQuery", acct(1, "Checking"), extra=' iteratorRemainingCount="0"'))
+        self.send(t)
+        self.reply(t, rs("CustomerQuery", crow(1, "Pat"), extra=' iteratorRemainingCount="1" iteratorID="{OK}"'))
+        self.send(t)
+        self.reply(t, rs("CustomerQuery", crow(2, "Lee"), extra=' iteratorRemainingCount="0" iteratorID="{OK}"'))
+        self.assertFalse(QbdJob.objects.filter(error__startswith="Stopped:").exists())
+        self.assertEqual(QbdRecord.objects.filter(kind="customer").count(), 2)
+
+    def test_owner_can_clear_what_is_waiting(self):
+        qbd.enqueue_reads(None)
+        n = qbd.clear_waiting(self.owner)
+        self.assertEqual(n, 5)
+        self.assertFalse(QbdJob.objects.filter(status="queued").exists())
+        self.assertTrue(QbdJob.objects.filter(error="Cleared by hand.").count() == 5)
+        self.client.force_login(self.owner)
+        qbd.enqueue_reads(None)
+        self.client.post(reverse("qbd_link"), {"action": "clear"})
+        self.assertFalse(QbdJob.objects.filter(status="queued").exists())

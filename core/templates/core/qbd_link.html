@@ -53,6 +53,7 @@
     <p><button type="submit" id="qbd-check"{% if waiting %} disabled{% endif %}>Run the read-only check</button> <span class="muted">{% if waiting %}Work is already waiting for the Web Connector.{% else %}Reads company details, accounts, customers and jobs, vendors and items.{% endif %}</span></p></form>{% endif %}
   <table id="qbd-counts"><thead><tr><th>Read from QuickBooks so far</th><th class="n">Records</th></tr></thead><tbody>
     {% for label, n in counts %}<tr><td>{{ label }}</td><td class="n">{{ n }}</td></tr>{% endfor %}</tbody></table>
+  {% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="clear"><button type="submit" id="qbd-clear" class="muted">Clear everything that is waiting</button> <span class="muted">Stops the list that is being read; nothing already received is lost.</span></form>{% endif %}
   <table id="qbd-jobs"><thead><tr><th>#</th><th>Work</th><th>Status</th><th class="n">Records</th><th>Note</th></tr></thead><tbody>
     {% for j in jobs %}<tr><td>{{ j.pk }}</td><td>{{ j.kind }}</td><td>{{ j.get_status_display }}</td><td class="n">{{ j.result_count }}</td><td class="muted">{{ j.error }}</td></tr>
     {% empty %}<tr><td colspan="5" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table>

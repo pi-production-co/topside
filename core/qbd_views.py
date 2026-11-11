@@ -61,6 +61,9 @@ def link_page(request):
             elif act == "new_ids":
                 qbd.new_ids(u)
                 messages.success(request, "New IDs made. Download Topside.qwc again; the old file will no longer match.")
+            elif act == "clear":
+                n = qbd.clear_waiting(u)
+                messages.success(request, f"Cleared {n} waiting request{'s' if n != 1 else ''}.") if n else messages.info(request, "Nothing was waiting.")
             elif act == "check":
                 qbd.enqueue_reads(u)
                 messages.success(request, "Queued. The Web Connector picks it up on its next run (or press Update Selected in the Web Connector).")
