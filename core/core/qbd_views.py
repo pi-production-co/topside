@@ -1,0 +1,205 @@
+"""Accounting > QuickBooks link: the Web Connector's door (/qbd/service/) and the owner's setup and status page. Rules in core/qbd.py."""
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count
+from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
+
+from . import qbd, qbd_match, qbd_settings
+from .models import QbdJob, QbdRecord
+
+
+@csrf_exempt
+def service(request):
+    """Answers the Web Connector. No sign-in cookie here: it proves itself with its own username and password inside the conversation."""
+    if request.method in ("GET", "HEAD"):
+        # The Web Connector first does a plain GET of this address to check the site's certificate; refusing it (405) stops it adding the app.
+        # Nothing about the setup is revealed here.
+        return HttpResponse("Topside QuickBooks link. This address is for the QuickBooks Web Connector.", content_type="text/plain")
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["GET", "POST"])
+    try:
+        out = qbd.soap_call(request.body)
+    except qbd.QbdError:
+        return HttpResponse("Bad request.", status=400, content_type="text/plain")
+    return HttpResponse(out, content_type="text/xml; charset=utf-8")
+
+
+def _base(request):
+    return "https://" + request.get_host()
+
+
+def qwc_download(request):
+    if not request.user.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    resp = HttpResponse(qbd.qwc_file(_base(request)), content_type="application/octet-stream")
+    resp["Content-Disposition"] = 'attachment; filename="Topside.qwc"'
+    return resp
+
+
+def link_page(request):
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        try:
+            if act == "password":
+                pw = qbd.reset_password(u)
+                messages.success(request, f"New Web Connector password (shown once, copy it now): {pw}")
+            elif act == "settings":
+                hours = request.POST.get("refresh_hours", "")
+                qbd.save_settings(u, username=request.POST.get("username", ""), enabled=bool(request.POST.get("enabled")), read_only=bool(request.POST.get("read_only")),
+                                  company_file=request.POST.get("company_file", ""), writes_allowed=bool(request.POST.get("writes_allowed")),
+                                  refresh_hours=int(hours) if hours.isdigit() else -1)
+                messages.success(request, "Saved.")
+            elif act == "new_ids":
+                qbd.new_ids(u)
+                messages.success(request, "New IDs made. Download Topside.qwc again; the old file will no longer match.")
+            elif act == "clear":
+                n = qbd.clear_waiting(u)
+                messages.success(request, f"Cleared {n} waiting request{'s' if n != 1 else ''}.") if n else messages.info(request, "Nothing was waiting.")
+            elif act == "check":
+                qbd.enqueue_reads(u)
+                messages.success(request, "Queued. The Web Connector picks it up on its next run (or press Update Selected in the Web Connector).")
+            else:
+                raise ValidationError("Unknown action.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return HttpResponseRedirect(reverse("qbd_link"))
+    lk = qbd.link()
+    counts = dict(QbdRecord.objects.values_list("kind").annotate(n=Count("id")))
+    return render(request, "core/qbd_link.html", {
+        **admin.site.each_context(request), "title": "QuickBooks link", "lk": lk, "manage": manage, "jobs": QbdJob.objects.order_by("-id")[:25],
+        "counts": [(qbd.LABELS[k], counts.get(r, 0)) for k, r in (("accounts", "account"), ("customers", "customer"), ("vendors", "vendor"), ("items", "item"))],
+        "base": _base(request), "waiting": qbd.pending(), "refresh_choices": qbd.REFRESH_CHOICES, "writes_open": qbd.writes_open(lk),
+    })
+
+
+def invoices_page(request):
+    """Send deposit and final invoices to QuickBooks. Everyone who can see the link page may look; the owner sends."""
+    from datetime import date, timedelta
+
+    from django.utils import timezone
+
+    from . import qbd_invoices
+    from .models import Invoice, QbdPush
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+
+    def since_from(raw):
+        try:
+            return date.fromisoformat((raw or "").strip())
+        except ValueError:
+            return timezone.localdate() - timedelta(days=14)
+
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        since = since_from(request.POST.get("since"))
+        act = request.POST.get("action")
+        if act == "reset":
+            push = QbdPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
+            try:
+                if push is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the invoice is not there.")
+                qbd_invoices.reset(push, u)
+                messages.success(request, "Reset. It can be sent again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        else:
+            ids = [int(i) for i in request.POST.getlist("invoice") if i.isdigit()][:qbd_invoices.MAX_PER_SEND]
+            sent, problems = 0, []
+            for inv in Invoice.objects.filter(pk__in=ids).select_related("job", "job__primary_contact"):
+                try:
+                    qbd_invoices.send(inv, u, since)
+                    sent += 1
+                except ValidationError as e:
+                    problems.append(f"{qbd.invoices_number(inv)}: {' '.join(e.messages)}")
+            if sent:
+                messages.success(request, f"{sent} invoice{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+            for p in problems[:5]:
+                messages.error(request, p)
+        return HttpResponseRedirect(reverse("qbd_invoices") + f"?since={since.isoformat()}")
+    since = since_from(request.GET.get("since"))
+    lk = qbd.link()
+    ready, waiting_reason = [], {}
+    recent = []
+    for n, inv in enumerate(Invoice.objects.exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:400]):
+        why = qbd_invoices.blocked(inv, since, lk) if inv.kind in qbd_invoices.KINDS else f"{inv.get_kind_display()} invoices are not sent yet."
+        if n < 8:
+            recent.append({"number": qbd.invoices_number(inv), "job": inv.job.job_number, "status": inv.get_status_display(), "kind": inv.get_kind_display(), "why": why or "Ready: tick it above."})
+        if inv.kind not in qbd_invoices.KINDS:
+            continue
+        if not why:
+            ready.append({"invoice": inv, "number": qbd.invoices_number(inv), "amount": f"{inv.total_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(inv.job)})
+        elif why not in ("Sent before the start date.", "Not sent to the customer yet.", "Already in QuickBooks.", "On its way to QuickBooks."):
+            waiting_reason[why] = waiting_reason.get(why, 0) + 1
+    pushes = list(QbdPush.objects.select_related("invoice", "invoice__job").order_by("-id")[:30])
+    return render(request, "core/qbd_invoices.html", {**admin.site.each_context(request), "title": "Send invoices to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
+                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
+
+
+def settings_page(request):
+    """Pick which QuickBooks items and accounts Topside will use. Everyone who can see the link page may look; the owner saves."""
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        try:
+            n = qbd_settings.save(u, request.POST)
+            messages.success(request, f"Saved ({n} change{'s' if n != 1 else ''}).") if n else messages.info(request, "Nothing changed.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return HttpResponseRedirect(reverse("qbd_settings"))
+    return render(request, "core/qbd_settings.html", {**admin.site.each_context(request), "title": "QuickBooks items and accounts", "manage": manage, "fields": qbd_settings.options(),
+                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists()})
+
+
+def match_page(request):
+    """Review which QuickBooks record each live Topside customer and job is. Owner decides; everyone who can see the link page may look."""
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        try:
+            if act == "run":
+                s = qbd_match.run(u)
+                messages.success(request, f"Matched {s['customers']} customers, {s['jobs']} jobs and {s['vendors']} vendors by exact name; "
+                                          f"{s['customers_suggested'] + s['jobs_suggested'] + s['vendors_suggested']} suggestions are waiting for you.")
+            elif act in ("yes", "no"):
+                qbd_match.decide(int(request.POST.get("match") or 0), act == "yes", u)
+            elif act == "pick":
+                kind = "contact" if request.POST.get("kind") == "contact" else "job"
+                target, rec = qbd_match.pick(kind, int(request.POST.get("id") or 0), request.POST.get("q"), u)
+                messages.success(request, f"Matched to {rec.full_name or rec.name}.")
+            elif act == "yes_close":
+                n = 0
+                for m in qbd_match.QbdMatch.objects.filter(confirmed=False, rejected=False, how="close"):
+                    qbd_match.decide(m.pk, True, u)
+                    n += 1
+                messages.success(request, f"Confirmed {n} that only differ by punctuation or spacing.")
+            else:
+                raise ValidationError("Unknown action.")
+        except (ValidationError, qbd_match.MatchError) as e:
+            messages.error(request, " ".join(getattr(e, "messages", None) or [str(e)]))
+        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist):
+            messages.error(request, "That one is gone.")
+        return HttpResponseRedirect(reverse("qbd_match"))
+    rv = qbd_match.review()
+    return render(request, "core/qbd_match.html", {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
+                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact), qbd_match.matched_name(j.primary_contact)) for j in rv["jobs_no_match"][:200]], "qb_counts": qbd_match.counts()})
