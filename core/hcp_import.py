@@ -39,7 +39,7 @@ from django.db import OperationalError, InterfaceError, close_old_connections, c
 from django.utils import timezone
 
 from . import job_names, job_numbers, insurance_scan, job_merge, label_names
-from .models import Contact, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
+from .models import Contact, ContactAlias, Employee, HcpImport, Job, Note, Property, ReviewRequest, ScheduleEntry, StageDefinition
 
 log = logging.getLogger(__name__)
 
@@ -482,6 +482,7 @@ def summarize(plan, now=None):
     have = set()
     for i in range(0, len(ids), 5000):
         have |= set(Contact.objects.filter(hcp_id__in=ids[i:i + 5000]).values_list("hcp_id", flat=True))
+        have |= set(ContactAlias.objects.filter(hcp_id__in=ids[i:i + 5000]).values_list("hcp_id", flat=True))      # merged-away customers are already here under another record
     fill_phone = fill_email = 0
     wanted = {c["id"]: c for c in cust if c["ph"] or c["em"]}
     for i in range(0, len(ids), 5000):
@@ -647,6 +648,8 @@ def _fill_blanks(contact, c, totals):
 def _batch(rows, customers, by_customer, stages, employees, linked_phone, now, totals):
     chunk = [(i, customers[i]) for i in rows]
     have = {c.hcp_id: c for c in Contact.objects.filter(hcp_id__in=[c["id"] for _, c in chunk])}
+    for a in ContactAlias.objects.filter(hcp_id__in=[c["id"] for _, c in chunk]).select_related("contact"):          # a customer merged into another one: file under the kept one
+        have.setdefault(a.hcp_id, a.contact)
     fresh = []
     for _, c in chunk:
         if c["id"] in have:

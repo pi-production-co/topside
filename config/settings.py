@@ -480,6 +480,7 @@ UNFOLD = {
                     {"title": "Import HCP estimates & invoices", "icon": "history_edu", "link": reverse_lazy("hcp_docs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Import from QuickBooks", "icon": "request_page", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "QuickBooks connection", "icon": "link", "link": reverse_lazy("qbo_connection"), "permission": "core.roles.sees_hcp_import"},
+                    {"title": "Merge duplicate customers", "icon": "merge_type", "link": reverse_lazy("merge_customers"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Close out old imported jobs", "icon": "archive", "link": reverse_lazy("closeout"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Fix label names", "icon": "drive_file_rename_outline", "link": reverse_lazy("label_names"), "permission": "core.roles.sees_hcp_import"},

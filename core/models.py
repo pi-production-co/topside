@@ -80,6 +80,7 @@ class Contact(Timestamped):
     contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: who you deal with. Greetings in texts and emails say Hi and this person's first name.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
+    merge_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this customer on the merge page and said it is not a duplicate.")
     name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
@@ -132,6 +133,17 @@ class Property(Timestamped):
 
     def __str__(self):
         return f"{self.address}, {self.city}".strip(", ")
+
+
+class ContactAlias(Timestamped):
+    """A Housecall Pro customer id that now belongs to another customer, because the two were merged. Imports look here so a merged-away customer is never made again."""
+
+    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="aliases")
+    hcp_id = models.CharField(max_length=100, unique=True)
+    old_name = models.CharField(max_length=200, blank=True)
+
+    def __str__(self):
+        return f"{self.old_name or self.hcp_id} -> {self.contact}"
 
 
 class Building(Timestamped):

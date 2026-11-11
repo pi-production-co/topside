@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cm { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:var(--color-primary-600,#7c3aed); --good:#047857; --warn:#b45309; color:var(--text); max-width:980px; }
+  .dark .cm { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --accent:var(--color-primary-400,#a78bfa); --good:#34d399; --warn:#fbbf24; }
+  .cm * { box-sizing:border-box; }
+  .cm h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; }
+  .cm .lead { color:var(--muted); margin:0 0 14px; font-size:.92rem; }
+  .cm-note { border:1px solid var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.9rem; background:var(--bg-soft); }
+  .cm table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .cm td, .cm th { padding:6px 8px; border-top:1px solid var(--line); text-align:left; }
+  .cm th { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .cm-btn { min-height:40px; padding:8px 20px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:700; cursor:pointer; }
+  .cm-btn.soft { background:transparent; color:inherit; border-color:var(--line); }
+  .cm-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .cm-msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .cm-msgs li { padding:10px 14px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); background:var(--bg-soft); }
+  .cm-msgs li.success { border-color:var(--good); }
+  .cm .grp { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 16px; margin-bottom:12px; }
+  .cm .grp header { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; }
+  .cm .grp header b { font-size:1.05rem; }
+  .cm small, .cm .sm { color:var(--muted); font-size:.8rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="cm">
+  <h1>Merge duplicate customers</h1>
+  <p class="lead">Some customers (a college, a property manager) ended up as many customer records, one per job. Merging moves every job, address, building and text onto the one you keep and removes the extras. Nothing is merged on its own: pick the one to keep, tick the ones to fold in, tick the confirm box, and press Merge. <b>A merge cannot be undone.</b> The extras' Housecall Pro ids are remembered, so a later import files new jobs under the kept customer instead of making the duplicate again. The kept customer's change history lists what was merged. Run Find matches again on the QuickBooks matching page afterwards.</p>
+  <form method="get" class="cm-bar"><input type="search" name="term" value="{{ term }}" placeholder="Search a name to merge customers that are named differently (e.g. Central Arkansas)" style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--text)">
+    <button type="submit" class="cm-btn">Search</button>{% if term %}<a class="cm-btn soft" href="{% url 'merge_customers' %}" style="text-decoration:none;display:inline-flex;align-items:center">Clear</a>{% endif %}</form>
+  <div class="cm-note">{% if term %}Every customer whose name contains "{{ term }}". Only tick the ones that really are the same customer.{% else %}Listed here: customers whose names are the same once capitals, punctuation, "The" and "Inc/LLC" are ignored. Two different people can share a name: use "Leave as separate" for those.{% endif %}</div>
+  {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% for g in groups %}
+  <form method="post" class="grp">{% csrf_token %}<input type="hidden" name="term" value="{{ term }}">
+    <header><b>{{ g.label }}</b> <small>{{ g.rows|length }} customer{{ g.rows|length|pluralize }}</small></header>
+    <div class="tbl-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%"><table>
+      <tr><th>Keep</th><th>Fold in</th><th>Customer</th><th>Phone / email</th><th>Jobs</th><th>Addresses</th><th>Added</th></tr>
+      {% for r in g.rows %}<tr><td><input type="radio" name="keeper" value="{{ r.contact.pk }}"{% if r.contact.pk == g.keeper %} checked{% endif %} aria-label="Keep {{ r.contact.name }} {{ r.contact.pk }}"></td>
+        <td><input type="checkbox" name="member" value="{{ r.contact.pk }}" aria-label="Fold in {{ r.contact.pk }}"></td>
+        <td><a href="{% url 'admin:core_contact_change' r.contact.pk %}">{{ r.contact.name }}</a>{% if r.contact.contact_person %} <small>({{ r.contact.contact_person }})</small>{% endif %}</td>
+        <td><small>{{ r.contact.phone }} {{ r.contact.email }}</small></td><td>{{ r.jobs }}</td><td>{{ r.props }}</td><td><small>{{ r.contact.created_at|date:"Y-m-d" }}</small></td></tr>{% endfor %}
+    </table></div>
+    <div class="cm-bar" style="margin-top:10px"><label><input type="checkbox" name="sure" value="1"> I checked: these are the same customer, and I know a merge cannot be undone</label>
+      <button type="submit" name="action" value="merge" class="cm-btn">Merge ticked into the one kept</button>
+      <button type="submit" name="action" value="separate" class="cm-btn soft">Leave ticked as separate customers</button></div>
+  </form>
+  {% empty %}<p>{% if term %}Fewer than two customers match "{{ term }}".{% else %}No customers share a name. Search a word above to find ones that are the same customer under different names.{% endif %}</p>{% endfor %}
+  {% if capped %}<p class="sm">Showing the biggest groups only. Merge these, then come back for more.</p>{% endif %}
+</div>
+{% endblock %}
