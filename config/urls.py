@@ -104,6 +104,7 @@ urlpatterns = [
     path("qbd/service/", qbd_views.service, name="qbd_service"),
     path("app/quickbooks-desktop/", admin.site.admin_view(qbd_views.link_page), name="qbd_link"),
     path("app/quickbooks-desktop/match/", admin.site.admin_view(qbd_views.match_page), name="qbd_match"),
+    path("app/quickbooks-desktop/invoices/", admin.site.admin_view(qbd_views.invoices_page), name="qbd_invoices"),
     path("app/quickbooks-desktop/settings/", admin.site.admin_view(qbd_views.settings_page), name="qbd_settings"),
     path("app/quickbooks-desktop/Topside.qwc", admin.site.admin_view(qbd_views.qwc_download), name="qbd_qwc"),
     path("app/bank/", admin.site.admin_view(bank_views.bank_home), name="bank_home"),

@@ -207,6 +207,11 @@ def _query_body(kind, pk, iterator_id=""):
     return f'<{tag}Rq requestID="{pk}" iterator="Start"><MaxReturned>{BATCH}</MaxReturned><ActiveStatus>All</ActiveStatus></{tag}Rq>'
 
 
+def invoices_number(invoice):
+    from . import invoices
+    return invoices.number(invoice)
+
+
 def clear_waiting(user=None):
     """Owner's emergency brake: everything waiting or half sent is marked failed, so nothing more is asked of QuickBooks."""
     n = 0
@@ -227,9 +232,9 @@ def _requeue_stale():
     for j in QbdJob.objects.filter(status=QbdJob.Status.SENT, sent_at__lt=cutoff):
         if j.kind in READS:
             j.status, j.error = QbdJob.Status.QUEUED, "Sent again after the last try went quiet."
+            j.save(update_fields=["status", "error", "finished_at", "updated_at"])
         else:
-            j.status, j.error, j.finished_at = QbdJob.Status.FAILED, "QuickBooks never answered; check QuickBooks before sending this again.", timezone.now()
-        j.save(update_fields=["status", "error", "finished_at", "updated_at"])
+            _fail(j, "QuickBooks never answered; check QuickBooks before sending this again.")
 
 
 # ---- the Web Connector conversation ---------------------------------------------------------------------------------------------
@@ -361,19 +366,25 @@ def parse_xml(text):
 
 
 def _fail(job, msg):
+    was_sent = job.status == QbdJob.Status.SENT
     job.status, job.error, job.finished_at = QbdJob.Status.FAILED, msg, timezone.now()
     job.save(update_fields=["status", "error", "finished_at", "updated_at"])
+    if job.kind == "invoice_add":
+        from . import qbd_invoices
+        qbd_invoices.record_failure(job, msg, was_sent)
 
 
 def _handle(job, response):
     root = parse_xml(response)
+    kind = job.kind
+    if kind not in READS:                       # a change we asked for: only "0" means it was made
+        return _handle_write(job, root)
     rs = next((e for e in root.iter() if e.tag.endswith("QueryRs")), None)
     if rs is None:
         raise QbdError("QuickBooks sent back something other than a query answer.")
     code = rs.get("statusCode", "")
     if code not in ("0", "1"):                  # 1 = no matches, which is fine for a list that is empty
         raise QbdError(f"QuickBooks said {code}: {rs.get('statusMessage', '')}")
-    kind = job.kind
     if kind == "company":
         _note_company(root)
         count = 1
@@ -405,6 +416,21 @@ def _handle(job, response):
     job.status, job.finished_at = QbdJob.Status.DONE, timezone.now()
     if "Stopped:" not in (job.error or ""):
         job.error = ""
+    job.save()
+
+
+def _handle_write(job, root):
+    rs = next((e for e in root.iter() if e.tag.endswith("Rs") and e.tag != "QBXMLMsgsRs"), None)
+    if rs is None:
+        raise QbdError("QuickBooks sent back something other than an answer to the change.")
+    code = rs.get("statusCode", "")
+    if code != "0":
+        raise QbdError(f"QuickBooks said {code}: {rs.get('statusMessage', '')}")
+    if job.kind == "invoice_add":
+        from . import qbd_invoices
+        qbd_invoices.record_answer(job, rs)
+    job.result_count += 1
+    job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
     job.save()
 
 

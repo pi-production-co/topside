@@ -81,6 +81,67 @@ def link_page(request):
     })
 
 
+def invoices_page(request):
+    """Send deposit and final invoices to QuickBooks. Everyone who can see the link page may look; the owner sends."""
+    from datetime import date, timedelta
+
+    from django.utils import timezone
+
+    from . import qbd_invoices
+    from .models import Invoice, QbdPush
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+
+    def since_from(raw):
+        try:
+            return date.fromisoformat((raw or "").strip())
+        except ValueError:
+            return timezone.localdate() - timedelta(days=14)
+
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        since = since_from(request.POST.get("since"))
+        act = request.POST.get("action")
+        if act == "reset":
+            push = QbdPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
+            try:
+                if push is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the invoice is not there.")
+                qbd_invoices.reset(push, u)
+                messages.success(request, "Reset. It can be sent again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        else:
+            ids = [int(i) for i in request.POST.getlist("invoice") if i.isdigit()][:qbd_invoices.MAX_PER_SEND]
+            sent, problems = 0, []
+            for inv in Invoice.objects.filter(pk__in=ids).select_related("job", "job__primary_contact"):
+                try:
+                    qbd_invoices.send(inv, u, since)
+                    sent += 1
+                except ValidationError as e:
+                    problems.append(f"{qbd.invoices_number(inv)}: {' '.join(e.messages)}")
+            if sent:
+                messages.success(request, f"{sent} invoice{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+            for p in problems[:5]:
+                messages.error(request, p)
+        return HttpResponseRedirect(reverse("qbd_invoices") + f"?since={since.isoformat()}")
+    since = since_from(request.GET.get("since"))
+    lk = qbd.link()
+    ready, waiting_reason = [], {}
+    for inv in Invoice.objects.filter(kind__in=qbd_invoices.KINDS).exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:400]:
+        why = qbd_invoices.blocked(inv, since, lk)
+        if not why:
+            ready.append({"invoice": inv, "number": qbd.invoices_number(inv), "amount": f"{inv.total_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(inv.job)})
+        elif why not in ("Sent before the start date.", "Not sent to the customer yet.", "Already in QuickBooks.", "On its way to QuickBooks."):
+            waiting_reason[why] = waiting_reason.get(why, 0) + 1
+    pushes = list(QbdPush.objects.select_related("invoice", "invoice__job").order_by("-id")[:30])
+    return render(request, "core/qbd_invoices.html", {**admin.site.each_context(request), "title": "Send invoices to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
+                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
+
+
 def settings_page(request):
     """Pick which QuickBooks items and accounts Topside will use. Everyone who can see the link page may look; the owner saves."""
     u = request.user

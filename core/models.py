@@ -1349,6 +1349,33 @@ class QbdMatch(Timestamped):
         return f"{self.contact or self.job or self.supplier or self.subcontractor} -> {self.record}"
 
 
+class QbdPush(Timestamped):
+    """
+    One Topside invoice sent (or being sent) to QuickBooks Desktop. One row per invoice, so an invoice can never be queued twice.
+    `outcome` says what is known: waiting (queued or with QuickBooks), posted (QuickBooks made it; txn_id is its id), refused (QuickBooks or Topside said no before
+    anything was made, so it is safe to send again) or unknown (the answer never came back; check QuickBooks by hand before sending again).
+    """
+
+    class Outcome(models.TextChoices):
+        WAITING = "waiting", "Waiting"
+        POSTED = "posted", "In QuickBooks"
+        REFUSED = "refused", "Not made"
+        UNKNOWN = "unknown", "Check QuickBooks"
+
+    invoice = models.OneToOneField("Invoice", on_delete=models.CASCADE, related_name="qbd_push")
+    job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="pushes")
+    outcome = models.CharField(max_length=8, choices=Outcome.choices, default=Outcome.WAITING, db_index=True)
+    txn_id = models.CharField(max_length=40, blank=True)
+    ref_number = models.CharField(max_length=20, blank=True)
+    amount_cents = models.BigIntegerField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    def __str__(self):
+        return f"{self.invoice} -> QuickBooks ({self.get_outcome_display()})"
+
+
 class BankAccount(Timestamped):
     """
     A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
