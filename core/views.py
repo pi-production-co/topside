@@ -697,6 +697,7 @@ def customer_page(request, pk):
         row["print_url"] = reverse("invoice_print", args=[row["inv"].pk])
     context = {
         "can_see_invoices": _may_invoices(request.user),
+        "closed_keys": sorted(cu.CLOSED_STAGE_KEYS),
         **admin.site.each_context(request),
         "title": contact.name,
         **data,

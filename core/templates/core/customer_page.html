@@ -60,6 +60,19 @@
   .cp ul.plain small { color: var(--muted); display: block; }
   .cp ul.plain li.msg-in { border-left: 3px solid var(--t-insurance); padding-left: 10px; } .cp ul.plain li.msg-out { border-left: 3px solid var(--line-strong); padding-left: 10px; }
   .cp-note { white-space: pre-wrap; }
+  .cp-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: .85rem; }
+  .cp-tools input[type=search] { flex: 1 1 200px; min-width: 0; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .cp-tools label { color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
+  .cp-tools .count { color: var(--muted); }
+  .cp-tools button { cursor: pointer; font: inherit; }
+  .cp-row[hidden] { display: none !important; }
+  .cp-filter.compact .cp-prop { grid-template-columns: minmax(0, 1fr); }
+  .cp-filter.compact .cp-prop .aerial { display: none; border-left: 0; border-top: 1px solid var(--line); }
+  .cp-filter.compact .cp-prop.map-open .aerial { display: block; }
+  .cp-filter.compact .cp-prop .info { padding: 10px 16px; }
+  .cp-prop .mapbtn { display: none; }
+  .cp-filter.compact .cp-prop .mapbtn { display: inline-flex; }
+  .cp-more { font-size: .8rem; color: var(--muted); margin: 4px 0 0; }
   .cp-warn { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin-bottom: 16px; }
 </style>
 {% endblock %}
@@ -107,8 +120,10 @@
     <div>
       <section class="cp-card">
         <h2>Properties <span>{{ properties|length }}</span></h2>
+        <div class="cp-filter{% if properties|length > 6 %} compact{% endif %}" data-limit="8" data-many="{% if properties|length > 6 %}1{% endif %}">
+        {% if properties|length > 6 %}<div class="cp-tools"><input type="search" placeholder="Search addresses or job numbers" aria-label="Search addresses"><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ properties|length }}</button></div>{% endif %}
         {% for row in properties %}
-          <div class="cp-prop" id="property-{{ row.prop.pk }}">
+          <div class="cp-prop cp-row" id="property-{{ row.prop.pk }}" data-text="{{ row.address|lower }} {% for j in row.jobs %}{{ j.job_number|lower }} {% endfor %}">
             <div class="info">
               <h3>{% if row.address|maps_href %}<a href="{{ row.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ row.address }}</a>{% else %}{{ row.address }}{% endif %}</h3>
               {% if row.prop.notes %}<p class="cp-note" style="margin:6px 0;color:var(--muted)">{{ row.prop.notes }}</p>{% endif %}
@@ -117,15 +132,16 @@
                   {% if row.report.total_squares %}<b>{{ row.report.total_squares }}</b> squares{% endif %}{% if row.report.predominant_pitch %} &middot; {{ row.report.predominant_pitch }} pitch{% endif %}</p>
               {% endif %}
               {% if row.jobs %}
-                <ul class="plain">{% for j in row.jobs %}
+                <ul class="plain">{% for j in row.jobs|slice:":3" %}
                   <li><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a> <span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span> &middot; {{ j.stage.label }}{% if j.heads_up %} <span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</li>
                 {% endfor %}</ul>
+                {% if row.jobs|length > 3 %}<p class="cp-more">+ {{ row.jobs|length|add:"-3" }} more at this address (all are in the Jobs list below)</p>{% endif %}
               {% else %}<div class="cp-empty">No jobs here yet.</div>{% endif %}
-              <p style="margin:8px 0 0"><a href="{% url 'admin:core_property_change' row.prop.pk %}">Edit property</a>{% if can_add_job %} &middot; <a href="{{ add_job_url }}?primary_contact={{ contact.pk }}&amp;site={{ row.prop.pk }}">+ Job at this address</a>{% endif %}</p>
+              <p style="margin:8px 0 0"><button type="button" class="cp-btn mapbtn" style="margin-right:8px">Show map</button><a href="{% url 'admin:core_property_change' row.prop.pk %}">Edit property</a>{% if can_add_job %} &middot; <a href="{{ add_job_url }}?primary_contact={{ contact.pk }}&amp;site={{ row.prop.pk }}">+ Job at this address</a>{% endif %}</p>
             </div>
             <div class="aerial">
               {% if row.aerial.embed_url %}
-                <iframe src="{{ row.aerial.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Aerial view of {{ row.address }}" allowfullscreen></iframe>
+                <iframe {% if properties|length > 6 %}data-src{% else %}src{% endif %}="{{ row.aerial.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Aerial view of {{ row.address }}" allowfullscreen></iframe>
               {% else %}
                 <div class="none">
                   <span>Aerial view</span>
@@ -136,16 +152,19 @@
             </div>
           </div>
         {% empty %}<div class="body"><div class="cp-empty">No properties on file.{% if can_edit %} <a href="{{ edit_url }}">Add one on the contact.</a>{% endif %}</div></div>{% endfor %}
+        </div>
       </section>
 
       <section class="cp-card" id="jobs-card">
         <h2>Jobs <span>{{ jobs|length }}</span></h2>
         <div class="body" style="padding:4px 8px">
           {% if jobs %}
+          <div class="cp-filter" data-limit="10">
+          {% if jobs|length > 10 %}<div class="cp-tools" style="padding:8px"><input type="search" placeholder="Search jobs by number, address, stage or rep" aria-label="Search jobs"><label><input type="checkbox" class="cp-open"> Open jobs only</label><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ jobs|length }}</button></div>{% endif %}
           <table>
             <thead><tr><th>Job</th><th>Property</th><th>Stage</th><th>Rep</th><th class="num">Value</th></tr></thead>
             <tbody>{% for j in jobs %}
-              <tr>
+              <tr class="cp-row" data-open="{% if j.stage.key not in closed_keys %}1{% endif %}" data-text="{{ j.job_number|lower }} {{ j.site.address|lower }} {{ j.stage.label|lower }} {{ j.sales_rep.name|default:''|lower }} {{ j.get_job_type_display|lower }}">
                 <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span>{% if j.heads_up %}<br><span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</td>
                 <td>{% if j.site.address|maps_href %}<a href="{{ j.site.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.site.address }}</a>{% else %}{{ j.site.address }}{% endif %}</td>
                 <td>{{ j.stage.label }}</td>
@@ -154,6 +173,7 @@
               </tr>{% endfor %}
             </tbody>
           </table>
+          </div>
           {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.{% if can_add_job %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ Add a job</a></div>{% endif %}</div>{% endif %}
         </div>
       </section>
@@ -163,10 +183,12 @@
         <h2>Invoices <span>{{ invoice_rows|length }}</span></h2>
         <div class="body" style="padding:4px 8px">
           {% if invoice_rows %}
+          <div class="cp-filter" data-limit="10">
+          {% if invoice_rows|length > 10 %}<div class="cp-tools" style="padding:8px"><input type="search" placeholder="Search invoices by job number or status" aria-label="Search invoices"><label><input type="checkbox" class="cp-open"> Unpaid only</label><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ invoice_rows|length }}</button></div>{% endif %}
           <table>
             <thead><tr><th>Job</th><th>Invoice</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
             <tbody>{% for r in invoice_rows %}
-              <tr>
+              <tr class="cp-row" data-open="{% if r.balance > 0 %}1{% endif %}" data-text="{{ r.job.job_number|lower }} {{ r.inv.get_kind_display|lower }} {{ r.inv.get_status_display|lower }}">
                 <td><a href="{% url 'admin:core_job_change' r.job.pk %}"><b>{{ r.job.job_number }}</b></a></td>
                 <td><a href="{{ r.print_url }}">{{ r.inv.get_kind_display }}</a><br><span class="cp-note">{{ r.inv.get_status_display }}</span></td>
                 <td>{% if r.inv.due_date %}{{ r.inv.due_date|date:"M j, Y" }}{% endif %}</td>
@@ -176,6 +198,7 @@
               </tr>{% endfor %}
             </tbody>
           </table>
+          </div>
           {% else %}<div class="cp-empty" style="padding:10px 8px">No invoices yet.{% if new_invoice_url and can_add_invoice %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ new_invoice_url }}">+ Add an invoice</a></div>{% elif not jobs %}<div style="margin-top:6px">Invoices are started from a job, so add a job first.</div>{% endif %}</div>{% endif %}
         </div>
       </section>
@@ -232,6 +255,38 @@
 (function () {
   var root = document.getElementById('cp-root'), Kit = window.BoardKit, box = document.getElementById('cp-logform');
   Kit.setCsrf(root.dataset.csrf);
+  document.querySelectorAll('.cp-filter').forEach(function (box) {
+    var rows = Array.prototype.slice.call(box.querySelectorAll('.cp-row')), tools = box.querySelector('.cp-tools');
+    var limit = parseInt(box.dataset.limit, 10) || 10;
+    box.querySelectorAll('.mapbtn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var prop = b.closest('.cp-prop'), open = prop.classList.toggle('map-open');
+        var f = prop.querySelector('iframe[data-src]');
+        if (open && f) { f.src = f.dataset.src; f.removeAttribute('data-src'); }
+        b.textContent = open ? 'Hide map' : 'Show map';
+      });
+    });
+    if (!tools) return;
+    var q = tools.querySelector('input[type=search]'), openOnly = tools.querySelector('.cp-open'), all = tools.querySelector('.cp-all'), count = tools.querySelector('.count'), expanded = false;
+    function apply() {
+      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, match = 0;
+      var filtering = words.length > 0 || (openOnly && openOnly.checked);
+      rows.forEach(function (r) {
+        var ok = words.every(function (w) { return (r.dataset.text || '').indexOf(w) > -1; }) && !(openOnly && openOnly.checked && !r.dataset.open);
+        if (ok) match++;
+        var show = ok && (filtering || expanded || shown < limit);
+        if (show) shown++;
+        r.hidden = !show;
+      });
+      count.textContent = 'Showing ' + shown + ' of ' + rows.length + (filtering ? ' (' + match + ' match)' : '');
+      all.style.display = (!filtering && rows.length > limit) ? '' : 'none';
+      all.textContent = expanded ? 'Show fewer' : 'Show all ' + rows.length;
+    }
+    q.addEventListener('input', apply);
+    if (openOnly) openOnly.addEventListener('change', apply);
+    all.addEventListener('click', function () { expanded = !expanded; apply(); });
+    apply();
+  });
   var copy = document.getElementById('cp-copy-signup');
   if (copy) copy.addEventListener('click', function (ev) {
     if (!(navigator.clipboard && navigator.clipboard.writeText)) return;      // no clipboard: the link just opens the page
