@@ -131,15 +131,20 @@ def invoices_page(request):
     since = since_from(request.GET.get("since"))
     lk = qbd.link()
     ready, waiting_reason = [], {}
-    for inv in Invoice.objects.filter(kind__in=qbd_invoices.KINDS).exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:400]:
-        why = qbd_invoices.blocked(inv, since, lk)
+    recent = []
+    for n, inv in enumerate(Invoice.objects.exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:400]):
+        why = qbd_invoices.blocked(inv, since, lk) if inv.kind in qbd_invoices.KINDS else f"{inv.get_kind_display()} invoices are not sent yet."
+        if n < 8:
+            recent.append({"number": qbd.invoices_number(inv), "job": inv.job.job_number, "status": inv.get_status_display(), "kind": inv.get_kind_display(), "why": why or "Ready: tick it above."})
+        if inv.kind not in qbd_invoices.KINDS:
+            continue
         if not why:
             ready.append({"invoice": inv, "number": qbd.invoices_number(inv), "amount": f"{inv.total_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(inv.job)})
         elif why not in ("Sent before the start date.", "Not sent to the customer yet.", "Already in QuickBooks.", "On its way to QuickBooks."):
             waiting_reason[why] = waiting_reason.get(why, 0) + 1
     pushes = list(QbdPush.objects.select_related("invoice", "invoice__job").order_by("-id")[:30])
     return render(request, "core/qbd_invoices.html", {**admin.site.each_context(request), "title": "Send invoices to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
-                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
+                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
 
 
 def settings_page(request):

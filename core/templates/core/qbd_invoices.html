@@ -25,6 +25,8 @@
     {% if manage and writes_open %}<p><button type="submit" id="qi-send">Send the ticked invoices</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}{% endif %}
   </form>
   {% if skipped %}<div class="card" id="qi-skipped"><b>Not ready, and why</b><ul class="muted">{% for why, n in skipped %}<li>{{ n }}: {{ why }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="card" id="qi-recent"><b>Your newest invoices and what is holding each one</b>
+    <table style="width:100%;border-collapse:collapse;margin-top:6px">{% for r in recent %}<tr><td>{{ r.number }}</td><td class="muted">{{ r.kind }} &middot; job {{ r.job }} &middot; {{ r.status }}</td><td>{{ r.why }}</td></tr>{% empty %}<tr><td class="muted">No invoices yet.</td></tr>{% endfor %}</table></div>
   <div class="card" id="qi-pushes"><b>Recently sent</b>
     {% if pushes %}<table style="width:100%;border-collapse:collapse;margin-top:6px">{% for p in pushes %}<tr><td>{{ p.ref_number|default:p.invoice_id }}</td><td>{{ p.get_outcome_display }}</td><td class="muted">{{ p.error }}</td>
       <td>{% if manage and p.outcome == "unknown" or manage and p.outcome == "refused" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="push" value="{{ p.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">

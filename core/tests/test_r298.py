@@ -166,3 +166,13 @@ class Page(Base):
         self.assertTrue(QbdPush.objects.filter(pk=p.pk).exists())
         self.client.post(reverse("qbd_invoices"), {"action": "reset", "push": p.pk, "looked": "1"})
         self.assertFalse(QbdPush.objects.filter(pk=p.pk).exists())
+
+
+class RecentList(Base):
+    def test_page_says_why_a_new_invoice_is_not_ready(self):
+        from ..models import Invoice
+        d = self.make(); d.status = Invoice.Status.DRAFT; d.save()
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("qbd_invoices"))
+        self.assertContains(r, "what is holding each one")
+        self.assertContains(r, "Not sent to the customer yet.")
