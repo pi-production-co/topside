@@ -200,6 +200,8 @@ def _query_body(kind, pk, iterator_id=""):
     tag = READS[kind][0]
     if kind == "company":
         return f'<{tag}Rq requestID="{pk}"/>'
+    if kind == "accounts":          # QuickBooks refuses an iterator (and so MaxReturned) on the chart of accounts: "error parsing the provided XML" (0x80040400)
+        return f'<{tag}Rq requestID="{pk}"><ActiveStatus>All</ActiveStatus></{tag}Rq>'
     if iterator_id:
         return f'<{tag}Rq requestID="{pk}" iterator="Continue" iteratorID="{escape(iterator_id)}"><MaxReturned>{BATCH}</MaxReturned></{tag}Rq>'
     return f'<{tag}Rq requestID="{pk}" iterator="Start"><MaxReturned>{BATCH}</MaxReturned><ActiveStatus>All</ActiveStatus></{tag}Rq>'

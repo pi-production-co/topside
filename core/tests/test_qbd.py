@@ -111,13 +111,10 @@ class ConversationTests(QbdBase):
         self.assertEqual(qbd.link().qb_company, "P.I. Roofing")
         req = self.send(t)
         self.assertIn('AccountQueryRq', req)
-        self.assertIn('iterator="Start"', req)
+        self.assertNotIn("iterator", req)                    # QuickBooks answers "error parsing the XML" (0x80040400) to an iterator on the chart of accounts
+        self.assertNotIn("MaxReturned", req)
         self.assertIn("<ActiveStatus>All</ActiveStatus>", req)
-        self.reply(t, rs("AccountQuery", acct(1, "Arvest Checking") + acct(2, "Sales", "Income", "4001"), extra=' iteratorRemainingCount="1" iteratorID="{ABC-1}"'))
-        req = self.send(t)                                    # the follow-up batch comes next, before the other lists
-        self.assertIn('iterator="Continue"', req)
-        self.assertIn('iteratorID="{ABC-1}"', req)
-        self.reply(t, rs("AccountQuery", acct(3, "Fuel", "Expense"), extra=' iteratorRemainingCount="0"'))
+        self.reply(t, rs("AccountQuery", acct(1, "Arvest Checking") + acct(2, "Sales", "Income", "4001") + acct(3, "Fuel", "Expense")))
         self.assertEqual(QbdRecord.objects.filter(kind="account").count(), 3)
         self.assertEqual(QbdRecord.objects.get(full_name="Sales").number, "4001")
         self.assertEqual(QbdRecord.objects.get(full_name="Sales").detail, "Income")
