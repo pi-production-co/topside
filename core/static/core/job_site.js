@@ -59,6 +59,35 @@
     }
     $(contact).on("change", onContact);
     onContact();
+    buildings($, site);
+  }
+
+  // The Building box follows the Site box: only the buildings at that address are offered, and "+" opens the add form with the address filled in,
+  // so two campus buildings that share a street address are just two buildings under one address.
+  function buildings($, site) {
+    var building = document.getElementById("id_building");
+    if (!building) return;
+    var url = building.getAttribute("data-ajax--url") || "/app/autocomplete/";
+    $.ajaxPrefilter(function (opts) {
+      if (!opts.url || opts.url.indexOf(url) !== 0) return;
+      var d = typeof opts.data === "string" ? opts.data : "";
+      if (d.indexOf("model_name=job") < 0 || d.indexOf("field_name=building") < 0 || !site.value) return;
+      opts.data = d + "&property=" + encodeURIComponent(site.value);
+    });
+    var note = document.createElement("div");
+    note.style.cssText = "font-size:12px;margin-top:6px;opacity:.85";
+    (building.closest(".related-widget-wrapper") || building.parentElement).insertAdjacentElement("afterend", note);
+    function onSite() {
+      var link = document.getElementById("add_id_building");
+      if (link) {
+        var u = new URL(link.getAttribute("href"), window.location.origin);
+        if (site.value) u.searchParams.set("property", site.value); else u.searchParams.delete("property");
+        link.setAttribute("href", u.pathname + u.search);
+      }
+      note.textContent = site.value ? "Showing the buildings at this address. A building that is not listed: use the + to add it here." : "Pick an address first to see its buildings.";
+    }
+    $(site).on("change", onSite);
+    onSite();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(start, 0); }); else setTimeout(start, 0);
 })();

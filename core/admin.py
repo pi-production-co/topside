@@ -1949,12 +1949,19 @@ class JobAwareAutocompleteView(AutocompleteJsonView):
             contact = self.request.GET.get("contact", "")
             if contact.isdigit():                       # the job form asks for just the chosen customer's addresses
                 qs = qs.filter(contact_id=int(contact))
+        if issubclass(qs.model, m.Building):
+            qs = qs.select_related("property")
+            prop = self.request.GET.get("property", "")
+            if prop.isdigit():                          # the job form asks for just the buildings at the chosen address
+                qs = qs.filter(property_id=int(prop))
         return qs
 
     def serialize_result(self, obj, to_field_name):
         data = super().serialize_result(obj, to_field_name)
         if isinstance(obj, m.Property) and obj.contact_id:
             data["text"] = f"{obj} ({obj.contact.name})"            # who the address belongs to, for the "show all addresses" view
+        if isinstance(obj, m.Building) and obj.property_id:
+            data["text"] = f"{obj.name} ({obj.property})"
         if isinstance(obj, m.Job):
             bits = [obj.job_number or "new", obj.primary_contact.name if obj.primary_contact_id else "", obj.name, str(obj.site) if obj.site_id else ""]
             data["text"] = " · ".join(b for b in bits if b)
