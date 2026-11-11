@@ -37,8 +37,8 @@
   {% if customers_no_match %}
   <div class="card" id="qm-nomatch">
     <h2 style="margin:0 0 6px;font-size:1.1rem">Customers QuickBooks does not seem to have</h2>
-    <p class="muted">Add them in QuickBooks with the same name (or fix the spelling in Topside), then press Find matches after the next check. Showing {{ no_match_shown|length }} of {{ customers_no_match|length }}.</p>
-    <ul>{% for c in no_match_shown %}<li><a href="{% url 'admin:core_contact_change' c.pk %}">{{ c.name }}</a></li>{% endfor %}</ul>
+    <p class="muted">Add them in QuickBooks with the same name (or fix the spelling in Topside), then press Find matches after the next check. Or type part of the name QuickBooks already uses and press Match by hand. Showing {{ no_match_shown|length }} of {{ customers_no_match|length }}.</p>
+    <ul>{% for c in no_match_shown %}<li><a href="{% url 'admin:core_contact_change' c.pk %}">{{ c.name }}</a>{% if manage %}<form method="post" style="display:inline-flex;gap:6px;margin-left:8px">{% csrf_token %}<input type="hidden" name="action" value="pick"><input type="hidden" name="kind" value="contact"><input type="hidden" name="id" value="{{ c.pk }}"><input type="text" name="q" placeholder="Type part of its QuickBooks name" style="min-width:220px"><button type="submit">Match by hand</button></form>{% endif %}</li>{% endfor %}</ul>
   </div>{% endif %}
   {% if vendors_no_match %}
   <div class="card" id="qm-novendor">
@@ -50,7 +50,7 @@
   <div class="card" id="qm-nojob">
     <h2 style="margin:0 0 6px;font-size:1.1rem">Jobs with no QuickBooks job under their customer</h2>
     <p class="muted">Showing {{ jobs_no_match_shown|length }} of {{ jobs_no_match|length }}.</p>
-    <ul>{% for j in jobs_no_match_shown %}<li><a href="{% url 'job_overview' j.pk %}">{{ j.primary_contact.name }}: {{ j.name|default:j.job_number }}</a></li>{% endfor %}</ul>
+    <ul>{% for j, theirs in jobs_no_match_shown %}<li><a href="{% url 'job_overview' j.pk %}">{{ j.primary_contact.name }}: {{ j.name|default:j.job_number }}</a>{% if manage %}<form method="post" style="display:inline-flex;gap:6px;margin-left:8px">{% csrf_token %}<input type="hidden" name="action" value="pick"><input type="hidden" name="kind" value="job"><input type="hidden" name="id" value="{{ j.pk }}"><input type="text" name="q" placeholder="Type part of its QuickBooks name" style="min-width:220px"><button type="submit">Match by hand</button></form>{% endif %}{% if theirs %}<br><span class="muted">QuickBooks has under this customer: {{ theirs|join:", " }}</span>{% else %}<br><span class="muted">QuickBooks has no jobs under this customer yet.</span>{% endif %}</li>{% endfor %}</ul>
   </div>{% endif %}
 </div>
 {% endblock %}

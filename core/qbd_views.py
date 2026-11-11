@@ -183,6 +183,10 @@ def match_page(request):
                                           f"{s['customers_suggested'] + s['jobs_suggested'] + s['vendors_suggested']} suggestions are waiting for you.")
             elif act in ("yes", "no"):
                 qbd_match.decide(int(request.POST.get("match") or 0), act == "yes", u)
+            elif act == "pick":
+                kind = "contact" if request.POST.get("kind") == "contact" else "job"
+                target, rec = qbd_match.pick(kind, int(request.POST.get("id") or 0), request.POST.get("q"), u)
+                messages.success(request, f"Matched to {rec.full_name or rec.name}.")
             elif act == "yes_close":
                 n = 0
                 for m in qbd_match.QbdMatch.objects.filter(confirmed=False, rejected=False, how="close"):
@@ -193,9 +197,9 @@ def match_page(request):
                 raise ValidationError("Unknown action.")
         except (ValidationError, qbd_match.MatchError) as e:
             messages.error(request, " ".join(getattr(e, "messages", None) or [str(e)]))
-        except qbd_match.QbdMatch.DoesNotExist:
-            messages.error(request, "That suggestion is gone.")
+        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist):
+            messages.error(request, "That one is gone.")
         return HttpResponseRedirect(reverse("qbd_match"))
     rv = qbd_match.review()
     return render(request, "core/qbd_match.html", {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
-                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": rv["jobs_no_match"][:200]})
+                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact)) for j in rv["jobs_no_match"][:200]]})

@@ -203,6 +203,47 @@ def _match_vendors(stats):
                 stats["vendors_suggested"] += 1
 
 
+def pick(kind, obj_id, text, user):
+    """The owner picks the QuickBooks record by hand, by typing part of its name. Needs exactly one hit; otherwise says which names it found."""
+    from django.core.exceptions import PermissionDenied, ValidationError
+    if not user.has_perm("core.change_qbdlink"):
+        raise PermissionDenied
+    text = (text or "").strip()
+    if len(text) < 2:
+        raise ValidationError("Type part of the name QuickBooks uses.")
+    pool = QbdRecord.objects.filter(kind="customer", active=True)
+    if kind == "contact":
+        target = Contact.objects.get(pk=obj_id)
+        pool = pool.filter(parent_name="")
+    else:
+        target = Job.objects.select_related("primary_contact").get(pk=obj_id)
+        parent = QbdMatch.objects.filter(contact=target.primary_contact, confirmed=True, rejected=False).select_related("record").first()
+        if parent is None:
+            raise ValidationError("Match the customer first; the job is picked from the jobs under that customer.")
+        pool = pool.filter(parent_name=parent.record.full_name)
+    words = text.lower().split()
+    hits = [r for r in pool if all(w in (r.full_name or r.name).lower() for w in words)]
+    exact = [r for r in hits if (r.name or "").lower() == text.lower() or (r.full_name or "").lower() == text.lower()]
+    if len(exact) == 1:
+        hits = exact
+    if not hits:
+        raise ValidationError(f'QuickBooks has nothing called "{text}"{" under that customer" if kind == "job" else ""}. Check the spelling, and that the Web Connector has run since you added it.')
+    if len(hits) > 1:
+        raise ValidationError("More than one fits: " + "; ".join((r.full_name or r.name) for r in hits[:6]) + (" ..." if len(hits) > 6 else "") + ". Type more of the name.")
+    rec = hits[0]
+    field = "contact" if kind == "contact" else "job"
+    with transaction.atomic():
+        QbdMatch.objects.filter(**{field: target}).delete()
+        QbdMatch.objects.create(**{field: target}, record=rec, how=QbdMatch.How.MANUAL, confirmed=True, decided_by=user)
+    return target, rec
+
+
+def children_of(contact):
+    """The QuickBooks jobs listed under this customer's matched QuickBooks customer (so the office can see what names QuickBooks has)."""
+    m = QbdMatch.objects.filter(contact=contact, confirmed=True, rejected=False).select_related("record").first()
+    return [r.name for r in QbdRecord.objects.filter(kind="customer", active=True, parent_name=m.record.full_name).order_by("name")[:12]] if m else []
+
+
 def _job_label():
     from .models import QboConnection
     return QboConnection.current().job_label
