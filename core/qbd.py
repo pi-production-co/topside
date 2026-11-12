@@ -441,7 +441,7 @@ def _note_company(root):
     lk.save(update_fields=["qb_company", "updated_at"])
 
 
-MAX_BATCHES = 80          # a list longer than 80 x 500 records is not a real list; something is repeating
+MAX_BATCHES = 400         # 400 x 500 = 200,000 records. A real list can be long (a company file with ~90,000 customers needed ~180 batches); a repeating one is caught by the other two guards
 
 
 def _signature(rs, tag_filter):
@@ -452,18 +452,33 @@ def _signature(rs, tag_filter):
 def _store(kind, rs):
     rec_kind, tag = READS[kind][1], READS[kind][2]
     rows = [e for e in rs if (e.tag == tag if tag else e.tag.startswith("Item") and e.tag.endswith("Ret"))]
-    n = 0
+    now = timezone.now()
+    wanted = {}
     for e in rows:
         lid = e.findtext("ListID", "")
         if not lid:
             continue
         full = e.findtext("FullName", "") or e.findtext("Name", "")
-        parent = e.findtext("ParentRef/FullName", "")
         detail = {"account": e.findtext("AccountType", ""), "item": e.tag[4:-3]}.get(rec_kind, "")
-        QbdRecord.objects.update_or_create(kind=rec_kind, list_id=lid, defaults={
-            "full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": parent[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
-            "active": (e.findtext("IsActive", "true") or "true").lower() != "false", "detail": detail[:120], "number": e.findtext("AccountNumber", "")[:40]})
-        n += 1
+        wanted[lid] = {"full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": e.findtext("ParentRef/FullName", "")[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
+                       "active": (e.findtext("IsActive", "true") or "true").lower() != "false", "detail": detail[:120], "number": e.findtext("AccountNumber", "")[:40]}
+    have = {r.list_id: r for r in QbdRecord.objects.filter(kind=rec_kind, list_id__in=list(wanted))}      # two queries for the whole batch, not two per record: lists can be ~90,000 long
+    fields = ["full_name", "name", "parent_name", "edit_sequence", "active", "detail", "number", "updated_at"]
+    fresh, changed = [], []
+    for lid, vals in wanted.items():
+        r = have.get(lid)
+        if r is None:
+            fresh.append(QbdRecord(kind=rec_kind, list_id=lid, **vals))
+        else:
+            for k, v in vals.items():
+                setattr(r, k, v)
+            r.updated_at = now
+            changed.append(r)
+    if fresh:
+        QbdRecord.objects.bulk_create(fresh)
+    if changed:
+        QbdRecord.objects.bulk_update(changed, fields, batch_size=250)
+    n = len(wanted)
     return n
 
 
