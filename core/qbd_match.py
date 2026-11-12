@@ -17,7 +17,7 @@ import difflib
 import re
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Q
 
 from .models import Contact, Invoice, Job, QbdMatch, QbdRecord, Subcontractor, Supplier  # noqa: F401
 from .pipeline import CLOSED_KEYS
@@ -222,12 +222,18 @@ def pick(kind, obj_id, text, user):
             raise ValidationError("Match the customer first; the job is picked from the jobs under that customer.")
         pool = pool.filter(parent_name=parent.record.full_name)
     words = text.lower().split()
-    hits = [r for r in pool if all(w in (r.full_name or r.name).lower() for w in words)]
+    q = Q()
+    for w in words:
+        q &= Q(full_name__icontains=w) | Q(name__icontains=w)
+    hits = list(pool.filter(q)[:60])                      # the database does the searching; 90,000 records are never loaded
     exact = [r for r in hits if (r.name or "").lower() == text.lower() or (r.full_name or "").lower() == text.lower()]
     if len(exact) == 1:
         hits = exact
     if not hits and kind == "job":
-        elsewhere = [r for r in QbdRecord.objects.filter(kind="customer", active=True).exclude(parent_name="") if all(w in (r.full_name or r.name).lower() for w in words)]
+        eq = Q()
+        for w in words:
+            eq &= Q(full_name__icontains=w) | Q(name__icontains=w)
+        elsewhere = list(QbdRecord.objects.filter(eq, kind="customer", active=True).exclude(parent_name="")[:5])
         if elsewhere:
             raise ValidationError("Not under this customer, but QuickBooks has: " + "; ".join(r.full_name for r in elsewhere[:5]) + ". If that is the right one, the Topside customer is matched to a different QuickBooks customer than you expected.")
     if not hits:
@@ -244,13 +250,27 @@ def pick(kind, obj_id, text, user):
 
 def counts():
     """What QuickBooks has actually sent, so a missing job can be told from a list that is incomplete."""
-    q = QbdRecord.objects.filter(kind="customer")
-    return {"all": q.count(), "top": q.filter(parent_name="").count(), "jobs": q.exclude(parent_name="").count(), "inactive": q.filter(active=False).count()}
+    r = QbdRecord.objects.filter(kind="customer").aggregate(all=Count("pk"), top=Count("pk", filter=Q(parent_name="")), inactive=Count("pk", filter=Q(active=False)))
+    return {"all": r["all"], "top": r["top"], "jobs": r["all"] - r["top"], "inactive": r["inactive"]}
 
 
 def matched_name(contact):
     m = QbdMatch.objects.filter(contact=contact, confirmed=True, rejected=False).select_related("record").first()
     return (m.record.full_name or m.record.name) if m else ""
+
+
+def details_for(jobs):
+    """[(job, names of the QuickBooks jobs under its customer, that QuickBooks customer's name)] for the match page: three queries in all, however many jobs."""
+    contact_ids = {j.primary_contact_id for j in jobs}
+    parent = {}
+    for m in QbdMatch.objects.filter(contact_id__in=contact_ids, confirmed=True, rejected=False).select_related("record").order_by("-pk"):
+        parent[m.contact_id] = m.record.full_name or m.record.name
+    kids = {}
+    for name, child in QbdRecord.objects.filter(kind="customer", active=True, parent_name__in=set(parent.values())).order_by("name").values_list("parent_name", "name"):
+        kids.setdefault(name, [])
+        if len(kids[name]) < 12:
+            kids[name].append(child)
+    return [(j, kids.get(parent.get(j.primary_contact_id, ""), []), parent.get(j.primary_contact_id, "")) for j in jobs]
 
 
 def children_of(contact):

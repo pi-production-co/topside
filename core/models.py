@@ -1308,7 +1308,7 @@ class QbdRecord(Timestamped):
     list_id = models.CharField(max_length=60)
     full_name = models.CharField(max_length=300, db_index=True)
     name = models.CharField(max_length=200, blank=True)
-    parent_name = models.CharField(max_length=300, blank=True)
+    parent_name = models.CharField(max_length=300, blank=True, db_index=True)
     edit_sequence = models.CharField(max_length=40, blank=True)
     active = models.BooleanField(default=True)
     detail = models.CharField(max_length=120, blank=True, help_text="Account type, item type, and the like.")

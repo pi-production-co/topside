@@ -271,7 +271,7 @@ def match_page(request):
         rv = qbd_match.review()
         ctx = {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
                "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200],
-               "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact), qbd_match.matched_name(j.primary_contact)) for j in rv["jobs_no_match"][:200]], "qb_counts": qbd_match.counts()}
+               "jobs_no_match_shown": qbd_match.details_for(rv["jobs_no_match"][:200]), "qb_counts": qbd_match.counts()}
         return render(request, "core/qbd_match.html", ctx)
     except Exception:       # an owner sees what broke instead of a blank 500; everyone else gets the normal error page
         import logging
