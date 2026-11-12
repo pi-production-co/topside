@@ -351,6 +351,26 @@ def connection_error(ticket, hresult, message):
 
 
 # ---- reading answers -------------------------------------------------------------------------------------------------------------
+_BAD_REF = re.compile(r"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));")
+_BAD_RAW = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def _legal(code):
+    return code in (9, 10, 13) or 0x20 <= code <= 0xD7FF or 0xE000 <= code <= 0xFFFD or 0x10000 <= code <= 0x10FFFF
+
+
+def clean_xml(text):
+    """A name typed or pasted into QuickBooks long ago can hold a control character, which XML forbids ("reference to invalid character number").
+    One such customer among 90,000 would otherwise throw away the whole batch, so those characters become spaces."""
+    def fix(m):
+        try:
+            code = int(m.group(1), 16) if m.group(1) else int(m.group(2))
+        except ValueError:
+            return " "
+        return m.group(0) if _legal(code) else " "
+    return _BAD_RAW.sub(" ", _BAD_REF.sub(fix, text))
+
+
 def parse_xml(text):
     if not text or len(text) > MAX_BODY:
         raise QbdError("Empty or oversized XML.")
@@ -359,6 +379,7 @@ def parse_xml(text):
         raise QbdError("XML with a document type declaration is refused.")
     text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
     text = re.sub(r"<\?qbxml[^>]*\?>", "", text)
+    text = clean_xml(text)
     try:
         return ET.fromstring(text.encode("utf-8"))
     except ET.ParseError as e:

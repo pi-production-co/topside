@@ -22,3 +22,10 @@ class LongLists(TestCase):
 
     def test_the_batch_limit_allows_a_list_of_ninety_thousand(self):
         self.assertGreaterEqual(qbd.MAX_BATCHES * qbd.BATCH, 100_000)
+
+
+class OddCharacters(SimpleTestCase):
+    def test_a_control_character_in_one_name_does_not_lose_the_batch(self):
+        for bad in ("&#x1F;", "&#31;", "&#0;", "\x0b"):
+            root = qbd.parse_xml(f"<R><CustomerRet><FullName>Bad{bad}Name &amp; Co &#233; &#x41;</FullName></CustomerRet></R>")
+            self.assertEqual(root.findtext(".//FullName"), "Bad Name & Co é A")
