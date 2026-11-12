@@ -5,6 +5,7 @@ from django.db.models import Count
 from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.html import escape as escape_html
 from django.views.decorators.csrf import csrf_exempt
 
 from . import qbd, qbd_invoices, qbd_match, qbd_settings
@@ -266,6 +267,17 @@ def match_page(request):
         except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist):
             messages.error(request, "That one is gone.")
         return HttpResponseRedirect(reverse("qbd_match"))
-    rv = qbd_match.review()
-    return render(request, "core/qbd_match.html", {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
-                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact), qbd_match.matched_name(j.primary_contact)) for j in rv["jobs_no_match"][:200]], "qb_counts": qbd_match.counts()})
+    try:
+        rv = qbd_match.review()
+        ctx = {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
+               "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200],
+               "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact), qbd_match.matched_name(j.primary_contact)) for j in rv["jobs_no_match"][:200]], "qb_counts": qbd_match.counts()}
+        return render(request, "core/qbd_match.html", ctx)
+    except Exception:       # an owner sees what broke instead of a blank 500; everyone else gets the normal error page
+        import logging
+        import traceback
+
+        logging.getLogger(__name__).exception("Match to QuickBooks page failed")
+        if not manage:
+            raise
+        return HttpResponse("<h1>The Match page hit an error</h1><p>Copy everything below and send it to Claude.</p><pre style='white-space:pre-wrap'>" + escape_html(traceback.format_exc()[-3500:]) + "</pre>", status=500)

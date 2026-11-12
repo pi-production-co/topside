@@ -33,6 +33,25 @@ class PickByHand(MatchBase):
         self.client.force_login(self.boss)
         self.client.post(reverse("qbd_match"), {"action": "pick", "kind": "contact", "id": self.c.pk, "q": "Test Account"})
         r = self.client.get(reverse("qbd_match"))
-        self.assertContains(r, "QuickBooks has under this customer: Roof test")
+        self.assertContains(r, "which has these jobs: Roof test")
         self.client.post(reverse("qbd_match"), {"action": "pick", "kind": "job", "id": self.j.pk, "q": "Roof test"})
         self.assertTrue(QbdMatch.objects.get(job=self.j).confirmed)
+
+    def test_a_job_under_a_different_customer_is_pointed_out(self):
+        cust(1, "Sarah's Test Account"); cust(2, "Elsewhere Inc"); cust(3, "Elsewhere Inc:Roof test")
+        qbd_match.pick("contact", self.c.pk, "sarah's", self.boss)
+        with self.assertRaises(ValidationError) as e:
+            qbd_match.pick("job", self.j.pk, "roof test", self.boss)
+        self.assertIn("Elsewhere Inc:Roof test", str(e.exception))
+        self.assertEqual(qbd_match.counts(), {"all": 3, "top": 2, "jobs": 1, "inactive": 0})
+
+
+class ErrorShown(MatchBase):
+    def test_owner_sees_what_broke_instead_of_a_blank_500(self):
+        from unittest import mock
+        self.client.force_login(self.boss)
+        with mock.patch("core.qbd_match.review", side_effect=RuntimeError("boom in review")):
+            r = self.client.get(reverse("qbd_match"))
+        self.assertEqual(r.status_code, 500)
+        self.assertContains(r, "boom in review", status_code=500)
+        self.assertContains(r, "Match page hit an error", status_code=500)
