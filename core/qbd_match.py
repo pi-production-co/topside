@@ -226,6 +226,10 @@ def pick(kind, obj_id, text, user):
     exact = [r for r in hits if (r.name or "").lower() == text.lower() or (r.full_name or "").lower() == text.lower()]
     if len(exact) == 1:
         hits = exact
+    if not hits and kind == "job":
+        elsewhere = [r for r in QbdRecord.objects.filter(kind="customer", active=True).exclude(parent_name="") if all(w in (r.full_name or r.name).lower() for w in words)]
+        if elsewhere:
+            raise ValidationError("Not under this customer, but QuickBooks has: " + "; ".join(r.full_name for r in elsewhere[:5]) + ". If that is the right one, the Topside customer is matched to a different QuickBooks customer than you expected.")
     if not hits:
         raise ValidationError(f'QuickBooks has nothing called "{text}"{" under that customer" if kind == "job" else ""}. Check the spelling, and that the Web Connector has run since you added it.')
     if len(hits) > 1:
@@ -236,6 +240,17 @@ def pick(kind, obj_id, text, user):
         QbdMatch.objects.filter(**{field: target}).delete()
         QbdMatch.objects.create(**{field: target}, record=rec, how=QbdMatch.How.MANUAL, confirmed=True, decided_by=user)
     return target, rec
+
+
+def counts():
+    """What QuickBooks has actually sent, so a missing job can be told from a list that is incomplete."""
+    q = QbdRecord.objects.filter(kind="customer")
+    return {"all": q.count(), "top": q.filter(parent_name="").count(), "jobs": q.exclude(parent_name="").count(), "inactive": q.filter(active=False).count()}
+
+
+def matched_name(contact):
+    m = QbdMatch.objects.filter(contact=contact, confirmed=True, rejected=False).select_related("record").first()
+    return (m.record.full_name or m.record.name) if m else ""
 
 
 def children_of(contact):
