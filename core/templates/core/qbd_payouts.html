@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl select, .cl button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl select { width:100%; box-sizing:border-box; } .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl .row { margin:0 0 14px; } .cl .row label { display:block; font-weight:650; margin-bottom:2px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-payments">
+  <h1>Send Stripe payouts to QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; <a href="{% url 'qbd_payments' %}">Payments</a> &middot; Each payout Stripe sent to your bank becomes <b>one deposit</b> in QuickBooks: the customer payments it covered (moved out of Undeposited Funds) into {% if bank %}<b>{{ bank.full_name }}</b>{% else %}the bank account chosen on the <a href="{% url 'qbd_settings' %}">settings page</a>{% endif %}, less Stripe's fee{% if fee_account %} (to <b>{{ fee_account.full_name }}</b>){% endif %}. Every payment in the payout has to be in QuickBooks already. Stripe is in <b>{{ stripe_mode|default:"no" }}</b> mode.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not writes_open %}<div class="card" id="qp-off" style="border-color:var(--bad)"><b>Changes to QuickBooks are switched off.</b> An owner has to turn on "Allow changes to QuickBooks" (and untick Read-only) on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> before anything can be sent. Do this only while the Web Connector is pointed at the <b>test copy</b>.</div>{% endif %}
+  <form method="get" class="card"><label for="since"><b>Payouts that arrived on or after</b></label> <input type="date" id="since" name="since" value="{{ since|date:'Y-m-d' }}"> <button type="submit">Show</button></form>
+  <form method="post" class="card" id="qo-list">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+    {% if manage %}<button type="submit" name="action" value="refresh">Ask Stripe for payouts since {{ since|date:"M j" }}</button> {% endif %}<b>{{ ready }}</b> payout{{ ready|pluralize }} ready. Up to {{ max }} at a time.
+    {% if rows %}<table style="width:100%;margin-top:8px;border-collapse:collapse"><tr><th></th><th align="left">Payout</th><th align="left">Arrived</th><th align="right">Payments</th><th align="right">Fee</th><th align="right">To the bank</th><th align="left">Status</th></tr>
+      {% for r in rows %}<tr><td>{% if r.ready %}<input type="checkbox" name="payout" value="{{ r.payout.pk }}" aria-label="Send {{ r.payout.po_id }}">{% endif %}</td><td>{{ r.payout.po_id }}</td><td>{{ r.payout.arrived_on|date:"M j" }}</td><td align="right">{{ r.count }}</td><td align="right">${{ r.fee }}</td><td align="right">${{ r.amount }}</td>
+        <td>{% if r.ready %}Ready{% else %}{{ r.why }}{% endif %}{% if r.payout.error %}<br><span class="muted">{{ r.payout.error }}</span>{% endif %}
+        {% if manage and r.payout.outcome == "unknown" or manage and r.payout.outcome == "refused" %}<br><label class="muted"><input type="checkbox" form="qo-reset-{{ r.payout.pk }}" name="looked" value="1"> I looked in QuickBooks: it is not there</label> <button type="submit" form="qo-reset-{{ r.payout.pk }}">Allow sending again</button>{% endif %}</td></tr>{% endfor %}</table>
+    {% if manage and writes_open %}<p><button type="submit" id="qo-send" name="action" value="send">Send the ticked payouts</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}
+    {% else %}<p class="muted">No payouts yet. Press "Ask Stripe for payouts".</p>{% endif %}
+  </form>
+  {% for r in rows %}{% if r.payout.outcome == "unknown" or r.payout.outcome == "refused" %}<form method="post" id="qo-reset-{{ r.payout.pk }}">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="payout" value="{{ r.payout.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}"></form>{% endif %}{% endfor %}
+</div>
+{% endblock %}

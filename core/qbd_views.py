@@ -214,6 +214,68 @@ def payments_page(request):
                                                     "undeposited": lk.undeposited_account})
 
 
+def payouts_page(request):
+    """Send each Stripe payout to QuickBooks as one bank deposit. Everyone who can see the link page may look; the owner refreshes and sends."""
+    from datetime import date, timedelta
+
+    from django.utils import timezone
+
+    from . import qbd_payouts, stripe_pay
+    from .models import StripePayout
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+
+    def since_from(raw):
+        try:
+            return date.fromisoformat((raw or "").strip())
+        except ValueError:
+            return timezone.localdate() - timedelta(days=30)
+
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        since = since_from(request.POST.get("since"))
+        act = request.POST.get("action")
+        try:
+            if act == "refresh":
+                made, changed = qbd_payouts.refresh(since)
+                messages.success(request, f"Asked Stripe: {made} new payout{'s' if made != 1 else ''}, {changed} updated.")
+            elif act == "reset":
+                po = StripePayout.objects.filter(pk=int(request.POST.get("payout") or 0)).first()
+                if po is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the deposit is not there.")
+                qbd_payouts.reset(po, u)
+                messages.success(request, "Reset. It can be sent again.")
+            else:
+                ids = [int(i) for i in request.POST.getlist("payout") if i.isdigit()][:qbd_payouts.MAX_PER_SEND]
+                sent = 0
+                for po in StripePayout.objects.filter(pk__in=ids):
+                    try:
+                        qbd_payouts.send(po, u, since)
+                        sent += 1
+                    except ValidationError as e:
+                        messages.error(request, f"{po.po_id}: {' '.join(e.messages)}")
+                if sent:
+                    messages.success(request, f"{sent} deposit{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        except stripe_pay.StripeError as e:
+            messages.error(request, f"Stripe: {e}")
+        return HttpResponseRedirect(reverse("qbd_payouts") + f"?since={since.isoformat()}")
+    since = since_from(request.GET.get("since"))
+    lk = qbd.link()
+    rows, ready = [], 0
+    for po in StripePayout.objects.filter(arrived_on__gte=since)[:100]:
+        why = qbd_payouts.blocked(po, since, lk)
+        pays, fee, _w = qbd_payouts.analyse(po) if not why else ([], 0, "")
+        rows.append({"payout": po, "why": why, "amount": f"{po.amount_cents / 100:,.2f}", "fee": f"{sum(ln['fee'] for ln in po.lines) / 100:,.2f}", "count": len(po.lines), "ready": not why})
+        ready += 0 if why else 1
+    return render(request, "core/qbd_payouts.html", {**admin.site.each_context(request), "title": "Send Stripe payouts to QuickBooks", "manage": manage, "since": since, "rows": rows, "ready": ready,
+                                                   "writes_open": qbd.writes_open(lk), "max": qbd_payouts.MAX_PER_SEND, "bank": lk.bank_account, "fee_account": lk.fee_account, "stripe_mode": stripe_pay.mode()})
+
+
 def settings_page(request):
     """Pick which QuickBooks items and accounts Topside will use. Everyone who can see the link page may look; the owner saves."""
     u = request.user

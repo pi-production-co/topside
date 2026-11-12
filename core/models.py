@@ -1406,6 +1406,30 @@ class QbdPaymentPush(Timestamped):
         return f"{self.payment} -> QuickBooks ({self.get_outcome_display()})"
 
 
+class StripePayout(Timestamped):
+    """
+    One Stripe payout as Stripe reported it, and what became of it in QuickBooks. Topside sends ONE bank deposit per payout: the customer payments it covered
+    (moved out of Undeposited Funds) less Stripe's fee. One row per Stripe payout id, so a payout can never be queued twice. `lines` is Stripe's own list of what the
+    payout held: [{id, type, gross, fee, net, pi}] in cents (pi = the payment_intent that matches Payment.provider_ref). Rules in core/qbd_payouts.py.
+    """
+    po_id = models.CharField(max_length=60, unique=True)
+    arrived_on = models.DateField()
+    amount_cents = models.BigIntegerField(help_text="What Stripe sent to the bank.")
+    lines = models.JSONField(default=list)
+    outcome = models.CharField(max_length=8, blank=True, db_index=True, help_text="Blank until queued. Then the same words as QbdPush: waiting, posted, refused, unknown.")
+    job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="payouts")
+    txn_id = models.CharField(max_length=40, blank=True)
+    error = models.CharField(max_length=500, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["-arrived_on", "-id"]
+
+    def __str__(self):
+        return f"Stripe payout {self.po_id} ${self.amount_cents / 100:,.2f} on {self.arrived_on}"
+
+
 class BankAccount(Timestamped):
     """
     A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
