@@ -7,7 +7,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 
-from . import qbd, qbd_match, qbd_settings
+from . import qbd, qbd_invoices, qbd_match, qbd_settings
 from .models import QbdJob, QbdRecord
 
 
@@ -147,6 +147,72 @@ def invoices_page(request):
                                                     "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
 
 
+def payments_page(request):
+    """Send customer payments to QuickBooks as Receive Payments. Everyone who can see the link page may look; the owner sends."""
+    from datetime import date, timedelta
+
+    from django.utils import timezone
+
+    from . import qbd_payments
+    from .models import Payment, QbdPaymentPush
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+
+    def since_from(raw):
+        try:
+            return date.fromisoformat((raw or "").strip())
+        except ValueError:
+            return timezone.localdate() - timedelta(days=14)
+
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        since = since_from(request.POST.get("since"))
+        if request.POST.get("action") == "reset":
+            push = QbdPaymentPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
+            try:
+                if push is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the payment is not there.")
+                qbd_payments.reset(push, u)
+                messages.success(request, "Reset. It can be sent again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        else:
+            ids = [int(i) for i in request.POST.getlist("payment") if i.isdigit()][:qbd_payments.MAX_PER_SEND]
+            sent, problems = 0, []
+            for pay in Payment.objects.filter(pk__in=ids).select_related("invoice", "invoice__job"):
+                try:
+                    qbd_payments.send(pay, u, since)
+                    sent += 1
+                except ValidationError as e:
+                    problems.append(f"{qbd.invoices_number(pay.invoice)} ${pay.amount_cents / 100:,.2f}: {' '.join(e.messages)}")
+            if sent:
+                messages.success(request, f"{sent} payment{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+            for p in problems[:5]:
+                messages.error(request, p)
+        return HttpResponseRedirect(reverse("qbd_payments") + f"?since={since.isoformat()}")
+    since = since_from(request.GET.get("since"))
+    lk = qbd.link()
+    ready, waiting_reason, recent = [], {}, []
+    for n, pay in enumerate(Payment.objects.select_related("invoice", "invoice__job", "invoice__job__primary_contact").order_by("-pk")[:400]):
+        why = qbd_payments.blocked(pay, since, lk)
+        row = {"payment": pay, "number": qbd.invoices_number(pay.invoice), "amount": f"{pay.amount_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(pay.invoice.job)}
+        if n < 8:
+            recent.append({**row, "why": why or "Ready: tick it above."})
+        if not why:
+            ready.append(row)
+        elif why not in ("Received before the start date.", "Already in QuickBooks.", "On its way to QuickBooks."):
+            waiting_reason[why] = waiting_reason.get(why, 0) + 1
+    pushes = list(QbdPaymentPush.objects.select_related("payment", "payment__invoice").order_by("-id")[:30])
+    for q in pushes:
+        q.number, q.amount = qbd.invoices_number(q.payment.invoice), f"{q.payment.amount_cents / 100:,.2f}"
+    return render(request, "core/qbd_payments.html", {**admin.site.each_context(request), "title": "Send payments to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
+                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_payments.MAX_PER_SEND,
+                                                    "undeposited": lk.undeposited_account})
+
+
 def settings_page(request):
     """Pick which QuickBooks items and accounts Topside will use. Everyone who can see the link page may look; the owner saves."""
     u = request.user
@@ -202,4 +268,4 @@ def match_page(request):
         return HttpResponseRedirect(reverse("qbd_match"))
     rv = qbd_match.review()
     return render(request, "core/qbd_match.html", {**admin.site.each_context(request), "title": "Match to QuickBooks", "manage": manage, **rv,
-                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact)) for j in rv["jobs_no_match"][:200]]})
+                                                  "has_lists": QbdRecord.objects.filter(kind="customer").exists(), "no_match_shown": rv["customers_no_match"][:200], "jobs_no_match_shown": [(j, qbd_match.children_of(j.primary_contact), qbd_match.matched_name(j.primary_contact)) for j in rv["jobs_no_match"][:200]], "qb_counts": qbd_match.counts()})

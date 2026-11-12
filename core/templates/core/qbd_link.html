@@ -42,6 +42,7 @@
   </div>{% endif %}
   <div class="card" id="qbd-matching"><b>Next step:</b> <a href="{% url 'qbd_match' %}">Match Topside's customers and jobs to QuickBooks</a> <span class="muted">(needs the lists above to have arrived)</span></div>
   <div class="card" id="qbd-invoices-link"><b>Then:</b> <a href="{% url 'qbd_invoices' %}">Send deposit and final invoices to QuickBooks</a> <span class="muted">(the first thing Topside writes; needs "Allow changes" on, and only for the test copy for now)</span></div>
+  <div class="card" id="qbd-payments-link"><b>And:</b> <a href="{% url 'qbd_payments' %}">Send customer payments to QuickBooks</a> <span class="muted">(after the invoice is in QuickBooks; lands in Undeposited Funds)</span></div>
   <div class="card" id="qbd-settings-link"><b>Then:</b> <a href="{% url 'qbd_settings' %}">Choose the QuickBooks items and accounts Topside will use</a> <span class="muted">(invoice item, accounts receivable, undeposited funds, Stripe fees and payouts)</span></div>
   <div class="card" id="qbd-install">
     <h2 style="margin:0 0 6px;font-size:1.1rem">On the office computer</h2>

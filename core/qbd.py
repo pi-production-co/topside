@@ -393,6 +393,9 @@ def _fail(job, msg):
     if job.kind == "invoice_add":
         from . import qbd_invoices
         qbd_invoices.record_failure(job, msg, was_sent)
+    elif job.kind == "payment_add":
+        from . import qbd_payments
+        qbd_payments.record_failure(job, msg, was_sent)
 
 
 def _handle(job, response):
@@ -450,6 +453,9 @@ def _handle_write(job, root):
     if job.kind == "invoice_add":
         from . import qbd_invoices
         qbd_invoices.record_answer(job, rs)
+    elif job.kind == "payment_add":
+        from . import qbd_payments
+        qbd_payments.record_answer(job, rs)
     job.result_count += 1
     job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
     job.save()

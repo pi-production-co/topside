@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl select, .cl button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl select { width:100%; box-sizing:border-box; } .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl .row { margin:0 0 14px; } .cl .row label { display:block; font-weight:650; margin-bottom:2px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-payments">
+  <h1>Send payments to QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; <a href="{% url 'qbd_invoices' %}">Invoices</a> &middot; Payments received in Topside on an invoice that is already in QuickBooks. Each is recorded as a payment on that invoice and lands in Undeposited Funds{% if undeposited %} (<b>{{ undeposited.full_name }}</b>){% endif %}; depositing it at the bank, and Stripe's fee, come with the payout step. A payment can only be sent once. Refunds and card surcharges are not sent yet.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not writes_open %}<div class="card" id="qp-off" style="border-color:var(--bad)"><b>Changes to QuickBooks are switched off.</b> An owner has to turn on "Allow changes to QuickBooks" (and untick Read-only) on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> before anything can be sent. Do this only while the Web Connector is pointed at the <b>test copy</b>.</div>{% endif %}
+  <form method="get" class="card"><label for="since"><b>Only payments received on or after</b></label> <input type="date" id="since" name="since" value="{{ since|date:'Y-m-d' }}"> <button type="submit">Show</button>
+    <span class="muted">Keeps older history from being sent.</span></form>
+  <form method="post" class="card" id="qp-ready">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+    <b>{{ ready_total }}</b> payment{{ ready_total|pluralize }} ready{% if ready_total > ready|length %} (first {{ ready|length }} shown){% endif %}. Up to {{ max }} at a time.
+    {% if ready %}<table style="width:100%;margin-top:8px;border-collapse:collapse"><tr><th></th><th align="left">Invoice</th><th align="left">Paid by</th><th align="left">QuickBooks customer:job</th><th align="right">Amount</th></tr>
+      {% for r in ready %}<tr><td><input type="checkbox" name="payment" value="{{ r.payment.pk }}" aria-label="Send payment on {{ r.number }}"></td><td>{{ r.number }} <span class="muted">{{ r.payment.received_at|date:"M j" }}</span></td><td>{{ r.payment.get_method_display }}</td><td>{{ r.customer.full_name }}</td><td align="right">${{ r.amount }}</td></tr>{% endfor %}</table>
+    {% if manage and writes_open %}<p><button type="submit" id="qp-send">Send the ticked payments</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}{% endif %}
+  </form>
+  {% if skipped %}<div class="card" id="qp-skipped"><b>Not ready, and why</b><ul class="muted">{% for why, n in skipped %}<li>{{ n }}: {{ why }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="card" id="qp-recent"><b>Your newest payments and what is holding each one</b>
+    <table style="width:100%;border-collapse:collapse;margin-top:6px">{% for r in recent %}<tr><td>{{ r.number }}</td><td class="muted">${{ r.amount }} &middot; {{ r.payment.get_method_display }} &middot; {{ r.payment.received_at|date:"M j" }}</td><td>{{ r.why }}</td></tr>{% empty %}<tr><td class="muted">No payments yet.</td></tr>{% endfor %}</table></div>
+  <div class="card" id="qp-pushes"><b>Recently sent</b>
+    {% if pushes %}<table style="width:100%;border-collapse:collapse;margin-top:6px">{% for p in pushes %}<tr><td>{{ p.number }} ${{ p.amount }}</td><td>{{ p.get_outcome_display }}</td><td class="muted">{{ p.error }}</td>
+      <td>{% if manage and p.outcome == "unknown" or manage and p.outcome == "refused" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="push" value="{{ p.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+        <label class="muted"><input type="checkbox" name="looked" value="1"> I looked in QuickBooks: it is not there</label> <button type="submit">Allow sending again</button></form>{% endif %}</td></tr>{% endfor %}</table>
+    {% else %}<span class="muted"> Nothing yet.</span>{% endif %}</div>
+</div>
+{% endblock %}

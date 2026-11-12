@@ -1388,6 +1388,24 @@ class QbdPush(Timestamped):
         return f"{self.invoice} -> QuickBooks ({self.get_outcome_display()})"
 
 
+class QbdPaymentPush(Timestamped):
+    """
+    One Topside customer payment sent (or being sent) to QuickBooks Desktop as a Receive Payment, landing in Undeposited Funds and applied to the invoice it paid.
+    Same outcomes and the same "never send twice" rule as QbdPush (core/qbd_payments.py).
+    """
+    payment = models.OneToOneField("Payment", on_delete=models.CASCADE, related_name="qbd_push")
+    job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="payment_pushes")
+    outcome = models.CharField(max_length=8, choices=QbdPush.Outcome.choices, default=QbdPush.Outcome.WAITING, db_index=True)
+    txn_id = models.CharField(max_length=40, blank=True)
+    amount_cents = models.BigIntegerField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    def __str__(self):
+        return f"{self.payment} -> QuickBooks ({self.get_outcome_display()})"
+
+
 class BankAccount(Timestamped):
     """
     A real-world account we import statements for: the checking account or a credit card. Points at the ledger account its money lives in (an asset for
