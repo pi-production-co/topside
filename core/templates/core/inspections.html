@@ -1,8 +1,10 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}{% include "core/_inspection_styles.html" %}{% endblock %}
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="in" id="inspections">
+  {% tab_strip_auto %}
   <h1>Inspections</h1>
   <p class="muted">Each is a walk around the roof with a condition and notes per area, and a printable report. You can also start one from a job's page.</p>
   {% if can_start %}<section class="in-card" id="in-new"><h2>New inspection</h2>

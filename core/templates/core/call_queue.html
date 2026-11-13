@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cq { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --accent:#7c3aed; color:var(--text); max-width:900px; }
@@ -24,6 +25,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="cq" id="call-queue">
+  {% tab_strip_auto %}
   <h1>Call queue</h1>
   <p class="lead">Work from the top. New people who have never been called come first, then follow-ups that are due, then people who went quiet. <b>{{ q.total }}</b> to call{% if q.no_phone %}; {{ q.no_phone }} more have no usable phone number{% endif %}.</p>
   <p class="why" id="cq-today">Today: <b>{{ mine_today.dials }}</b> dial{{ mine_today.dials|pluralize }}, <b>{{ mine_today.talked }}</b> conversation{{ mine_today.talked|pluralize }}, <b>{{ mine_today.logged }}</b> call{{ mine_today.logged|pluralize }} logged.

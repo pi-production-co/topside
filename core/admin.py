@@ -851,6 +851,7 @@ class EmployeeAdmin(ModelAdmin):
 
 @admin.register(m.Crew)
 class CrewAdmin(ModelAdmin):
+    list_before_template = "core/_tabs_before.html"
     list_display = ("name", "lead", "active")
     filter_horizontal = ("members",)
 
@@ -865,6 +866,7 @@ class SubDocumentInline(TabularInline):
 
 @admin.register(m.Subcontractor)
 class SubcontractorAdmin(ModelAdmin):
+    list_before_template = "core/_tabs_before.html"
     list_display = ("company", "trade", "rate", "w9_on_file", "coi_expires_on", "active")
     list_filter = ("w9_on_file", "active")
     inlines = [SubDocumentInline]
@@ -1180,6 +1182,7 @@ class TimeEntryAdmin(ModelAdmin):
 
 @admin.register(m.SubWorkOrder)
 class SubWorkOrderAdmin(ModelAdmin):
+    list_before_template = "core/_tabs_before.html"
     list_display = ("job", "subcontractor", "scope", "agreed_squares", "final_squares", "rate_sq", "agreed_total", "final_total", "status", "purchase_order")
     list_filter = ("status", "subcontractor")
     inlines = [SubPaymentInline]
@@ -1552,6 +1555,7 @@ class MaterialOrderAdmin(ModelAdmin):
 
 @admin.register(m.MeasurementReport)
 class MeasurementReportAdmin(ModelAdmin):
+    list_before_template = "core/_tabs_before.html"
     list_display = ("job", "provider", "total_squares", "waste_percent", "predominant_pitch", "ordered_at")
     list_filter = ("provider",)
     autocomplete_fields = ("job",)
@@ -1571,6 +1575,7 @@ class InsuranceClaimAdmin(ModelAdmin):
 
 @admin.register(m.PriceBookItem)
 class PriceBookItemAdmin(ModelAdmin):
+    list_before_template = "core/_tabs_before.html"
     list_display = ("name", "category", "unit", "cost", "price", "active")
     list_filter = ("category", "active")
     search_fields = ("name",)
@@ -1588,6 +1593,7 @@ class LeanAdmin(ModelAdmin):
     """The plain screen for the smaller record types. It never builds a dropdown holding every job or customer (with tens of thousands of them the
     page takes a long time to open) and loads each row's job and address in one go instead of one query per row."""
     BIG = (m.Job, m.Contact, m.Property, m.Estimate, m.ScheduleEntry, m.JobFile)
+    list_before_template = "core/_tabs_before.html"
 
     def _big_fks(self):
         return [f for f in self.model._meta.get_fields() if isinstance(f, dj_models.ForeignKey) and f.editable and not f.auto_created and f.related_model in self.BIG]

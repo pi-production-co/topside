@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 {% include "core/_profit_styles.html" %}
@@ -14,6 +15,7 @@
 
 {% block content %}
 <div class="pr" style="max-width: 1200px">
+  {% tab_strip_auto %}
   <h1>Job profit</h1>
   <p class="lead">What each job brought in, what it cost, and what was left. Costs and margins are for the office only and never appear on anything a customer sees.</p>
   <form class="pr-filters" method="get" id="pr-form">

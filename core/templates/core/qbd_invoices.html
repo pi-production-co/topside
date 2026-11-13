@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
@@ -12,6 +13,7 @@
 {% endblock %}
 {% block content %}
 <div class="cl" id="qbd-invoices">
+  {% tab_strip_auto %}
   <h1>Send invoices to QuickBooks</h1>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; Deposit and final invoices that were sent to the customer from Topside, have no sales tax, and sit on a job matched to a QuickBooks customer:job. Each goes in with its Topside number (INV-0123) and the item and accounts chosen on the <a href="{% url 'qbd_settings' %}">settings page</a>. An invoice can only be sent once.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

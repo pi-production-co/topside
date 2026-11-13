@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .li { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:960px; }
@@ -20,6 +21,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="li" id="lead-import">
+  {% tab_strip_auto %}
   <h1>Import leads</h1>
   <p class="why">Bring in a list of people to call. They land on the Prospects list (your leads), and you can then work them in the call queue. Nothing is saved until you press Import on the preview page.</p>
 

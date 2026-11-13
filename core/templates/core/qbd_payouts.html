@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
@@ -12,6 +13,7 @@
 {% endblock %}
 {% block content %}
 <div class="cl" id="qbd-payments">
+  {% tab_strip_auto %}
   <h1>Send Stripe payouts to QuickBooks</h1>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; <a href="{% url 'qbd_payments' %}">Payments</a> &middot; Each payout Stripe sent to your bank becomes <b>one deposit</b> in QuickBooks: the customer payments it covered (moved out of Undeposited Funds) into {% if bank %}<b>{{ bank.full_name }}</b>{% else %}the bank account chosen on the <a href="{% url 'qbd_settings' %}">settings page</a>{% endif %}, less Stripe's fee{% if fee_account %} (to <b>{{ fee_account.full_name }}</b>){% endif %}. Every payment in the payout has to be in QuickBooks already. Stripe is in <b>{{ stripe_mode|default:"no" }}</b> mode.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

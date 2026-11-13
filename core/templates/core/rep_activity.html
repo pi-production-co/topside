@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load money %}
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -19,6 +20,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="ra" id="rep-activity">
+  {% tab_strip_auto %}
   <h1>Rep activity</h1>
   <p class="lead">What each salesperson did, side by side. Click a column heading to rank by it.</p>
   <form method="get" class="ra-card"><input type="hidden" name="sort" value="{{ sort }}"><label>Period <select name="period" onchange="this.form.submit()">{% for k, name in periods %}<option value="{{ k }}"{% if k == period %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>

@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); }
@@ -24,6 +25,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="cl" id="calls-page">
+  {% tab_strip_auto %}
   <h1>Calls</h1>
   <p class="lead">Calls made and taken through Topside. Press play to listen back; every listen is written down.{% if not enabled %} Calling is turned off in Setup &gt; Calling.{% endif %}</p>
   <form class="f" method="get">

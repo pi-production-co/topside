@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -42,6 +43,7 @@
 
 {% block content %}
 <div class="cm" id="storm-texts">
+  {% tab_strip_auto %}
   <h1>Storm texts</h1>
   <p class="lead">After a storm, text past customers who agreed to get texts and live in the area that was hit. Topside watches National Weather Service warnings and tells you when a storm has passed. You pick the storms, read the message, and approve. Nothing is sent until you do, and anyone who replies becomes a lead.</p>
   {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

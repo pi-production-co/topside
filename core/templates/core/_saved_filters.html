@@ -1,3 +1,4 @@
+{% load tabstrip %}{% tab_strip_auto %}
 <div class="sf" id="sf-root" data-url="{% url 'saved_filters' %}" data-csrf="{{ csrf_token }}" hidden>
   <style>
     .sf { --sf-line: #d1d5db; --sf-muted: #6b7280; --sf-text: #111827; --sf-bg: #ffffff; --sf-accent: var(--color-primary-600, #7c3aed);

@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -32,6 +33,7 @@
 {% block content %}
 {% load margin_tags %}
 <div class="mr">
+  {% tab_strip_auto %}
   <h1>Quoted vs actual margin</h1>
   <p class="lead">What each job was expected to make when the customer accepted the estimate, against what it really made. Slip is the difference in margin points; negative means the job came in below the quote.</p>
   <form method="get" class="mr-filters">

@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -30,6 +31,7 @@
 
 {% block content %}
 <div class="sr">
+  {% tab_strip_auto %}
   <h1>Sales report</h1>
   <p class="lead">Leads, estimates, jobs sold and closing ratios, {{ years.2 }} to {{ years.0 }}. Group them by estimator, project manager, lead source, job type or month.</p>
   <form method="get" class="sr-filters">

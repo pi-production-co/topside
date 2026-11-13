@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -21,6 +22,7 @@
 
 {% block content %}
 <div class="fu">
+  {% tab_strip_auto %}
   <h1>Estimate follow-ups</h1>
   <p class="muted">Estimates that went out and have had no answer. The longer the quiet, the higher on the list. Sending a reminder emails the customer the link to their estimate and starts the count again.</p>
   {% if can_plan %}

@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
@@ -14,6 +15,7 @@
 {% endblock %}
 {% block content %}
 <div class="cl" id="qbd-link">
+  {% tab_strip_auto %}
   <h1>QuickBooks link</h1>
   <p class="muted">Connects Topside to QuickBooks Desktop through the Web Connector on the office computer. Right now it only <b>reads</b>: it pulls your accounts, customers and jobs, vendors and items so names can be matched before anything is sent.{% if not writes_open %} Changes to QuickBooks are <b>blocked</b>.{% endif %}</p>
   <div class="card" id="qbd-status">

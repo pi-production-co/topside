@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -24,6 +25,7 @@
 
 {% block content %}
 <div class="ph">
+  {% tab_strip_auto %}
   <h1>Payroll hours</h1>
   <p class="lead">Everyone's clocked time for a Monday-to-Sunday week. Time on the clock counts whether or not it is on a job: <b>Job</b> is time on jobs, the rest is shop / yard, travel and training. Unpaid breaks are already taken off.</p>
   <form method="get" class="ph-bar">

@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .mk { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1000px; }
@@ -22,6 +23,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="mk" id="marketing-home">
+  {% tab_strip_auto %}
   <h1>Marketing posts</h1>
   <p class="lead">Build a post from a finished job's photos. A job can be used only after the homeowner's OK to show their home is recorded. Every post is approved by the marketing director before anyone uses it.</p>
   {% if waiting %}<div class="card"><b>Waiting for approval</b>

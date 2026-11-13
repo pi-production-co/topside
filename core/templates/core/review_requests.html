@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -46,6 +47,7 @@
 
 {% block content %}
 <div class="rv" id="rv-root" data-csrf="{{ csrf_token }}" data-url="{{ act_url }}">
+  {% tab_strip_auto %}
   <h1>Review requests</h1>
   <p class="lead">Ask happy customers for a Google review after a job is finished. Jobs finished in the last {{ p.window }} days are listed. Each customer gets a private link to a thank-you page with a button to your review page, and a box to tell you privately if something wasn't right.</p>
 

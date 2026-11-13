@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -22,6 +23,7 @@
 
 {% block content %}
 <div class="dl" id="deliveries-page">
+  {% tab_strip_auto %}
   <h1>Deliveries</h1>
   <p class="muted">{{ open_count }} order{{ open_count|pluralize }} on the way or not yet placed. An order is flagged when it is past its date, arrives after the crew starts, or has no date.</p>
   {% if not total %}<p><b>All clear.</b> No open orders, and nothing scheduled soon that needs materials.</p>{% endif %}

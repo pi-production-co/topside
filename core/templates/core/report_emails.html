@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .re { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:960px; }
@@ -14,6 +15,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="re" id="report-emails">
+  {% tab_strip_auto %}
   <h1>Report emails</h1>
   <p class="lead">Pick a report, how often, and who gets it. Each person is emailed the key numbers, with the full table attached. People only receive reports their own login can open.</p>
   {% for m in messages %}<p style="font-weight:600">{{ m }}</p>{% endfor %}

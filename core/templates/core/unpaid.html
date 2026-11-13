@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load links %}
 
 {% block extrastyle %}{{ block.super }}
@@ -41,6 +42,7 @@
 
 {% block content %}
 <div class="up">
+  {% tab_strip_auto %}
   <h1>Unpaid invoices</h1>
   <p class="lead">Sent invoices that still have a balance, the most overdue first. Each one has a reminder already typed: Text and Email open your own phone or email program with the words filled in, so you only press send. Drafts and voided invoices are not counted. <a href="{{ invoices_url }}">All invoices</a></p>
 

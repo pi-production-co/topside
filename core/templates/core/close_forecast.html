@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cf { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; color:var(--text); max-width:1100px; }
@@ -18,6 +19,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="cf" id="close-forecast">
+  {% tab_strip_auto %}
   <h1>Predicted vs actual</h1>
   <p class="lead">Estimators say how likely a job is to be sold. This compares each job's <b>first</b> guess with what happened, so changing a guess later cannot flatter anyone. Only jobs that are sold or lost count toward accuracy; the rest are still open.</p>
   <form method="get" class="cf-card"><label>Guesses first made in <select name="period" onchange="this.form.submit()">{% for k, name in periods %}<option value="{{ k }}"{% if k == period %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>

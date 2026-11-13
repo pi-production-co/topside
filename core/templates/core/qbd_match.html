@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
@@ -14,6 +15,7 @@
 {% endblock %}
 {% block content %}
 <div class="cl" id="qbd-match">
+  {% tab_strip_auto %}
   <h1>Match to QuickBooks</h1>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; Before anything is sent, each live Topside customer and job has to point at the QuickBooks record it really is, so invoices land on the right job. An exact same-name match is accepted on its own; anything less certain waits here for your yes or no. Nothing is created in QuickBooks from this page.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

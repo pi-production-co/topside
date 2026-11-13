@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}
 <style>
   .cl { max-width: 860px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
@@ -12,6 +13,7 @@
 {% endblock %}
 {% block content %}
 <div class="cl" id="qbd-settings">
+  {% tab_strip_auto %}
   <h1>QuickBooks items and accounts</h1>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; These are QuickBooks' own items and accounts, read from the lists it sent. Picking them here sends nothing. They tell Topside where invoices and payments will go once sending is turned on, using QuickBooks' exact records so nothing depends on a spelling.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

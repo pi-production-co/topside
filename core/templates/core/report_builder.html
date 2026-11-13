@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load margin_tags %}
 
 {% block extrastyle %}{{ block.super }}
@@ -31,6 +32,7 @@
 
 {% block content %}
 <div class="rb">
+  {% tab_strip_auto %}
   <h1>Report builder</h1>
   <p class="lead">Pick what to report on, add filters, choose the columns, and sort or group. Download the result as a spreadsheet, or save the report to open again later. Jobs are included in every stage.</p>
 

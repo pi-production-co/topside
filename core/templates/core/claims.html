@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load money %}
 
 {% block extrastyle %}{{ block.super }}
@@ -58,6 +59,7 @@
 
 {% block content %}
 <div class="cl" id="cl-root" data-csrf="{{ csrf_token }}" data-url="{{ act_url }}">
+  {% tab_strip_auto %}
   <h1>Insurance claims</h1>
   <p class="lead">Every insurance job in one place: what the insurance company still owes you, and who needs a call. A claim is flagged &ldquo;quiet&rdquo; after {{ quiet_days }} days without contact or a booked follow-up.</p>
 
