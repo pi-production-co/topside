@@ -33,6 +33,12 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # Slimmer menu (set to: slim) and the QuickBooks Desktop link (set to: on). The QuickBooks link works without the full accounting suite;
+      # CRM_ACCOUNTING=on turns on the whole suite (ledger, bank, reports) as well. Set these in the Render dashboard, not here.
+      - key: CRM_MENU
+        sync: false
+      - key: CRM_QUICKBOOKS
+        sync: false
       # Cloudflare R2 photo storage. These four are typed into the Render dashboard (Environment tab), not here,
       # because two of them are secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
       # When all four are present, photos and files are saved in the bucket instead of the disk.

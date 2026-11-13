@@ -66,6 +66,7 @@ HUBS = {
         ("Make your own", "Report builder", "Build and save your own report.", None),
         ("Make your own", "Report emails", "Reports emailed on a schedule.", None),
         ("Make your own", "Ninety scorecard", "Weekly numbers sent to Ninety.", None),
+        ("QuickBooks", "QuickBooks link", "QuickBooks Desktop link.", None),            # shown when the QuickBooks link is on, with or without the ledger suite
         ("Full accounting (only when the accounting suite is on)", "Bills owed", "Vendor bills.", None),
         ("Full accounting (only when the accounting suite is on)", "Bank accounts", "Bank accounts and imports.", None),
         ("Full accounting (only when the accounting suite is on)", "Bank review", "Match bank lines to the books.", None),
@@ -78,7 +79,6 @@ HUBS = {
         ("Full accounting (only when the accounting suite is on)", "Balance sheet", "What we own and owe.", None),
         ("Full accounting (only when the accounting suite is on)", "Cash flow", "Cash in and out from the books.", None),
         ("Full accounting (only when the accounting suite is on)", "Job profit (ledger)", "Job profit from the books.", None),
-        ("Full accounting (only when the accounting suite is on)", "QuickBooks link", "QuickBooks Desktop link.", None),
         ("Full accounting (only when the accounting suite is on)", "Month close", "Lock a finished month.", None),
         ("Full accounting (only when the accounting suite is on)", "Opening balances", "Starting balances.", None),
         ("Full accounting (only when the accounting suite is on)", "Accountant package", "Everything your accountant needs.", None),

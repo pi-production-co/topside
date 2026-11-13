@@ -508,8 +508,13 @@ wrap_navigation(UNFOLD["SIDEBAR"]["navigation"])
 # --- Accounting suite master switch -------------------------------------------------------------------------------------------------------
 # OFF unless CRM_ACCOUNTING is set to on/1/true/yes (the tests always run with it on). See core/accounting_switch.py.
 ACCOUNTING_SUITE = os.environ.get("CRM_ACCOUNTING", "").strip().lower() in ("1", "true", "yes", "on") or "test" in sys.argv[1:2]
-if not ACCOUNTING_SUITE:
-    UNFOLD["SIDEBAR"]["navigation"] = [g for g in UNFOLD["SIDEBAR"]["navigation"] if g.get("title") != "Accounting"]
+# The QuickBooks Desktop link has its own switch: CRM_QUICKBOOKS=on shows and allows only the QuickBooks pages, with the ledger suite still off.
+# (CRM_ACCOUNTING=on turns on both, as before.) core/accounting_switch.quickbooks_on() combines the two.
+QUICKBOOKS_LINK = os.environ.get("CRM_QUICKBOOKS", "").strip().lower() in ("1", "true", "yes", "on")
+if "test" in sys.argv[1:2]:                                      # tests set the switches themselves; never read whatever is set on this computer
+    QUICKBOOKS_LINK = False
+from core.setup_gate import trim_accounting  # noqa: E402
+UNFOLD["SIDEBAR"]["navigation"] = trim_accounting(UNFOLD["SIDEBAR"]["navigation"], ACCOUNTING_SUITE, QUICKBOOKS_LINK)
 
 # --- The sidebar itself --------------------------------------------------------------------------------------------------------------------
 # The full list above is kept as NAVIGATION_FULL (the hub pages and the tab strips read it). Unfold asks core/menu.py for the sidebar on every page:

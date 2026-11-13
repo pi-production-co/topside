@@ -33,3 +33,17 @@ def wrap_navigation(navigation):
                 setattr(module, name, _make(path))
             item["permission"] = f"core.setup_gate.{name}"
             ORIGINAL[item["permission"]] = path
+
+
+def trim_accounting(navigation, ledger_on, quickbooks_link):
+    """The menu groups to show, given the two accounting switches (core/accounting_switch.py).
+    Ledger suite on: everything. Off but the QuickBooks link on: the Accounting group shrinks to the one QuickBooks link. Both off: no Accounting group."""
+    if ledger_on:
+        return navigation
+    out = []
+    for group in navigation:
+        if group.get("title") != "Accounting":
+            out.append(group)
+        elif quickbooks_link:
+            out.append({**group, "title": "QuickBooks", "items": [i for i in group["items"] if i.get("title") == "QuickBooks link"]})
+    return out

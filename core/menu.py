@@ -11,7 +11,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils.module_loading import import_string
 
-from . import tabs
+from . import accounting_switch, tabs
 
 # door key -> (title, icon, families it covers, url names to land on first when the person may open them)
 FAMILY_DOORS = {
@@ -79,8 +79,8 @@ def _door(key, request):
     if key == "admin":
         return _admin(request)
     title, icon, families, landing = FAMILY_DOORS[key]
-    if key == "quickbooks" and not getattr(settings, "ACCOUNTING_SUITE", False):
-        return None                                     # the QuickBooks pages are switched off together with the accounting suite (for now)
+    if key == "quickbooks" and not accounting_switch.quickbooks_on():
+        return None                                     # the QuickBooks link is switched off (CRM_QUICKBOOKS or CRM_ACCOUNTING)
     openable = [t for family in families for t in tabs.permitted(family, request)]
     if not openable:
         return None
