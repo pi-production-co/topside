@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -29,6 +30,7 @@
 
 {% block content %}
 <div class="mw">
+  {% tab_strip "my_day" %}
   <h1>My work</h1>
   {% if not emp %}
     <p class="muted" id="mw-nolink">This login is not linked to an employee, so there is nothing to show here. Link it under Setup &gt; Users (or ask the owner), and the jobs where you are the estimator or project manager will appear.</p>

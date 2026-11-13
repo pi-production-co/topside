@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load mentions_tags %}
 {% block extrastyle %}{{ block.super }}{% include "core/_co_styles.html" %}
 <style>.mention { background: rgba(124,58,237,.14); border-radius: 4px; padding: 0 3px; font-weight: 650; } .mn-note { margin: 6px 0 0; }</style>
@@ -6,6 +7,7 @@
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
 <div class="co" id="mentions-page">
+  {% tab_strip "my_day" %}
   <h1>Mentions</h1>
   <p class="muted">Notes where someone wrote <b>@</b> and your name. Press Got it when you've seen one.</p>
   <p><a class="co-chip{% if show == 'new' %} approved{% endif %}" href="?show=new">New{% if unseen %} ({{ unseen }}){% endif %}</a> <a class="co-chip{% if show == 'all' %} approved{% endif %}" href="?show=all">All</a>

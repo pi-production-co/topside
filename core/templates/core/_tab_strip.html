@@ -1,0 +1,12 @@
+<style>
+  .ts { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 16px; padding: 0 0 0; border-bottom: 1px solid var(--ts-line, #e5e7eb); -webkit-overflow-scrolling: touch; }
+  .dark .ts { --ts-line: #2a2f3a; }
+  .ts a { flex: 0 0 auto; padding: 10px 16px; min-height: 44px; display: inline-flex; align-items: center; border-bottom: 3px solid transparent; margin-bottom: -1px;
+          color: #6b7280; font-weight: 650; text-decoration: none; white-space: nowrap; }
+  .dark .ts a { color: #9ca3af; }
+  .ts a:hover { color: var(--color-primary-600, #7c3aed); }
+  .dark .ts a:hover { color: var(--color-primary-400, #a78bfa); }
+  .ts a.on { color: var(--color-primary-600, #7c3aed); border-bottom-color: var(--color-primary-600, #7c3aed); }
+  .dark .ts a.on { color: var(--color-primary-400, #a78bfa); border-bottom-color: var(--color-primary-400, #a78bfa); }
+</style>
+<nav class="ts" id="tabs-{{ family }}" aria-label="{{ family }} pages">{% for t in tabs %}<a href="{{ t.url }}"{% if t.active %} class="on" aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}</nav>

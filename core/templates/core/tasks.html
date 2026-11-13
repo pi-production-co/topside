@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -29,6 +30,7 @@
 
 {% block content %}
 <div class="tk" id="tasks-page">
+  {% tab_strip "my_day" %}
   <h1>{% if who == "me" %}My tasks{% elif shown %}Tasks for {{ shown.name }}{% elif who == "none" %}Tasks nobody has yet{% else %}Everyone's tasks{% endif %}</h1>
   <p class="muted">Tick the box when it is done. Tasks added by a stage template show up the day a job moves into that stage.</p>
 

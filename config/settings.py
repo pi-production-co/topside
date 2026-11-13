@@ -27,6 +27,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 # A demo copy of the app (fictional data only). Set CRM_DEMO=1 on the separate demo service; see README "Demo copy".
 DEMO_MODE = os.environ.get("CRM_DEMO", "") == "1"
+# The slimmer menu (MENU_PROPOSAL.md). Off until CRM_MENU=slim is set on the host, so the team sees no change until you choose.
+MENU_SLIM = os.environ.get("CRM_MENU", "").strip().lower() == "slim"
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "django-insecure-_@22#4f#m(i2nok^_j7bv^aq36m@dj-jkglx3iwi^8&3c4nsk)"
 if not DEBUG and SECRET_KEY.startswith("django-insecure"):
