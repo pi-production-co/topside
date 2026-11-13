@@ -29,6 +29,8 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 DEMO_MODE = os.environ.get("CRM_DEMO", "") == "1"
 # The slimmer menu (MENU_PROPOSAL.md). Off until CRM_MENU=slim is set on the host, so the team sees no change until you choose.
 MENU_SLIM = os.environ.get("CRM_MENU", "").strip().lower() == "slim"
+# Counts which pages people open, for Setup > Page usage (core/usage.py). On by default; CRM_USAGE=0 turns it off. Tests switch it on where they test it.
+USAGE_TRACKING = os.environ.get("CRM_USAGE", "1").strip() != "0" and "test" not in sys.argv[1:2]
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "django-insecure-_@22#4f#m(i2nok^_j7bv^aq36m@dj-jkglx3iwi^8&3c4nsk)"
 if not DEBUG and SECRET_KEY.startswith("django-insecure"):
@@ -72,6 +74,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.accounting_switch.AccountingSwitch",     # accounting suite master switch (below)
     "core.middleware.RememberWho",                 # who is signed in, for the change history
+    "core.usage.UsageMiddleware",                  # counts which pages people open (Setup > Page usage)
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.RequirePasswordChange",       # after sessions, auth and messages
@@ -472,6 +475,7 @@ UNFOLD = {
                     {"title": "Material list templates", "icon": "inventory_2", "link": reverse_lazy("admin:core_materialtemplate_changelist"), "permission": "core.roles.sees_material_template"},
                     {"title": "Activity", "icon": "history", "link": reverse_lazy("admin:core_changelog_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Failed sign-ins", "icon": "lock_person", "link": reverse_lazy("admin:core_failedsignin_changelist"), "permission": "core.roles.sees_user"},
+                    {"title": "Page usage", "icon": "analytics", "link": reverse_lazy("usage"), "permission": "core.roles.sees_user"},
                     {"title": "Error alerts", "icon": "notification_important", "link": reverse_lazy("error_alerts"), "permission": "core.roles.sees_user"},
                 ],
             },

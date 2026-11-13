@@ -101,6 +101,7 @@ HUBS = {
         ("Users and security", "Two-step sign-in", "Extra sign-in security.", None),
         ("Users and security", "Failed sign-ins", "Sign-in attempts that did not work.", None),
         ("Users and security", "Activity", "Who changed what.", None),
+        ("Users and security", "Page usage", "Which pages your team opens, and which nobody does.", None),
         ("Users and security", "Error alerts", "Problems the system noticed.", None),
         ("Users and security", "API access", "Keys for other tools.", None),
         ("Users and security", "Backups", "Copies of your data.", None),

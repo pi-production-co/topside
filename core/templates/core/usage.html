@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .us { max-width: 1000px; --us-line: #e5e7eb; --us-muted: #6b7280; --us-bg: #fff; --us-text: #111827; --us-accent: var(--color-primary-600, #7c3aed); color: var(--us-text); }
+  .dark .us { --us-line: #2a2f3a; --us-muted: #9ca3af; --us-bg: #111827; --us-text: #f3f4f6; --us-accent: var(--color-primary-400, #a78bfa); }
+  .us h1 { font-size: 1.5rem; font-weight: 750; margin: 0 0 4px; }
+  .us .muted { color: var(--us-muted); font-size: .9rem; }
+  .us-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+  .us-chips a { border: 1px solid var(--us-line); border-radius: 999px; padding: 4px 12px; text-decoration: none; color: inherit; background: var(--us-bg); }
+  .us-chips a.on { background: var(--us-accent); border-color: var(--us-accent); color: #fff; }
+  .us-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
+  .us-tile { border: 1px solid var(--us-line); border-radius: 12px; background: var(--us-bg); padding: 10px 14px; }
+  .us-tile .lbl { color: var(--us-muted); font-size: .8rem; font-weight: 600; } .us-tile .val { font-size: 1.5rem; font-weight: 750; }
+  .us-card { border: 1px solid var(--us-line); border-radius: 12px; background: var(--us-bg); margin: 14px 0; overflow: hidden; }
+  .us-card h2 { margin: 0; padding: 10px 16px; font-size: 1rem; font-weight: 700; border-bottom: 1px solid var(--us-line); }
+  .us table { width: 100%; border-collapse: collapse; }
+  .us th, .us td { text-align: left; padding: 8px 16px; border-top: 1px solid var(--us-line); vertical-align: top; }
+  .us th { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--us-muted); border-top: 0; }
+  .us td.n, .us th.n { text-align: right; white-space: nowrap; }
+  .us .note { border: 1px solid #b45309; background: color-mix(in srgb, #b45309 10%, var(--us-bg)); border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: .9rem; }
+  .us .quiet { color: var(--us-muted); }
+  @media (max-width: 700px) { .us th, .us td { padding: 8px 10px; } .us .hide-sm { display: none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="us" id="usage-page">
+  <h1>Page usage</h1>
+  <p class="muted">Which pages your team opens. It counts a signed-in person opening a page, once per visit, and keeps only the page's name and a count (never what was on it). Use it to decide what to hide, merge or leave alone.</p>
+
+  <div class="us-chips">{% for d, label in periods %}<a href="?days={{ d }}"{% if d == days %} class="on"{% endif %}>{{ label }}</a>{% endfor %}
+    <a href="?days={{ days }}&amp;format=csv" style="margin-left:auto">Download CSV</a></div>
+
+  {% if not tracking %}<p class="note">Counting is switched off on this site (CRM_USAGE=0), so nothing new is being recorded.</p>{% endif %}
+  {% if empty %}<p class="note">Nothing has been counted yet. Counts appear as people use the app. Give it a few weeks before trusting the "not opened" list.</p>
+  {% elif partial %}<p class="note">Counting began on <b>{{ counting_since|date:"M j, Y" }}</b>, so this period is only partly covered. A page under "Not opened" may simply not have been opened since then.</p>{% endif %}
+
+  <div class="us-tiles">
+    <div class="us-tile"><div class="lbl">Page views</div><div class="val">{{ views }}</div></div>
+    <div class="us-tile"><div class="lbl">Pages opened</div><div class="val">{{ pages }}</div></div>
+    <div class="us-tile"><div class="lbl">People</div><div class="val">{{ people }}</div></div>
+    <div class="us-tile"><div class="lbl">Menu pages not opened</div><div class="val">{{ never|length }}</div></div>
+  </div>
+
+  <div class="us-card" id="usage-opened">
+    <h2>Opened ({{ since|date:"M j" }} to today)</h2>
+    {% if rows %}<table>
+      <tr><th>Page</th><th class="hide-sm">Area</th><th class="n">Views</th><th class="n">People</th><th class="hide-sm n">Last opened</th><th class="hide-sm">Used by</th></tr>
+      {% for r in rows %}<tr><td>{{ r.title }}</td><td class="hide-sm quiet">{{ r.area }}</td><td class="n">{{ r.views }}</td><td class="n">{{ r.people }}</td><td class="hide-sm n">{{ r.last|date:"M j" }}</td><td class="hide-sm quiet">{{ r.used_by }}</td></tr>{% endfor %}
+    </table>{% else %}<p style="padding:10px 16px" class="quiet">No pages opened in this period.</p>{% endif %}
+  </div>
+
+  <div class="us-card" id="usage-never">
+    <h2>In the menu, but not opened in this period</h2>
+    {% if never %}<table>
+      <tr><th>Page</th><th>Area</th></tr>
+      {% for r in never %}<tr><td>{{ r.title }}</td><td class="quiet">{{ r.area }}</td></tr>{% endfor %}
+    </table>{% else %}<p style="padding:10px 16px" class="quiet">Every page in the menu was opened at least once.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

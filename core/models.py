@@ -3817,3 +3817,19 @@ class PaperSignature(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class PageUse(models.Model):
+    """How many times each page was opened, per person per day (core/usage.py). Only the page's name and a count are kept: no page contents,
+    no form data, no addresses of people you looked up."""
+    day = models.DateField(db_index=True)
+    page = models.CharField(max_length=120, help_text="The page's internal name, like pipeline_board.")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    views = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = [("day", "page", "user")]
+        ordering = ["-day", "page"]
+
+    def __str__(self):
+        return f"{self.day} {self.page} x{self.views}"
