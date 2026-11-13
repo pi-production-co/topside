@@ -399,6 +399,9 @@ def _fail(job, msg):
     elif job.kind == "deposit_add":
         from . import qbd_payouts
         qbd_payouts.record_failure(job, msg, was_sent)
+    elif job.kind == "po_add":
+        from . import qbd_orders
+        qbd_orders.record_failure(job, msg, was_sent)
 
 
 def _handle(job, response):
@@ -462,6 +465,9 @@ def _handle_write(job, root):
     elif job.kind == "deposit_add":
         from . import qbd_payouts
         qbd_payouts.record_answer(job, rs)
+    elif job.kind == "po_add":
+        from . import qbd_orders
+        qbd_orders.record_answer(job, rs)
     job.result_count += 1
     job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
     job.save()

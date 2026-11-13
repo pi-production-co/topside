@@ -118,7 +118,7 @@ PAGES = {
                "admin:core_timeentry_changelist", "payroll_hours", "time_corrections", "people_hub"],
     "money": ["money_summary", "profit_report", "margin_report", "report_emails", "report_builder", "money_hub"],
     "marketing": ["marketing_home", "review_requests", "marketing_settings", "marketing_hub"],
-    "quickbooks": ["qbd_link", "qbd_match", "qbd_invoices", "qbd_payments", "qbd_payouts", "qbd_settings"],
+    "quickbooks": ["qbd_link", "qbd_match", "qbd_invoices", "qbd_payments", "qbd_payouts", "qbd_orders", "qbd_items", "qbd_settings"],
 }
 SALES_REPORTS = ["sales_report", "calls", "response_times", "rep_activity", "close_forecast", "lead_sources"]
 

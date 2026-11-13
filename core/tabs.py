@@ -108,6 +108,8 @@ FAMILIES = {
         ("Invoices", "qbd_invoices", "core.roles.sees_qbd"),
         ("Payments", "qbd_payments", "core.roles.sees_qbd"),
         ("Deposits", "qbd_payouts", "core.roles.sees_qbd"),
+        ("Purchase orders", "qbd_orders", "core.roles.sees_qbd"),
+        ("Material items", "qbd_items", "core.roles.sees_qbd"),
         ("Settings", "qbd_settings", "core.roles.sees_qbd"),
     ],
 }

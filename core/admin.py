@@ -1580,6 +1580,10 @@ class MaterialOrderAdmin(ModelAdmin):
         if saved:
             links_ = [format_html('<a href="{}">Print or email this order</a>', reverse("order_print", args=[obj.pk])),
                       format_html('<a href="{}">Order page (status, delivery)</a>', reverse("order_page", args=[obj.pk]))]
+            from . import accounting_switch, qbd_orders
+            qb_text = qbd_orders.status_text(obj) if accounting_switch.quickbooks_on() else ""
+            if qb_text:
+                links_.append(format_html('<span id="qb-po-status">QuickBooks: {}</span>', qb_text))
             if request.user.has_perm("core.view_job") or request.user.has_perm("core.change_job"):
                 links_.append(format_html('<a href="{}">Back to the job</a>', reverse("job_overview", args=[obj.job_id])))
         placed = timezone.localdate(obj.placed_at) if saved and obj.placed_at else timezone.localdate()

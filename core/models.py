@@ -943,6 +943,8 @@ class PriceBookItem(Timestamped):
     cost_cents = cents()
     price_cents = cents()
     active = models.BooleanField(default=True)
+    qbd_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False,
+                                 help_text="The QuickBooks item this material is bought as on a purchase order. Chosen on QuickBooks > Material items.")
 
     class Meta:
         ordering = ["category", "name"]
@@ -1278,6 +1280,8 @@ class QbdLink(Timestamped):
     undeposited_account = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     fee_account = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     bank_account = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    po_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                help_text="The QuickBooks item for purchase order lines typed in by hand (not from the price book). Optional.")
     owner_id = models.CharField(max_length=40, editable=False)
     file_id = models.CharField(max_length=40, editable=False)
     last_contact = models.DateTimeField(null=True, blank=True, editable=False)
@@ -1430,6 +1434,28 @@ class QbdPaymentPush(Timestamped):
 
     def __str__(self):
         return f"{self.payment} -> QuickBooks ({self.get_outcome_display()})"
+
+
+class QbdOrderPush(Timestamped):
+    """
+    One Material order sent (or being sent) to QuickBooks Desktop as a purchase order. One row per order, so an order can never be queued twice. Same outcomes and the same
+    "never send twice" rule as QbdPush (core/qbd_orders.py). `fingerprint` is a hash of what was sent (supplier, delivery date, each line's text, quantity and item, not its cost),
+    so a later change to the order can be noticed; Topside never changes or closes a purchase order in QuickBooks (the accountant's bill does that).
+    """
+    order = models.OneToOneField("MaterialOrder", on_delete=models.CASCADE, related_name="qbd_push")
+    job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_pushes")
+    outcome = models.CharField(max_length=8, choices=QbdPush.Outcome.choices, default=QbdPush.Outcome.WAITING, db_index=True)
+    txn_id = models.CharField(max_length=40, blank=True)
+    edit_sequence = models.CharField(max_length=40, blank=True)
+    ref_number = models.CharField(max_length=20, blank=True)
+    amount_cents = models.BigIntegerField(default=0)
+    fingerprint = models.CharField(max_length=40, blank=True)
+    error = models.CharField(max_length=500, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    def __str__(self):
+        return f"{self.order} -> QuickBooks ({self.get_outcome_display()})"
 
 
 class StripePayout(Timestamped):

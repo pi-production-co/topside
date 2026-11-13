@@ -20,6 +20,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Contact, Estimate, EstimateLine, Invoice, InvoiceLine, Job, MaterialOrder, MaterialOrderLine, Payment, Supplier
@@ -540,6 +541,8 @@ def make_plan(invoices, mode="invoices"):
         jobs_by_contact.setdefault(j.primary_contact_id, []).append(j)
     model = MaterialOrder if mode == "purchases" else Estimate if mode == "estimates" else Invoice
     already = set(model.objects.exclude(source_ref="").values_list("job_id", "source_ref"))
+    if mode == "purchases":                                   # a purchase order Topside made (and may have sent to QuickBooks) is known by its PO number
+        already |= set(MaterialOrder.objects.exclude(po_number="").values_list("job_id", "po_number"))
     plan = []
     for inv in invoices:
         row = {**inv, "mode": mode, "job": None, "job_number": "", "how": "", "status": "unmatched", "why": ""}
@@ -671,7 +674,7 @@ def apply_purchases(plan, include_customer_matches=False):
         if r["how"] == "customer" and not include_customer_matches:
             made["skipped_customer"] += 1
             continue
-        if MaterialOrder.objects.filter(job_id=r["job"], source_ref=r["number"]).exists():
+        if MaterialOrder.objects.filter(Q(source_ref=r["number"]) | Q(po_number=r["number"]), job_id=r["job"]).exists():
             made["duplicates"] += 1
             continue
         name = (r.get("vendor") or "QuickBooks vendor")[:200]

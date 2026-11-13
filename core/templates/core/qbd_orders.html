@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl select, .cl button, .cl input[type=date] { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl table { width:100%; border-collapse:collapse; margin-top:8px; } .cl th { text-align:left; font-size:.8rem; color:var(--m); }
+  .cl td, .cl th { padding:5px 8px 5px 0; vertical-align:top; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-orders">
+  {% tab_strip_auto %}
+  <h1>Send purchase orders to QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; Material orders that were placed from Topside, for a supplier matched to a QuickBooks vendor and a job matched to a QuickBooks customer:job. Each goes in with its Topside PO number, and each line on the QuickBooks item its material is matched to (<a href="{% url 'qbd_items' %}">Material items</a>). Prices are not needed: a line without a cost goes with its quantity only, and your accountant matches the supplier's bill to the purchase order in QuickBooks. An order can only be sent once, and Topside never changes or closes it in QuickBooks afterwards.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not writes_open %}<div class="card" id="qo-off" style="border-color:var(--bad)"><b>Changes to QuickBooks are switched off.</b> An owner has to turn on "Allow changes to QuickBooks" (and untick Read-only) on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> before anything can be sent. Do this only while the Web Connector is pointed at the <b>test copy</b>, with the company file path set to it.</div>{% endif %}
+  {% if not has_items %}<div class="card" id="qo-noitems" style="border-color:var(--bad)"><b>QuickBooks has not sent its items yet.</b> Use "Run the read-only check" on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> first.</div>{% endif %}
+  <form method="get" class="card"><label for="since"><b>Only orders placed on or after</b></label> <input type="date" id="since" name="since" value="{{ since|date:'Y-m-d' }}"> <button type="submit">Show</button>
+    <span class="muted">Keeps older history from being sent.</span></form>
+  <form method="post" class="card" id="qo-ready">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+    <b>{{ ready_total }}</b> order{{ ready_total|pluralize }} ready{% if ready_total > ready|length %} (first {{ ready|length }} shown){% endif %}. Up to {{ max }} at a time.
+    {% if ready %}<table><tr><th></th><th>PO</th><th>Supplier &rarr; QuickBooks vendor</th><th>Job &rarr; QuickBooks customer:job</th><th>Lines</th><th>Amount</th></tr>
+      {% for r in ready %}<tr><td><input type="checkbox" name="order" value="{{ r.order.pk }}" aria-label="Send {{ r.number }}"></td><td>{{ r.number }} <span class="muted">{{ r.order.get_status_display }}</span></td><td>{{ r.order.supplier.name }} &rarr; {{ r.vendor.full_name }}</td><td>{{ r.order.job.job_number }} &rarr; {{ r.customer.full_name }}</td><td>{{ r.lines }}</td><td>{% if r.priced %}${{ r.priced_text }}{% else %}<span class="muted">unpriced</span>{% endif %}</td></tr>{% endfor %}</table>
+    {% if manage and writes_open %}<p><button type="submit" id="qo-send">Send the ticked orders</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}{% endif %}
+  </form>
+  {% if skipped %}<div class="card" id="qo-skipped"><b>Not ready, and why</b><ul class="muted">{% for why, n in skipped %}<li>{{ n }}: {{ why }}</li>{% endfor %}</ul>
+    <p class="muted">Fix the supplier or the job on the <a href="{% url 'qbd_match' %}">Match</a> tab, and the materials on <a href="{% url 'qbd_items' %}">Material items</a>.</p></div>{% endif %}
+  <div class="card" id="qo-recent"><b>Your newest orders and what is holding each one</b>
+    <table>{% for r in recent %}<tr><td>{{ r.number }}</td><td class="muted">{{ r.supplier }} &middot; job {{ r.job }} &middot; {{ r.status }}</td><td>{{ r.why }}</td></tr>{% empty %}<tr><td class="muted">No orders yet.</td></tr>{% endfor %}</table></div>
+  <div class="card" id="qo-pushes"><b>Recently sent</b>
+    {% if pushes %}<table>{% for p in pushes %}<tr><td>{{ p.ref_number|default:p.order_id }}</td><td>{{ p.order.supplier.name }}</td><td>{{ p.get_outcome_display }}</td><td class="muted">{{ p.error }}</td>
+      <td>{% if manage and p.outcome == "unknown" or manage and p.outcome == "refused" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="push" value="{{ p.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+        <label class="muted"><input type="checkbox" name="looked" value="1"> I looked in QuickBooks: it is not there</label> <button type="submit">Allow sending again</button></form>{% endif %}</td></tr>{% endfor %}</table>
+    {% else %}<span class="muted"> Nothing yet.</span>{% endif %}</div>
+</div>
+{% endblock %}

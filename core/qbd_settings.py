@@ -14,6 +14,7 @@ ITEM_TYPES = ("Service", "NonInventory", "OtherCharge", "Inventory")
 # field on QbdLink -> (what it is, what it is for, record kind, allowed QuickBooks types, words that suggest it)
 FIELDS = [
     ("invoice_item", "Item on invoice lines", "The QuickBooks item every invoice line uses (invoices carry no sales tax).", "item", ITEM_TYPES, ("services", "roofing", "labor")),
+    ("po_item", "Item for typed-in purchase order lines", "Only for a purchase order line that is typed in by hand instead of picked from the price book. Leave blank to hold such orders back until the line is added to the price book.", "item", ITEM_TYPES, ("other material", "materials", "supplies")),
     ("deposit_item", "Item on deposit invoices", "Only if deposits use a different item. Leave blank to use the invoice item.", "item", ITEM_TYPES, ("deposit",)),
     ("ar_account", "Accounts receivable", "Where unpaid invoices sit.", "account", ("AccountsReceivable",), ("accounts receivable",)),
     ("undeposited_account", "Undeposited funds", "Where a customer payment lands before it is deposited at the bank.", "account", ("OtherCurrentAsset", "Bank"), ("undeposited",)),
@@ -70,4 +71,4 @@ def save(user, posted):
 def missing():
     """Labels of the required choices that are not set yet (the deposit item is optional)."""
     lk = qbd.link()
-    return [label for field, label, *_ in FIELDS if field != "deposit_item" and getattr(lk, field) is None]
+    return [label for field, label, *_ in FIELDS if field not in ("deposit_item", "po_item") and getattr(lk, field) is None]

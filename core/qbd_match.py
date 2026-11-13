@@ -212,7 +212,10 @@ def pick(kind, obj_id, text, user):
     if len(text) < 2:
         raise ValidationError("Type part of the name QuickBooks uses.")
     pool = QbdRecord.objects.filter(kind="customer", active=True)
-    if kind == "contact":
+    if kind == "supplier":
+        target = Supplier.objects.get(pk=obj_id)
+        pool = QbdRecord.objects.filter(kind="vendor", active=True)
+    elif kind == "contact":
         target = Contact.objects.get(pk=obj_id)
         pool = pool.filter(parent_name="")
     else:
@@ -241,7 +244,7 @@ def pick(kind, obj_id, text, user):
     if len(hits) > 1:
         raise ValidationError("More than one fits: " + "; ".join((r.full_name or r.name) for r in hits[:6]) + (" ..." if len(hits) > 6 else "") + ". Type more of the name.")
     rec = hits[0]
-    field = "contact" if kind == "contact" else "job"
+    field = kind if kind in ("contact", "supplier") else "job"
     with transaction.atomic():
         QbdMatch.objects.filter(**{field: target}).delete()
         QbdMatch.objects.create(**{field: target}, record=rec, how=QbdMatch.How.MANUAL, confirmed=True, decided_by=user)

@@ -46,7 +46,8 @@
   <div class="card" id="qm-novendor">
     <h2 style="margin:0 0 6px;font-size:1.1rem">Vendors QuickBooks does not seem to have</h2>
     <p class="muted">Suppliers and subcontractors with no QuickBooks vendor of the same name.{% if not has_vendors %} <b>QuickBooks has not sent its vendor list yet.</b>{% endif %} Add them in QuickBooks with the same name (or fix the spelling in Topside), then press Find matches again.</p>
-    <ul>{% for kind, obj, name in vendors_no_match %}<li>{{ name }} <span class="muted">({{ kind }})</span></li>{% endfor %}</ul>
+    <p class="muted">For a supplier, you can also type part of the name QuickBooks already uses and press Match by hand; the names never need to agree after that.</p>
+    <ul>{% for kind, obj, name in vendors_no_match %}<li>{{ name }} <span class="muted">({{ kind }})</span>{% if manage and kind == "supplier" %}<form method="post" style="display:inline-flex;gap:6px;margin-left:8px">{% csrf_token %}<input type="hidden" name="action" value="pick"><input type="hidden" name="kind" value="supplier"><input type="hidden" name="id" value="{{ obj.pk }}"><input type="text" name="q" placeholder="Type part of its QuickBooks name" style="min-width:220px"><button type="submit">Match by hand</button></form>{% endif %}</li>{% endfor %}</ul>
   </div>{% endif %}
   {% if jobs_no_match %}
   <div class="card" id="qm-nojob">

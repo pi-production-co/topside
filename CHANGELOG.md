@@ -815,3 +815,11 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - The five demo-data modules moved from `core/demo_*.py` into `core/demo/` (`hcp`, `payroll`, `pipeline`, `qbo`, `seed`); the `demo_*` commands work as before.
 - Added `ruff.toml`; `ruff check` is clean (undefined names, unused imports and variables). Removed dead variables, fixed four modules whose description was missing or not recognised as one.
 
+## r315 - Material orders to QuickBooks Desktop as purchase orders (stage 1)
+- **QuickBooks > Purchase orders**: owners send placed Material orders to QuickBooks Desktop as purchase orders, on the matched vendor and customer:job, with the Topside PO number and each line on its QuickBooks item. **Unpriced orders are fine** (the normal case): a line without a cost goes with its quantity only. Same safety rules as invoices: writes must be on and read-only off, a request is sent at most once, a send whose answer never came back is "Check QuickBooks" until a person resets it, and nothing is sent for orders before the "since" date or orders that came from QuickBooks.
+- **QuickBooks > Material items**: match each price book material to the QuickBooks item it is bought as (suggested by name, hand-match, or "match all with exactly the same name"). Lines typed in by hand use an optional catch-all item chosen on the QuickBooks settings page, and the page lists typed-in lines with an "Add to the price book" link.
+- **Suppliers can now be matched to QuickBooks vendors by hand** on the Match tab, so names never have to agree.
+- Topside never changes or closes a purchase order in QuickBooks (your accountant's bill does). The order's own page shows its QuickBooks status, and warns if the order was changed after sending (costs arriving later do not count as a change).
+- **Import from QuickBooks** no longer brings back a purchase order Topside already holds under the same PO number.
+- New: model `QbdOrderPush`, `PriceBookItem.qbd_item`, `QbdLink.po_item` (migration 0147); code in `core/qbd_orders.py`; design in `docs/DESIGN_QBD_PURCHASE_ORDERS.md`; live test steps in `docs/TEST_QBD_PURCHASE_ORDERS.md`; tests in `core/tests/test_qbd_orders.py`.
+

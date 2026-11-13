@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 980px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl button, .cl input[type=text] { font-size:.92rem; padding:6px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .cl button.quiet { background:var(--bg); color:var(--t); border-color:var(--l); font-weight:500; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl table { width:100%; border-collapse:collapse; margin-top:8px; } .cl th { text-align:left; font-size:.8rem; color:var(--m); }
+  .cl td, .cl th { padding:6px 10px 6px 0; vertical-align:top; border-top:1px solid var(--l); } .cl th { border-top:0; }
+  .cl .chips a { border:1px solid var(--l); border-radius:999px; padding:3px 12px; text-decoration:none; color:inherit; margin-right:6px; }
+  .cl .chips a.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .cl form.inline { display:inline-flex; gap:6px; align-items:center; margin:2px 0; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-items">
+  {% tab_strip_auto %}
+  <h1>Match materials to QuickBooks items</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; A purchase order line goes to QuickBooks on the item its material is matched to here, so the right thing is ordered and your accountant sees it on the right item. Match each material once; after that every order for it just works. Materials on recent orders are listed first.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not has_items %}<div class="card" id="qi-noitems" style="border-color:var(--bad)"><b>QuickBooks has not sent its items yet.</b> Use "Run the read-only check" on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> first.</div>{% endif %}
+  <div class="chips"><a href="?show=todo"{% if show == "todo" %} class="on"{% endif %}>Not matched yet</a><a href="?show=all"{% if show == "all" %} class="on"{% endif %}>All materials</a>
+    {% if manage and same_count %}<form method="post" class="inline" style="margin-left:12px">{% csrf_token %}<input type="hidden" name="action" value="same"><input type="hidden" name="show" value="{{ show }}"><button type="submit" id="qi-same">Match the {{ same_count }} with exactly the same name</button></form>{% endif %}</div>
+  <div class="card" id="qi-table">
+    <b>{{ row_total }}</b> material{{ row_total|pluralize }}{% if row_total > rows|length %} (first {{ rows|length }} shown){% endif %}
+    {% if rows %}<table><tr><th>Material</th><th>On recent orders</th><th>QuickBooks item</th></tr>
+      {% for r in rows %}<tr id="qi-row-{{ r.item.pk }}"><td>{{ r.item.name }} <span class="muted">{{ r.item.get_category_display }}</span></td><td>{% if r.used %}{{ r.used }} line{{ r.used|pluralize }}{% else %}<span class="muted">none</span>{% endif %}</td>
+        <td>{% if r.current %}<b>{{ r.current.full_name }}</b>{% if manage %} <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="set"><input type="hidden" name="id" value="{{ r.item.pk }}"><input type="hidden" name="record" value=""><input type="hidden" name="show" value="{{ show }}"><button type="submit" class="quiet">Remove</button></form>{% endif %}
+          {% else %}{% if r.suggestion %}<div>{{ r.how }}: <b>{{ r.suggestion.full_name }}</b>{% if manage %} <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="set"><input type="hidden" name="id" value="{{ r.item.pk }}"><input type="hidden" name="record" value="{{ r.suggestion.pk }}"><input type="hidden" name="show" value="{{ show }}"><button type="submit">Use it</button></form>{% endif %}</div>{% endif %}
+          {% if manage %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="pick"><input type="hidden" name="id" value="{{ r.item.pk }}"><input type="hidden" name="show" value="{{ show }}"><input type="text" name="q" placeholder="Type part of its QuickBooks name" style="min-width:230px"><button type="submit" class="quiet">Match by hand</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}</table>
+    {% else %}<p class="muted">{% if show == "todo" %}Every material is matched.{% else %}The price book has no materials yet.{% endif %}</p>{% endif %}
+  </div>
+  <div class="card" id="qi-typed"><b>Lines typed in by hand on recent orders</b>
+    <p class="muted">These are not in the price book, so QuickBooks does not know which item they are.{% if po_item %} They are sent on <b>{{ po_item.full_name }}</b> (chosen on the <a href="{% url 'qbd_settings' %}">settings page</a>).{% else %} Until you add them to the price book (best: they are then matched once, like the rest), or choose a catch-all item for typed-in lines on the <a href="{% url 'qbd_settings' %}">settings page</a>, an order with such a line is held back.{% endif %}</p>
+    {% if typed %}<table><tr><th>Typed text</th><th>Times</th><th></th></tr>{% for text, n in typed %}<tr><td>{{ text }}</td><td>{{ n }}</td><td><a href="{% url 'admin:core_pricebookitem_add' %}?name={{ text|urlencode }}">Add to the price book</a></td></tr>{% endfor %}</table>
+    {% else %}<p class="muted">None on recent orders that have not been sent.</p>{% endif %}</div>
+</div>
+{% endblock %}

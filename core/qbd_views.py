@@ -313,7 +313,7 @@ def match_page(request):
             elif act in ("yes", "no"):
                 qbd_match.decide(int(request.POST.get("match") or 0), act == "yes", u)
             elif act == "pick":
-                kind = "contact" if request.POST.get("kind") == "contact" else "job"
+                kind = request.POST.get("kind") if request.POST.get("kind") in ("contact", "supplier") else "job"
                 target, rec = qbd_match.pick(kind, int(request.POST.get("id") or 0), request.POST.get("q"), u)
                 messages.success(request, f"Matched to {rec.full_name or rec.name}.")
             elif act == "yes_close":
@@ -326,7 +326,7 @@ def match_page(request):
                 raise ValidationError("Unknown action.")
         except (ValidationError, qbd_match.MatchError) as e:
             messages.error(request, " ".join(getattr(e, "messages", None) or [str(e)]))
-        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist):
+        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist, qbd_match.Supplier.DoesNotExist):
             messages.error(request, "That one is gone.")
         return HttpResponseRedirect(reverse("qbd_match"))
     try:
@@ -343,3 +343,111 @@ def match_page(request):
         if not manage:
             raise
         return HttpResponse("<h1>The Match page hit an error</h1><p>Copy everything below and send it to Claude.</p><pre style='white-space:pre-wrap'>" + escape_html(traceback.format_exc()[-3500:]) + "</pre>", status=500)
+
+
+def orders_page(request):
+    """Send Material orders to QuickBooks as purchase orders. Everyone who can see the link page may look; the owner sends."""
+    from datetime import date, timedelta
+
+    from django.utils import timezone
+
+    from . import qbd_invoices, qbd_orders
+    from .models import MaterialOrder, QbdOrderPush
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+
+    def since_from(raw):
+        try:
+            return date.fromisoformat((raw or "").strip())
+        except ValueError:
+            return timezone.localdate() - timedelta(days=14)
+
+    def label(order):
+        return order.po_number or f"order {order.pk}"
+
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        since = since_from(request.POST.get("since"))
+        if request.POST.get("action") == "reset":
+            push = QbdOrderPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
+            try:
+                if push is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the purchase order is not there.")
+                qbd_orders.reset(push, u)
+                messages.success(request, "Reset. It can be sent again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        else:
+            ids = [int(i) for i in request.POST.getlist("order") if i.isdigit()][:qbd_orders.MAX_PER_SEND]
+            sent, problems = 0, []
+            for order in MaterialOrder.objects.filter(pk__in=ids).select_related("job", "supplier"):
+                try:
+                    qbd_orders.send(order, u, since)
+                    sent += 1
+                except ValidationError as e:
+                    problems.append(f"{label(order)}: {' '.join(e.messages)}")
+            if sent:
+                messages.success(request, f"{sent} purchase order{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+            for p in problems[:5]:
+                messages.error(request, p)
+        return HttpResponseRedirect(reverse("qbd_orders") + f"?since={since.isoformat()}")
+    since = since_from(request.GET.get("since"))
+    lk = qbd.link()
+    ready, waiting_reason, recent = [], {}, []
+    quiet = ("Placed before the start date.", "Not placed yet.", "Already in QuickBooks.", "On its way to QuickBooks.")
+    for n, order in enumerate(MaterialOrder.objects.select_related("job", "job__primary_contact", "supplier").prefetch_related("lines").order_by("-pk")[:60]):
+        why = qbd_orders.blocked(order, since, lk)
+        if n < 10:
+            recent.append({"number": label(order), "supplier": order.supplier.name, "job": order.job.job_number, "status": order.get_status_display(), "why": why or "Ready to send."})
+        if not why:
+            priced = qbd_orders.priced_total_cents(order)
+            ready.append({"order": order, "number": label(order), "lines": len(order.lines.all()), "priced": priced, "priced_text": f"{priced / 100:,.2f}",
+                          "vendor": qbd_orders.matched_vendor(order.supplier), "customer": qbd_invoices.matched_record(order.job)})
+        elif why not in quiet:
+            waiting_reason[why] = waiting_reason.get(why, 0) + 1
+    pushes = list(QbdOrderPush.objects.select_related("order", "order__supplier").order_by("-id")[:30])
+    return render(request, "core/qbd_orders.html", {
+        **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
+        "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
+        "has_items": QbdRecord.objects.filter(kind="item").exists()})
+
+
+def items_page(request):
+    """Match each price book material to the QuickBooks item it is bought as. Everyone who can see the link page may look; the owner matches."""
+    from . import qbd_orders
+    from .models import PriceBookItem
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink")
+    show = "all" if (request.POST.get("show") or request.GET.get("show")) == "all" else "todo"
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        try:
+            if act == "set":
+                _pb, rec = qbd_orders.set_item(u, int(request.POST.get("id") or 0), request.POST.get("record") or "")
+                messages.success(request, f"Matched to {rec.full_name}." if rec else "Match removed.")
+            elif act == "pick":
+                _pb, rec = qbd_orders.pick_item(u, int(request.POST.get("id") or 0), request.POST.get("q"))
+                messages.success(request, f"Matched to {rec.full_name}.")
+            elif act == "same":
+                n = qbd_orders.accept_same_names(u)
+                messages.success(request, f"Matched {n} material{'s' if n != 1 else ''} to the QuickBooks item with exactly the same name.")
+            else:
+                raise ValidationError("Unknown action.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        except PriceBookItem.DoesNotExist:
+            messages.error(request, "That material is gone.")
+        return HttpResponseRedirect(reverse("qbd_items") + ("?show=all" if show == "all" else ""))
+    rows = qbd_orders.materials(show)
+    lk = qbd.link()
+    return render(request, "core/qbd_items.html", {
+        **admin.site.each_context(request), "title": "Match materials to QuickBooks items", "manage": manage, "show": show, "rows": rows[:300], "row_total": len(rows),
+        "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item,
+        "same_count": sum(1 for r in rows if r["how"] == "Same name")})
