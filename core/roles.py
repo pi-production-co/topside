@@ -139,7 +139,8 @@ def is_executive(user):
     if not user.is_authenticated:
         return False
     if not hasattr(user, "_is_executive"):                  # the menu asks once per entry; ask the database once per request
-        user._is_executive = user.groups.filter(name=group_name("executive")).exists()
+        names = set(user.groups.values_list("name", flat=True))
+        user._is_executive = group_name("executive") in names and group_name("owner") not in names      # an owner who is also an executive is still an owner
     return user._is_executive
 
 
@@ -188,16 +189,20 @@ def ensure_groups(reset=False):
 # --------------------------------------------------------------------------
 # Keep a login's group in step with its employee record
 # --------------------------------------------------------------------------
-def sync_user(user, role, active=True):
-    """Put the user in the group for `role` (and no other role group). Employees with logins use the admin site."""
+def sync_user(user, role, active=True, extra_roles=()):
+    """Put the user in the group for `role` and for each of `extra_roles` (and no other role group), so what they may do is the roles combined.
+    Employees with logins use the admin site."""
     managed = Group.objects.filter(name__in=MANAGED)
     user.groups.remove(*managed)
-    if active and role in ROLE_TABLE:
-        group, _ = Group.objects.get_or_create(name=group_name(role))
-        if not group.permissions.exists() and ROLE_TABLE[role]:
-            ensure_groups()
-            group.refresh_from_db()
-        user.groups.add(group)
+    if active:
+        for r in dict.fromkeys([role, *extra_roles]):
+            if r not in ROLE_TABLE:
+                continue
+            group, _ = Group.objects.get_or_create(name=group_name(r))
+            if not group.permissions.exists() and ROLE_TABLE[r]:
+                ensure_groups()
+                group.refresh_from_db()
+            user.groups.add(group)
     if not user.is_staff:
         user.is_staff = True
         user.save(update_fields=["is_staff"])

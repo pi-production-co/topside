@@ -726,6 +726,9 @@ class PropertyAdmin(ModelAdmin):
         _geocode_and_report(request, obj, form.changed_data)
 
 
+from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget as _UnfoldCheckboxes  # noqa: E402
+
+
 class EmployeeForm(forms.ModelForm):
     """Adds 'create a login for this person' so an employee and their sign-in are one step."""
     create_login = forms.BooleanField(required=False, initial=True, label="This person signs in to the app",
@@ -734,10 +737,18 @@ class EmployeeForm(forms.ModelForm):
                                      help_text="Leave blank to use the first part of their email, or their name (for example sam.lee).")
     login_password = forms.CharField(required=False, label="Temporary password",
                                      help_text="Leave blank and a strong one is made and shown once after you save. Ask them to change it after signing in.")
+    also_roles = forms.MultipleChoiceField(required=False, choices=m.Employee.Role.choices, widget=_UnfoldCheckboxes, label="Also has these roles",
+                                           help_text="For someone who does two jobs (Office and Bookkeeper, say). The Role above stays their main one; they can see and do everything either role allows.")
 
     class Meta:
         model = m.Employee
         fields = "__all__"
+        exclude = ("extra_roles",)                    # edited through "Also has these roles" above
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None and self.instance.pk:
+            self.initial["also_roles"] = self.instance.extra_role_list
 
     def _username(self):
         from django.utils.text import slugify
@@ -776,10 +787,11 @@ class EmployeeForm(forms.ModelForm):
 class EmployeeAdmin(ModelAdmin):
     form = EmployeeForm
     list_before_template = "core/_phone_generic.html"
-    list_display = ("name", "role", "phone", "current_rate", "active")
+    list_display = ("name", "roles_col", "phone", "current_rate", "active")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
     inlines = [PayRateInline]
+    PROTECTED_ROLES = ("owner", "executive")                 # only an owner hands these out, as a main role or an extra one
 
     def get_list_display(self, request):
         cols = super().get_list_display(request)
@@ -801,10 +813,31 @@ class EmployeeAdmin(ModelAdmin):
             kwargs["choices"] = [c for c in m.Employee.Role.choices if c[0] not in ("owner", "executive")]
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        if "role" in form.base_fields and "also_roles" in form.base_fields:               # show "Also has these roles" right under Role
+            ordered = {}
+            for name, field in form.base_fields.items():
+                if name != "also_roles":
+                    ordered[name] = field
+                if name == "role":
+                    ordered["also_roles"] = form.base_fields["also_roles"]
+            form.base_fields = ordered
+        if not self._boss(request) and "also_roles" in form.base_fields:
+            import copy
+            field = copy.deepcopy(form.base_fields["also_roles"])      # this form class only: never touch the shared field
+            field.choices = [c for c in m.Employee.Role.choices if c[0] not in self.PROTECTED_ROLES]
+            form.base_fields["also_roles"] = field
+        return form
+
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.role == "owner" and not self._boss(request):
-            return False                                           # only an owner edits an owner
+        if obj is not None and obj.has_role("owner") and not self._boss(request):
+            return False                                           # only an owner edits an owner (main role or extra)
         return super().has_change_permission(request, obj)
+
+    @admin.display(description="Role", ordering="role")
+    def roles_col(self, obj):
+        return obj.roles_label
 
     def get_fieldsets(self, request, obj=None):
         extras = ("create_login", "login_username", "login_password")
@@ -823,6 +856,11 @@ class EmployeeAdmin(ModelAdmin):
         return sets
 
     def save_model(self, request, obj, form, change):
+        chosen = list(form.cleaned_data.get("also_roles") or [])
+        before = m.Employee.objects.filter(pk=obj.pk).first() if obj.pk else None
+        if before is not None and not self._boss(request):
+            chosen += [r for r in before.extra_role_list if r in self.PROTECTED_ROLES]       # not shown to them, so never dropped by their save
+        obj.extra_roles = ",".join(r for r in dict.fromkeys(chosen) if r != obj.role)
         make = form.cleaned_data.get("create_login") and self._may_make_login(request) and not obj.user_id
         if make:
 

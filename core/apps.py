@@ -79,7 +79,7 @@ def _sync_login(sender, instance, **kwargs):
         if old:
             roles.unlink_user(old)
     if instance.user_id:
-        roles.sync_user(instance.user, instance.role, active=instance.active)
+        roles.sync_user(instance.user, instance.role, active=instance.active, extra_roles=instance.extra_role_list)
 
 
 def _mark_new_visit(sender, instance, created, **kwargs):

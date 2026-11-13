@@ -39,7 +39,7 @@ def on_call(now):
 
 
 def owners():
-    return list(Employee.objects.filter(role=Employee.Role.OWNER, active=True).order_by("name"))
+    return list(Employee.with_role(Employee.Role.OWNER).filter(active=True).order_by("name"))
 
 
 def recipients(kind, now):

@@ -86,7 +86,7 @@ Today each employee has exactly **one** role. `Employee.role` is a single field,
 (`roles.sync_user`) removes every role group and adds only that one. So an Office + Bookkeeper person is not possible: assigning a second
 role by hand under Django groups would be undone the next time the employee record is saved.
 
-Proposed fix: keep `role` as the main role and add **"Also has these roles"** (a multi-select) on the employee. `sync_user` then adds all of them.
+**Built (r312).** Proposed fix, now in the app: keep `role` as the main role and add **"Also has these roles"** (a multi-select) on the employee. `sync_user` then adds all of them.
 The menu needs no change, because it already shows whatever the person's combined permissions allow. This is a small migration.
 
 ## Where all 128 current links go
@@ -140,7 +140,7 @@ The ledger suite stays switched off and hidden. One **QuickBooks** door holds ev
 - The **"Send to QuickBooks" button on an invoice** belongs to the Online integration. It needs checking against how Desktop invoices are queued before the menu change
   shows or hides it, so I'd leave it alone for now.
 
-**Two things to check in the code, which affect how this is built:**
+**Two things found in the code (the first is now fixed: `CRM_QUICKBOOKS=on` turns on just the QuickBooks link, with the ledger suite still off):**
 1. **The Desktop connection is currently turned off by the ledger switch.** The accounting switch blocks `/qbd/` and `/app/quickbooks-desktop/` together with the
    ledger pages. "Desktop is the books" needs the connection ON and the ledger OFF, which the single switch cannot express today.
    Fix: split it into two switches (ledger suite / QuickBooks Desktop link). **Question for production:** is `CRM_ACCOUNTING` set to `on` on Render today?

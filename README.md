@@ -1303,3 +1303,15 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Add a note** on every visit on My day, estimate appointments included, and on the field page (`core/templates/core/_crew_note.html`, shared). The note goes on the job, written as the crew member, and is stamped on the visit they tapped (so an estimate appointment and an install on the same day keep their own notes). Notes you wrote on a visit show on that visit's card.
 - **Dictate:** when voice to text is turned on (`TRANSCRIBE_API_KEY` on Render) a Dictate button records and writes the words into the note; otherwise a tip points to the phone keyboard's microphone key. A half-written note survives My day's refresh.
 - `myday.add_note(..., visit_id)`; tests in `core/tests/test_r197.py` (CrewNoteOnMyDayTests).
+
+## r311 - Slimmer menu, and a separate switch for the QuickBooks Desktop link
+- **CRM_MENU=slim** (Render > Environment) turns on the slimmer menu: about 15 doors in the sidebar instead of 128 links, with related pages behind a row of
+  tabs at the top of each page (core/tabs.py, core/menu.py). Nothing is removed and no page address changes; unset it to go back to the full menu.
+- **CRM_QUICKBOOKS=on** turns on only the QuickBooks Desktop pages (Setup > QuickBooks link, and the Web Connector address /qbd/service/), with the
+  ledger suite (bills, bank, books, reports, statements) still off. **CRM_ACCOUNTING=on** still turns on everything, including the QuickBooks pages.
+  With both unset, both are off and every one of those addresses answers "not found". See core/accounting_switch.py.
+- **More than one role per person** (r312): on an employee's page, **Also has these roles** adds roles on top of the main one (for example Office and
+  Bookkeeper). The login is put in every one of those role groups, so the person can see and do everything either role allows. The main Role still
+  names them and decides their schedule lane. Only an owner can hand out Owner or Executive, as a main role or as an extra one, and an extra
+  Owner role is treated as an owner for owner-only alerts. An owner who is also an Executive is not held back like an executive.
+

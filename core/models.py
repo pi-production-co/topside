@@ -179,6 +179,7 @@ class Employee(Timestamped):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     name = models.CharField(max_length=200)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.LABORER)
+    extra_roles = models.CharField(max_length=200, blank=True, default="", help_text="Other roles this person also has, as role keys separated by commas. Set it on the employee page (Also has these roles). The role above stays the main one.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     active = models.BooleanField(default=True)
@@ -188,6 +189,31 @@ class Employee(Timestamped):
 
     def __str__(self):
         return self.name
+
+    # --- more than one role (Office and Bookkeeper, say). The role above is the main one: it names the person and decides schedule lanes. The
+    # extra roles add what those roles may see and do (a login is in every one of its role groups, so permissions are simply combined). ---
+    @property
+    def extra_role_list(self):
+        valid = dict(self.Role.choices)
+        seen = dict.fromkeys(x.strip() for x in (self.extra_roles or "").split(","))
+        return [r for r in seen if r in valid and r != self.role]
+
+    @property
+    def all_roles(self):
+        return [self.role] + self.extra_role_list
+
+    def has_role(self, *roles):
+        return any(r in self.all_roles for r in roles)
+
+    @property
+    def roles_label(self):
+        names = dict(self.Role.choices)
+        return ", ".join(names[r] for r in self.all_roles)
+
+    @classmethod
+    def with_role(cls, role):
+        """Everyone who has the role, as their main role or as an extra one."""
+        return cls.objects.filter(models.Q(role=role) | models.Q(extra_roles__regex=rf"(^|,)\s*{role}\s*(,|$)"))
 
     def rate_on(self, day):
         """Hourly rate (cents) in effect on a given date."""
