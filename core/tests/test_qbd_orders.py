@@ -385,3 +385,204 @@ class ImportDoesNotDuplicate(Base):
         self.assertEqual(MaterialOrder.objects.filter(job=self.job1).count(), 1)
         plan[0]["number"] = "9999"
         self.assertEqual(qbo_import.apply_purchases(plan).get("orders"), 1)                 # a different number is a real new order
+
+
+# ============================================================================================================================================
+# Prep for the next stages (r316): keep QuickBooks' answer, line ids, automatic sending when placed (off by default), subcontractor groundwork
+# ============================================================================================================================================
+import logging
+from unittest import mock
+
+from django.db import transaction
+
+from .. import material_lists
+from ..models import Subcontractor
+
+REPLY = ("<PurchaseOrderRet><TxnID>PO-ABC</TxnID><EditSequence>77</EditSequence><RefNumber>4521</RefNumber>"
+         "<PurchaseOrderLineRet><TxnLineID>LINE-1</TxnLineID><ItemRef><ListID>L3-1</ListID></ItemRef><Desc>Landmark shingles</Desc><Quantity>30</Quantity>"
+         "<Rate>41.00</Rate><Amount>1230.00</Amount><CustomerRef><ListID>L2-1</ListID></CustomerRef></PurchaseOrderLineRet>"
+         "<PurchaseOrderLineRet><TxnLineID>LINE-2</TxnLineID><ItemRef><ListID>L4-1</ListID></ItemRef><Desc>Felt</Desc><Quantity>2</Quantity></PurchaseOrderLineRet></PurchaseOrderRet>")
+
+
+class KeptAnswers(Base):
+    def run_one(self, order, reply):
+        qbd_orders.send(order, self.owner)
+        t = self.login()[0]
+        self.send(t, HCP)
+        self.reply(t, reply)
+
+    def test_the_answer_to_a_change_is_kept_whether_it_worked_or_not(self):
+        o = self.order()
+        self.run_one(o, rs("PurchaseOrderAdd", REPLY))
+        job = QbdJob.objects.get(kind="po_add")
+        self.assertIn("<TxnID>PO-ABC</TxnID>", job.response)
+        self.assertIn("<PurchaseOrderAddRq", job.body)                         # the request was always kept
+        o2 = self.order(po="4522")
+        self.run_one(o2, rs("PurchaseOrderAdd", "", code="3140", msg="Reference to Vendor is invalid"))
+        refused = QbdJob.objects.filter(kind="po_add").order_by("-id").first()
+        self.assertIn("3140", refused.response)
+        self.assertIn("Reference to Vendor is invalid", refused.response)
+
+    def test_the_answer_is_capped(self):
+        o = self.order()
+        self.run_one(o, rs("PurchaseOrderAdd", "<PurchaseOrderRet><TxnID>X</TxnID></PurchaseOrderRet>" + "<!--" + "x" * 30000 + "-->"))
+        self.assertLessEqual(len(QbdJob.objects.get(kind="po_add").response), 20000)
+
+    def test_each_lines_quickbooks_id_and_what_it_made_of_it_are_saved(self):
+        o = self.order()
+        self.run_one(o, rs("PurchaseOrderAdd", REPLY))
+        push = QbdOrderPush.objects.get(order=o)
+        lines = push.line_info()
+        self.assertEqual([ln["id"] for ln in lines], ["LINE-1", "LINE-2"])
+        self.assertEqual((lines[0]["item"], lines[0]["qty"], lines[0]["rate"], lines[0]["amount"], lines[0]["customer"]), ("L3-1", "30", "41.00", "1230.00", "L2-1"))
+        self.assertEqual(lines[1]["rate"], "")                                  # an unpriced line: QuickBooks gave no rate
+
+    def test_a_reply_without_line_details_is_still_a_success_with_no_lines(self):
+        o = self.order()
+        self.run_one(o, rs("PurchaseOrderAdd", "<PurchaseOrderRet><TxnID>PO-1</TxnID><EditSequence>1</EditSequence><RefNumber>4521</RefNumber></PurchaseOrderRet>"))
+        push = QbdOrderPush.objects.get(order=o)
+        self.assertEqual((push.outcome, push.line_info()), ("posted", []))
+        push.line_ids = "not json"
+        self.assertEqual(push.line_info(), [])                                  # a damaged value is ignored, not a crash
+
+    def test_the_owner_can_read_the_request_and_answer_on_the_page(self):
+        o = self.order()
+        self.run_one(o, rs("PurchaseOrderAdd", REPLY))
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("qbd_orders"))
+        self.assertContains(r, "Show request and answer")
+        self.assertContains(r, "LINE-1")
+        self.assertContains(r, "&lt;PurchaseOrderAddRq")                        # shown as text, escaped
+
+
+class AutoSend(Base):
+    def draft(self, **kw):
+        return self.order(status="draft", **kw)
+
+    def place(self, order):
+        with self.captureOnCommitCallbacks(execute=True):
+            material_lists.set_status(order, "placed", self.owner)
+
+    def turn_on(self):
+        qbd_orders.set_auto_send(self.owner, True)
+
+    def test_it_is_off_by_default_and_placing_an_order_sends_nothing(self):
+        self.assertFalse(qbd.link().auto_send_orders)
+        self.place(self.draft())
+        self.assertFalse(QbdOrderPush.objects.exists())
+
+    def test_when_on_placing_an_order_queues_it(self):
+        self.turn_on()
+        o = self.draft()
+        self.place(o)
+        push = QbdOrderPush.objects.get(order=o)
+        self.assertEqual(push.outcome, "waiting")
+        self.assertIsNone(push.requested_by)                                    # nobody pressed a button
+        self.assertIn("<PurchaseOrderAddRq", QbdJob.objects.get(pk=push.job_id).body)
+
+    def test_it_waits_for_lines_saved_after_the_order_like_the_admin_does(self):
+        self.turn_on()
+        o = self.order(lines=[], status="draft")
+        with self.captureOnCommitCallbacks(execute=True):
+            with transaction.atomic():
+                o.status = "placed"; o.save()                                   # the parent is saved first...
+                MaterialOrderLine.objects.create(order=o, price_book_item=self.pb_felt, quantity=2)     # ...its lines a moment later
+        body = QbdJob.objects.get(kind="po_add").body
+        self.assertIn("<ListID>L4-1</ListID>", body)
+
+    def test_nothing_happens_when_changes_to_quickbooks_are_not_allowed(self):
+        self.turn_on()
+        qbd.save_settings(self.owner, username="topside", enabled=True, read_only=True, writes_allowed=False, company_file="", refresh_hours=0)
+        self.place(self.draft())
+        self.assertFalse(QbdOrderPush.objects.exists())
+
+    def test_an_order_that_is_not_ready_just_waits_and_placing_it_still_works(self):
+        self.turn_on()
+        QbdMatch.objects.filter(supplier=self.supplier).delete()
+        o = self.draft()
+        self.place(o)
+        o.refresh_from_db()
+        self.assertEqual(o.status, "placed")
+        self.assertFalse(QbdOrderPush.objects.exists())
+        self.assertIn("not matched to a QuickBooks vendor", qbd_orders.blocked(o))
+
+    def test_moving_along_after_placed_does_not_send_again(self):
+        self.turn_on()
+        o = self.draft()
+        self.place(o)
+        QbdOrderPush.objects.all().delete()
+        QbdJob.objects.all().delete()
+        for status in ("confirmed", "delivered", "placed"):
+            with self.captureOnCommitCallbacks(execute=True):
+                material_lists.set_status(o, status, self.owner)
+        self.assertFalse(QbdOrderPush.objects.exists())
+
+    def test_going_back_to_draft_and_placing_again_is_a_new_placing(self):
+        self.turn_on()
+        o = self.draft()
+        self.place(o)
+        QbdOrderPush.objects.all().delete()
+        material_lists.set_status(o, "draft", self.owner)
+        self.place(o)
+        self.assertTrue(QbdOrderPush.objects.filter(order=o).exists())
+
+    def test_only_orders_placed_today_are_sent_automatically(self):
+        self.turn_on()
+        o = self.draft()
+        o.placed_at = timezone.now() - timedelta(days=30); o.save()
+        self.place(o)
+        self.assertFalse(QbdOrderPush.objects.exists())
+
+    def test_a_crash_while_queueing_never_stops_the_order_being_placed(self):
+        self.turn_on()
+        o = self.draft()
+        with self.assertLogs("core.qbd_orders", level="WARNING"), mock.patch.object(qbd_orders, "send", side_effect=RuntimeError("boom")):
+            self.place(o)
+        o.refresh_from_db()
+        self.assertEqual(o.status, "placed")
+
+    def test_an_order_from_quickbooks_is_never_sent_back(self):
+        self.turn_on()
+        with self.captureOnCommitCallbacks(execute=True):
+            o = MaterialOrder.objects.create(job=self.job1, supplier=self.supplier, status="placed", source_ref="9001", placed_at=timezone.now())
+            MaterialOrderLine.objects.create(order=o, price_book_item=self.pb_felt, quantity=1)
+        self.assertFalse(QbdOrderPush.objects.exists())
+
+    def test_only_an_owner_can_turn_it_on_and_the_page_does_it(self):
+        with self.assertRaises(PermissionDenied):
+            qbd_orders.set_auto_send(self.office, True)
+        self.client.force_login(self.owner)
+        self.client.post(reverse("qbd_orders"), {"action": "auto", "auto": "1"}, follow=True)
+        self.assertTrue(qbd.link().auto_send_orders)
+        self.assertContains(self.client.get(reverse("qbd_orders")), "checked")
+        self.client.post(reverse("qbd_orders"), {"action": "auto"}, follow=True)
+        self.assertFalse(qbd.link().auto_send_orders)
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.post(reverse("qbd_orders"), {"action": "auto", "auto": "1"}).status_code, 403)
+
+
+class SubcontractorGroundwork(Base):
+    def test_a_subcontractor_can_be_matched_to_a_vendor_by_hand(self):
+        sub = Subcontractor.objects.create(company="Gonzalez Crew LLC")
+        rec(60, "vendor", "Gonzalez Roofing Crew")
+        target, r = qbd_match.pick("subcontractor", sub.pk, "Gonzalez", self.owner)
+        self.assertEqual(r.full_name, "Gonzalez Roofing Crew")
+        m = QbdMatch.objects.get(subcontractor=sub)
+        self.assertEqual((m.how, m.confirmed), ("manual", True))
+        with self.assertRaises(PermissionDenied):
+            qbd_match.pick("subcontractor", sub.pk, "Gonzalez", self.office)
+
+    def test_the_match_page_offers_the_box_for_subcontractors_too(self):
+        sub = Subcontractor.objects.create(company="Gonzalez Crew LLC")
+        rec(60, "vendor", "Gonzalez Roofing Crew")
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("qbd_match")), 'value="subcontractor"')
+        self.client.post(reverse("qbd_match"), {"action": "pick", "kind": "subcontractor", "id": sub.pk, "q": "Gonzalez"}, follow=True)
+        self.assertTrue(QbdMatch.objects.filter(subcontractor=sub, confirmed=True).exists())
+
+    def test_the_labor_item_is_an_optional_choice_on_the_settings_page(self):
+        from .. import qbd_settings
+        self.assertIn("po_sub_item", qbd_settings.FIELD_NAMES)
+        self.assertNotIn("Item for subcontractor labor on purchase orders", qbd_settings.missing())
+        qbd_settings.save(self.owner, {"po_sub_item": str(self.i_other.pk)})
+        self.assertEqual(qbd.link().po_sub_item, self.i_other)

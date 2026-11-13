@@ -322,6 +322,9 @@ def receive_response(ticket, response, hresult="", message=""):
         s.last_error = job.error
         s.save(update_fields=["last_error"])
         return -1
+    if job.kind not in READS and response:                    # a change we asked for: keep the answer (what QuickBooks made of it, or why not), capped
+        job.response = response[:20000]
+        job.save(update_fields=["response", "updated_at"])
     try:
         _handle(job, response)
     except QbdError as e:

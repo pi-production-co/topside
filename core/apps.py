@@ -25,6 +25,9 @@ class CoreConfig(AppConfig):
         from .models import Job as _Job
         from . import intake_carry
         post_save.connect(intake_carry.job_created, sender=_Job, dispatch_uid="core_intake_carry")
+        from .models import MaterialOrder
+        pre_save.connect(_remember_order_status, sender=MaterialOrder, dispatch_uid="core_order_status_pre")
+        post_save.connect(_order_placed, sender=MaterialOrder, dispatch_uid="core_order_status_post")
         from .models import ScheduleEntry
         post_save.connect(_mark_new_visit, sender=ScheduleEntry, dispatch_uid="core_visit_new")
         from django.db.models.signals import post_delete
@@ -82,6 +85,27 @@ def _sync_login(sender, instance, **kwargs):
             roles.unlink_user(old)
     if instance.user_id:
         roles.sync_user(instance.user, instance.role, active=instance.active, extra_roles=instance.extra_role_list)
+
+
+def _remember_order_status(sender, instance, **kwargs):
+    """Note the status a Material order had before this save, so a move to Placed can be noticed (core/qbd_orders.py)."""
+    instance._old_status = None
+    if not kwargs.get("raw") and instance.pk:
+        instance._old_status = type(instance).objects.filter(pk=instance.pk).values_list("status", flat=True).first()
+
+
+def _order_placed(sender, instance, created, **kwargs):
+    """An order that has just become Placed (or was made already placed): queue it for QuickBooks if automatic sending is on. Waits until the whole save is done,
+    so lines saved a moment later (the admin saves them after the order) are included."""
+    if kwargs.get("raw"):
+        return
+    from django.db import transaction
+
+    from . import qbd_orders
+    old = getattr(instance, "_old_status", None)
+    if instance.status in qbd_orders.SENDABLE and old not in qbd_orders.SENDABLE:
+        pk = instance.pk
+        transaction.on_commit(lambda: qbd_orders.auto_queue(pk))
 
 
 def _mark_new_visit(sender, instance, created, **kwargs):

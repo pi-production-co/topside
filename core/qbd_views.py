@@ -313,7 +313,7 @@ def match_page(request):
             elif act in ("yes", "no"):
                 qbd_match.decide(int(request.POST.get("match") or 0), act == "yes", u)
             elif act == "pick":
-                kind = request.POST.get("kind") if request.POST.get("kind") in ("contact", "supplier") else "job"
+                kind = request.POST.get("kind") if request.POST.get("kind") in ("contact", "supplier", "subcontractor") else "job"
                 target, rec = qbd_match.pick(kind, int(request.POST.get("id") or 0), request.POST.get("q"), u)
                 messages.success(request, f"Matched to {rec.full_name or rec.name}.")
             elif act == "yes_close":
@@ -326,7 +326,7 @@ def match_page(request):
                 raise ValidationError("Unknown action.")
         except (ValidationError, qbd_match.MatchError) as e:
             messages.error(request, " ".join(getattr(e, "messages", None) or [str(e)]))
-        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist, qbd_match.Supplier.DoesNotExist):
+        except (qbd_match.QbdMatch.DoesNotExist, qbd_match.Contact.DoesNotExist, qbd_match.Job.DoesNotExist, qbd_match.Supplier.DoesNotExist, qbd_match.Subcontractor.DoesNotExist):
             messages.error(request, "That one is gone.")
         return HttpResponseRedirect(reverse("qbd_match"))
     try:
@@ -371,7 +371,13 @@ def orders_page(request):
         if not manage:
             raise PermissionDenied
         since = since_from(request.POST.get("since"))
-        if request.POST.get("action") == "reset":
+        if request.POST.get("action") == "auto":
+            try:
+                qbd_orders.set_auto_send(u, bool(request.POST.get("auto")))
+                messages.success(request, "Placed orders are now sent to QuickBooks automatically." if request.POST.get("auto") else "Automatic sending is off. Orders are sent by hand.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        elif request.POST.get("action") == "reset":
             push = QbdOrderPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
             try:
                 if push is None or not request.POST.get("looked"):
@@ -408,11 +414,11 @@ def orders_page(request):
                           "vendor": qbd_orders.matched_vendor(order.supplier), "customer": qbd_invoices.matched_record(order.job)})
         elif why not in quiet:
             waiting_reason[why] = waiting_reason.get(why, 0) + 1
-    pushes = list(QbdOrderPush.objects.select_related("order", "order__supplier").order_by("-id")[:30])
+    pushes = list(QbdOrderPush.objects.select_related("order", "order__supplier", "job").order_by("-id")[:30])
     return render(request, "core/qbd_orders.html", {
         **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
         "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
-        "has_items": QbdRecord.objects.filter(kind="item").exists()})
+        "has_items": QbdRecord.objects.filter(kind="item").exists(), "auto_on": lk.auto_send_orders})
 
 
 def items_page(request):

@@ -1282,6 +1282,9 @@ class QbdLink(Timestamped):
     bank_account = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     po_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                 help_text="The QuickBooks item for purchase order lines typed in by hand (not from the price book). Optional.")
+    po_sub_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                    help_text="The QuickBooks item for subcontractor labor on a purchase order (used when subcontractor purchase orders are sent). Optional.")
+    auto_send_orders = models.BooleanField(default=False, help_text="Send a Material order to QuickBooks as a purchase order as soon as it is placed. Off means an owner sends them by hand.")
     owner_id = models.CharField(max_length=40, editable=False)
     file_id = models.CharField(max_length=40, editable=False)
     last_contact = models.DateTimeField(null=True, blank=True, editable=False)
@@ -1450,12 +1453,22 @@ class QbdOrderPush(Timestamped):
     ref_number = models.CharField(max_length=20, blank=True)
     amount_cents = models.BigIntegerField(default=0)
     fingerprint = models.CharField(max_length=40, blank=True)
+    line_ids = models.TextField(blank=True, editable=False, help_text="What QuickBooks made of each line, as JSON: its line id, item, quantity, rate and amount. A later update needs the line ids.")
     error = models.CharField(max_length=500, blank=True)
     posted_at = models.DateTimeField(null=True, blank=True)
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     def __str__(self):
         return f"{self.order} -> QuickBooks ({self.get_outcome_display()})"
+
+    def line_info(self):
+        """The saved line answers as a list of dicts ([] when there are none or they cannot be read)."""
+        import json
+        try:
+            data = json.loads(self.line_ids or "[]")
+        except ValueError:
+            return []
+        return data if isinstance(data, list) else []
 
 
 class StripePayout(Timestamped):

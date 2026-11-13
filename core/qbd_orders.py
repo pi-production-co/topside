@@ -14,6 +14,8 @@ What is different from invoices:
   * Topside never changes or closes a purchase order in QuickBooks: the accountant's bill does that. A later change to the order is only noticed (fingerprint, which ignores costs).
 """
 import hashlib
+import json
+import logging
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from xml.sax.saxutils import escape
@@ -24,7 +26,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import po_numbers, qbd, qbd_invoices, qbd_match, qbd_settings
-from .models import MaterialOrder, MaterialOrderLine, PriceBookItem, QbdMatch, QbdOrderPush, QbdPush, QbdRecord
+from .models import MaterialOrder, MaterialOrderLine, PriceBookItem, QbdLink, QbdMatch, QbdOrderPush, QbdPush, QbdRecord
+
+log = logging.getLogger(__name__)
 
 SENDABLE = (MaterialOrder.Status.PLACED, MaterialOrder.Status.CONFIRMED, MaterialOrder.Status.PARTIAL, MaterialOrder.Status.DELIVERED)
 MAX_PER_SEND = 25
@@ -181,6 +185,16 @@ def reset(push, user=None):
     push.delete()
 
 
+def answer_lines(ret):
+    """What QuickBooks made of each line of the purchase order it just created: [{id, item, desc, qty, rate, amount, customer}]. The line ids are what a later update needs."""
+    out = []
+    for ln in ret.findall("PurchaseOrderLineRet"):
+        out.append({"id": ln.findtext("TxnLineID", "") or "", "item": ln.findtext("ItemRef/ListID", "") or "", "desc": (ln.findtext("Desc", "") or "")[:200],
+                    "qty": ln.findtext("Quantity", "") or "", "rate": ln.findtext("Rate", "") or "", "amount": ln.findtext("Amount", "") or "",
+                    "customer": ln.findtext("CustomerRef/ListID", "") or ""})
+    return out
+
+
 def record_answer(job, rs):
     """QuickBooks said yes to a PurchaseOrderAdd. Remember its id (and the EditSequence a later update would need)."""
     ret = next((e for e in rs if e.tag == "PurchaseOrderRet"), None)
@@ -188,7 +202,8 @@ def record_answer(job, rs):
     if not txn:
         raise qbd.QbdError("QuickBooks answered but did not say which purchase order it made.")
     QbdOrderPush.objects.filter(job=job).update(outcome=QbdPush.Outcome.POSTED, txn_id=txn[:40], edit_sequence=(ret.findtext("EditSequence", "") or "")[:40],
-                                               posted_at=timezone.now(), error="", ref_number=(ret.findtext("RefNumber", "") or "")[:20])
+                                               posted_at=timezone.now(), error="", ref_number=(ret.findtext("RefNumber", "") or "")[:20],
+                                               line_ids=json.dumps(answer_lines(ret)))
 
 
 def record_failure(job, message, was_sent):
@@ -327,3 +342,33 @@ def typed_lines(days=90, today=None):
     for text in qs.exclude(description="").values_list("description", flat=True):
         counts[text.strip()] = counts.get(text.strip(), 0) + 1
     return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+
+
+# --- sending automatically when an order is placed (off unless an owner turns it on) -----------------------------------------------------------------
+def set_auto_send(user, on):
+    """Turn automatic sending on or off. Only an owner; nothing is sent by turning it on, only orders placed from then on."""
+    _need_owner(user)
+    lk = qbd.link()
+    if lk.auto_send_orders != bool(on):
+        lk.auto_send_orders = bool(on)
+        lk.save(update_fields=["auto_send_orders", "updated_at"])
+        qbd._log(user, f"Purchase orders are now sent to QuickBooks {'automatically when placed' if on else 'only by hand'}.")
+    return lk
+
+
+def auto_queue(order_id):
+    """Called after an order has been placed. Queues it for QuickBooks only when automatic sending is on and changes to QuickBooks are allowed, for an order placed today.
+    It never raises and never blocks placing an order: an order that cannot go just stays on the Purchase orders page with its reason."""
+    try:
+        lk = QbdLink.objects.filter(pk=1).first()
+        if lk is None or not lk.auto_send_orders or not qbd.writes_open(lk):
+            return None
+        order = MaterialOrder.objects.filter(pk=order_id).first()
+        if order is None:
+            return None
+        return send(order, None, timezone.localdate())
+    except ValidationError as e:
+        log.info("Purchase order %s was not queued automatically: %s", order_id, " ".join(e.messages))
+    except Exception:                                    # noqa: BLE001  placing an order must never fail because of QuickBooks
+        log.warning("Automatic queueing of purchase order %s failed", order_id, exc_info=True)
+    return None
