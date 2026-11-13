@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .. import calls, lead_stall
-from ..models import BrandSettings, CallRecord, CallSettings, Employee, Job, LeadLog, Prospect, Snippet, TextMessage
+from ..models import BrandSettings, CallSettings, Employee, LeadLog, Prospect, Snippet, TextMessage
 from .common import DashboardBase
 
 

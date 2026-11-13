@@ -1,6 +1,5 @@
 """Tests: roof pins (core/roof_pins.py, core/roof_pin_views.py)."""
 import io
-import json
 from datetime import timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile

@@ -52,7 +52,10 @@ def remote_sizes():
     stack = [""]
     while stack:
         base = stack.pop()
-        dirs, files = st.listdir(base)
+        try:
+            dirs, files = st.listdir(base)
+        except FileNotFoundError:                              # no uploads yet: the folder does not exist
+            continue
         stack.extend(f"{base}/{d}".lstrip("/") for d in dirs)
         for f in files:
             n = f"{base}/{f}".lstrip("/")

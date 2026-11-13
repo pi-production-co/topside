@@ -1,7 +1,7 @@
 """Setup > Automations: "when this happens, do that" rules (rules in core/workflows.py)."""
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone

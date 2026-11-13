@@ -56,7 +56,7 @@ class PaperEstimateTests(DashboardBase):
 
 from datetime import date
 
-from core.models import Invoice, InvoiceLine, MaterialOrder, MaterialOrderLine, Payment, Supplier
+from core.models import Invoice, MaterialOrder, MaterialOrderLine, Supplier
 
 
 class PaperInvoiceTests(DashboardBase):

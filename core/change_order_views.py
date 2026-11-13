@@ -1,9 +1,8 @@
 """Change order pages: the office's list and editor, the job page's start button, and the customer's approval page (rules in core/change_orders.py)."""
-from decimal import Decimal
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponseRedirect
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
@@ -11,7 +10,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import branding, change_orders as co_rules, esign, estimate_share, job_finder, myday, paper, send_link
-from .models import ChangeOrder, Communication, Job
+from .models import ChangeOrder, Job
 
 S = ChangeOrder.Status
 

@@ -12,9 +12,9 @@ import re
 from collections import defaultdict
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count
 
-from .models import (Building, CallRecord, ChangeLog, Communication, Contact, ContactAlias, Job, Property, Prospect, QbdMatch, ReminderSent, TextMessage, TextSignup)
+from .models import (CallRecord, ChangeLog, Communication, Contact, ContactAlias, Job, Property, Prospect, QbdMatch, ReminderSent, TextMessage, TextSignup)
 
 CORP = {"inc", "llc", "co", "corp", "company", "ltd", "the", "incorporated", "corporation"}
 MAX_GROUPS = 60

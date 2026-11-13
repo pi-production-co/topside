@@ -186,7 +186,6 @@ def open_and_recent(qs, today=None):
 
 
 def for_employee(emp):
-    from django.db.models import Q
     return Task.objects.filter(assigned_to=emp) if emp else Task.objects.none()
 
 

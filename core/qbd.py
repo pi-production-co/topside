@@ -137,7 +137,7 @@ def qwc_file(base_url):
         f"  <OwnerID>{lk.owner_id}</OwnerID>\n"
         f"  <FileID>{lk.file_id}</FileID>\n"
         "  <QBType>QBFS</QBType>\n"
-        + (f"  <IsReadOnly>true</IsReadOnly>\n" if lk.read_only else "")
+        + ("  <IsReadOnly>true</IsReadOnly>\n" if lk.read_only else "")
         + "  <Scheduler>\n    <RunEveryNMinutes>5</RunEveryNMinutes>\n  </Scheduler>\n"
         "</QBWCXML>\n"
     )

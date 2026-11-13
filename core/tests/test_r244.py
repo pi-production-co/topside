@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .. import calls, sms, texting
-from ..models import CallSettings, Communication, Contact, Job, Prospect, TextMessage
+from ..models import CallSettings, Communication, Contact, Prospect, TextMessage
 from .common import DashboardBase
 
 ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100"}
@@ -210,7 +210,6 @@ class Pages(Base):
         self.assertEqual(TextMessage.objects.get().prospect_id, p.pk)
 
     def test_attention_item(self):
-        from .. import attention
         texting.ingest("+15015550101", "hi")
         self.assertEqual(texting.unseen_count(), 1)
 

@@ -16,13 +16,13 @@ import hashlib
 import io
 import re
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
-from . import books, ledger, posting
-from .models import (Account, AccountMap, BankAccount, BankImport, BankTransaction, BillPayment, ChangeLog, JournalEntry, Payment)
+from . import ledger, posting
+from .models import (Account, BankAccount, BankImport, BankTransaction, BillPayment, ChangeLog, JournalEntry, Payment)
 
 DATE_HEADS = ("date", "posted date", "posting date", "transaction date", "trans date", "post date", "posted")
 DESC_HEADS = ("description", "memo", "payee", "details", "name", "transaction description", "original description")

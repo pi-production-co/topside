@@ -1036,7 +1036,6 @@ def my_day(request):
     emp, read_only = _myday_target(request)
     scope = myday.peek_scope(request.user)
     can_peek = scope is None or bool(scope)
-    from .models import Employee
 
     context = {
         **admin.site.each_context(request),
@@ -1081,7 +1080,6 @@ def my_day(request):
 
 def field_mode(request):
     """A few giant buttons for crew on a roof: today's photos, directions, calls. Own day only."""
-    from .models import Employee
 
     emp, read_only = _myday_target(request)
     scope = myday.peek_scope(request.user)
@@ -1608,7 +1606,6 @@ def media_file(request, path):
     import posixpath
 
     from django.conf import settings
-    from django.core.files.storage import FileSystemStorage
     from django.http import FileResponse, Http404, HttpResponseRedirect
     from django.utils._os import safe_join
 

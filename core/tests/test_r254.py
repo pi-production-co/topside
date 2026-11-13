@@ -5,7 +5,7 @@ from unittest import mock
 from django.urls import reverse
 
 from .. import facebook, marketing
-from ..models import FacebookConnection, MarketingPost
+from ..models import FacebookConnection
 from .test_r252 import Base
 
 ENV = {"META_APP_ID": "123", "META_APP_SECRET": "sec"}

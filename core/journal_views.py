@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from . import ledger_check, posting
 from .bills import to_cents
-from .models import Account, ChangeLog, Job, JournalEntry, JournalLine
+from .models import Account, Job, JournalEntry
 
 ROWS = 8
 

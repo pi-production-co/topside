@@ -13,9 +13,8 @@ import io
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Sum
 
-from . import banking, books, ledger, posting
+from . import banking, ledger, posting
 from .models import Account, AccountMap, Bill, ChangeLog, Invoice, JournalEntry
 
 NAME_HEADS = ("account", "account name", "name", "full name")

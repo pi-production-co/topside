@@ -8,7 +8,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import sms, texting, workflows
+from .. import sms, workflows
 from ..models import (BrandSettings, CallSettings, Contact, Employee, Estimate, Invoice, JobStageHistory, LeadEmail, Prospect, Snippet, Task, TextMessage, Workflow, WorkflowRun)
 from .common import DashboardBase
 

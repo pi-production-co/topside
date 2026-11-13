@@ -14,9 +14,8 @@ Matching a QuickBooks invoice to a Topside job, strongest first:
 Matches by customer are only imported when the owner ticks the box; anything unmatched is listed, never guessed.
 """
 import csv
-import io
 import re
-from collections import Counter, OrderedDict
+from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 

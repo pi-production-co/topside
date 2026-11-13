@@ -1,5 +1,4 @@
 """Setup > After-hours alerts (rules in core/after_hours.py)."""
-from datetime import timedelta
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied

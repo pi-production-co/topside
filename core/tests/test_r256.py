@@ -3,7 +3,6 @@ from datetime import timedelta
 from unittest import mock
 
 from django.urls import reverse
-from django.utils import timezone
 
 from .. import facebook, marketing, marketing_schedule as ms
 from ..models import FacebookConnection

@@ -1,5 +1,4 @@
 """Tests: scheduled posts (core/marketing_schedule.py)."""
-import os
 from datetime import datetime, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo

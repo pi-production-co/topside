@@ -1,8 +1,7 @@
 """Tests: Sales hub (core/sales_hub_views.py)."""
 from django.urls import reverse
 
-from .. import texting
-from ..models import Prospect, TextMessage
+from ..models import TextMessage
 from .common import DashboardBase
 
 

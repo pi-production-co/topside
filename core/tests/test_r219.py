@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .. import lead_sequence as ls, leads
-from ..models import BrandSettings, LeadSequence, Prospect, SequenceSend
+from ..models import BrandSettings, Prospect, SequenceSend
 from .common import DashboardBase
 
 TZ = ZoneInfo(timezone.get_current_timezone_name())

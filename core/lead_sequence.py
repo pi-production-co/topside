@@ -23,6 +23,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import branding, estimates, sms, texting
 from .models import LeadAlertSettings, LeadSequence, LeadSequenceStep, Prospect, SequenceSend
 
@@ -187,7 +188,7 @@ def preview(step, brand):
 
 
 def _stamp(now):
-    return timezone.localtime(now).strftime("%b %-d, %-I:%M %p")
+    return _datefmt.md_clock(timezone.localtime(now))
 
 
 def send_step(prospect, step, now=None, number=None):

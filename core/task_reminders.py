@@ -16,7 +16,6 @@ Rules, checked every time:
 Pure Python plus the ORM (no HTML) so it can be unit-tested; mail goes through Django, texts through core/sms.py.
 """
 import logging
-from datetime import timedelta
 from email.utils import formataddr, parseaddr
 
 from django.conf import settings

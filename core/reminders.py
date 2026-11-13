@@ -24,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import branding, sms, text_consent
-from .models import REMINDER_DEFAULT, REMINDER_FIELDS, Communication, ReminderSent, ScheduleEntry
+from .models import REMINDER_DEFAULT, Communication, ReminderSent, ScheduleEntry
 
 MAX_TRIES = 3
 SKIP_KINDS = (ScheduleEntry.Kind.DELIVERY,)

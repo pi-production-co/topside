@@ -2,13 +2,12 @@
 import io
 from unittest import mock
 
-from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from PIL import Image
 
 from .. import marketing, roles
-from ..models import Employee, JobFile, MarketingPost, MarketingSettings
+from ..models import JobFile, MarketingPost, MarketingSettings
 from .common import DashboardBase
 
 

@@ -16,6 +16,7 @@ from django.core.validators import validate_email
 from django.db.models import Sum
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import lead_alerts, sms, text_consent
 from .models import Contact, Employee, Job, LeadLog, Payment, Prospect
 
@@ -42,7 +43,7 @@ def _clean(text, limit):
 
 
 def _stamp(now=None):
-    return timezone.localtime(now or timezone.now()).strftime("%b %-d, %-I:%M %p")
+    return _datefmt.md_clock(timezone.localtime(now or timezone.now()))
 
 
 def _find_open(phone_number, email):

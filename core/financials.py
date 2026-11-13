@@ -15,7 +15,7 @@ from calendar import monthrange
 from datetime import date, timedelta
 from io import StringIO
 
-from django.db.models import Q, Sum
+from django.db.models import Sum
 
 from .models import Account, AccountMap, BankAccount, Job, JournalLine
 

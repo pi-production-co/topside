@@ -4,11 +4,10 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import job_status
-from .models import Job, JobHold
+from .models import Job
 
 
 def _back(request, job):

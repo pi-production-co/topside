@@ -14,7 +14,6 @@ Pure data layer (no HTML) so it can be unit-tested.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
-from decimal import Decimal
 from urllib.parse import quote_plus
 
 from django.core.exceptions import ObjectDoesNotExist

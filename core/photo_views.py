@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import branding, myday, photos
-from .models import Job, JobFile, ScheduleEntry
+from .models import Job, JobFile
 
 MAX_FILES_PER_REQUEST = 10
 

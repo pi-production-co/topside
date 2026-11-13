@@ -5,7 +5,7 @@ Closing a month locks the books through its last day (core/books.py), so nothing
 Months close in order, one at a time. Hard checks must pass; soft checks (a statement not reconciled to the month's end, drafts waiting) can be
 acknowledged. The accountant then signs the month off. The owner can reopen the latest closed month.
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction

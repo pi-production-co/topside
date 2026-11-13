@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .. import call_queue, lead_score
-from ..models import Contact, Job, Prospect
+from ..models import Contact, Prospect
 from .common import DashboardBase
 
 

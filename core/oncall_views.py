@@ -1,5 +1,5 @@
 """Schedule > On call: see the next weeks, change one, or fill many in turn (rules in core/oncall.py)."""
-from datetime import date, timedelta
+from datetime import date
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied

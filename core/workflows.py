@@ -249,7 +249,7 @@ def perform(wf, subj, now):
         if not p.follow_up_on or p.follow_up_on > day:
             p.follow_up_on = day
             p.save(update_fields=["follow_up_on", "updated_at"])
-        return f"call queue on {day:%b %-d}"
+        return f"call queue on {day:%b} {day.day}"
     if a == "assign":
         p = subj.prospect
         if not wf.employee_id or not wf.employee.active:

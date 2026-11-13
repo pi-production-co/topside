@@ -24,7 +24,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import branding, sms, voice
-from .models import CallListen, CallRecord, CallSettings, Communication, Contact, Employee, Job, Prospect
+from .models import CallListen, CallRecord, CallSettings, Communication, Contact, Job, Prospect
 
 log = logging.getLogger(__name__)
 API = "https://api.twilio.com/2010-04-01/Accounts/{sid}"

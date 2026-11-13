@@ -5,6 +5,7 @@ that writes out dictation and calls, so it is off until an owner ticks the box i
 """
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import branding, lead_timeline, voice
 from .models import CallSettings
 
@@ -33,7 +34,7 @@ def history(prospect):
     events = lead_timeline.build(prospect)[:MAX_EVENTS]
     lines = []
     for e in reversed(events):
-        when = timezone.localtime(e["at"]).strftime("%b %-d")
+        when = _datefmt.md(timezone.localtime(e["at"]))
         bits = [e["title"]]
         if e.get("detail"):
             bits.append(e["detail"][:300])

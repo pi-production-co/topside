@@ -21,7 +21,6 @@ import base64
 import csv
 import gc
 import hashlib
-import io
 import json
 import logging
 import re

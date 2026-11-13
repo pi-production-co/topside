@@ -5,7 +5,6 @@ Pure data layer (no HTML); pages are in core/daily_report_views.py, the customer
 """
 from datetime import date
 
-from django.urls import reverse
 from django.utils import timezone
 
 from . import send_link

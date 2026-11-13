@@ -4,14 +4,14 @@ Project timeline (r171): the phases of a larger job, and the numbers behind the 
 Dates are working days (Monday to Friday). A phase is *late* when its last day has passed and it is not finished, and *behind* when
 its first day has passed and nothing has been done. No HTML in here, so it can be unit-tested.
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from . import photos
-from .models import Job, JobPhase, PhaseTemplate, PhaseTemplateItem
+from .models import Job, JobPhase
 
 MAX_PHASES = 60
 CLOSED_STAGES = ("lost", "closed_out")

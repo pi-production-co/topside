@@ -14,6 +14,12 @@ from .marketing import MarketingError
 from .models import Job, MarketingPost, MarketingSettings
 
 
+def _slot_text(d):
+    """Tue Oct 7 at 3:05 PM (no %-d / %-I: those crash on Windows)."""
+    return f"{d:%a %b} {d.day} at {d.hour % 12 or 12}:{d:%M} {d:%p}"
+
+
+
 def can_see(request):
     return marketing.can_view(request.user)
 
@@ -133,7 +139,7 @@ def post_page(request, pk):
                     except ValueError:
                         raise MarketingError("That date and time was not understood.")
                     when = marketing_schedule.schedule(post, request.user, timezone.make_aware(naive), networks=nets)
-                messages.success(request, "Scheduled for " + timezone.localtime(when).strftime("%a %b %-d at %-I:%M %p") + ". It goes out within the hour after that.")
+                messages.success(request, "Scheduled for " + _slot_text(timezone.localtime(when)) + ". It goes out within the hour after that.")
             elif act == "unschedule":
                 if not marketing.can_approve(request.user):
                     raise PermissionDenied
@@ -286,7 +292,7 @@ def facebook_disconnect(request):
 
 def _next_slot_text():
     try:
-        return timezone.localtime(marketing_schedule.next_slot()).strftime("%a %b %-d at %-I:%M %p")
+        return _slot_text(timezone.localtime(marketing_schedule.next_slot()))
     except MarketingError:
         return ""
 

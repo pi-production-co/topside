@@ -16,7 +16,7 @@ from django.db.models.signals import post_delete, post_save
 from django.utils import timezone
 
 from . import leads, sms
-from .models import Contact, Prospect
+from .models import Contact
 
 BASE = 40
 HOT_AT, WARM_AT = 70, 40

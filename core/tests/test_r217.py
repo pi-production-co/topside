@@ -1,6 +1,5 @@
 """Tests: the call queue (core/call_queue.py) and the Log a call changes that keep it moving."""
 from datetime import timedelta
-from unittest import mock
 
 from django.urls import reverse
 from django.utils import timezone

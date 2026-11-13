@@ -1,5 +1,4 @@
 """Reports > Report builder (rules and fields in core/report_builder.py)."""
-from urllib.parse import urlencode
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied

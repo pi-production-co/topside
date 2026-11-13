@@ -105,7 +105,6 @@ class GraphTests(DashboardBase):
                            "body": {"contentType": "html", "content": "<p>Friday at 9 works</p>"}, "sentDateTime": "2026-10-28T14:30:00Z", "isDraft": False}]}
 
     def test_sync_in_and_out(self):
-        from core.models import MailboxLink
         with mock.patch.dict("os.environ", {"CRM_MS_TENANT": "t", "CRM_MS_CLIENT_ID": "c", "CRM_MS_CLIENT_SECRET": "s"}), \
                 mock.patch.object(lead_inbox, "_graph_token", return_value="tok"), mock.patch.object(lead_inbox, "_graph_get", side_effect=self.fake):
             r = lead_inbox.poll()

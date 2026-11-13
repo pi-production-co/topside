@@ -321,7 +321,6 @@ def add_inspections(today=None):
 
 def add_change_orders():
     """DEMO: on two jobs that are under way, one approved change order (decking) and one waiting for the customer. Safe to run twice."""
-    from decimal import Decimal
 
     from . import change_orders as co
     from .models import ChangeOrder
@@ -371,7 +370,7 @@ def add_portal():
 
 def add_names_and_pmp():
     """DEMO: an apartment complex saved under a first name only (for the business-names review page) and a gutter-cleaning (PMP) job. Safe to run twice."""
-    from .models import Contact, Property, StageDefinition
+    from .models import Contact, StageDefinition
     if Contact.objects.filter(name="Willow").exists():
         return 0
     c = Contact.objects.create(name="Willow", phone="(501) 555-0177", source="Demo")

@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import leads, lead_timeline
-from core.models import CallRecord, Employee, Prospect, SequenceSend
+from core.models import CallRecord, Prospect, SequenceSend
 from core.tests.common import DashboardBase
 
 

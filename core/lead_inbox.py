@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import branding, estimates, lead_alerts, lead_sequence
 from .models import Employee, InboxStatus, LeadAlertSettings, LeadEmail, LeadLog, MailboxLink, Prospect
 
@@ -410,7 +411,7 @@ def reply(prospect, user, subject, body, now=None):
     emp = Employee.objects.filter(user=user).first() if getattr(user, "pk", None) else None
     who = (getattr(user, "get_full_name", lambda: "")() or getattr(user, "get_username", lambda: "")() or "someone").strip()
     LeadLog.objects.create(prospect=prospect, employee=emp, who=who[:150], outcome="email", note=(msg.subject + "\n" + body)[:1000], at=now)
-    prospect.notes = (prospect.notes + "\n" if prospect.notes else "") + f"{timezone.localtime(now).strftime('%b %-d, %-I:%M %p')}, {who}: emailed them ({msg.subject})."
+    prospect.notes = (prospect.notes + "\n" if prospect.notes else "") + f"{_datefmt.md_clock(timezone.localtime(now))}, {who}: emailed them ({msg.subject})."
     fields = ["notes", "updated_at"]
     if not prospect.first_contact_at:
         prospect.first_contact_at = now

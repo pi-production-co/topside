@@ -7,7 +7,6 @@ from datetime import date
 from unittest import mock
 
 from django.core import mail
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 

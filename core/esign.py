@@ -8,7 +8,6 @@ Pure data layer (no HTML); the pad is core/templates/core/_sign_pad.html.
 import base64
 import hashlib
 import io
-import json
 import logging
 import uuid
 
@@ -18,7 +17,13 @@ from django.core.mail import EmailMessage
 from django.utils import timezone
 
 from . import branding, estimates
-from .models import ChangeOrder, Estimate, JobFile, PaperSignature, SignedPaper
+from .models import Estimate, JobFile, PaperSignature, SignedPaper
+
+
+def _signed_text(d):
+    """March 4, 2026 at 3:05 PM CST (no %-d / %-I: those crash on Windows)."""
+    return f"{d:%B} {d.day}, {d.year} at {d.hour % 12 or 12}:{d:%M} {d:%p} {d:%Z}"
+
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +149,7 @@ def _pdf(paper, content, sigs, brand):
     blocks = []
     for sg in sigs:
         img = Image(io.BytesIO(sg._png), width=2.4 * inch, height=0.9 * inch, kind="proportional")
-        blocks.append([img, P(f"{sg.name}\nSigned {timezone.localtime(sg.signed_at):%B %-d, %Y at %-I:%M %p %Z}", small)])
+        blocks.append([img, P(f"{sg.name}\nSigned {_signed_text(timezone.localtime(sg.signed_at))}", small)])
     if blocks:
         sig_table = Table(blocks, colWidths=[2.8 * inch, 3.9 * inch])
         sig_table.setStyle(TableStyle([("LINEBELOW", (0, 0), (0, -1), 0.5, colors.black), ("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))

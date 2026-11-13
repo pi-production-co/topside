@@ -176,7 +176,11 @@ def verify(payload, header, now=None):
     if abs((now or time.time()) - t) > TOLERANCE:
         raise BadSignature("too old")
     expected = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
-    if not any(hmac.compare_digest(expected, s) for s in sigs):
+    try:
+        good = any(hmac.compare_digest(expected, s) for s in sigs)
+    except TypeError:                                        # a header with non-ASCII characters: not a real signature
+        good = False
+    if not good:
         raise BadSignature("signature")
     try:
         return json.loads(payload.decode())

@@ -5,7 +5,6 @@ Columns are StageDefinition rows, so adding or reordering a stage in the admin
 changes the board with no code change. Free of HTML so it can be unit-tested.
 """
 from dataclasses import dataclass, field
-from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import OuterRef, Q, Subquery

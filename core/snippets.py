@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import branding, estimates, lead_sequence
 from .models import LeadLog, Snippet
 
@@ -66,6 +67,6 @@ def send_email(snippet, prospect, user, now=None):
     emp = Employee.objects.filter(user=user).first() if getattr(user, "pk", None) else None
     who = (getattr(user, "get_full_name", lambda: "")() or getattr(user, "get_username", lambda: "")() or "someone").strip()
     LeadLog.objects.create(prospect=prospect, employee=emp, who=who[:150], outcome="email", note=msg.subject[:200], at=now)
-    prospect.notes = (prospect.notes + "\n" if prospect.notes else "") + f"{timezone.localtime(now).strftime('%b %-d, %-I:%M %p')}, {who}: emailed them ({msg.subject})."
+    prospect.notes = (prospect.notes + "\n" if prospect.notes else "") + f"{_datefmt.md_clock(timezone.localtime(now))}, {who}: emailed them ({msg.subject})."
     prospect.save(update_fields=["notes", "updated_at"])
     return msg.subject

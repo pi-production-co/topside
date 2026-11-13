@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Contact, Job, Payment, Property, Prospect
+from .models import Contact, Job, Payment, Prospect
 
 FOLLOW_UP_DAYS = 14
 

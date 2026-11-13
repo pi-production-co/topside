@@ -3,7 +3,6 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone as tz
 
@@ -171,7 +170,6 @@ class NewCustomerEstimateTests(R197Base):
 class OnMyWayTests(R197Base):
     def setUp(self):
         super().setUp()
-        from datetime import datetime, time
         from .. import sms
         from ..models import Employee, ScheduleEntry
         self.sent = []

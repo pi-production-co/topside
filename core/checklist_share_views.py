@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import branding, checklists, cloud, myday
+from . import branding, checklists, cloud
 from . import checklist_share as share
 from .checklist_views import _address, _when
 from .estimate_views import _public

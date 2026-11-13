@@ -10,7 +10,6 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from . import banking, posting, reconcile
-from .bills import to_cents
 from .models import Account, BankAccount, BankImport, BankTransaction, Reconciliation
 
 

@@ -3505,7 +3505,7 @@ class OnCallWeek(Timestamped):
         ordering = ["week_start"]
 
     def __str__(self):
-        return f"On call, week of {self.week_start:%b %-d}"
+        return f"On call, week of {self.week_start:%b} {self.week_start.day}"
 
 class AfterHoursSettings(models.Model):
     """After-hours alerts to whoever is on call (core/after_hours.py). One row. Off until an owner turns it on."""

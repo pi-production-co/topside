@@ -17,13 +17,12 @@ import re
 import secrets
 import urllib.error
 import urllib.request
-from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
 from . import sms
-from .models import Contact, Employee, Job, Prospect, SequenceSend
+from .models import Contact, Employee, Prospect, SequenceSend
 
 MAX_BYTES = 2_000_000
 MAX_ROWS = 5000

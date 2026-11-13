@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from .models import Employee, TimeEntry
+from .models import TimeEntry
 
 OVERTIME_AFTER = Decimal(40)
 KINDS = ("job", "shop", "travel", "training")

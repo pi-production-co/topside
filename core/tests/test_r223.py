@@ -2,7 +2,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import lead_dupes
-from core.models import CallRecord, Contact, Prospect, SequenceSend
+from core.models import CallRecord, Prospect, SequenceSend
 from core.tests.common import DashboardBase
 
 

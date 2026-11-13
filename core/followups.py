@@ -102,7 +102,7 @@ def send_reminder(estimate, user, request=None, message=""):
     body = (message or "").strip() or default_message(row, brand)
     link = share.public_url(row["estimate"], request)
     text = f"{body}\n\nView, accept or ask a question online: {link}\n\nThank you" + (f",\n{brand.company_name}" if brand.company_name else ".")
-    subject = f"Checking in on your roof estimate" + (f" from {brand.company_name}" if brand.company_name else "")
+    subject = "Checking in on your roof estimate" + (f" from {brand.company_name}" if brand.company_name else "")
     _, addr = parseaddr(settings.DEFAULT_FROM_EMAIL)
     sender = formataddr((brand.company_name, addr or settings.DEFAULT_FROM_EMAIL)) if brand.company_name else (addr or settings.DEFAULT_FROM_EMAIL)
     msg = EmailMultiAlternatives(subject, text, sender, [row["email"]], reply_to=[brand.company_email] if brand.company_email else None)

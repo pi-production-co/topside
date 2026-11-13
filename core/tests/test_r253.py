@@ -1,13 +1,10 @@
 """Tests: ready-to-showcase list, website portfolio, photos on the review page (r252)."""
-import io
 
-from django.core.files.base import ContentFile
 from django.urls import reverse
-from PIL import Image
 
 from .. import marketing, reviews
-from ..models import JobFile, MarketingPost, ReviewRequest
-from .test_r252 import Base, jpeg
+from ..models import JobFile, ReviewRequest
+from .test_r252 import Base
 
 
 class Ready(Base):

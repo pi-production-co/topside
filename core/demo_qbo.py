@@ -10,7 +10,7 @@ Never run on real data: the demo_reset / demo_add_quickbooks commands and the do
 """
 import csv
 import io
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.utils import timezone

@@ -12,7 +12,6 @@ from . import branding, estimates, lead_sequence as ls, texting
 def texting_ready():
     return texting.auto_ready()
 
-from .models import Prospect
 
 
 def can_manage(request):

@@ -17,10 +17,10 @@ import logging
 import re
 from datetime import timedelta
 
-from django.db.models import Max, Q
+from django.db.models import Max
 from django.utils import timezone
 
-from . import branding, lead_alerts, sms
+from . import lead_alerts, sms
 from .models import CallSettings, Communication, Contact, Job, Prospect, TextMessage
 
 log = logging.getLogger(__name__)

@@ -3,14 +3,14 @@ import json
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import branding, checklist_share, checklists, myday, photos, send_link
+from . import branding, checklist_share, checklists, myday, send_link
 from .models import ChecklistTemplate, Job, JobChecklist, JobChecklistItem, ScheduleEntry
 
 

@@ -4,7 +4,6 @@ Columns (any order, extra columns ignored): name (required), category, unit, cos
 A row whose name matches an item already in the price book (ignoring capitals) updates that item, but only the columns present in the file.
 Pure data layer; the page is core/pricebook_import_views.py."""
 import csv
-import io
 import re
 from decimal import Decimal, InvalidOperation
 

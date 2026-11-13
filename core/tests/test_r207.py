@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .. import leads
-from ..models import Contact, Invoice, Job, Payment, Prospect, TextSignup
+from ..models import Invoice, Job, Payment, Prospect, TextSignup
 from .common import PhotoBase
 
 

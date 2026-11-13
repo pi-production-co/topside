@@ -11,14 +11,14 @@ A claim is "quiet" when nobody has talked to the insurer for QUIET_DAYS and no f
 
 Pure data layer (no HTML) so it can be unit-tested; the page is in core/claim_views.py.
 """
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from .models import ClaimAmount, Communication, InsuranceClaim, Note, Payment
+from .models import ClaimAmount, InsuranceClaim, Note, Payment
 
 QUIET_DAYS = 14
 MONEY_MAX_CENTS = 100_000_000_00      # $100 million; a typo guard

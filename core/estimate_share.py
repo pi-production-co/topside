@@ -321,7 +321,7 @@ def send_receipt(estimate, name, brand):
             f"for {estimates.money(estimate.accepted_total_cents or estimate.total_cents)}. We'll be in touch soon to schedule the work."
             + (f"\n\nIf you have questions, call {brand.company_phone}." if brand.company_phone else "") + (f"\n\n{company}" if company else ""))
     try:
-        send_mail(f"We received your estimate acceptance" + (f" - {company}" if company else ""), body, settings.DEFAULT_FROM_EMAIL, [to],
+        send_mail("We received your estimate acceptance" + (f" - {company}" if company else ""), body, settings.DEFAULT_FROM_EMAIL, [to],
                   fail_silently=False)
         return True
     except Exception:                                  # noqa: BLE001

@@ -25,6 +25,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from . import datefmt as _datefmt
 from . import branding, sms, texting
 from .models import Contact, Property, Prospect, StormBatch, StormEvent, StormRecipient, StormSettings
 
@@ -176,7 +177,7 @@ def render(template, contact, events):
     brand = branding.current()
     first = ((contact.name or "").split() or [""])[0].strip().title() or "there"
     onset = max((e.onset or e.expires for e in events), default=timezone.now())
-    text = (template or "").replace("{first}", first).replace("{company}", brand.company_name or "your roofer").replace("{date}", timezone.localtime(onset).strftime("%A, %b %-d"))
+    text = (template or "").replace("{first}", first).replace("{company}", brand.company_name or "your roofer").replace("{date}", _datefmt.md_long(timezone.localtime(onset)))
     text = " ".join(text.split())
     if "stop" not in text.lower():
         text += " Reply STOP to opt out."
@@ -297,7 +298,7 @@ def reply_lead(number, contact, text, now=None):
     if not got:
         return None
     site = contact.properties.order_by("id").first()
-    day = timezone.localtime(got.sent_at).strftime("%b %-d")
+    day = _datefmt.md(timezone.localtime(got.sent_at))
     return Prospect.objects.create(
         name=contact.name, phone=contact.phone, email=contact.email, source="Storm text", status=Prospect.Status.NEW, follow_up_on=timezone.localdate(now),
         address=site.address if site else "", city=site.city if site else "", state=site.state if site else "", zip_code=site.zip_code if site else "",

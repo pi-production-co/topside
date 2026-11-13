@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
+from . import datefmt as _datefmt
 from . import branding, changelog, geocoding, lead_lists, links, roles
 from .places import PropertyForm
 from . import models as m
@@ -824,7 +825,6 @@ class EmployeeAdmin(ModelAdmin):
     def save_model(self, request, obj, form, change):
         make = form.cleaned_data.get("create_login") and self._may_make_login(request) and not obj.user_id
         if make:
-            import secrets
 
             from django.contrib.auth import get_user_model
 
@@ -1881,7 +1881,7 @@ class ChangeLogAdmin(ModelAdmin):
 
     @admin.display(description="When", ordering="at")
     def when(self, obj):
-        return timezone.localtime(obj.at).strftime("%b %-d, %Y %-I:%M %p")
+        return _datefmt.mdy_clock(timezone.localtime(obj.at))
 
     @admin.display(description="By", ordering="who")
     def by(self, obj):

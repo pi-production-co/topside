@@ -5,7 +5,6 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from .. import sms, stage_messages
 from ..models import BrandSettings, Communication, Contact, Job, JobStageHistory, StageDefinition, StageMessage, StageMessageSent

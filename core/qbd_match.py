@@ -21,7 +21,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 
 from .models import Contact, Invoice, Job, QbdMatch, QbdRecord, Subcontractor, Supplier  # noqa: F401
 from .pipeline import CLOSED_KEYS
-from .qbo_invoices import _name_options, customer_name, job_name
+from .qbo_invoices import _name_options, job_name
 
 CUTOFF = 0.86
 MAX_SUGGESTIONS = 3

@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import photos
-from .models import UNIT_SHORT, Estimate, MaterialList, MaterialListItem, MaterialTemplate, PriceBookItem
+from .models import UNIT_SHORT, Estimate, MaterialList, MaterialListItem, PriceBookItem
 
 MATERIAL_CATEGORIES = [c for c in PriceBookItem.Category.values if c not in ("labor", "other")]
 

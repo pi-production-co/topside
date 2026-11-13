@@ -79,7 +79,7 @@ def add_estimates(now=None):
       * a handful of new jobs: estimates still out (one with Good / Better / Best), drafts, and a few declined.
     Returns how many estimates were made.
     """
-    from .models import Contact, Employee, Estimate, Job, StageDefinition
+    from .models import Employee, Estimate, Job, StageDefinition
 
     now = now or timezone.now()
     reps = [Employee.objects.get_or_create(name=n, defaults={"role": Employee.Role.SALES})[0] for n in REPS]
