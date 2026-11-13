@@ -115,6 +115,12 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+    if "test" in sys.argv[1:2]:
+        # Tests only. The test database is a file in the computer's temp folder (not OneDrive) instead of memory, so `manage.py test --keepdb` can reuse it and skip
+        # the minute it takes to build one from the 148 migrations. Saving is switched to the fast, unsafe-on-power-cut mode: it is a throwaway copy.
+        import tempfile
+        DATABASES["default"]["TEST"] = {"NAME": str(Path(tempfile.gettempdir()) / "topside_test.sqlite3")}
+        DATABASES["default"]["OPTIONS"] = {"init_command": "PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;"}
 
 
 # Where people land after signing in when they did not come from a particular page (for example a bookmarked sign-in link).

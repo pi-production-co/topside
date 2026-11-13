@@ -64,7 +64,11 @@ On your own computer none of these are needed. On the web host (Render) they are
 
 - `config/`: Django settings and the URL list (`config/urls.py`).
 - `core/`: the one app. A feature is usually a pair: `thing.py` holds the rules and data (no HTML, easy to test) and `thing_views.py` holds the pages. Templates are in `core/templates/core/`.
-- `core/tests/`: one file per round or feature. Run everything with `python manage.py test` (about 11 minutes), or one file, for example `python manage.py test core.tests.test_menu_tabs`.
+- `core/tests/`: one file per round or feature. How to run them, fastest first:
+  - `python tools/test_changed.py` runs only the tests your changes can affect (add `--list` to just see which). Usually seconds to a minute.
+  - `python manage.py test --keepdb core.tests.test_menu_tabs` runs one file. `--keepdb` reuses the saved test database, so after the first run it starts in about 8 seconds instead of over a minute.
+  - Before pushing: `python tools/test_changed.py --all` (or `python manage.py test --keepdb --parallel 4`), about 6 minutes on a 4-core computer instead of about 12. Parallel runs need `pip install -r requirements-dev.txt` once (it adds `tblib` and `ruff`).
+  - If the saved test database ever seems stale or odd, add `--fresh` to `tools/test_changed.py`, or delete `topside_test*.sqlite3` from your temp folder.
 - `core/migrations/`: the database changes, in order.
 - `core/demo/`: the fictional-data builders behind the demo copy (`manage.py seed_demo`, `demo_reset` and the other `demo_*` commands).
 - `docs/MODULE_MAP.md` lists every module with its one-line purpose.

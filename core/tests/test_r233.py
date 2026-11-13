@@ -38,6 +38,7 @@ class FormsDoNotListEveryJobTests(Base):
 
     def test_form_cost_does_not_grow_with_the_number_of_jobs(self):
         self.jobs(3)
+        self.client.get(reverse("admin:core_subworkorder_add"))              # warm up once: the first request in a fresh process does one-off cache queries
         a = queries(self.client, reverse("admin:core_subworkorder_add"))
         self.jobs(30, start=10)
         self.assertEqual(queries(self.client, reverse("admin:core_subworkorder_add")), a)

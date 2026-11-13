@@ -823,3 +823,16 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Import from QuickBooks** no longer brings back a purchase order Topside already holds under the same PO number.
 - New: model `QbdOrderPush`, `PriceBookItem.qbd_item`, `QbdLink.po_item` (migration 0147); code in `core/qbd_orders.py`; design in `docs/DESIGN_QBD_PURCHASE_ORDERS.md`; live test steps in `docs/TEST_QBD_PURCHASE_ORDERS.md`; tests in `core/tests/test_qbd_orders.py`.
 
+## r316 - Preparing the next purchase order stages
+- **QuickBooks' answer to a change is now kept** (up to 20,000 characters) next to the request, and each sent purchase order on the Purchase orders page has **Show request and answer** (owners), including what QuickBooks made of every line (item, quantity, rate, amount, its own line id). It makes a live test easy to read and share.
+- **Each line's QuickBooks id is saved** when a purchase order is created (`QbdOrderPush.line_ids`); a later update needs them and they only come in that first answer.
+- **Automatic sending when an order is placed**, **off by default** (a switch on the Purchase orders page, owners only). When on: an order that becomes Placed, wherever that happens, is queued after the whole save is done (so lines saved a moment later are included), only while changes to QuickBooks are allowed, only for orders placed today. It never blocks placing an order; one that is not ready simply waits with its reason.
+- **Subcontractors can be matched to QuickBooks vendors by hand** on the Match tab, and the settings page has an optional **Item for subcontractor labor** choice.
+- Designs for the next stages: `docs/DESIGN_QBD_PURCHASE_ORDER_UPDATES.md` (update a sent PO) and `docs/DESIGN_QBD_SUBCONTRACTOR_POS.md` (sub work orders).
+- Migration 0148 (`line_ids`, `auto_send_orders`, `po_sub_item`).
+
+## r317 - Faster tests
+- **Reusable test database**: while running tests, the database is a file in the temp folder (not memory), so `manage.py test --keepdb` skips replaying all 148 migrations. A tiny test used to take 72 seconds (almost all setup); the second run takes 8. Per-test speed is unchanged.
+- **Parallel runs work**: `manage.py test --parallel 4` runs the whole suite in about 6 minutes (was about 12) on a 4-core computer. It needs `tblib` (new `requirements-dev.txt`, which also pins `ruff`), otherwise a failing test crashes the runner instead of being reported. One test (`test_r233`'s query-count check) warms the page before measuring, since the first request in a fresh worker does one-off cache queries.
+- **`tools/test_changed.py`** runs only the tests your changes can affect: it reads which core modules each test imports, follows templates and URL names back to their views, and runs everything when you change something nearly everything uses (models, settings, URLs, migrations). `--list`, `--since`, `--all`, `--fresh`.
+

@@ -1,0 +1,5 @@
+# Extra tools for working on Topside on your own computer. The web host does not need these (render.yaml installs requirements.txt only).
+#   pip install -r requirements-dev.txt
+-r requirements.txt
+ruff==0.17.5      # `ruff check`: undefined names, unused imports and variables (settings in ruff.toml)
+tblib==3.2.2      # lets `manage.py test --parallel` show a failing test's details instead of crashing
