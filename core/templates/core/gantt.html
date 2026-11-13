@@ -1,7 +1,9 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% block extrastyle %}{{ block.super }}{% include "core/_gantt_styles.html" %}{% endblock %}
 {% block content %}
 <div class="gt" id="gantt-page">
+  {% tab_strip "jobs" %}
   <h1>Project timelines</h1>
   <p class="muted">Every job that has a timeline, on one calendar. Click a job's name to open its full timeline.</p>
   {% if can_start %}<section class="gt-card" id="gt-new" style="padding:14px 16px;margin-bottom:12px"><h2 style="margin:0 0 8px;font-size:1.05rem">Start or open a timeline</h2>

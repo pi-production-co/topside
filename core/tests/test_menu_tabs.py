@@ -54,3 +54,54 @@ class TabStripTests(DashboardBase):
     def test_unknown_family_is_empty(self):
         with override_settings(MENU_SLIM=True):
             self.assertEqual(tabs.tabs_for("nope", None), [])
+
+
+JOBS_URLS = ["pipeline_board", "admin:core_job_changelist", "stuck_jobs", "gantt", "jobs_hub"]
+SCHEDULE_URLS = ["schedule_board", "visit_list", "on_call", "weather_watch", "reminders", "crew_days", "schedule_hub"]
+
+
+class JobsAndScheduleTabs(DashboardBase):
+    def check_family(self, family, names, always_on=("day_sheet",)):
+        for name in names:
+            r = self.client.get(reverse(name))
+            self.assertEqual(r.status_code, 200, name)
+            self.assertContains(r, f'id="tabs-{family}"', msg_prefix=name)
+            for other in list(names) + list(always_on):
+                self.assertContains(r, f'href="{reverse(other)}"', msg_prefix=f"{name} -> {other}")
+            self.assertContains(r, f'<a href="{reverse(name)}" class="on" aria-current="page">', msg_prefix=name)
+
+    def test_off_by_default(self):
+        for name in JOBS_URLS + SCHEDULE_URLS:
+            r = self.client.get(reverse(name))
+            self.assertNotContains(r, 'class="ts"', msg_prefix=name)
+
+    @override_settings(MENU_SLIM=True)
+    def test_jobs_pages_share_one_strip(self):
+        self.check_family("jobs", JOBS_URLS, always_on=())
+
+    @override_settings(MENU_SLIM=True)
+    def test_schedule_pages_share_one_strip(self):
+        self.check_family("schedule", SCHEDULE_URLS)
+
+    @override_settings(MENU_SLIM=True)
+    def test_the_printable_day_sheet_has_no_strip(self):
+        r = self.client.get(reverse("day_sheet"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'class="ts"')
+
+    @override_settings(MENU_SLIM=True)
+    def test_other_hubs_have_no_strip_yet(self):
+        r = self.client.get(reverse("marketing_hub"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'class="ts"')
+
+    @override_settings(MENU_SLIM=True)
+    def test_someone_who_only_sees_jobs_gets_only_job_tabs(self):
+        self.limited_user("view_job", "view_scheduleentry")
+        r = self.client.get(reverse("pipeline_board"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, f'href="{reverse("stuck_jobs")}"')
+        self.assertContains(r, 'id="tabs-jobs"')
+        r = self.client.get(reverse("visit_list"))
+        self.assertContains(r, f'href="{reverse("schedule_board")}"')
+        self.assertNotContains(r, f'<a href="{reverse("reminders")}"')                 # reminder texts need their own permission

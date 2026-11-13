@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load money %}
 
 {% block extrastyle %}{{ block.super }}
@@ -18,6 +19,7 @@
 
 {% block content %}
 <div class="sj" id="stuck-page">
+  {% tab_strip "jobs" %}
   <h1>Stuck and waiting</h1>
   <p class="muted">{{ total }} of {{ rep.open }} open job{{ rep.open|pluralize }} need a look. A job is "stuck" after {{ stale_days }} days in one stage with nothing waiting on it, and "waiting" when someone marked what it is waiting on.</p>
   {% if not total %}<p><b>All clear.</b> Nothing is stuck or waiting right now.</p>{% endif %}

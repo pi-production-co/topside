@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load i18n %}
 
 {% block extrastyle %}{{ block.super }}
@@ -99,6 +100,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
+  {% tab_strip "jobs" %}
 <div class="pb" id="pb-root" data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-csrf="{{ csrf_token }}" data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-detail-url="{{ detail_url }}">
   <div class="pb-top">
     <h1 class="pb-title">Pipeline</h1>

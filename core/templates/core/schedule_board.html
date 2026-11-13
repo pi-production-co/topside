@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 {% load i18n tz %}
 
 {% block extrastyle %}{{ block.super }}
@@ -169,6 +170,7 @@
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
+  {% tab_strip "schedule" %}
 <div class="sb" id="sb-root" style="--days: {{ board.ndays }};"
      data-move-url="{{ move_url }}" data-undo-url="{{ undo_url }}" data-rain-url="{{ rain_url }}" data-detail-url="{{ detail_url }}" data-status-url="{{ status_url }}" data-item-url="{{ item_url }}" data-board-qs="{{ board_qs }}" data-can-rain="{% if can_rain %}1{% else %}0{% endif %}" data-today="{{ today_iso }}" data-csrf="{{ csrf_token }}"
      data-can-edit="{% if can_edit %}1{% else %}0{% endif %}" data-mode="{{ mode }}">

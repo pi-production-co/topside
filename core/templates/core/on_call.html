@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -25,6 +26,7 @@
 
 {% block content %}
 <div class="oc">
+  {% tab_strip "schedule" %}
   <h1>On call</h1>
   <p class="lead">Who covers after-hours emergencies each week, Monday through Sunday: one estimator and two service techs. It shows above the lanes on the <a href="{{ schedule_url }}">Schedule</a> and on the crew day sheet.</p>
   {% if messages %}{% for m in messages %}<p class="lead" style="color:var(--accent);font-weight:600">{{ m }}</p>{% endfor %}{% endif %}

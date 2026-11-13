@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -31,6 +32,7 @@
 
 {% block content %}
 <div class="ww" id="ww-root">
+  {% tab_strip "schedule" %}
   <h1>Weather watch</h1>
   <p class="lead">Days in the next week with rain or wind in the forecast, and the roof visits on them. Nothing changes until you press a button. A visit moved here is rained out on its old day and rescheduled on the new one, same as on the <a href="{{ schedule_url }}">schedule board</a>.</p>
 

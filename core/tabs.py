@@ -19,6 +19,23 @@ FAMILIES = {
         ("Mentions", "mentions", "core.mentions.sees_mentions"),
         ("Calendar feed", "calendar_feed", "core.calendar_feed.can_use"),
     ],
+    "jobs": [
+        ("Pipeline", "pipeline_board", "core.roles.sees_job"),
+        ("All jobs", "admin:core_job_changelist", "core.roles.sees_job"),
+        ("Stuck and waiting", "stuck_jobs", "core.roles.sees_job"),
+        ("Timelines", "gantt", "core.roles.sees_job"),
+        ("Overview", "jobs_hub", "core.hubs.can_see_jobs"),
+    ],
+    "schedule": [
+        ("Board", "schedule_board", "core.roles.sees_schedule"),
+        ("Visit list", "visit_list", "core.roles.sees_schedule"),
+        ("Day sheet", "day_sheet", "core.roles.sees_schedule"),
+        ("On call", "on_call", "core.roles.sees_schedule"),
+        ("Weather", "weather_watch", "core.roles.sees_reminders"),
+        ("Reminder texts", "reminders", "core.roles.sees_reminders"),
+        ("Crew days", "crew_days", "core.myday.can_peek"),
+        ("Overview", "schedule_hub", "core.hubs.can_see_schedule"),
+    ],
 }
 
 
@@ -39,5 +56,5 @@ def tabs_for(family, request):
             url = reverse(name)
         except NoReverseMatch:
             continue
-        out.append({"label": label, "url": url, "active": name == current})
+        out.append({"label": label, "url": url, "active": name.split(":")[-1] == current})
     return out if len(out) > 1 else []        # one tab on its own is just a heading

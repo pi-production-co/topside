@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load tabstrip %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -37,6 +38,7 @@
 
 {% block content %}
 <div class="rm" id="rm-root" data-csrf="{{ csrf_token }}" data-url="{{ send_url }}">
+  {% tab_strip "schedule" %}
   <h1>Reminder texts</h1>
   <p class="lead">The next two days of visits and who would get a text. Material deliveries are left out, and nobody is texted twice for the same visit time.</p>
 
