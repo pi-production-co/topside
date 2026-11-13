@@ -20,12 +20,14 @@ FAMILIES = {
         ("My work", "my_work", "core.my_work.sees_my_work"),
         ("Mentions", "mentions", "core.mentions.sees_mentions"),
         ("Calendar feed", "calendar_feed", "core.calendar_feed.can_use"),
+        ("Two-step sign-in", "two_step", None),          # everyone's own setting, so it lives here and not under Admin
     ],
     "jobs": [
         ("Pipeline", "pipeline_board", "core.roles.sees_job"),
         ("All jobs", "admin:core_job_changelist", "core.roles.sees_job"),
         ("Stuck and waiting", "stuck_jobs", "core.roles.sees_job"),
         ("Timelines", "gantt", "core.roles.sees_job"),
+        ("Paperwork", "change_orders", "core.roles.sees_changeorder", ("inspections", "claims_tracker", "core_measurementreport_changelist")),
         ("Overview", "jobs_hub", "core.hubs.can_see_jobs"),
     ],
     "paperwork": [
@@ -124,22 +126,28 @@ def _current(request):
     return getattr(getattr(request, "resolver_match", None), "url_name", None)
 
 
-def tabs_for(family, request):
-    """[{'label', 'url', 'active'}] for the tabs this person may open. Empty when the feature is off, or only one tab would show."""
-    if not enabled() or family not in FAMILIES:
-        return []
-    current = _current(request)
+def permitted(family, request):
+    """[{'label', 'name', 'url', 'extra'}] for every page of the family this person may open (whether or not the slim menu is on)."""
     out = []
-    for entry in FAMILIES[family]:
+    for entry in FAMILIES.get(family, ()):
         label, name, perm = entry[:3]
-        extra = entry[3] if len(entry) > 3 else ()
         try:
             if perm and not import_string(perm)(request):
                 continue
             url = reverse(name)
         except NoReverseMatch:
             continue
-        out.append({"label": label, "url": url, "active": current is not None and (_base(name) == current or current in extra)})
+        out.append({"label": label, "name": name, "url": url, "extra": entry[3] if len(entry) > 3 else ()})
+    return out
+
+
+def tabs_for(family, request):
+    """[{'label', 'url', 'active'}] for the tabs this person may open. Empty when the feature is off, or only one tab would show."""
+    if not enabled() or family not in FAMILIES:
+        return []
+    current = _current(request)
+    out = [{"label": t["label"], "url": t["url"], "active": current is not None and (_base(t["name"]) == current or current in t["extra"])}
+           for t in permitted(family, request)]
     return out if len(out) > 1 else []        # one tab on its own is just a heading
 
 

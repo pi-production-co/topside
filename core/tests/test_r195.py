@@ -130,7 +130,7 @@ class R196Tests(R195Base):
 
     def test_deliveries_under_materials(self):
         from django.conf import settings
-        groups = {g["title"]: [i["title"] for i in g["items"]] for g in settings.UNFOLD["SIDEBAR"]["navigation"]}
+        groups = {g["title"]: [i["title"] for i in g["items"]] for g in settings.NAVIGATION_FULL}
         self.assertIn("Deliveries", groups["Materials"])
         self.assertNotIn("Deliveries", groups["Schedule & deliveries"])
 

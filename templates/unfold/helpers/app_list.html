@@ -20,10 +20,10 @@
                 {% has_nav_item_active group.items as has_active %}
 
                 {# One section open at a time: the one holding the current page, or else the last one opened in this browser. Opening another folds the rest. #}
-                <div class="hidden mb-1.5 has-[ol]:has-[li]:block" x-data="{navigationOpen: {% if has_active %}true{% else %}false{% endif %}, key: '{{ group.title|slugify }}', forced: {% if has_active %}true{% else %}false{% endif %},
+                <div class="hidden mb-1.5 has-[ol]:has-[li]:block" x-data="{navigationOpen: {% if has_active or group.always_open %}true{% else %}false{% endif %}, key: '{{ group.title|slugify }}', forced: {% if has_active or group.always_open %}true{% else %}false{% endif %},
                     init() { if (!this.forced) { try { if (localStorage.getItem('topside-menu-open') === this.key) this.navigationOpen = true; } catch (e) {} } },
-                    close(e) { if (e.detail !== this.key) this.navigationOpen = false; },
-                    toggle() { this.navigationOpen = !this.navigationOpen; if (this.navigationOpen) { window.dispatchEvent(new CustomEvent('topside-menu-open', {detail: this.key})); } try { localStorage.setItem('topside-menu-open', this.navigationOpen ? this.key : ''); } catch (e) {} }}"
+                    close(e) { if (e.detail !== this.key && !{% if group.always_open %}true{% else %}false{% endif %}) this.navigationOpen = false; },
+                    toggle() { if ({% if group.always_open %}true{% else %}false{% endif %}) { return; } this.navigationOpen = !this.navigationOpen; if (this.navigationOpen) { window.dispatchEvent(new CustomEvent('topside-menu-open', {detail: this.key})); } try { localStorage.setItem('topside-menu-open', this.navigationOpen ? this.key : ''); } catch (e) {} }}"
                     x-on:topside-menu-open.window="close($event)">
                     {% if group.separator %}
                         <hr class="border-t border-base-200 mx-6 my-2 dark:border-base-800" />
@@ -35,9 +35,9 @@
 
                             {% include "unfold/helpers/app_list_badge.html" with item=group %}
 
-                            <span class="material-symbols-outlined ml-auto transition-transform group-hover:text-primary-600 dark:group-hover:text-primary-500" x-bind:class="{'rotate-90': navigationOpen}">
+                            {% if not group.always_open %}<span class="material-symbols-outlined ml-auto transition-transform group-hover:text-primary-600 dark:group-hover:text-primary-500" x-bind:class="{'rotate-90': navigationOpen}">
                                 chevron_right
-                            </span>
+                            </span>{% endif %}
                         </h2>
                     {% endif %}
 

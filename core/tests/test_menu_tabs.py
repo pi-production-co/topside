@@ -131,8 +131,8 @@ class EveryFamily(DashboardBase):
                 reverse(entry[1])                                    # raises if the page name is misspelled
                 if entry[2]:
                     self.assertTrue(callable(import_string(entry[2])), f"{family}: {entry[2]}")
-                for extra in (entry[3] if len(entry) > 3 else ()):
-                    reverse(extra)
+                for extra in (entry[3] if len(entry) > 3 else ()):               # the short form a request's resolver reports
+                    reverse("admin:" + extra if extra.startswith("core_") else extra)
 
     def test_off_by_default(self):
         for names in list(PAGES.values()) + [SALES_REPORTS]:

@@ -510,3 +510,9 @@ wrap_navigation(UNFOLD["SIDEBAR"]["navigation"])
 ACCOUNTING_SUITE = os.environ.get("CRM_ACCOUNTING", "").strip().lower() in ("1", "true", "yes", "on") or "test" in sys.argv[1:2]
 if not ACCOUNTING_SUITE:
     UNFOLD["SIDEBAR"]["navigation"] = [g for g in UNFOLD["SIDEBAR"]["navigation"] if g.get("title") != "Accounting"]
+
+# --- The sidebar itself --------------------------------------------------------------------------------------------------------------------
+# The full list above is kept as NAVIGATION_FULL (the hub pages and the tab strips read it). Unfold asks core/menu.py for the sidebar on every page:
+# the full list normally, or the slim set of doors when CRM_MENU=slim (MENU_SLIM, near the top of this file).
+NAVIGATION_FULL = UNFOLD["SIDEBAR"]["navigation"]
+UNFOLD["SIDEBAR"]["navigation"] = "core.menu.navigation"

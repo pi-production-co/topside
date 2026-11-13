@@ -138,6 +138,7 @@ HUBS = {
         ("Imports and cleanup", "Find PMP jobs", "Spot preventive maintenance jobs.", None),
         ("Imports and cleanup", "Put estimators back", "Fill in estimators lost in the import.", None),
         ("Imports and cleanup", "Map locations", "Pin addresses on the map.", None),
+        ("Everything else", "All records", "Every kind of record in one list, for power users.", None),
     ]),
 }
 ACCOUNTING_SECTION = "Full accounting (only when the accounting suite is on)"
@@ -150,7 +151,7 @@ def accounting_on():
 def _sidebar():
     """sidebar title -> (link, permission path or None), from the live sidebar settings."""
     out = {}
-    for g in settings.UNFOLD["SIDEBAR"]["navigation"]:
+    for g in settings.NAVIGATION_FULL:
         for i in g["items"]:
             out.setdefault(i["title"], (i["link"], i.get("permission")))
     return out

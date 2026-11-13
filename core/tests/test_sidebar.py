@@ -11,7 +11,7 @@ GROUPS = ["Home", "Jobs", "Schedule & deliveries", "Sales", "Marketing", "Accoun
 
 
 def nav():
-    return settings.UNFOLD["SIDEBAR"]["navigation"]
+    return settings.NAVIGATION_FULL
 
 
 class MenuLayoutTests(EstimateBase):
@@ -99,7 +99,7 @@ class SignInRedirectTests(EstimateBase):
 class MenuTidyTests(TestCase):
     def groups(self):
         from django.conf import settings
-        return settings.UNFOLD["SIDEBAR"]["navigation"]
+        return settings.NAVIGATION_FULL
 
     def test_rarely_used_groups_start_folded_and_the_daily_ones_start_open(self):
         flags = {g["title"]: bool(g.get("start_closed")) for g in self.groups()}
