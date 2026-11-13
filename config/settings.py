@@ -148,6 +148,8 @@ LANGUAGE_CODE = "en-us"
 GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
 # Optional: favor addresses near your service area, e.g.  set GOOGLE_PLACES_BIAS=34.74,-92.29  (lat,lng; 50 km radius)
 GOOGLE_PLACES_BIAS = os.environ.get("GOOGLE_PLACES_BIAS", "")
+if "test" in sys.argv[1:2]:                                     # tests must not depend on (or print) the real key set on this computer
+    GOOGLE_MAPS_API_KEY = ""
 
 TIME_ZONE = "America/Chicago"
 

@@ -183,7 +183,8 @@ class PageTests(Base):
         self.client.force_login(self.boss)
 
     def test_page_shows_who_and_saves(self):
-        r = self.client.get(reverse("after_hours"))
+        with mock.patch("django.utils.timezone.now", return_value=self.night):      # the on-call week made in setUp, not whatever week it is today
+            r = self.client.get(reverse("after_hours"))
         self.assertContains(r, "After-hours alerts")
         self.assertContains(r, "Ed Estimator")
         r = self.client.post(reverse("after_hours"), {"enabled": "on", "day_start_hour": "8", "day_end_hour": "17", "nudge_minutes": "45", "on_web": "on", "by_text": "on"}, follow=True)

@@ -1666,7 +1666,8 @@ def landing(request):
     from . import branding
     b = branding.current(request)
     return render(request, "core/landing.html", {"name": branding.site_title(request), "color": b.primary_color or branding.STOCK_COLOR,
-                                                 "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False)})
+                                                 "logo": branding._url(b.logo), "demo": getattr(settings, "DEMO_MODE", False),
+                                                 "stock": branding.is_stock_name(b.company_name)})
 
 
 def legacy_admin_redirect(request, rest=""):
