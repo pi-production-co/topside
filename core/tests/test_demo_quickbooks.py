@@ -6,7 +6,8 @@ from django.test import override_settings
 from django.urls import reverse
 
 from .common import DashboardBase, date
-from .. import demo_qbo, qbo_import, qbo_detail
+from .. import qbo_import, qbo_detail
+from ..demo import qbo as demo_qbo
 from ..models import Job, MaterialOrder, StageDefinition
 
 

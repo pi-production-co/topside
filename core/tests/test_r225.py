@@ -27,7 +27,7 @@ class RepActivityTests(DashboardBase):
     def test_report(self):
         p = Prospect.objects.create(name="Lead A", phone="501-555-0101", assigned_to=self.ann)
         leads.log_call(p, self.boss, "appointment")
-        q = Prospect.objects.create(name="Lead B", phone="501-555-0102", assigned_to=self.bo)
+        Prospect.objects.create(name="Lead B", phone="501-555-0102", assigned_to=self.bo)
         CallRecord.objects.create(direction="out", employee=self.ann, answered=True, duration_seconds=300)
         CallRecord.objects.create(direction="out", employee=self.ann, answered=False)
         CallRecord.objects.create(direction="in", employee=self.bo, answered=True, duration_seconds=60)

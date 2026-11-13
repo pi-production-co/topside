@@ -83,9 +83,9 @@ class MeasureTests(Base):
         self.assertEqual(nm.revenue_for("repair")(WEEK, END), Decimal("0.00"))
 
     def test_sales_by_work_type(self):
-        a = self.mk(sold_at=date(2026, 10, 15), contract_total_cents=800_000, work_type="repair")
-        b = self.mk(sold_at=date(2026, 10, 15), contract_total_cents=1_200_000, work_type="reroof")
-        c = self.mk(sold_at=date(2026, 10, 25), contract_total_cents=900_000, work_type="repair")       # next week
+        self.mk(sold_at=date(2026, 10, 15), contract_total_cents=800_000, work_type="repair")
+        self.mk(sold_at=date(2026, 10, 15), contract_total_cents=1_200_000, work_type="reroof")
+        self.mk(sold_at=date(2026, 10, 25), contract_total_cents=900_000, work_type="repair")       # next week
         self.assertEqual(nm.sales_for("repair")(WEEK, END), Decimal("8000.00"))
         self.assertEqual(nm.sales_for("reroof")(WEEK, END), Decimal("12000.00"))
         self.assertEqual(nm.sold_dollars(WEEK, END), Decimal("20000.00"))
@@ -145,7 +145,7 @@ class MeasureTests(Base):
         b = self.mk(lead_source="prospect ")
         c = self.mk(lead_source="Referral")
         Job.objects.filter(pk__in=[a.pk, b.pk, c.pk]).update(created_at=at(date(2026, 10, 14)))
-        out = Job.objects.filter(pk=self.job1.pk).update(created_at=at(date(2026, 9, 1)))
+        Job.objects.filter(pk=self.job1.pk).update(created_at=at(date(2026, 9, 1)))
         Job.objects.exclude(pk__in=[a.pk, b.pk, c.pk]).update(created_at=at(date(2026, 9, 1)))
         self.assertEqual(nm.leads(WEEK, END), Decimal(3))
         self.assertEqual(nm.self_leads(WEEK, END), Decimal(2))
@@ -159,9 +159,9 @@ class MeasureTests(Base):
     def test_missed_margin_counts_finished_jobs_under_the_floor(self):
         today = tz.localdate()
         wk = nm.week_of(today - timedelta(days=3))
-        thin = self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000, qbo_cost_cents=800_000)       # 20%
-        fat = self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000, qbo_cost_cents=500_000)       # 50%
-        nocost = self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000)
+        self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000, qbo_cost_cents=800_000)       # 20%
+        self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000, qbo_cost_cents=500_000)       # 50%
+        self.mk(completed_at=wk[0] + timedelta(days=1), contract_total_cents=1_000_000)
         self.assertEqual(nm.missed_margin(*wk), Decimal(1))
 
     def test_lead_source_list_flags_prospect(self):

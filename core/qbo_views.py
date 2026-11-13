@@ -14,7 +14,8 @@ from django.views.decorators.cache import never_cache
 
 from . import backup, qbo_api
 from . import hcp_import as hcp
-from . import demo_qbo, qbo_detail
+from . import qbo_detail
+from .demo import qbo as demo_qbo
 from . import qbo_import as qbo
 from .models import BrandSettings, Job, QboConnection
 from .roles import may_hcp_import, may_profit

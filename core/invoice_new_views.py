@@ -1,6 +1,6 @@
-from urllib.parse import urlencode
 """The New invoice page, opened from a job (rules in core/invoice_new.py)."""
 import json
+from urllib.parse import urlencode
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied

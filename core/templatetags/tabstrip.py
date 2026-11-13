@@ -1,3 +1,4 @@
+"""The tab strip tags (rules in core/tabs.py): tab_strip for one family and tab_strip_auto for whichever the page belongs to."""
 from django import template
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe

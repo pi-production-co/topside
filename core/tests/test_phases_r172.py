@@ -6,7 +6,8 @@ from datetime import date, timedelta
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import demo_pipeline, phases as ph, timeline_share as share
+from .. import phases as ph, timeline_share as share
+from ..demo import pipeline as demo_pipeline
 from ..models import Employee, JobPhase, Job
 from .test_phases import PhaseBase
 

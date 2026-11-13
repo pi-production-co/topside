@@ -1,3 +1,4 @@
+"""Template filters that turn phone numbers and addresses into clickable links."""
 from django import template
 
 from .. import links

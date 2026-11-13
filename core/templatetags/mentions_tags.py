@@ -1,3 +1,4 @@
+"""Template filter that shows a note's text with its @mentions highlighted."""
 from django import template
 from django.utils.safestring import mark_safe
 

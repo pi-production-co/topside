@@ -70,7 +70,7 @@ class TextStep(Base):
         self.assertFalse(TextMessage.objects.order_by("-id").first().body.endswith("opt out."))
 
     def test_no_agreement_skips_to_next_step(self):
-        p = self.lead(agreed=False)
+        self.lead(agreed=False)
         self.assertEqual(self.go()["sent"], 0)
         self.assertEqual(self.post_mock.call_count, 0)
         sk = SequenceSend.objects.get()
@@ -79,7 +79,7 @@ class TextStep(Base):
         self.assertEqual(ls.run_auto(later)["calls"], 1)
 
     def test_texted_us_counts_as_agreement(self):
-        p = self.lead(agreed=False)
+        self.lead(agreed=False)
         TextMessage.objects.create(direction="in", phone="+15015550101", body="hi", created_at=WEEKDAY_10AM - timedelta(days=3))
         self.assertEqual(self.go()["texts"], 1)
 
@@ -98,7 +98,7 @@ class TextStep(Base):
 
     def test_reply_stops_everything(self):
         from .. import texting
-        p = self.lead()
+        self.lead()
         self.go()
         texting.ingest("+15015550101", "yes please")
         later = WEEKDAY_10AM + timedelta(days=3)
@@ -127,16 +127,16 @@ class CallStep(Base):
 
     def test_call_reminder_alerts_team(self):
         s = LeadAlertSettings.current(); s.enabled = True; s.by_text = False; s.by_email = True; s.save()
-        e = self.boss.employee if hasattr(self.boss, "employee") else None
+        self.boss.employee if hasattr(self.boss, "employee") else None
         from ..models import Employee
         emp = Employee.objects.create(name="Rep One", email="rep@acme.test", active=True)
-        p = self.lead(days_old=3, assigned_to=emp)
+        self.lead(days_old=3, assigned_to=emp)
         self.go()
         ls.run_auto(WEEKDAY_10AM + timedelta(days=1, hours=1))
         self.assertTrue(any("Time to call Sam Rivera" in m.subject for m in mail.outbox))
 
     def test_no_phone_skips(self):
-        p = self.lead(phone="", agreed=False, days_old=3)
+        self.lead(phone="", agreed=False, days_old=3)
         self.go()
         self.assertEqual(SequenceSend.objects.filter(result="skipped").count(), 1)
 
@@ -151,11 +151,11 @@ class CallStep(Base):
 
 class EmailStillWorks(Base):
     def test_email_step_after_others(self):
-        p = self.lead(days_old=10)
+        self.lead(days_old=10)
         t = WEEKDAY_10AM
         self.go(t)
         t += timedelta(days=1, hours=1); ls.run_auto(t)
-        t += timedelta(days=1, hours=1); out = ls.run_auto(t)
+        t += timedelta(days=1, hours=1); ls.run_auto(t)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "Still there?")
 

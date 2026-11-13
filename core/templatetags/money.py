@@ -1,3 +1,4 @@
+"""Template filters that format cents as dollars."""
 from django import template
 
 register = template.Library()

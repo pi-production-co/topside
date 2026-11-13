@@ -23,8 +23,8 @@ class Base(DashboardBase):
 class OrderTests(Base):
     def test_never_called_then_due_then_quiet(self):
         today = timezone.localdate()
-        never = self.p("Never")
-        due = self.p("Due", first_contact_at=timezone.now(), follow_up_on=today - timedelta(days=2))
+        self.p("Never")
+        self.p("Due", first_contact_at=timezone.now(), follow_up_on=today - timedelta(days=2))
         quiet = self.p("Quiet", first_contact_at=timezone.now())
         self.age(quiet, days=5)
         self.assertEqual(self.names(), ["Never", "Due", "Quiet"])
@@ -95,7 +95,7 @@ class MovingTests(Base):
 
 class PageTests(Base):
     def test_shows_first_and_logs_back_to_queue(self):
-        a, b = self.p("First", phone="(501) 555-0111"), self.p("Second")
+        a, _b = self.p("First", phone="(501) 555-0111"), self.p("Second")
         self.age(a, hours=5)
         r = self.client.get(reverse("call_queue"))
         self.assertContains(r, "First")

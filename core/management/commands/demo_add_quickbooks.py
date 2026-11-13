@@ -5,7 +5,7 @@
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from core import demo_qbo
+from core.demo import qbo as demo_qbo
 
 
 class Command(BaseCommand):

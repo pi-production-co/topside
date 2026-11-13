@@ -232,8 +232,8 @@ class ReviewPageTests(R200Base):
 class SalesReportGroupTests(R200Base):
     def test_group_by_work_and_customer_and_filter(self):
         today = sales_report.timezone.localdate()
-        a = self.clone(Job.JobType.RETAIL, work_type=W.REROOF, customer_type=C.RESIDENTIAL, sold_at=today, contract_total_cents=100_000)
-        b = self.clone(Job.JobType.RETAIL, sold_at=today, contract_total_cents=50_000)
+        self.clone(Job.JobType.RETAIL, work_type=W.REROOF, customer_type=C.RESIDENTIAL, sold_at=today, contract_total_cents=100_000)
+        self.clone(Job.JobType.RETAIL, sold_at=today, contract_total_cents=50_000)
         rep = sales_report.build(group="work", years=[today.year], today=today)
         labels = {r["label"] for r in rep["rows"]}
         self.assertIn("Re-roof", labels)

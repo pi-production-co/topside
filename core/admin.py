@@ -1,3 +1,5 @@
+"""The record screens (the Django admin, Unfold theme): one ModelAdmin per kind of record, the Employee and Job forms, and the shared list helpers.
+"""
 import threading
 from datetime import date, datetime, time, timedelta
 

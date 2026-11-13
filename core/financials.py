@@ -103,7 +103,6 @@ def _leaf(name):
 def _tree_rows(accts, per_col, sign):
     """Rows for one section with parents rolled up. accts: Accounts; per_col: [ {id: net debit} per column ]; sign +1 for debit-natural (expense), -1 for credit-natural."""
     own = {a.pk: [sign * c.get(a.pk, 0) for c in per_col] for a in accts}
-    names = {a.pk: a.name for a in accts}
     rows = []
     for a in sorted(accts, key=lambda x: x.name.lower()):
         vals = own[a.pk]

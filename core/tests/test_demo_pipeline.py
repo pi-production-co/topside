@@ -7,7 +7,8 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
 
-from .. import demo_pipeline, report_builder as rb, sales_report
+from .. import report_builder as rb, sales_report
+from ..demo import pipeline as demo_pipeline
 from ..models import Employee, Job, Prospect, SavedReport
 from .common import PhotoBase
 

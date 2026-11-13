@@ -59,7 +59,7 @@ class RunTests(Base):
 
     def test_steps_follow_in_order_and_stop_after_the_last(self):
         self.on()
-        e = self.est(days_ago=4)
+        self.est(days_ago=4)
         def at(when):
             with mock.patch("django.utils.timezone.now", return_value=when):
                 return fa.run_auto(when)["sent"]

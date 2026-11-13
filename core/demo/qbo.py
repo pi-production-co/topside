@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from .models import Job, MaterialOrder, MaterialOrderLine, Supplier
+from ..models import Job, MaterialOrder, MaterialOrderLine, Supplier
 
 MARGINS = (38, 31, 27, 44, 22, 35, 29, -6, 40, 33)       # percent of the price left over; one job loses money
 HELD_BACK = 6

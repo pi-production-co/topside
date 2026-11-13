@@ -5,7 +5,7 @@
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from core import demo_payroll
+from core.demo import payroll as demo_payroll
 
 
 class Command(BaseCommand):

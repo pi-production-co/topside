@@ -1,3 +1,5 @@
+"""The larger everyday pages: schedule board and visit list, pipeline board, customer page, dashboard, My day, Field mode and the app icon and manifest.
+"""
 import json
 from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
@@ -174,7 +176,7 @@ def schedule_day(request):
     tz = timezone.get_current_timezone()
     d0 = timezone.make_aware(datetime.combine(day, time.min), tz)
     d1 = d0 + timedelta(days=1)
-    blocks, lo, hi = [], 6, 20
+    lo, hi = 6, 20
     columns = []
     for lane in board.lanes:
         col = {"label": lane.label, "sublabel": lane.sublabel, "kind": lane.kind, "blocks": [], "add_qs": urlencode(lane.add_params)}

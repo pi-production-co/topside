@@ -6,7 +6,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
-from core import demo_hcp
+from core.demo import hcp as demo_hcp
 
 
 class Command(BaseCommand):

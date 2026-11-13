@@ -120,7 +120,7 @@ class ReportTests(HoursBase):
 
 class DemoPayrollTests(HoursBase):
     def test_demo_hours_fill_the_report_once_and_include_every_kind(self):
-        from .. import demo_payroll
+        from ..demo import payroll as demo_payroll
         from ..models import Employee
         for e in (self.al, self.bo):
             Employee.objects.filter(pk=e.pk).update(active=True)
@@ -136,7 +136,7 @@ class DemoPayrollTests(HoursBase):
         self.assertTrue(payroll_hours.build(payroll_hours.week_start(timezone.localdate() - timedelta(days=7)))["totals"]["unapproved"] > 0)
 
     def test_with_no_field_crew_a_fictional_crew_is_made(self):
-        from .. import demo_payroll
+        from ..demo import payroll as demo_payroll
         from ..models import Employee
         Employee.objects.filter(role__in=("crew_lead", "laborer")).update(active=False)
         n = demo_payroll.add_payroll()

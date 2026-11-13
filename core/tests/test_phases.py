@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import attention, dashboard as dash, demo_pipeline, job_status as js, phases as ph, report_builder as rb, roles
+from .. import attention, dashboard as dash, job_status as js, phases as ph, report_builder as rb, roles
+from ..demo import pipeline as demo_pipeline
 from ..models import JobPhase, PhaseTemplate, PhaseTemplateItem
 from .common import PhotoBase
 

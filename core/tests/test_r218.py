@@ -89,14 +89,14 @@ class SourceHistoryTests(Base):
 
 class QueueTests(Base):
     def test_best_score_first_within_a_group_and_wait_order_available(self):
-        waiting = self.p("Waiting", age_days=9)
-        better = self.p("Better", age_days=8, interest="insurance", decision_maker=True)
+        self.p("Waiting", age_days=9)
+        self.p("Better", age_days=8, interest="insurance", decision_maker=True)
         self.assertEqual([i["prospect"].name for i in call_queue.build(self.boss, "all")["items"]], ["Better", "Waiting"])
         self.assertEqual([i["prospect"].name for i in call_queue.build(self.boss, "all", order="wait")["items"]], ["Waiting", "Better"])
 
     def test_groups_still_come_first(self):
-        called = self.p("Called", age_days=9, first_contact_at=timezone.now(), follow_up_on=timezone.localdate(), interest="insurance", decision_maker=True)
-        never = self.p("Never", age_days=9)
+        self.p("Called", age_days=9, first_contact_at=timezone.now(), follow_up_on=timezone.localdate(), interest="insurance", decision_maker=True)
+        self.p("Never", age_days=9)
         self.assertEqual([i["prospect"].name for i in call_queue.build(self.boss, "all")["items"]], ["Never", "Called"])
 
     def test_page_shows_score_and_toggle(self):

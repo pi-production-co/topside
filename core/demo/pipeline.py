@@ -15,8 +15,8 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from . import report_builder as rb
-from .models import Contact, Employee, Estimate, Job, Property, Prospect, SavedReport, StageDefinition, Task, TaskTemplate, TaskTemplateItem
+from .. import report_builder as rb
+from ..models import Contact, Employee, Estimate, Job, Property, Prospect, SavedReport, StageDefinition, Task, TaskTemplate, TaskTemplateItem
 
 SOURCES = ("Website", "Canvass", "Referral", "Yard sign", "Google", "Facebook")
 TYPES = ("retail", "retail", "retail", "repair", "insurance", "commercial")
@@ -34,7 +34,7 @@ def _aware(d, hour=10):
 
 def add_history(today=None, seed=7):
     """Earlier-year jobs. Returns how many were made (0 when already there)."""
-    from . import demo_seed
+    from . import seed as demo_seed
 
     today = today or timezone.localdate()
     if Job.objects.filter(hcp_id__startswith="demo-hist-").exists():
@@ -144,7 +144,7 @@ def add_tasks(today=None, seed=13):
     """DEMO: two task templates (when a job is Contracted or Complete) plus tasks on open jobs: some overdue, some due today, some done. Safe to run twice. Returns how many tasks exist."""
     today = today or timezone.localdate()
     rng = random.Random(seed)
-    from . import tasks as tk
+    from .. import tasks as tk
     for name, key, items in TASK_TEMPLATES:
         stage = StageDefinition.objects.filter(key=key).first()
         if not stage:
@@ -192,7 +192,7 @@ HOLD_PLAN = [("insurance", "Adjuster approving the supplement", -3, 6), ("permit
 
 def add_holds(today=None, seed=17):
     """DEMO: a few open jobs marked "waiting on something" (some past their date, one with no date for a while) and one that has cleared. Safe to run twice."""
-    from .models import JobHold
+    from ..models import JobHold
     if JobHold.objects.exists():
         return JobHold.objects.count()
     today = today or timezone.localdate()
@@ -208,7 +208,7 @@ def add_holds(today=None, seed=17):
 
 def add_deliveries(today=None):
     """DEMO: orders in every state (late, arriving after the crew, not placed, no date, on the way, delivered) so the Deliveries page has something to show. Safe to run twice."""
-    from .models import MaterialOrder, MaterialOrderLine, ScheduleEntry, Supplier
+    from ..models import MaterialOrder, MaterialOrderLine, ScheduleEntry, Supplier
     marker = "demo tracking"
     if MaterialOrder.objects.filter(delivery_note=marker).exists():
         return MaterialOrder.objects.filter(delivery_note=marker).count()
@@ -240,7 +240,7 @@ def add_deliveries(today=None):
     order(jobs[2], "draft")                                                                                             # work soon, never placed
     order(jobs[3], "placed", placed_days=4)                                                                             # placed, no date
     part = order(jobs[4], "confirmed", due=today + timedelta(days=3), placed_days=2, window="8-11am", conf="C-48402")  # on the way, and part of it already came
-    from . import order_flow
+    from .. import order_flow
     first = part.lines.order_by("pk").first()
     order_flow.receive(part, {first.pk: Decimal("40")}, None, "Truck 1 of 2", None, today)
     Supplier.objects.filter(pk=supplier.pk, email="").update(email="orders@summit-demo.example")
@@ -256,8 +256,8 @@ PHASE_TEMPLATE = ("Commercial re-roof (TPO)", "commercial", [
 
 def add_phases(today=None):
     """DEMO: a commercial phase template and project timelines on a few jobs (one running late, one finished, one not started). Safe to run twice."""
-    from . import phases as ph
-    from .models import JobPhase, PhaseTemplate, PhaseTemplateItem
+    from .. import phases as ph
+    from ..models import JobPhase, PhaseTemplate, PhaseTemplateItem
     if JobPhase.objects.exists():
         return JobPhase.objects.count()
     today = today or timezone.localdate()
@@ -272,8 +272,8 @@ def add_phases(today=None):
     plans = [(-16, [100, 100, 100, 70, 20, 0, 0, 0]),       # running: insulation is behind, the membrane has barely started
              (8, [0] * 8),                                  # starts next week
              (-34, [100] * 8)]                              # finished
-    from . import timeline_share
-    from .models import Employee
+    from .. import timeline_share
+    from ..models import Employee
     crews = list(Employee.objects.filter(active=True, role__in=("crew_lead", "laborer")).order_by("pk")[:3])
     crews = crews or list(Employee.objects.filter(active=True).order_by("pk")[:2])
     for job, (offset, progress) in zip(jobs, plans):
@@ -293,8 +293,8 @@ def add_phases(today=None):
 
 def add_inspections(today=None):
     """DEMO: two inspections, one finished with notes and one half done. Safe to run twice."""
-    from . import inspections as ins
-    from .models import Employee, Inspection
+    from .. import inspections as ins
+    from ..models import Employee, Inspection
     if Inspection.objects.filter(created_by__isnull=True, findings__startswith="Demo").exists() or Inspection.objects.filter(areas__notes__startswith="Demo").exists():
         return Inspection.objects.count()
     jobs = list(Job.objects.exclude(stage__key__in=("lost",)).order_by("pk")[:2])
@@ -322,8 +322,8 @@ def add_inspections(today=None):
 def add_change_orders():
     """DEMO: on two jobs that are under way, one approved change order (decking) and one waiting for the customer. Safe to run twice."""
 
-    from . import change_orders as co
-    from .models import ChangeOrder
+    from .. import change_orders as co
+    from ..models import ChangeOrder
     if ChangeOrder.objects.exists():
         return ChangeOrder.objects.count()
     jobs = list(Job.objects.filter(stage__key="in_progress", contract_total_cents__gt=0).order_by("pk")[:2])
@@ -340,8 +340,8 @@ def add_change_orders():
 
 def add_mentions_and_deps():
     """DEMO: a job note that @mentions someone, and two tasks where the second waits for the first. Safe to run twice."""
-    from . import tasks as task_rules
-    from .models import Employee, Note, Task
+    from .. import tasks as task_rules
+    from ..models import Employee, Note, Task
     if Task.objects.filter(title="Order materials (demo)").exists():
         return 0
     job = Job.objects.filter(stage__key="in_progress").order_by("pk").first() or Job.objects.order_by("pk").first()
@@ -358,7 +358,7 @@ def add_mentions_and_deps():
 
 def add_portal():
     """DEMO: turn the customer portal on for the job that has the most shared items. Safe to run twice."""
-    from . import portal
+    from .. import portal
     if Job.objects.filter(portal_token__isnull=False).exists():
         return 0
     job = Job.objects.filter(change_orders__share_token__isnull=False).order_by("pk").first() or Job.objects.filter(stage__key="in_progress").order_by("pk").first()
@@ -370,7 +370,7 @@ def add_portal():
 
 def add_names_and_pmp():
     """DEMO: an apartment complex saved under a first name only (for the business-names review page) and a gutter-cleaning (PMP) job. Safe to run twice."""
-    from .models import Contact, StageDefinition
+    from ..models import Contact, StageDefinition
     if Contact.objects.filter(name="Willow").exists():
         return 0
     c = Contact.objects.create(name="Willow", phone="(501) 555-0177", source="Demo")

@@ -8,8 +8,8 @@ from datetime import datetime, time, timedelta
 
 from django.utils import timezone
 
-from .models import Employee, EmployeePayRate, Job, TimeEntry
-from .pipeline import CLOSED_KEYS
+from ..models import Employee, EmployeePayRate, Job, TimeEntry
+from ..pipeline import CLOSED_KEYS
 
 CREW = [("Jo Whitaker", "crew_lead", 32), ("Dee Ortiz", "laborer", 22), ("Marcus Bell", "laborer", 21), ("Ray Castillo", "crew_lead", 31), ("Tina Park", "laborer", 22)]
 WEEKS_BACK = 3                      # full weeks before this one

@@ -166,3 +166,5 @@ Pages, addresses and permissions are untouched. This only changes what is shown 
 2. **Purchase orders:** do you want Topside to send them to QuickBooks (a new feature), or is that a wish for later?
 3. **Accountant package:** useful when QuickBooks is the books (hand your accountant a bundle), or drop it?
 4. **Order of work:** My day tabs first (quick win), then the rest? Or the page registry first?
+
+**Update (r313-r314):** the menu, tabs, switch split and multiple roles are built, and page usage is now measured (Setup > Page usage), so any later hiding or retiring of pages can follow real numbers.

@@ -1,3 +1,4 @@
+"""Template helper for the sign-in pages: the company logo (or icon), welcome line and note."""
 from django import template
 
 from .. import branding

@@ -1,3 +1,5 @@
+"""App setup: connects sign-in lockout, the change history, role groups and the signals that keep logins, visits, notes, stages and the ledger in step.
+"""
 from django.apps import AppConfig
 from django.db.models.signals import m2m_changed, post_migrate, post_save, pre_save
 

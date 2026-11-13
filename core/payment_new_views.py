@@ -65,7 +65,7 @@ def payment_new(request, pk):
         except ValidationError as exc:
             error = " ".join(exc.messages)
         else:
-            pay = Payment.objects.create(invoice=inv, method=form["method"], amount_cents=amount, received_at=received,
+            Payment.objects.create(invoice=inv, method=form["method"], amount_cents=amount, received_at=received,
                                          reference=form["reference"], recorded_by=request.user, fee_cents=fee)
             admin.site._registry[Invoice].log_change(request, inv, f"Payment recorded from the Record a payment page: ${_dollars(amount)}" + (f" plus ${_dollars(fee)} card fee." if fee else "."))
             text = f"Payment of ${_dollars(amount)} recorded."

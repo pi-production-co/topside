@@ -52,7 +52,7 @@ class LeadTests(Base):
         self.assertEqual(Prospect.objects.get(pk=p.pk).first_contact_at, first)
 
     def test_times_per_person_and_waiting_list(self):
-        a1, a2, b1 = self.prospect(48, self.ann, "A1"), self.prospect(48, self.ann, "A2"), self.prospect(10, self.bob, "B1")
+        a1, a2, _b1 = self.prospect(48, self.ann, "A1"), self.prospect(48, self.ann, "A2"), self.prospect(10, self.bob, "B1")
         self.prospect(3, None, "Nobody")
         leads.log_call(a1, self.boss, "reached", now=NOW - timedelta(hours=47, minutes=30))     # 30 min
         leads.log_call(a2, self.boss, "reached", now=NOW - timedelta(hours=44))                  # 4 h

@@ -1,3 +1,4 @@
+"""Template filters for the Quoted vs actual margin page."""
 from django import template
 
 register = template.Library()

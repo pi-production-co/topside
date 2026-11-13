@@ -348,7 +348,7 @@ class WorkItemTests(MyDayBase):
         self.assertFalse(any(c.endswith("visitline") for _, c in roles.codenames("laborer")))
 
     def test_demo_seed_adds_work_once(self):
-        from .. import demo_seed
+        from ..demo import seed as demo_seed
         from ..models import VisitLine
         VisitLine.objects.all().delete()
         n = demo_seed.add_work_items()

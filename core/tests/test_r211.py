@@ -139,7 +139,7 @@ class PageTests(Base):
         self.assertFalse(ApiKey.objects.get(pk=new.pk).active)
 
     def test_only_people_who_may_add_keys(self):
-        u = self.limited_user("view_job")
+        self.limited_user("view_job")
         self.assertEqual(self.client.get(reverse("api_keys")).status_code, 403)
         self.assertEqual(self.client.post(reverse("api_keys"), {"do": "create", "name": "x", "scopes": ["jobs"]}).status_code, 403)
         self.assertEqual(ApiKey.objects.filter(name="x").count(), 0)

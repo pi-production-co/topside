@@ -11,7 +11,8 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import demo_pipeline, inspections as ins, voice
+from .. import inspections as ins, voice
+from ..demo import pipeline as demo_pipeline
 from ..models import Inspection, InspectionArea, VoiceLog
 from .common import PhotoBase
 

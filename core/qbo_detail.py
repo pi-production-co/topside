@@ -17,7 +17,7 @@ def parse(stream):
     header, c_cost, c_rev = None, None, None
     stack, got = [], {"materials": 0, "subs": 0, "labor": 0, "fees": 0, "other": 0}
     revenue = fee_revenue = 0
-    total_cost = total_revenue = None
+    total_cost = None
     for i, row in enumerate(csv.reader(stream)):
         if i > MAX_ROWS:
             raise QboFileError("That file has more than 200,000 lines.")
@@ -37,13 +37,13 @@ def parse(stream):
         if label.lower().startswith("total"):
             name = label[5:].strip()
             if name == "":
-                total_cost, total_revenue = cost or 0, rev
+                total_cost = cost or 0
             else:
                 while stack and stack.pop() != name:
                     pass
             continue
         if label.upper() == "TOTAL":
-            total_cost, total_revenue = cost or 0, rev
+            total_cost = cost or 0
             continue
         if cost is None:
             stack.append(label)

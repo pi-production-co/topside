@@ -7,7 +7,7 @@ Safe to run twice. Refuses unless CRM_DEMO=1. (demo_reset --load runs it too.)
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from core import demo_pipeline
+from core.demo import pipeline as demo_pipeline
 
 
 class Command(BaseCommand):

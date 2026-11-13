@@ -147,7 +147,7 @@ def order_action(request, pk):
                 on = datetime.date.fromisoformat(post["received_on"]) if post.get("received_on") else None
             except ValueError:
                 raise flow.OrderFlowError("A date was not understood. Use the date picker.")
-            receipt = flow.receive(order, qty, request.user, post.get("note", ""), rest, on)
+            flow.receive(order, qty, request.user, post.get("note", ""), rest, on)
             order.refresh_from_db()
             _log(request, order.job, f"Recorded a delivery on {label} ({order.get_status_display().lower()}).")
             messages.success(request, "Delivery recorded. The order is now fully delivered." if order.status == "delivered" else "Delivery recorded. The order is partly delivered; the rest is still open.")

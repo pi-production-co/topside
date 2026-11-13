@@ -1,3 +1,4 @@
+"""Small template helpers for the Tasks pages."""
 from django import template
 
 register = template.Library()

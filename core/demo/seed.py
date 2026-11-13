@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from .models import Invoice, InvoiceLine, Job, Payment
+from ..models import Invoice, InvoiceLine, Job, Payment
 
 
 def add_invoices(today=None):
@@ -47,7 +47,7 @@ WORK_BY_KIND = {
 
 def add_work_items():
     """Give the demo's tear-off, install, inspection and cleanup visits a short list of work (done on finished visits). Once only."""
-    from .models import ScheduleEntry, VisitLine
+    from ..models import ScheduleEntry, VisitLine
 
     made = 0
     for visit in ScheduleEntry.objects.filter(kind__in=WORK_BY_KIND, work_items__isnull=True).order_by("pk"):
@@ -62,7 +62,7 @@ SPLIT = (("Tear-off and disposal", 25, 15), ("Materials", 45, 28), ("Labor and i
 
 
 def _lines(estimate, total_cents):
-    from .models import EstimateLine
+    from ..models import EstimateLine
     used = 0
     for i, (label, pct, cost_pct) in enumerate(SPLIT):
         price = total_cents - used if i == len(SPLIT) - 1 else total_cents * pct // 100
@@ -79,7 +79,7 @@ def add_estimates(now=None):
       * a handful of new jobs: estimates still out (one with Good / Better / Best), drafts, and a few declined.
     Returns how many estimates were made.
     """
-    from .models import Employee, Estimate, Job, StageDefinition
+    from ..models import Employee, Estimate, Job, StageDefinition
 
     now = now or timezone.now()
     reps = [Employee.objects.get_or_create(name=n, defaults={"role": Employee.Role.SALES})[0] for n in REPS]

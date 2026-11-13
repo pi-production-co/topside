@@ -820,7 +820,8 @@ class EstimateTrendTests(EstimateDashboardTests):
 class DemoEstimatesTests(DashboardBase):
     def test_demo_estimates_fill_the_dashboard_and_run_once(self):
         from django.core.management import call_command
-        from .. import demo_seed, estimate_stats
+        from .. import estimate_stats
+        from ..demo import seed as demo_seed
         from ..models import Estimate
         for n in range(12):
             self.job("paid", name=f"Cust {n}", contract_total_cents=1000000 + n * 50000)

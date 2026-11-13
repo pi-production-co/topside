@@ -411,7 +411,7 @@ class DemoPackageTests(TestCase):
         call_command("seed_stages", verbosity=0)
 
     def loaded(self):
-        from core import demo_hcp
+        from core.demo import hcp as demo_hcp
         custs, jobs = demo_hcp.build()
         imp = hcp.build_import(None, stream(demo_hcp.to_csv(demo_hcp.CUST_COLS, custs)), stream(demo_hcp.to_csv(demo_hcp.JOB_COLS, jobs)))
         with override_settings(HCP_IMPORT_SYNC=True):
@@ -420,7 +420,7 @@ class DemoPackageTests(TestCase):
         return imp
 
     def test_files_are_fictional_and_stable(self):
-        from core import demo_hcp
+        from core.demo import hcp as demo_hcp
         a, b = demo_hcp.build(), demo_hcp.build()
         self.assertEqual(a, b)
         text = demo_hcp.to_csv(demo_hcp.JOB_COLS, a[1]) + demo_hcp.to_csv(demo_hcp.CUST_COLS, a[0])
@@ -470,7 +470,7 @@ class DemoPackageTests(TestCase):
         self.assertTrue(Payment.objects.exists())
         self.assertFalse(Job.objects.filter(stage__key="paid", invoices__isnull=True, contract_total_cents__gt=0).exists())
         n = Invoice.objects.count()
-        from core import demo_seed
+        from core.demo import seed as demo_seed
         self.assertEqual(demo_seed.add_invoices(), 0)           # asking again adds nothing
         self.assertEqual(Invoice.objects.count(), n)
 

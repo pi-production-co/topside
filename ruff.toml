@@ -1,0 +1,7 @@
+# Lint settings for `ruff check` (install with: pip install ruff).
+# Only real problems are checked: undefined names, unused imports and variables, syntax errors. Style is left alone.
+line-length = 200
+extend-exclude = ["core/migrations", ".venv", "staticfiles", "backups", "media"]
+
+[lint]
+select = ["F", "E9"]

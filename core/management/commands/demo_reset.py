@@ -12,7 +12,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.test.utils import override_settings
 
-from core import demo_hcp, demo_payroll, demo_pipeline, demo_qbo, demo_seed, hcp_import as hcp
+from core import hcp_import as hcp
+from core.demo import hcp as demo_hcp, payroll as demo_payroll, pipeline as demo_pipeline, qbo as demo_qbo, seed as demo_seed
 from core.models import Contact, Employee, HcpImport, Job, Prospect, SavedReport, Subcontractor, TimeEntry
 
 

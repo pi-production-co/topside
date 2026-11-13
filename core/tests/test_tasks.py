@@ -7,7 +7,8 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import attention, dashboard as dash, demo_pipeline, pipeline, report_builder as rb, roles, tasks
+from .. import attention, dashboard as dash, pipeline, report_builder as rb, roles, tasks
+from ..demo import pipeline as demo_pipeline
 from ..models import Employee, JobStageHistory, Task, TaskTemplate, TaskTemplateItem
 from .common import PhotoBase
 
