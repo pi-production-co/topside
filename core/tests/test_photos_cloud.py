@@ -88,6 +88,22 @@ class PhotoImageTests(TestCase):
         self.assertEqual((a.format, max(a.size)), ("JPEG", 2000))
         self.assertEqual(max(t.size), 480)
 
+    def test_a_very_big_jpeg_is_decoded_at_reduced_size_to_save_memory(self):
+        from PIL import Image, JpegImagePlugin
+        real = JpegImagePlugin.JpegImageFile.draft
+        with mock.patch.object(JpegImagePlugin.JpegImageFile, "draft", autospec=True, side_effect=real) as spy:
+            main, thumb = ph.process_image(upload_of(size=(6000, 4500)))
+        self.assertTrue(spy.called)
+        a = Image.open(_io.BytesIO(main))
+        self.assertEqual(max(a.size), 2000)
+        self.assertEqual(a.size, (2000, 1500))                                  # same shape as the original
+        self.assertEqual(max(Image.open(_io.BytesIO(thumb)).size), 480)
+
+    def test_a_normal_sized_jpeg_is_left_alone_by_the_shortcut(self):
+        with mock.patch("PIL.JpegImagePlugin.JpegImageFile.draft") as spy:
+            ph.process_image(upload_of(size=(3000, 2000)))
+        self.assertFalse(spy.called)
+
     def test_small_picture_is_not_enlarged(self):
         from PIL import Image
         main, _ = ph.process_image(upload_of(size=(300, 200)))

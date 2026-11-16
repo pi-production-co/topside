@@ -282,3 +282,21 @@ class Trial(Base):
             r = self.client.post(reverse("hcp_files"), {"action": "begin", "years": "2", "max_jobs": "1"}, follow=True)
         self.assertContains(r, "trial of 1")
         self.assertEqual(HcpFileImport.objects.get().result["jobs_with_files"], 1)
+
+
+class Memory(Base):
+    def test_a_huge_picture_that_cannot_be_decoded_cheaply_is_kept_as_it_came(self):
+        from PIL import Image
+        out = io.BytesIO()
+        Image.new("RGB", (40, 30), (1, 2, 3)).save(out, "PNG")
+        with mock.patch.object(hf, "BIG_PICTURE_PIXELS", 100):          # pretend 1,200 pixels is "huge"
+            imp = self.run_all([row("18-1", [att("p1", "plan.png", "up", "image/png")])], {"up": out.getvalue()})
+        jf = JobFile.objects.get(hcp_attachment_id="p1")
+        self.assertEqual((jf.kind, imp.result["saved"], bool(jf.thumb)), ("other", 1, False))
+        with jf.file.open("rb") as fh:
+            self.assertEqual(fh.read(), out.getvalue())                  # the original bytes, untouched
+
+    def test_a_big_jpeg_is_still_shrunk(self):
+        with mock.patch.object(hf, "BIG_PICTURE_PIXELS", 100):
+            self.run_all([row("18-1", [att("j1", "big.jpg", "uj")])], {"uj": jpeg((200, 100))})
+        self.assertEqual(JobFile.objects.get(hcp_attachment_id="j1").kind, "photo")

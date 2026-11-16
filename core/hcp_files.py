@@ -13,6 +13,7 @@ How it works (found with `manage.py hcp_probe`):
   * It refuses to save files unless Cloudflare R2 is switched on, because the web host's disk is small.
 The API key is read from the HCP_API_KEY environment setting on the host. It is never stored, logged or shown.
 """
+import gc
 import io
 import json
 import logging
@@ -41,6 +42,7 @@ API = "https://api.housecallpro.com"
 PAGE_SIZE = 100
 STALE_SECONDS = 180
 MAX_FILE_BYTES = photos.MAX_UPLOAD_BYTES
+BIG_PICTURE_PIXELS = 50_000_000      # a picture this large that is not a JPEG cannot be decoded at reduced size, so on a small host it is kept as it came instead of being shrunk
 PICTURE_EXT = {"jpg", "jpeg", "png", "webp"}
 VIDEO_EXT = {"mp4", "mov", "m4v", "avi", "mkv", "wmv", "3gp", "webm"}
 KIND_WORDS = (("contract", JobFile.Kind.CONTRACT), ("permit", JobFile.Kind.PERMIT), ("receipt", JobFile.Kind.RECEIPT), ("report", JobFile.Kind.REPORT))
@@ -150,9 +152,21 @@ def kind_for(file_name):
     return next((k for word, k in KIND_WORDS if word in low), JobFile.Kind.OTHER)
 
 
+def _too_big_to_shrink(data):
+    """True for a very large picture that cannot be opened cheaply (anything but a JPEG, which is decoded at reduced size)."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return im.format not in ("JPEG", "MPO") and im.width * im.height > BIG_PICTURE_PIXELS
+    except Exception:                                   # not a picture Pillow can read: process_image will say so
+        return False
+
+
 def save_file(job, att_id, name, data, kind):
     """Store one downloaded file on the job. A picture is shrunk like any photo; one that cannot be read as a picture is kept as it is."""
     safe = get_valid_filename(name or "file")[:80] or "file"
+    if kind == "photo" and _too_big_to_shrink(data):
+        kind = "other"
     if kind == "photo":
         try:
             main, thumb = photos.process_image(io.BytesIO(data))
@@ -214,6 +228,9 @@ def do_files(job, api_id, atts, dry, tally):
             tally["saved_bytes"] += save_file(job, att_id, name, blob, kind)
             tally["saved"] += 1
             have.add(att_id)
+            del blob
+            if tally["saved"] % 25 == 0:
+                gc.collect()                                          # a small host: hand memory back regularly while thousands of pictures go through
 
 
 def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0):

@@ -890,3 +890,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 ## r326 - Trial batch for the Housecall Pro file import
 - The file import page has a **Trial batch** box: the run stops after the first N jobs that have files (0 = all). Use it for a first real copy (say 25 jobs) to check the photos and measure MB per job before the full run; the full run later skips what the trial already saved.
 - Code: `core/hcp_files.py` (`max_jobs`); migration 0153; tests in `core/tests/test_hcp_files.py` (Trial).
+
+
+## r327 - Housecall Pro file import: much less memory
+- The first trial ran out of memory on the 512 MB host. Shrinking a photo opened the whole picture and then made extra full-size copies. Now a big JPEG is decoded at reduced size (a 48-megapixel photo no longer needs ~150 MB), the thumbnail is made from the already-shrunk picture, and no extra copy is made. This also helps every photo taken or uploaded in the app.
+- The import hands memory back every 25 files, and a very large non-JPEG picture (over 50 million pixels, which cannot be decoded cheaply) is kept as it came instead of being shrunk.
+- Code: `core/photos.py`, `core/hcp_files.py`; tests in `core/tests/test_photos_cloud.py` and `core/tests/test_hcp_files.py`.

@@ -90,11 +90,10 @@ def tag_list(photo):
 def _encode(img, edge, quality):
     from PIL import Image
 
-    copy = img.copy()
-    copy.thumbnail((edge, edge), Image.LANCZOS)
+    img.thumbnail((edge, edge), Image.LANCZOS)               # in place, so no second full-size copy sits in memory; the caller's picture ends up at most `edge` wide
     out = io.BytesIO()
-    copy.save(out, "JPEG", quality=quality, optimize=True)
-    return out.getvalue(), copy.size
+    img.save(out, "JPEG", quality=quality, optimize=True)
+    return out.getvalue(), img.size
 
 
 def process_image(upload):
@@ -110,6 +109,9 @@ def process_image(upload):
             raise PhotoError("That file is not a photo this system can use (use JPEG, PNG or WEBP).")
         if img.width * img.height > MAX_PIXELS:
             raise PhotoError("That picture has too many pixels.")
+        if img.format in ("JPEG", "MPO") and max(img.size) > MAIN_EDGE * 2:
+            scale = MAIN_EDGE / max(img.size)                  # let the JPEG decoder skip detail we would throw away: a 48 MP photo no longer takes 150 MB to open
+            img.draft("RGB", (max(1, round(img.width * scale)), max(1, round(img.height * scale))))
         img.load()
     except PhotoError:
         raise
@@ -122,7 +124,8 @@ def process_image(upload):
         bg.paste(rgba, mask=rgba.split()[-1])
         img = bg
     main, _ = _encode(img, MAIN_EDGE, 82)
-    thumb, _ = _encode(img, THUMB_EDGE, 75)
+    thumb, _ = _encode(img, THUMB_EDGE, 75)                    # made from the already-shrunk picture, not the original
+    img.close()
     return main, thumb
 
 
