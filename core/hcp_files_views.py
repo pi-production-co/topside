@@ -22,7 +22,11 @@ def hcp_files(request):
                 years = max(1, min(5, int(request.POST.get("years") or 2)))
             except ValueError:
                 years = 2
-            imp = hf.create(request.user, years, bool(request.POST.get("dry")))
+            try:
+                trial = max(0, min(1000, int(request.POST.get("max_jobs") or 0)))
+            except ValueError:
+                trial = 0
+            imp = hf.create(request.user, years, bool(request.POST.get("dry")), trial)
             err = hf.start(imp.pk)
             if err:
                 messages.error(request, err)

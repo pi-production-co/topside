@@ -30,12 +30,14 @@
     <b>2. Start</b>
     <p class="muted">Start with <b>count only</b>: it reads Housecall Pro's job list, matches each job to the one here by its job number, and tells you how many jobs matched, how many files, how many videos and so on, and saves nothing. Then run it again without the tick to copy the files.</p>
     <p><label><input type="checkbox" name="dry" value="1" checked> Count only (save nothing)</label></p>
+    <p><label>Trial batch: stop after the first <input type="number" name="max_jobs" min="0" max="1000" value="0" style="width:5em"> jobs that have files (0 = all of them)</label><br>
+      <span class="muted">For a first real run, untick Count only and try 25. Look at those jobs in Topside and at the MB shown below, then do the rest.</span></p>
     <button type="submit"{% if running or not key_set %} disabled{% endif %}>Start for {{ n_open|add:n_done }} job{{ n_open|add:n_done|pluralize }}</button>{% if running %} <span class="muted">A run is already going.</span>{% endif %}
   </form>
 
   {% if runs %}<div class="card" id="hf-runs"><b>Runs</b>
     <table><tr><th>Started</th><th>Progress</th><th>What happened</th><th></th></tr>
-      {% for r in runs %}<tr id="hf-run-{{ r.pk }}"><td>{{ r.created_at|date:"M j, g:i A" }}<br><span class="muted">{{ r.get_status_display }}{% if r.dry_run %} &middot; count only{% endif %}</span></td>
+      {% for r in runs %}<tr id="hf-run-{{ r.pk }}"><td>{{ r.created_at|date:"M j, g:i A" }}<br><span class="muted">{{ r.get_status_display }}{% if r.dry_run %} &middot; count only{% endif %}{% if r.max_jobs %} &middot; trial of {{ r.max_jobs }}{% endif %}</span></td>
         <td><span class="bar"><i style="width:{{ r.pct }}%"></i></span> page {{ r.done_pages }} / {{ r.total_pages }}<br><span class="muted">{{ r.message }}</span></td>
         <td>{% with x=r.result %}{{ x.hcp_jobs_read|default:0 }} Housecall Pro jobs read &middot; <b>{{ x.jobs_matched|default:0 }}</b> of your {{ r.total_jobs }} matched<br>{{ x.jobs_with_files|default:0 }} jobs have files &middot; {{ x.files_seen|default:0 }} files seen
           {% if r.dry_run %}&middot; {{ x.would_save|default:0 }} would be copied{% else %}&middot; <b>{{ x.saved|default:0 }} copied</b> ({{ r.mb }} MB){% endif %}

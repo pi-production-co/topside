@@ -24,7 +24,8 @@ Copies the photos and documents attached to jobs in Housecall Pro onto the same 
 
 ## Running it
 1. Pick how many years of finished jobs. Leave **Count only** ticked and press Start. It reads every job's file list and saves nothing. The result shows how many jobs have files, how many files, and how many are videos.
-2. Run again with the tick removed to copy the files. A run reads the whole Housecall Pro job list (about 400 pages), so expect several minutes even for a count. Watch progress on the page (it refreshes itself). **Stop** and **Continue** are safe at any time.
+2. For the first real copy use the **Trial batch** box (for example 25 jobs) with the tick removed. Look at those jobs in Topside and at the MB shown, multiply by the number of jobs with files, then do the full run (it skips what the trial saved).
+3. Run again with the tick removed and no trial size to copy the files. A run reads the whole Housecall Pro job list (about 400 pages), so expect several minutes even for a count. Watch progress on the page (it refreshes itself). **Stop** and **Continue** are safe at any time.
 3. A summary on each run: files copied and MB, already here, videos skipped, over 30 MB, files that would not download, jobs that could not be read.
 
 ## Notes

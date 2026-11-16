@@ -885,3 +885,8 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - The import now reads Housecall Pro's job list page by page (attachments included) and matches each job to Topside by its job number: the exact ID first, then the number before any `~` when only one Topside job has it. Numbers shared by several Topside jobs are counted, not guessed. A run continues from the page it reached. A file link that has expired is asked for again once.
 - The page shows jobs read and matched; if none match it shows how the two numbering styles look (digits as 9, letters as A) instead of silent zeros.
 - Code: `core/hcp_files.py`; migration 0152; tests in `core/tests/test_hcp_files.py`.
+
+
+## r326 - Trial batch for the Housecall Pro file import
+- The file import page has a **Trial batch** box: the run stops after the first N jobs that have files (0 = all). Use it for a first real copy (say 25 jobs) to check the photos and measure MB per job before the full run; the full run later skips what the trial already saved.
+- Code: `core/hcp_files.py` (`max_jobs`); migration 0153; tests in `core/tests/test_hcp_files.py` (Trial).

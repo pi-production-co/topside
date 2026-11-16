@@ -216,9 +216,11 @@ def do_files(job, api_id, atts, dry, tally):
             have.add(att_id)
 
 
-def do_page(rows, matcher, jobs_by_pk, dry, tally):
-    """One page of Housecall Pro jobs."""
+def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0):
+    """One page of Housecall Pro jobs. With max_jobs, stops once that many jobs with files have been dealt with and returns True."""
     for row in rows:
+        if max_jobs and tally["jobs_with_files"] >= max_jobs:
+            return True
         tally["hcp_jobs_read"] += 1
         pk, why = matcher.find(row.get("invoice_number"))
         if pk is None:
@@ -230,6 +232,7 @@ def do_page(rows, matcher, jobs_by_pk, dry, tally):
         if atts:
             job = jobs_by_pk.get(pk) or Job.objects.get(pk=pk)
             do_files(job, row.get("id", ""), atts, dry, tally)
+    return bool(max_jobs and tally["jobs_with_files"] >= max_jobs)
 
 
 # ---- the run ----------------------------------------------------------------------------------------------------------------------------------
@@ -241,9 +244,9 @@ def is_running(imp):
     return imp.status == HcpFileImport.Status.RUNNING and imp.heartbeat and (timezone.now() - imp.heartbeat).total_seconds() < STALE_SECONDS
 
 
-def create(user, years, dry):
+def create(user, years, dry, max_jobs=0):
     ids, n_open, n_done = eligible_jobs(years)
-    return HcpFileImport.objects.create(created_by=user, years=int(years), dry_run=bool(dry), job_ids=ids, total_jobs=len(ids), result={"open_jobs": n_open, "finished_jobs": n_done})
+    return HcpFileImport.objects.create(created_by=user, years=int(years), dry_run=bool(dry), max_jobs=max(0, int(max_jobs or 0)), job_ids=ids, total_jobs=len(ids), result={"open_jobs": n_open, "finished_jobs": n_done})
 
 
 def start(import_id):
@@ -307,14 +310,18 @@ def run(import_id):
             if rows and "hcp_shape" not in extra:               # what the two numbering styles look like, so a mismatch can be seen without anyone's details
                 extra["hcp_shape"] = sorted({shape(r.get("invoice_number")) for r in rows[:20]})[:4]
                 extra["topside_shape"] = sorted({shape(h) for h in list(matcher.by_id)[:20]})[:4]
+            enough = False
             try:
-                do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally)
+                enough = do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally, imp.max_jobs)
             except HcpFilesError:
                 raise
             except Exception as exc:                            # this page could not be used: note it, go on
                 log.warning("HCP files: page %s could not be used (%s)", page, type(exc).__name__)
                 tally["pages_failed"] += 1
             save(done_pages=page, total_pages=total, message=f"Page {page:,} of {total:,} read" + (f" ({tally['jobs_matched']:,} jobs matched)" if tally["jobs_matched"] else ""))
+            if enough:
+                save(status=HcpFileImport.Status.DONE, message=f"Trial finished: {tally['jobs_with_files']} jobs with files done, as asked.")
+                return
             if not rows or page >= total:
                 break
             page += 1

@@ -2832,6 +2832,7 @@ class HcpFileImport(Timestamped):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PREVIEW)
     years = models.PositiveSmallIntegerField(default=2, help_text="Finished jobs from this many years back are included (open jobs always are).")
     dry_run = models.BooleanField(default=False, help_text="Only count the files; save nothing.")
+    max_jobs = models.PositiveIntegerField(default=0, help_text="0 = all. Otherwise the run ends after this many jobs that have files (a trial batch).")
     job_ids = models.JSONField(default=list, blank=True)
     total_jobs = models.PositiveIntegerField(default=0)
     done_jobs = models.PositiveIntegerField(default=0)

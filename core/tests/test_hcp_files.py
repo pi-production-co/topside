@@ -254,3 +254,31 @@ class Guards(Base):
 
     def test_the_import_page_links_to_it(self):
         self.assertContains(self.client.get(reverse("hcp_import")), reverse("hcp_files"))
+
+
+class Trial(Base):
+    def rows(self):
+        return [row("18-1", [att("a1", "a.jpg", "u1")]), row("22", [att("b1", "b.jpg", "u2")]), row("7", [att("c1", "c.jpg", "u3")])]
+
+    def test_a_trial_stops_after_the_first_jobs_with_files_and_a_full_run_then_does_the_rest(self):
+        self.old_job.hcp_id = "7"                                       # (a finished job older than two years: only picked up with a longer look-back)
+        files = {"u1": jpeg(), "u2": jpeg(), "u3": jpeg()}
+        trial = hf.create(self.boss, 4, False, 2)
+        with mock.patch.object(hf, "api_get", self.api(self.rows())), mock.patch.object(hf, "download", lambda u: files[u]):
+            self.assertEqual(hf.start(trial.pk), "")
+        trial.refresh_from_db()
+        self.assertEqual((trial.status, trial.result["jobs_with_files"], trial.result["saved"]), ("done", 2, 2))
+        self.assertIn("Trial finished", trial.message)
+        self.assertEqual(JobFile.objects.exclude(hcp_attachment_id="").count(), 2)
+        full = hf.create(self.boss, 4, False)
+        with mock.patch.object(hf, "api_get", self.api(self.rows())), mock.patch.object(hf, "download", lambda u: files[u]):
+            hf.start(full.pk)
+        full.refresh_from_db()
+        self.assertEqual((full.result["saved"], full.result["already_here"]), (1, 2))      # only the one the trial left; nothing twice
+        self.assertEqual(JobFile.objects.exclude(hcp_attachment_id="").count(), 3)
+
+    def test_the_page_takes_a_trial_size(self):
+        with mock.patch.object(hf, "api_get", self.api(self.rows())), mock.patch.object(hf, "download", lambda u: jpeg()):
+            r = self.client.post(reverse("hcp_files"), {"action": "begin", "years": "2", "max_jobs": "1"}, follow=True)
+        self.assertContains(r, "trial of 1")
+        self.assertEqual(HcpFileImport.objects.get().result["jobs_with_files"], 1)
