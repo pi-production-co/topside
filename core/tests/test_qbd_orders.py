@@ -793,3 +793,85 @@ class ItemTypes(Base):
         self.reply(t, rs("PurchaseOrderAdd", REPLY.replace("<ListID>L3-1</ListID></ItemRef><Desc>Landmark", "<ListID>NOPE-1</ListID></ItemRef><Desc>Landmark")))
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(reverse("qbd_orders")), "<td>NOPE-1</td>")
+
+
+class ItemUnitSets(Base):
+    """Giving a QuickBooks item a unit set from Material items (blank -> a set only), as a normal queued change."""
+
+    def setUp(self):
+        super().setUp()
+        self.uset = rec(90, "unitset", "Roofing"); self.uset.units = "Each|ea\nBundle|bnd"; self.uset.save()
+        QbdRecord.objects.filter(kind="item").update(edit_sequence="5")
+        for r in (self.i_shingle, self.i_felt, self.i_other):
+            r.refresh_from_db()
+
+    def test_the_change_is_one_mod_request_with_the_edit_sequence(self):
+        from .. import qbd_units
+        job = qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        self.assertEqual(job.kind, "item_unitset")
+        self.assertEqual(job.body, f'<ItemNonInventoryModRq requestID="{job.pk}"><ItemNonInventoryMod><ListID>L3-1</ListID><EditSequence>5</EditSequence>'
+                                   f"<UnitOfMeasureSetRef><ListID>L90-1</ListID></UnitOfMeasureSetRef></ItemNonInventoryMod></ItemNonInventoryModRq>")
+
+    def test_it_never_replaces_a_set_an_item_already_has(self):
+        from .. import qbd_units
+        QbdRecord.objects.filter(pk=self.i_shingle.pk).update(unit_set="Other set")
+        with self.assertRaises(ValidationError):
+            qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        self.assertFalse(QbdJob.objects.filter(kind="item_unitset").exists())
+
+    def test_it_needs_an_owner_and_changes_to_quickbooks_switched_on(self):
+        from .. import qbd_units
+        with self.assertRaises(PermissionDenied):
+            qbd_units.queue_item_set(self.office, self.i_shingle.pk, self.uset.pk)
+        qbd.save_settings(self.owner, username="topside", enabled=True, read_only=True, writes_allowed=False, company_file="", refresh_hours=0)
+        with self.assertRaises(ValidationError):
+            qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+
+    def test_the_same_item_is_not_queued_twice_and_a_type_without_sets_is_refused(self):
+        from .. import qbd_units
+        qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        with self.assertRaises(ValidationError):
+            qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        charge = rec(91, "item", "Fees:Dump", "OtherCharge"); charge.edit_sequence = "1"; charge.save()
+        with self.assertRaises(ValidationError):
+            qbd_units.queue_item_set(self.owner, charge.pk, self.uset.pk)
+
+    def test_set_all_changes_only_matched_items_without_a_set_and_checks_the_count(self):
+        from .. import qbd_units
+        self.assertEqual({r.pk for r in qbd_units.unset_items()}, {self.i_felt.pk, self.i_shingle.pk})      # the catch-all item is not matched to a price book material
+        with self.assertRaises(ValidationError):
+            qbd_units.queue_all(self.owner, self.uset.pk, 5)
+        self.assertEqual(qbd_units.queue_all(self.owner, self.uset.pk, 2), 2)
+        self.assertEqual(QbdJob.objects.filter(kind="item_unitset").count(), 2)
+        self.assertEqual(qbd_units.unset_items(), [])                          # waiting ones are not offered again
+
+    def test_a_full_trip_stores_the_new_set_and_edit_sequence(self):
+        from .. import qbd_units
+        qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        t = self.login()[0]
+        self.send(t, HCP)
+        reply = ("<ItemNonInventoryRet><ListID>L3-1</ListID><EditSequence>6</EditSequence><Name>Landmark</Name><FullName>Shingles:Landmark</FullName>"
+                 "<UnitOfMeasureSetRef><ListID>L90-1</ListID><FullName>Roofing</FullName></UnitOfMeasureSetRef></ItemNonInventoryRet>")
+        self.reply(t, rs("ItemNonInventoryMod", reply))
+        r = QbdRecord.objects.get(pk=self.i_shingle.pk)
+        self.assertEqual((r.unit_set, r.edit_sequence), ("Roofing", "6"))
+        self.assertEqual(QbdJob.objects.get(kind="item_unitset").status, "done")
+
+    def test_a_refusal_is_shown_on_the_page(self):
+        from .. import qbd_units
+        qbd_units.queue_item_set(self.owner, self.i_shingle.pk, self.uset.pk)
+        t = self.login()[0]
+        self.send(t, HCP)
+        self.reply(t, rs("ItemNonInventoryMod", "", code="3200", msg="The edit sequence is out of date"))
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("qbd_items")), "out of date")
+
+    def test_the_page_offers_the_dropdowns_and_the_set_all_button_to_an_owner_only(self):
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("qbd_items"), {"show": "all"}).content.decode()
+        self.assertIn('id="qi-setall"', html)
+        self.assertIn('name="action" value="itemset"', html)
+        self.client.post(reverse("qbd_items"), {"action": "itemsetall", "set": self.uset.pk, "expect": "2"}, follow=True)
+        self.assertEqual(QbdJob.objects.filter(kind="item_unitset").count(), 2)
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.post(reverse("qbd_items"), {"action": "itemset", "item": self.i_felt.pk, "set": self.uset.pk}).status_code, 403)

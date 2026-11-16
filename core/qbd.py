@@ -472,6 +472,9 @@ def _handle_write(job, root):
     elif job.kind == "po_add":
         from . import qbd_orders
         qbd_orders.record_answer(job, rs)
+    elif job.kind == "item_unitset":
+        from . import qbd_units
+        qbd_units.record_answer(job, rs)
     job.result_count += 1
     job.status, job.finished_at, job.error = QbdJob.Status.DONE, timezone.now(), ""
     job.save()

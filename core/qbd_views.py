@@ -454,6 +454,14 @@ def items_page(request):
             elif act == "pick":
                 _pb, rec = qbd_orders.pick_item(u, int(request.POST.get("id") or 0), request.POST.get("q"))
                 messages.success(request, f"Matched to {rec.full_name}.")
+            elif act == "itemset":
+                from . import qbd_units
+                qbd_units.queue_item_set(u, int(request.POST.get("item") or 0), int(request.POST.get("set") or 0))
+                messages.success(request, "Queued. The Web Connector makes the change the next time it runs.")
+            elif act == "itemsetall":
+                from . import qbd_units
+                n = qbd_units.queue_all(u, int(request.POST.get("set") or 0), request.POST.get("expect"))
+                messages.success(request, f"{n} item{'s' if n != 1 else ''} queued. The Web Connector makes the changes the next time it runs.")
             elif act == "unitmap":
                 from . import qbd_units
                 qbd_units.set_map(u, request.POST.get("unit") or "", request.POST.get("qb_unit"))
@@ -472,7 +480,8 @@ def items_page(request):
     lk = qbd.link()
     from . import qbd_units
     unit_rows, unit_names = qbd_units.used_units()
-    return render(request, "core/qbd_items.html", {"unit_rows": unit_rows, "unit_names": unit_names, "has_unit_sets": bool(unit_names), "units_on": lk.send_units,
+    unset = qbd_units.unset_items()
+    return render(request, "core/qbd_items.html", {"unit_sets": qbd_units.unit_sets(), "unset_count": len(unset), "settable": list(qbd_units.MOD_TAGS), "can_change": qbd.writes_open(lk), "recent_sets": qbd_units.recent_changes(),"unit_rows": unit_rows, "unit_names": unit_names, "has_unit_sets": bool(unit_names), "units_on": lk.send_units,
         **admin.site.each_context(request), "title": "Match materials to QuickBooks items", "manage": manage, "show": show, "rows": rows[:300], "row_total": len(rows),
         "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item, "po_item_type": type_label(lk.po_item.detail) if lk.po_item else "",
         "same_count": sum(1 for r in rows if r["how"] == "Same name")})

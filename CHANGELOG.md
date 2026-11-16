@@ -864,3 +864,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - A unit matches by name or abbreviation, ignoring case, dots and a plural s (`bnd`, `Bundles`, `EA`). Where our spelling differs, **Material items > Units** lets an owner say which QuickBooks unit it means (`pkg` means `Bundle`).
 - **Material items** now shows each matched item's unit set (or "no unit set").
 - Code: `core/qbd_units.py`, `QbdRecord.unit_set/units`, `QbdUnitMap` (migration 0150); tests in `core/tests/test_qbd_orders.py` (UnitColumn).
+
+
+## r322 - Give an item a unit set from Material items
+- Items with **no unit set** can't take a unit in QuickBooks' U/M column. **Material items** now has a **Set in QuickBooks** dropdown on each such item, plus one button to give **all** matched items without a set the same set (it shows how many first).
+- This changes the item in QuickBooks (one request each, through the usual gate: owner only, and only while Allow changes to QuickBooks is on). It only ever goes from no set to a set, never from one set to another. Inventory, non-inventory and service items; other charges have no unit set.
+- A recent-changes table shows how each went, with QuickBooks' message if it refused (for example an out-of-date edit sequence: run the read-only check and try again).
+- Code: `core/qbd_units.py` (`queue_item_set`, `queue_all`), job kind `item_unitset`; tests in `core/tests/test_qbd_orders.py` (ItemUnitSets).
