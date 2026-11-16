@@ -53,7 +53,7 @@ How to read the names: `thing.py` holds the rules and data, `thing_views.py` hol
 
 - `hcp_docs`: Bring Housecall Pro's ESTIMATE and INVOICE reports over (r186). History only.
 - `hcp_docs_views`: Imports & cleanup > Import HCP estimates & invoices: upload a Housecall Pro report, look at what would happen, then import (core/hcp_docs.py).
-- `hcp_files`: Housecall Pro files: copy the photos and documents attached to jobs in Housecall Pro onto the matching jobs in Topside (r324).
+- `hcp_files`: Housecall Pro files: copy the photos and documents attached to jobs in Housecall Pro onto the matching jobs in Topside (r324, matching fixed in r325).
 - `hcp_files_views`: Setup > Import files from Housecall Pro: copy job photos and documents across (rules in core/hcp_files.py).
 - `hcp_import`: One-time import of customers and jobs from Housecall Pro exports.
 - `hcp_views`: Setup > Import from Housecall Pro: upload the two exports, review what would happen, then import (see core/hcp_import.py).

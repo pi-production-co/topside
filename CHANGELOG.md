@@ -878,3 +878,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - A **count only** pass first (nothing saved), then the real run. Stop and Continue at any time; nothing is copied twice (`JobFile.hcp_attachment_id`). Pictures are shrunk with thumbnails; videos and files over 30 MB are skipped and counted. Saving is refused unless Cloudflare R2 is on.
 - Needs `HCP_API_KEY` in the host's environment (never stored or shown). `manage.py hcp_probe` is a read-only check of what the API returns.
 - Setup steps (including the R2 checklist) in `docs/HCP_FILES.md`. Code: `core/hcp_files.py`; migration 0151.
+
+
+## r325 - Housecall Pro files: match by job number
+- The first count found no files because Topside keeps the export's Job # (for example `18-1`) as a job's Housecall Pro ID, not the API's internal job ID, so looking jobs up one by one found nothing.
+- The import now reads Housecall Pro's job list page by page (attachments included) and matches each job to Topside by its job number: the exact ID first, then the number before any `~` when only one Topside job has it. Numbers shared by several Topside jobs are counted, not guessed. A run continues from the page it reached. A file link that has expired is asked for again once.
+- The page shows jobs read and matched; if none match it shows how the two numbering styles look (digits as 9, letters as A) instead of silent zeros.
+- Code: `core/hcp_files.py`; migration 0152; tests in `core/tests/test_hcp_files.py`.

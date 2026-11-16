@@ -28,7 +28,7 @@
   </form>
   <form method="post" class="card" id="hf-start">{% csrf_token %}<input type="hidden" name="action" value="begin"><input type="hidden" name="years" value="{{ years }}">
     <b>2. Start</b>
-    <p class="muted">Start with <b>count only</b>: it reads each job's file list and tells you how many files, how many videos and so on, and saves nothing. Then run it again without the tick to copy the files.</p>
+    <p class="muted">Start with <b>count only</b>: it reads Housecall Pro's job list, matches each job to the one here by its job number, and tells you how many jobs matched, how many files, how many videos and so on, and saves nothing. Then run it again without the tick to copy the files.</p>
     <p><label><input type="checkbox" name="dry" value="1" checked> Count only (save nothing)</label></p>
     <button type="submit"{% if running or not key_set %} disabled{% endif %}>Start for {{ n_open|add:n_done }} job{{ n_open|add:n_done|pluralize }}</button>{% if running %} <span class="muted">A run is already going.</span>{% endif %}
   </form>
@@ -36,11 +36,11 @@
   {% if runs %}<div class="card" id="hf-runs"><b>Runs</b>
     <table><tr><th>Started</th><th>Progress</th><th>What happened</th><th></th></tr>
       {% for r in runs %}<tr id="hf-run-{{ r.pk }}"><td>{{ r.created_at|date:"M j, g:i A" }}<br><span class="muted">{{ r.get_status_display }}{% if r.dry_run %} &middot; count only{% endif %}</span></td>
-        <td><span class="bar"><i style="width:{{ r.pct }}%"></i></span> {{ r.done_jobs }} / {{ r.total_jobs }}<br><span class="muted">{{ r.message }}</span></td>
-        <td>{% with x=r.result %}{{ x.jobs_with_files|default:0 }} jobs have files &middot; {{ x.files_seen|default:0 }} files seen
+        <td><span class="bar"><i style="width:{{ r.pct }}%"></i></span> page {{ r.done_pages }} / {{ r.total_pages }}<br><span class="muted">{{ r.message }}</span></td>
+        <td>{% with x=r.result %}{{ x.hcp_jobs_read|default:0 }} Housecall Pro jobs read &middot; <b>{{ x.jobs_matched|default:0 }}</b> of your {{ r.total_jobs }} matched<br>{{ x.jobs_with_files|default:0 }} jobs have files &middot; {{ x.files_seen|default:0 }} files seen
           {% if r.dry_run %}&middot; {{ x.would_save|default:0 }} would be copied{% else %}&middot; <b>{{ x.saved|default:0 }} copied</b> ({{ r.mb }} MB){% endif %}
           {% if x.already_here %}<br><span class="muted">{{ x.already_here }} already here</span>{% endif %}{% if x.videos_skipped %}<br><span class="muted">{{ x.videos_skipped }} videos skipped</span>{% endif %}{% if x.too_big %}<br><span class="muted">{{ x.too_big }} over 30 MB skipped</span>{% endif %}
-          {% if x.failed %}<br><span style="color:var(--bad)">{{ x.failed }} files would not download</span>{% endif %}{% if x.jobs_failed %}<br><span style="color:var(--bad)">{{ x.jobs_failed }} jobs could not be read</span>{% endif %}{% endwith %}</td>
+          {% if x.ambiguous %}<br><span class="muted">{{ x.ambiguous }} not matched: the same number is on more than one job here</span>{% endif %}{% if r.no_match %}<br><span style="color:var(--bad)">None matched. Housecall Pro's numbers look like {{ x.hcp_shape|join:", " }}; yours look like {{ x.topside_shape|join:", " }} (9 is a digit, A a letter). Send that to Claude.</span>{% endif %}{% if x.pages_failed %}<br><span style="color:var(--bad)">{{ x.pages_failed }} pages could not be read</span>{% endif %}{% if x.failed %}<br><span style="color:var(--bad)">{{ x.failed }} files would not download</span>{% endif %}{% endwith %}</td>
         <td><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}">{% if r.status == "running" %}<input type="hidden" name="action" value="stop"><button type="submit" class="quiet">Stop</button>
           {% elif r.status == "stopped" or r.status == "failed" %}<input type="hidden" name="action" value="continue"><button type="submit">Continue</button>{% endif %}</form></td></tr>{% endfor %}</table></div>{% endif %}
 </div>

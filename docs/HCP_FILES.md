@@ -4,7 +4,7 @@ Copies the photos and documents attached to jobs in Housecall Pro onto the same 
 
 ## What it does
 - Looks only at jobs already in Topside that carry a Housecall Pro job ID: **every open job, plus finished (Paid) jobs from the last 1 to 5 years** (default 2).
-- Reads each job's attachment list from the Housecall Pro API (`GET /jobs/<id>?expand[]=attachments`) and downloads each file straight away. The download links are short-lived Amazon links, fetched without the API key and never stored.
+- Reads Housecall Pro's job list page by page (`GET /jobs?page=N&page_size=100&expand[]=attachments`), matches each job to a Topside job **by job number** (Topside keeps the export's *Job #* as the Housecall Pro ID; the API's `invoice_number` is compared with it; a number used twice is not guessed) and downloads each file straight away. The page shows how many Housecall Pro jobs were read and how many matched; if none match it shows what each numbering style looks like (digits as 9, letters as A, no real numbers). The download links are short-lived Amazon links, fetched without the API key and never stored.
 - Pictures (JPEG, PNG, WEBP) are shrunk and given a thumbnail like any photo taken in the app. PDFs and other files are kept as they are (a file name with *contract*, *permit*, *receipt* or *report* in it gets that kind). Videos are skipped and counted. Files over 30 MB are skipped and counted.
 - Safe to stop and continue: each saved file keeps its Housecall Pro attachment ID, so nothing is copied twice, even across separate runs.
 - Refuses to save files unless Cloudflare R2 is on (the web host's disk is only 2 GB). A **count only** run needs no storage.
@@ -24,7 +24,7 @@ Copies the photos and documents attached to jobs in Housecall Pro onto the same 
 
 ## Running it
 1. Pick how many years of finished jobs. Leave **Count only** ticked and press Start. It reads every job's file list and saves nothing. The result shows how many jobs have files, how many files, and how many are videos.
-2. Run again with the tick removed to copy the files. Watch progress on the page (it refreshes itself). **Stop** and **Continue** are safe at any time.
+2. Run again with the tick removed to copy the files. A run reads the whole Housecall Pro job list (about 400 pages), so expect several minutes even for a count. Watch progress on the page (it refreshes itself). **Stop** and **Continue** are safe at any time.
 3. A summary on each run: files copied and MB, already here, videos skipped, over 30 MB, files that would not download, jobs that could not be read.
 
 ## Notes

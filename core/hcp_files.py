@@ -1,12 +1,15 @@
 """
-Housecall Pro files: copy the photos and documents attached to jobs in Housecall Pro onto the matching jobs in Topside (r324).
+Housecall Pro files: copy the photos and documents attached to jobs in Housecall Pro onto the matching jobs in Topside (r324, matching fixed in r325).
 
 How it works (found with `manage.py hcp_probe`):
-  * A job's files come with `GET /jobs/<id>?expand[]=attachments`: a list of {id, file_name, url, file_type}. Customers carry none; files hang off jobs.
-  * `url` is a short-lived Amazon link. It is fetched right after the job is read, WITHOUT the Housecall Pro key (sending the key makes Amazon refuse it), and never stored.
-  * Only jobs already in Topside (they carry the Housecall Pro job ID) are looked at: every open job, plus finished jobs from the last few years.
-  * Safe to stop and run again: each saved file keeps its Housecall Pro attachment ID (JobFile.hcp_attachment_id) and is skipped next time.
-  * Pictures go through the same shrink-and-thumbnail step as photos taken in the app; videos are skipped (counted, not saved); anything over 30 MB is skipped.
+  * `GET /jobs?page=N&page_size=100&expand[]=attachments` lists Housecall Pro's jobs, each with its `invoice_number` and a list of attachments {id, file_name, url, file_type}.
+    Customers carry none; files hang off jobs.
+  * Topside keeps the "Job #" from the export as a job's Housecall Pro ID (e.g. "18-1", or "18-1~20240105" when a number was used twice), NOT the API's internal job ID.
+    So a Housecall Pro job is matched to a Topside job by that number: the exact ID first, otherwise the number before any "~" when only one Topside job has it.
+  * `url` is a short-lived Amazon link. It is fetched without the Housecall Pro key (sending the key makes Amazon refuse it), is never stored, and is asked for again once if it has expired.
+  * Only jobs already in Topside are wanted: every open job, plus finished jobs from the last few years. Everything else in Housecall Pro's list is passed over.
+  * Safe to stop and run again: each saved file keeps its Housecall Pro attachment ID (JobFile.hcp_attachment_id) and is skipped next time; a run continues from the page it reached.
+  * Pictures go through the same shrink-and-thumbnail step as photos taken in the app; videos are skipped (counted); anything over 30 MB is skipped.
   * It refuses to save files unless Cloudflare R2 is switched on, because the web host's disk is small.
 The API key is read from the HCP_API_KEY environment setting on the host. It is never stored, logged or shown.
 """
@@ -14,6 +17,7 @@ import io
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -34,11 +38,13 @@ from .models import HcpFileImport, Job, JobFile
 log = logging.getLogger(__name__)
 
 API = "https://api.housecallpro.com"
+PAGE_SIZE = 100
 STALE_SECONDS = 180
 MAX_FILE_BYTES = photos.MAX_UPLOAD_BYTES
 PICTURE_EXT = {"jpg", "jpeg", "png", "webp"}
 VIDEO_EXT = {"mp4", "mov", "m4v", "avi", "mkv", "wmv", "3gp", "webm"}
 KIND_WORDS = (("contract", JobFile.Kind.CONTRACT), ("permit", JobFile.Kind.PERMIT), ("receipt", JobFile.Kind.RECEIPT), ("report", JobFile.Kind.REPORT))
+NOT_COUNTS = ("open_jobs", "finished_jobs", "hcp_shape", "topside_shape")
 
 
 class HcpFilesError(Exception):
@@ -55,14 +61,14 @@ def api_key():
 
 
 def api_get(path):
-    """GET one Housecall Pro API address -> parsed JSON. Waits and tries again when told to slow down."""
+    """GET one Housecall Pro API address -> parsed JSON (None when it does not exist). Waits and tries again when told to slow down."""
     key = api_key()
     if not key:
         raise HcpFilesError("HCP_API_KEY is not set on the host (Render > Environment).")
     for attempt in range(4):
         req = urllib.request.Request(API + path, headers={"Authorization": f"Token {key}", "Accept": "application/json", "User-Agent": "Topside"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=90) as r:
                 return json.loads(r.read().decode("utf-8", "replace") or "null")
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -90,7 +96,7 @@ def download(url):
 
 # ---- which jobs ------------------------------------------------------------------------------------------------------------------------------
 def eligible_jobs(years=2, today=None):
-    """-> (job ids in the order they are done, open count, finished count). Every open job, then finished ones from the last `years` years, newest first.
+    """-> (Topside job ids, open count, finished count). Every open job, then finished ones from the last `years` years, newest first.
     A job is finished when it is in the Paid stage (where the importer puts finished jobs)."""
     today = today or timezone.localdate()
     cutoff = today - timedelta(days=365 * int(years))
@@ -101,7 +107,34 @@ def eligible_jobs(years=2, today=None):
     return open_ids + done_ids, len(open_ids), len(done_ids)
 
 
-# ---- one job ----------------------------------------------------------------------------------------------------------------------------------
+class Matcher:
+    """Finds the Topside job for a Housecall Pro job number."""
+
+    def __init__(self, job_ids):
+        self.by_id, self.by_base = {}, {}
+        for pk, hid in Job.objects.filter(pk__in=job_ids).exclude(hcp_id="").values_list("pk", "hcp_id"):
+            self.by_id[hid] = pk
+            self.by_base.setdefault(hid.split("~")[0], []).append(pk)
+
+    def find(self, number):
+        """-> (job pk or None, 'ambiguous' when several Topside jobs share the number and none is exact)."""
+        number = (number or "").strip()
+        if not number:
+            return None, ""
+        if number in self.by_id:
+            return self.by_id[number], ""
+        pks = self.by_base.get(number, [])
+        if len(pks) == 1:
+            return pks[0], ""
+        return None, "ambiguous" if pks else ""
+
+
+def shape(text):
+    """A number's look without its digits: 18-1 -> 99-9, J00042 -> A99999. For telling whether two numbering styles agree."""
+    return re.sub(r"[A-Za-z]", "A", re.sub(r"\d", "9", str(text or "")))[:20]
+
+
+# ---- one job's files --------------------------------------------------------------------------------------------------------------------------
 def classify(file_name, file_type=""):
     ext = (file_name or "").rsplit(".", 1)[-1].lower() if "." in (file_name or "") else ""
     ftype = (file_type or "").lower()
@@ -138,12 +171,14 @@ def save_file(job, att_id, name, data, kind):
     return len(data)
 
 
-def do_job(job, dry, tally):
-    """Read one job's attachment list and save what is not here yet. Counts into `tally`."""
-    data = api_get(f"/jobs/{job.hcp_id}?expand[]=attachments") or {}
-    atts = data.get("attachments") or []
-    if not atts:
-        return
+def _fresh_url(api_id, att_id):
+    """The link in the list has expired: ask Housecall Pro for this job's files again and take this file's new link."""
+    data = api_get(f"/jobs/{api_id}?expand[]=attachments") or {}
+    return next((a.get("url") for a in data.get("attachments") or [] if str(a.get("id")) == att_id), "")
+
+
+def do_files(job, api_id, atts, dry, tally):
+    """Save the files of one job that are not here yet. Counts into `tally`."""
     tally["jobs_with_files"] += 1
     have = set(job.files.exclude(hcp_attachment_id="").values_list("hcp_attachment_id", flat=True))
     for a in atts:
@@ -160,17 +195,41 @@ def do_job(job, dry, tally):
             tally["would_save"] += 1
         else:
             try:
-                blob = download(url)
+                try:
+                    blob = download(url)
+                except urllib.error.HTTPError as e:
+                    if e.code not in (400, 401, 403):
+                        raise
+                    fresh = _fresh_url(api_id, att_id)               # the link ran out of time: one new one, then give up on this file
+                    if not fresh:
+                        raise
+                    blob = download(fresh)
             except TooBig:
                 tally["too_big"] += 1
                 continue
-            except Exception as exc:                       # one file that will not come must not stop the rest
+            except Exception as exc:                                  # one file that will not come must not stop the rest
                 log.warning("HCP files: a file could not be downloaded (%s)", type(exc).__name__)
                 tally["failed"] += 1
                 continue
             tally["saved_bytes"] += save_file(job, att_id, name, blob, kind)
             tally["saved"] += 1
             have.add(att_id)
+
+
+def do_page(rows, matcher, jobs_by_pk, dry, tally):
+    """One page of Housecall Pro jobs."""
+    for row in rows:
+        tally["hcp_jobs_read"] += 1
+        pk, why = matcher.find(row.get("invoice_number"))
+        if pk is None:
+            if why == "ambiguous":
+                tally["ambiguous"] += 1
+            continue
+        tally["jobs_matched"] += 1
+        atts = row.get("attachments") or []
+        if atts:
+            job = jobs_by_pk.get(pk) or Job.objects.get(pk=pk)
+            do_files(job, row.get("id", ""), atts, dry, tally)
 
 
 # ---- the run ----------------------------------------------------------------------------------------------------------------------------------
@@ -222,29 +281,46 @@ def _thread(import_id):
         close_old_connections()
 
 
+def _page(n):
+    return api_get(f"/jobs?page={n}&page_size={PAGE_SIZE}&expand[]=attachments")
+
+
 def run(import_id):
     imp = HcpFileImport.objects.get(pk=import_id)
-    tally = Counter({k: v for k, v in imp.result.items() if isinstance(v, int) and k not in ("open_jobs", "finished_jobs")})
-    extra = {k: imp.result[k] for k in ("open_jobs", "finished_jobs") if k in imp.result}
+    tally = Counter({k: v for k, v in imp.result.items() if isinstance(v, int) and k not in NOT_COUNTS})
+    extra = {k: imp.result[k] for k in NOT_COUNTS if k in imp.result}
     pause = getattr(settings, "HCP_FILES_PAUSE", 0.3)
+    matcher = Matcher(imp.job_ids)
+    jobs_by_pk = {}
+    page = imp.done_pages + 1
+
+    def save(**fields):
+        HcpFileImport.objects.filter(pk=imp.pk).update(heartbeat=timezone.now(), result={**extra, **dict(tally)}, **fields)
+
     try:
-        for i in range(imp.done_jobs, len(imp.job_ids)):
+        while True:
             if HcpFileImport.objects.filter(pk=imp.pk).values_list("status", flat=True).first() != HcpFileImport.Status.RUNNING:
                 return                                          # stopped by hand
-            job = Job.objects.filter(pk=imp.job_ids[i]).first()
-            if job is not None and job.hcp_id:
-                try:
-                    do_job(job, imp.dry_run, tally)
-                except HcpFilesError:
-                    raise
-                except Exception as exc:                        # this job cannot be read: note it, go on
-                    log.warning("HCP files: job %s could not be read (%s)", job.pk, type(exc).__name__)
-                    tally["jobs_failed"] += 1
-            HcpFileImport.objects.filter(pk=imp.pk).update(done_jobs=i + 1, heartbeat=timezone.now(), result={**extra, **dict(tally)},
-                                                           message=f"{i + 1:,} of {len(imp.job_ids):,} jobs looked at")
+            data = _page(page) or {}
+            total = int(data.get("total_pages") or 0)
+            rows = data.get("jobs") or []
+            if rows and "hcp_shape" not in extra:               # what the two numbering styles look like, so a mismatch can be seen without anyone's details
+                extra["hcp_shape"] = sorted({shape(r.get("invoice_number")) for r in rows[:20]})[:4]
+                extra["topside_shape"] = sorted({shape(h) for h in list(matcher.by_id)[:20]})[:4]
+            try:
+                do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally)
+            except HcpFilesError:
+                raise
+            except Exception as exc:                            # this page could not be used: note it, go on
+                log.warning("HCP files: page %s could not be used (%s)", page, type(exc).__name__)
+                tally["pages_failed"] += 1
+            save(done_pages=page, total_pages=total, message=f"Page {page:,} of {total:,} read" + (f" ({tally['jobs_matched']:,} jobs matched)" if tally["jobs_matched"] else ""))
+            if not rows or page >= total:
+                break
+            page += 1
             if pause:
                 time.sleep(pause)
-        HcpFileImport.objects.filter(pk=imp.pk).update(status=HcpFileImport.Status.DONE, heartbeat=timezone.now(), result={**extra, **dict(tally)}, message="Finished.")
+        save(status=HcpFileImport.Status.DONE, message="Finished.")
     except Exception as exc:  # noqa: BLE001 - shown to the person, who can press Continue
         text = str(exc)[:240] if isinstance(exc, HcpFilesError) else f"{type(exc).__name__}"
-        HcpFileImport.objects.filter(pk=imp.pk).update(status=HcpFileImport.Status.FAILED, message=f"Stopped: {text}", heartbeat=timezone.now(), result={**extra, **dict(tally)})
+        save(status=HcpFileImport.Status.FAILED, message=f"Stopped: {text}")

@@ -46,6 +46,7 @@ def hcp_files(request):
     ids, n_open, n_done = hf.eligible_jobs(years)
     for r in runs:
         r.mb = round(r.result.get("saved_bytes", 0) / 1_048_576, 1)
-        r.pct = round(100 * r.done_jobs / r.total_jobs) if r.total_jobs else 100
+        r.pct = round(100 * r.done_pages / r.total_pages) if r.total_pages else 0
+        r.no_match = bool(r.result.get("hcp_jobs_read")) and not r.result.get("jobs_matched")
     return render(request, "core/hcp_files.html", {**admin.site.each_context(request), "title": "Import files from Housecall Pro", "runs": runs, "years": years, "n_open": n_open, "n_done": n_done,
                                                    "key_set": bool(hf.api_key()), "storage_ok": hf.storage_ready(), "running": any(hf.is_running(r) for r in runs)})

@@ -2835,6 +2835,8 @@ class HcpFileImport(Timestamped):
     job_ids = models.JSONField(default=list, blank=True)
     total_jobs = models.PositiveIntegerField(default=0)
     done_jobs = models.PositiveIntegerField(default=0)
+    done_pages = models.PositiveIntegerField(default=0, help_text="Pages of Housecall Pro's job list read so far (a run continues from here).")
+    total_pages = models.PositiveIntegerField(default=0)
     result = models.JSONField(default=dict, blank=True)
     message = models.CharField(max_length=300, blank=True)
     heartbeat = models.DateTimeField(null=True, blank=True)
