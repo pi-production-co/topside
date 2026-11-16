@@ -74,9 +74,14 @@ In QuickBooks (test file), enter a **bill** against one of the test POs the way 
 
 ## Test 9: the unit in QuickBooks' U/M column
 
-1. On **Purchase orders**, tick **Send each line's unit in QuickBooks' U/M column** and Save.
-2. Make a small order with lines that have units (bundle, sq, ea...), place it, and send it.
-- [ ] In QuickBooks, the **U/M column** shows each line's unit, and the description no longer has it in brackets.
+QuickBooks only takes a unit in the U/M column when the line's **item has a unit set** (Lists > Unit of Measure Set List) that includes the unit; otherwise it refuses the whole order (error 3210). Topside now reads the unit sets and sends the unit in the column only when it fits; any other unit stays in the description.
+
+1. In QuickBooks, give the test items a unit set (for example one set with Each/ea, Bundle/bnd, Roll/roll). Items can be set in bulk with Lists > Add/Edit Multiple List Entries.
+2. On the **QuickBooks link** page run the **read-only check** again, so Topside learns the unit sets and each item's set. On **Material items**, matched items now show "units: <set>" (or "no unit set"), and the **Units** card lists the units typed on your orders. Where your spelling differs from QuickBooks' (for example "pkg"), pick the QuickBooks unit it means and Save.
+3. On **Purchase orders**, tick **Send each line's unit in QuickBooks' U/M column** and Save.
+4. Make a small order with lines that have units (bundle, sq, ea...), including one on an item with no unit set, place it, and send it.
+- [ ] In QuickBooks, the **U/M column** shows the unit for lines whose item has a set that includes it, and the description no longer has it in brackets.
+- [ ] A line whose item has no set, or whose unit is not in the set, still goes through, with the unit in brackets at the end of the description.
 - [ ] If QuickBooks refused it (**Not made**), open **Show request and answer** and send me QuickBooks' exact message. Then untick the switch and send the order again; the unit goes back into the description.
 
 ## When you are done

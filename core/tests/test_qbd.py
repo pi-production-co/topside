@@ -125,6 +125,9 @@ class ConversationTests(QbdBase):
         self.send(t)
         self.reply(t, rs("VendorQuery", "<VendorRet><ListID>V1</ListID><EditSequence>1</EditSequence><Name>ABC Supply</Name><IsActive>false</IsActive></VendorRet>"))
         self.send(t)
+        self.reply(t, rs("UnitOfMeasureSetQuery", "<UnitOfMeasureSetRet><ListID>US1</ListID><Name>Roofing</Name><BaseUnit><Name>Each</Name><Abbreviation>ea</Abbreviation></BaseUnit></UnitOfMeasureSetRet>"))
+        self.assertEqual(QbdRecord.objects.get(kind="unitset").units, "Each|ea")
+        self.send(t)
         last = self.reply(t, rs("ItemQuery", "<ItemServiceRet><ListID>I1</ListID><EditSequence>1</EditSequence><Name>Labor</Name><FullName>Labor</FullName></ItemServiceRet>"
                                               "<ItemInventoryRet><ListID>I2</ListID><EditSequence>1</EditSequence><Name>Shingle</Name><FullName>Shingle</FullName></ItemInventoryRet>"))
         self.assertEqual(last, 100)
@@ -258,6 +261,8 @@ class RepeatingListTests(QbdBase):
             if not self.send(t):
                 break
             self.reply(t, same)
+            if QbdJob.objects.filter(kind="customers", error__startswith="Stopped:").exists():
+                break                                       # the list has stopped; the rest of the lists are not part of this test
         stopped = QbdJob.objects.filter(kind="customers", error__startswith="Stopped:")
         self.assertEqual(stopped.count(), 1)
         self.assertIn("same 2 customers", stopped.first().error)
@@ -293,9 +298,9 @@ class RepeatingListTests(QbdBase):
     def test_owner_can_clear_what_is_waiting(self):
         qbd.enqueue_reads(None)
         n = qbd.clear_waiting(self.owner)
-        self.assertEqual(n, 5)
+        self.assertEqual(n, len(qbd.READ_ORDER))
         self.assertFalse(QbdJob.objects.filter(status="queued").exists())
-        self.assertTrue(QbdJob.objects.filter(error="Cleared by hand.").count() == 5)
+        self.assertTrue(QbdJob.objects.filter(error="Cleared by hand.").count() == len(qbd.READ_ORDER))
         self.client.force_login(self.owner)
         qbd.enqueue_reads(None)
         self.client.post(reverse("qbd_link"), {"action": "clear"})

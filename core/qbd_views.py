@@ -454,6 +454,10 @@ def items_page(request):
             elif act == "pick":
                 _pb, rec = qbd_orders.pick_item(u, int(request.POST.get("id") or 0), request.POST.get("q"))
                 messages.success(request, f"Matched to {rec.full_name}.")
+            elif act == "unitmap":
+                from . import qbd_units
+                qbd_units.set_map(u, request.POST.get("unit") or "", request.POST.get("qb_unit"))
+                messages.success(request, "Saved.")
             elif act == "same":
                 n = qbd_orders.accept_same_names(u)
                 messages.success(request, f"Matched {n} material{'s' if n != 1 else ''} to the QuickBooks item with exactly the same name.")
@@ -466,7 +470,9 @@ def items_page(request):
         return HttpResponseRedirect(reverse("qbd_items") + ("?show=all" if show == "all" else ""))
     rows = qbd_orders.materials(show)
     lk = qbd.link()
-    return render(request, "core/qbd_items.html", {
+    from . import qbd_units
+    unit_rows, unit_names = qbd_units.used_units()
+    return render(request, "core/qbd_items.html", {"unit_rows": unit_rows, "unit_names": unit_names, "has_unit_sets": bool(unit_names), "units_on": lk.send_units,
         **admin.site.each_context(request), "title": "Match materials to QuickBooks items", "manage": manage, "show": show, "rows": rows[:300], "row_total": len(rows),
         "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item, "po_item_type": type_label(lk.po_item.detail) if lk.po_item else "",
         "same_count": sum(1 for r in rows if r["how"] == "Same name")})

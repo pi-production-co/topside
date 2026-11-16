@@ -591,8 +591,11 @@ class SubcontractorGroundwork(Base):
 class UnitColumn(Base):
     """The unit can go in QuickBooks' U/M column instead of the end of the description (switch, off by default)."""
 
-    def with_units(self):
+    def with_units(self, sets=True):
         lk = qbd.link(); lk.send_units = True; lk.save()
+        if sets:                                                               # QuickBooks only takes a unit that is in the item's unit set
+            us = rec(80, "unitset", "Roofing"); us.units = "Each|ea\nBundle|bnd\nRoll|roll"; us.save()
+            QbdRecord.objects.filter(kind="item").update(unit_set="Roofing")
         return qbd.link()
 
     def order_with_units(self):
@@ -608,8 +611,8 @@ class UnitColumn(Base):
 
     def test_when_on_the_unit_goes_in_the_um_column_and_leaves_the_description(self):
         body = qbd_orders.body_for(self.order_with_units(), 1, self.with_units())
-        self.assertIn("<Desc>Landmark</Desc><Quantity>30</Quantity><UnitOfMeasure>bnd</UnitOfMeasure><CustomerRef>", body)
-        self.assertIn("<Desc>Felt</Desc><Quantity>2</Quantity><UnitOfMeasure>roll</UnitOfMeasure>", body)
+        self.assertIn("<Desc>Landmark</Desc><Quantity>30</Quantity><UnitOfMeasure>Bundle</UnitOfMeasure><CustomerRef>", body)      # the abbreviation we typed, as QuickBooks names the unit
+        self.assertIn("<Desc>Felt</Desc><Quantity>2</Quantity><UnitOfMeasure>Roll</UnitOfMeasure>", body)
         self.assertNotIn("(bnd)", body)
 
     def test_the_um_comes_between_quantity_and_rate_as_quickbooks_requires(self):
@@ -619,17 +622,86 @@ class UnitColumn(Base):
         order = [body.index(t) for t in ("<ItemRef>", "<Desc>", "<Quantity>", "<UnitOfMeasure>", "<Rate>", "<Amount>", "<CustomerRef>")]
         self.assertEqual(order, sorted(order))
 
-    def test_a_line_with_no_unit_sends_no_element_and_odd_characters_are_escaped(self):
+    def test_a_line_with_no_unit_sends_no_element_and_a_unit_the_set_lacks_stays_in_the_description(self):
         o = self.order(lines=[(self.pb_shingle, 3, 0, "Landmark"), (self.pb_felt, 1, 0, "Felt")])
         ln = o.lines.order_by("pk")[1]; ln.unit = "<b> & co"; ln.save()
         body = qbd_orders.body_for(o, 1, self.with_units())
-        self.assertEqual(body.count("<UnitOfMeasure>"), 1)
-        self.assertIn("<UnitOfMeasure>&lt;b&gt; &amp; co</UnitOfMeasure>", body)
+        self.assertEqual(body.count("<UnitOfMeasure>"), 0)
+        self.assertIn("<Desc>Felt (&lt;b&gt; &amp; co)</Desc>", body)           # not asked of QuickBooks, so it cannot be refused; escaped like any text
 
-    def test_a_very_long_unit_is_cut_to_what_quickbooks_allows(self):
+    def test_an_item_with_no_unit_set_never_gets_a_unit_element(self):          # the live failure: QuickBooks error 3210 for an item whose U/M set is blank
+        o = self.order_with_units()
+        body = qbd_orders.body_for(o, 1, self.with_units(sets=False))
+        self.assertNotIn("<UnitOfMeasure>", body)
+        self.assertIn("<Desc>Landmark (bnd)</Desc>", body)
+
+    def test_one_item_without_a_set_does_not_stop_the_others(self):
+        o = self.order_with_units()
+        lk = self.with_units()
+        QbdRecord.objects.filter(pk=self.i_felt.pk).update(unit_set="")
+        body = qbd_orders.body_for(o, 1, lk)
+        self.assertIn("<UnitOfMeasure>Bundle</UnitOfMeasure>", body)
+        self.assertIn("<Desc>Felt (roll)</Desc>", body)
+
+    def test_our_own_spelling_can_be_mapped_to_a_quickbooks_unit(self):
+        from .. import qbd_units
         o = self.order(lines=[(self.pb_shingle, 3, 0, "Landmark")])
-        ln = o.lines.get(); ln.unit = "x" * 20; ln.save()                      # the field itself holds 20; the cut is a safety net
-        self.assertLessEqual(len(qbd_orders.body_for(o, 1, self.with_units()).split("<UnitOfMeasure>")[1].split("<")[0]), 31)
+        ln = o.lines.get(); ln.unit = "Pkg"; ln.save()
+        lk = self.with_units()
+        self.assertNotIn("<UnitOfMeasure>", qbd_orders.body_for(o, 1, lk))
+        qbd_units.set_map(self.owner, "pkg.", "Bundle")                          # loose: case, dots and a plural s do not matter
+        self.assertIn("<UnitOfMeasure>Bundle</UnitOfMeasure>", qbd_orders.body_for(o, 1, lk))
+        qbd_units.set_map(self.owner, "Pkg", "")
+        self.assertNotIn("<UnitOfMeasure>", qbd_orders.body_for(o, 1, lk))
+
+    def test_a_mapping_must_name_a_real_unit_and_only_an_owner_can_make_one(self):
+        from .. import qbd_units
+        self.with_units()
+        with self.assertRaises(ValidationError):
+            qbd_units.set_map(self.owner, "pkg", "Gigaparsec")
+        with self.assertRaises(PermissionDenied):
+            qbd_units.set_map(self.office, "pkg", "Bundle")
+
+    def test_units_match_by_name_or_abbreviation_in_any_case_and_plural(self):
+        from .. import qbd_units
+        self.with_units()
+        ctx = qbd_units.Context()
+        self.i_shingle.refresh_from_db()
+        self.assertEqual([ctx.unit_for(self.i_shingle, t) for t in ("EA", "each", "Bundles", "BND.", "rolls", "sq")], ["Each", "Each", "Bundle", "Bundle", "Roll", ""])
+
+    def test_reading_the_unit_sets_and_each_items_set_from_quickbooks(self):
+        sets = qbd.parse_xml("<R><UnitOfMeasureSetRet><ListID>US-1</ListID><Name>Roofing</Name><IsActive>true</IsActive><BaseUnit><Name>Each</Name><Abbreviation>ea</Abbreviation></BaseUnit>"
+                             "<RelatedUnit><Name>Bundle</Name><Abbreviation>bnd</Abbreviation><ConversionRatio>3</ConversionRatio></RelatedUnit></UnitOfMeasureSetRet></R>")
+        self.assertEqual(qbd._store("unitsets", list(sets)), 1)
+        us = QbdRecord.objects.get(kind="unitset", list_id="US-1")
+        self.assertEqual((us.name, us.units), ("Roofing", "Each|ea\nBundle|bnd"))
+        items = qbd.parse_xml("<R><ItemNonInventoryRet><ListID>L3-1</ListID><EditSequence>9</EditSequence><Name>Landmark</Name><FullName>Shingles:Landmark</FullName>"
+                              "<UnitOfMeasureSetRef><ListID>US-1</ListID><FullName>Roofing</FullName></UnitOfMeasureSetRef></ItemNonInventoryRet></R>")
+        qbd._store("items", list(items))
+        self.assertEqual(QbdRecord.objects.get(pk=self.i_shingle.pk).unit_set, "Roofing")
+
+    def test_the_unit_set_is_part_of_the_read_only_check(self):
+        jobs = qbd.enqueue_reads(self.owner)
+        kinds = [j.kind for j in jobs]
+        self.assertIn("unitsets", kinds)
+        self.assertLess(kinds.index("unitsets"), kinds.index("items"))
+        body = next(j.body for j in jobs if j.kind == "unitsets")
+        self.assertIn("<UnitOfMeasureSetQueryRq", body)
+        self.assertNotIn("iterator", body)
+
+    def test_the_material_items_page_shows_the_set_and_saves_a_mapping(self):
+        o = self.order(lines=[(self.pb_shingle, 3, 0, "Landmark")])
+        ln = o.lines.get(); ln.unit = "pkg"; ln.save()
+        self.with_units()
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("qbd_items"), {"show": "all"}).content.decode()
+        self.assertIn("units: Roofing", html)
+        self.assertIn('id="qi-units"', html)
+        self.client.post(reverse("qbd_items"), {"action": "unitmap", "unit": "pkg", "qb_unit": "Bundle"}, follow=True)
+        from ..models import QbdUnitMap
+        self.assertEqual(QbdUnitMap.objects.get().qb_unit, "Bundle")
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.post(reverse("qbd_items"), {"action": "unitmap", "unit": "pkg", "qb_unit": ""}).status_code, 403)
 
     def test_only_an_owner_can_switch_it_and_the_page_does_it(self):
         with self.assertRaises(PermissionDenied):
@@ -647,7 +719,7 @@ class UnitColumn(Base):
         self.with_units()
         o = self.order_with_units()
         qbd_orders.send(o, self.owner)
-        self.assertIn("<UnitOfMeasure>bnd</UnitOfMeasure>", QbdJob.objects.get(kind="po_add").body)
+        self.assertIn("<UnitOfMeasure>Bundle</UnitOfMeasure>", QbdJob.objects.get(kind="po_add").body)
         t = self.login()[0]
         self.send(t, HCP)
         self.reply(t, rs("PurchaseOrderAdd", "", code="3250", msg="The unit of measure is not valid for this item"))

@@ -1347,6 +1347,8 @@ class QbdRecord(Timestamped):
     active = models.BooleanField(default=True)
     detail = models.CharField(max_length=120, blank=True, help_text="Account type, item type, and the like.")
     number = models.CharField(max_length=40, blank=True)
+    unit_set = models.CharField(max_length=120, blank=True, help_text="For an item: the name of its unit of measure set in QuickBooks.")
+    units = models.TextField(blank=True, help_text="For a unit set: its units, one per line as Name|Abbreviation.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["kind", "list_id"], name="qbd_record_unique")]
@@ -1354,6 +1356,15 @@ class QbdRecord(Timestamped):
 
     def __str__(self):
         return self.full_name
+
+
+class QbdUnitMap(Timestamped):
+    """Which QuickBooks unit one of our own spellings means on a purchase order line ("bnd" -> "Bundle"). `unit` is stored in the loose form core/qbd_units.norm gives."""
+    unit = models.CharField(max_length=40, unique=True)
+    qb_unit = models.CharField(max_length=31)
+
+    def __str__(self):
+        return f"{self.unit} -> {self.qb_unit}"
 
 
 class QbdMatch(Timestamped):

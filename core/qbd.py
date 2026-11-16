@@ -37,10 +37,11 @@ READS = {
     "accounts": ("AccountQuery", "account", "AccountRet"),
     "customers": ("CustomerQuery", "customer", "CustomerRet"),
     "vendors": ("VendorQuery", "vendor", "VendorRet"),
+    "unitsets": ("UnitOfMeasureSetQuery", "unitset", "UnitOfMeasureSetRet"),      # a company file with units of measure switched on; without them QuickBooks answers with an error and the rest carries on
     "items": ("ItemQuery", "item", None),            # many row types: ItemServiceRet, ItemInventoryRet, ItemNonInventoryRet ...
 }
-READ_ORDER = ["company", "accounts", "customers", "vendors", "items"]
-LABELS = {"company": "Company details", "accounts": "Chart of accounts", "customers": "Customers and jobs", "vendors": "Vendors", "items": "Items and services"}
+READ_ORDER = ["company", "accounts", "customers", "vendors", "unitsets", "items"]
+LABELS = {"company": "Company details", "accounts": "Chart of accounts", "customers": "Customers and jobs", "vendors": "Vendors", "unitsets": "Units of measure", "items": "Items and services"}
 
 
 class QbdError(Exception):
@@ -200,7 +201,7 @@ def _query_body(kind, pk, iterator_id=""):
     tag = READS[kind][0]
     if kind == "company":
         return f'<{tag}Rq requestID="{pk}"/>'
-    if kind == "accounts":          # QuickBooks refuses an iterator (and so MaxReturned) on the chart of accounts: "error parsing the provided XML" (0x80040400)
+    if kind in ("accounts", "unitsets"):          # (unit sets are few) QuickBooks refuses an iterator (and so MaxReturned) on the chart of accounts: "error parsing the provided XML" (0x80040400)
         return f'<{tag}Rq requestID="{pk}"><ActiveStatus>All</ActiveStatus></{tag}Rq>'
     if iterator_id:
         return f'<{tag}Rq requestID="{pk}" iterator="Continue" iteratorID="{escape(iterator_id)}"><MaxReturned>{BATCH}</MaxReturned></{tag}Rq>'
@@ -502,10 +503,12 @@ def _store(kind, rs):
             continue
         full = e.findtext("FullName", "") or e.findtext("Name", "")
         detail = {"account": e.findtext("AccountType", ""), "item": e.tag[4:-3]}.get(rec_kind, "")
-        wanted[lid] = {"full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": e.findtext("ParentRef/FullName", "")[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
+        unit_set = e.findtext("UnitOfMeasureSetRef/FullName", "") if rec_kind == "item" else ""
+        units = "\n".join(f"{u.findtext('Name', '')}|{u.findtext('Abbreviation', '')}" for u in list(e.findall("BaseUnit")) + list(e.findall("RelatedUnit"))) if rec_kind == "unitset" else ""
+        wanted[lid] = {"unit_set": unit_set[:120], "units": units, "full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": e.findtext("ParentRef/FullName", "")[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
                        "active": (e.findtext("IsActive", "true") or "true").lower() != "false", "detail": detail[:120], "number": e.findtext("AccountNumber", "")[:40]}
     have = {r.list_id: r for r in QbdRecord.objects.filter(kind=rec_kind, list_id__in=list(wanted))}      # two queries for the whole batch, not two per record: lists can be ~90,000 long
-    fields = ["full_name", "name", "parent_name", "edit_sequence", "active", "detail", "number", "updated_at"]
+    fields = ["full_name", "name", "parent_name", "edit_sequence", "active", "detail", "number", "unit_set", "units", "updated_at"]
     fresh, changed = [], []
     for lid, vals in wanted.items():
         r = have.get(lid)

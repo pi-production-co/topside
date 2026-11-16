@@ -25,7 +25,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import po_numbers, qbd, qbd_invoices, qbd_match, qbd_settings
+from . import po_numbers, qbd, qbd_invoices, qbd_match, qbd_settings, qbd_units
 from .qbd_settings import type_label
 from .models import MaterialOrder, MaterialOrderLine, PriceBookItem, QbdLink, QbdMatch, QbdOrderPush, QbdPush, QbdRecord
 
@@ -130,10 +130,11 @@ def _qty(value):
 
 def _lines_xml(order, lk, customer):
     out = []
+    units = qbd_units.Context() if lk.send_units else None
     for ln in order.lines.select_related("price_book_item", "price_book_item__qbd_item").order_by("pk"):
         item = item_for(ln, lk)
         qty = Decimal(ln.quantity)
-        unit = (ln.unit or "").strip()[:31] if lk.send_units else ""            # QuickBooks names a unit in at most 31 characters
+        unit = units.unit_for(item, ln.unit) if units else ""      # only a unit that is in the item's QuickBooks unit set goes in the U/M column; any other stays in the description
         body = f"<ItemRef><ListID>{escape(item.list_id)}</ListID></ItemRef><Desc>{escape(line_text(ln, with_unit=not unit))}</Desc><Quantity>{_qty(qty)}</Quantity>"
         if unit:
             body += f"<UnitOfMeasure>{escape(unit)}</UnitOfMeasure>"
@@ -289,7 +290,7 @@ def materials(show="todo", days=120, today=None):
         if current is None and finder is not None:
             suggestion, how = finder.find(pb.name)
         rows.append({"item": pb, "used": used.get(pb.pk, 0), "current": current, "suggestion": suggestion, "how": how,
-                     "current_type": type_label(current.detail) if current else "", "suggestion_type": type_label(suggestion.detail) if suggestion else ""})
+                     "current_type": type_label(current.detail) if current else "", "current_set": current.unit_set if current else "", "suggestion_type": type_label(suggestion.detail) if suggestion else ""})
     rows.sort(key=lambda r: (r["current"] is not None, -r["used"], r["item"].category, r["item"].name.lower()))
     return rows
 
@@ -363,7 +364,7 @@ def set_auto_send(user, on):
 
 
 def set_send_units(user, on):
-    """Put each line's unit in QuickBooks' U/M column (on) or at the end of the description (off, the default). Only an owner. Takes effect for orders sent from then on."""
+    """Put each line's unit in QuickBooks' U/M column when the item's unit set has it (on), or always at the end of the description (off, the default). Only an owner. Takes effect for orders sent from then on."""
     _need_owner(user)
     lk = qbd.link()
     if lk.send_units != bool(on):

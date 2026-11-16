@@ -857,3 +857,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - On **Material items**, every matched or suggested QuickBooks item now shows its type (Non-inventory part, Inventory part, Service, Other charge...) next to its name, as does the catch-all item note, so a wrong-type pick is easy to spot.
 - The hand-match "more than one fits" message names each candidate's type, the change history notes the type of a new match, and **Show request and answer** on the Purchase orders page shows each line's item name and type instead of a raw QuickBooks id.
 - Labels live in `core/qbd_settings.py` (`type_label`).
+
+
+## r321 - Units only where QuickBooks accepts them
+- QuickBooks refused an order (error 3210) because the item had no unit set. Topside now reads QuickBooks' **unit sets** and each item's set (part of the read-only check), and sends a line's unit in the U/M column **only when it is in that item's set**. Otherwise the unit stays at the end of the description, so an order can no longer fail over a unit.
+- A unit matches by name or abbreviation, ignoring case, dots and a plural s (`bnd`, `Bundles`, `EA`). Where our spelling differs, **Material items > Units** lets an owner say which QuickBooks unit it means (`pkg` means `Bundle`).
+- **Material items** now shows each matched item's unit set (or "no unit set").
+- Code: `core/qbd_units.py`, `QbdRecord.unit_set/units`, `QbdUnitMap` (migration 0150); tests in `core/tests/test_qbd_orders.py` (UnitColumn).
