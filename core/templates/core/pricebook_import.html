@@ -29,6 +29,7 @@
 {% block content %}
 <div class="hi" id="pricebook-import">
   <h1>Import price book</h1>
+  <p class="muted">Imported more than you meant to? <a href="{% url 'pricebook_cleanup' %}">Price book clean-up</a> can undo an import or keep only the items under a QuickBooks header such as P.O. Items.</p>
   <p class="lead">Fill the price book from a spreadsheet. Save it as CSV, upload it here, look over what would happen, then confirm. Nothing changes until you confirm.</p>
   {% if messages %}<ul class="hi-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if not preview %}

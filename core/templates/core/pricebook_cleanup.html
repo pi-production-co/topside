@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .pc { max-width: 920px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .pc { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --acc:var(--color-primary-400,#a78bfa); }
+  .pc h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .pc .muted { color:var(--m); font-size:.9rem; } .pc a { color:var(--acc); }
+  .pc .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .pc input[type=text], .pc select, .pc button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .pc button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .pc button.danger { background:var(--bad); border-color:var(--bad); } .pc button.quiet { background:var(--bg); color:var(--t); border-color:var(--l); font-weight:500; }
+  .pc label.opt { display:block; margin:8px 0 2px; font-weight:650; }
+  .pc table { width:100%; border-collapse:collapse; margin-top:8px; } .pc th { text-align:left; font-size:.8rem; color:var(--m); } .pc td, .pc th { padding:5px 8px 5px 0; border-top:1px solid var(--l); } .pc th { border-top:0; }
+  .pc .tiles { display:flex; gap:12px; flex-wrap:wrap; margin:10px 0; } .pc .tile { border:1px solid var(--l); border-radius:10px; padding:8px 14px; } .pc .tile b { display:block; font-size:1.4rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="pc" id="pricebook-cleanup">
+  {% tab_strip_auto %}
+  <h1>Price book clean-up</h1>
+  <p class="muted"><a href="{% url 'admin:core_pricebookitem_changelist' %}">&larr; Price book</a> &middot; Undo a spreadsheet import, or keep only the materials you order. The price book has <b>{{ total_items }}</b> item{{ total_items|pluralize }}. Nothing here changes anything until you press a button on the preview, and <b>Hide</b> (the usual choice) can always be undone.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <form method="get" class="card" id="pc-scope">
+    <b>1. What do you want to look at?</b>
+    <label class="opt"><input type="radio" name="scope" value="header"{% if scope == "header" %} checked{% endif %}> Everything that is <u>not</u> under this QuickBooks header</label>
+    <div class="muted">Uses the item list QuickBooks has sent. An item stays if QuickBooks has an item with the same or a very similar name under the header, or you already matched it to one. Nothing is picked on a guess.</div>
+    <input type="text" name="header" value="{{ header }}" style="min-width:260px" aria-label="QuickBooks header">
+    <label class="opt"><input type="radio" name="scope" value="batch"{% if scope == "batch" %} checked{% endif %}> One import</label>
+    <div class="muted">Items added within a few minutes of each other, which is what one import looks like.</div>
+    <select name="batch" aria-label="Import">{% for b in batches %}<option value="{{ b.key }}"{% if b.key == batch %} selected{% endif %}>{{ b.start|date:"M j, Y g:i A" }}: {{ b.count }} item{{ b.count|pluralize }} ({{ b.active }} visible)</option>{% empty %}<option value="">No imports found</option>{% endfor %}</select>
+    <label class="opt"><input type="radio" name="scope" value="hidden"{% if scope == "hidden" %} checked{% endif %}> Hidden items</label>
+    <div class="muted">To bring them back, or to delete the ones nothing uses.</div>
+    <p><button type="submit">Preview</button></p>
+  </form>
+
+  {% if preview %}
+  <div class="card" id="pc-preview">
+    <b>2. Preview</b>
+    {% if note %}<div class="muted">{{ note }}</div>{% endif %}
+    <div class="tiles"><div class="tile"><b>{{ preview.total }}</b>items in this list</div><div class="tile"><b>{{ preview.visible }}</b>visible now</div><div class="tile"><b>{{ preview.hidden }}</b>already hidden</div>
+      <div class="tile"><b>{{ preview.in_use }}</b>used on lists, orders or estimates</div><div class="tile"><b>{{ preview.deletable }}</b>safe to delete</div></div>
+    {% if preview.total %}
+    <table><tr><th>Item</th><th>Category</th><th>Showing</th><th>Used</th></tr>
+      {% for r in preview.sample %}<tr><td>{{ r.item.name }}</td><td>{{ r.item.get_category_display }}</td><td>{% if r.item.active %}yes{% else %}hidden{% endif %}</td><td>{% if r.uses %}{{ r.uses }} time{{ r.uses|pluralize }}{% else %}<span class="muted">no</span>{% endif %}</td></tr>{% endfor %}</table>
+    {% if preview.total > preview.sample|length %}<div class="muted">First {{ preview.sample|length }} of {{ preview.total }} shown.</div>{% endif %}
+
+    <form method="post" id="pc-actions" style="margin-top:12px">{% csrf_token %}
+      <input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="header" value="{{ header }}"><input type="hidden" name="batch" value="{{ batch }}"><input type="hidden" name="expect" value="{{ preview.total }}">
+      {% if preview.visible %}<p><button type="submit" name="action" value="hide" id="pc-hide">Hide the {{ preview.visible }} visible item{{ preview.visible|pluralize }}</button>
+        <span class="muted">Switches them off. They vanish from pickers but stay on anything that already uses them, and you can show them again.</span></p>{% endif %}
+      {% if preview.hidden %}<p><button type="submit" name="action" value="show" id="pc-show" class="quiet">Show the {{ preview.hidden }} hidden item{{ preview.hidden|pluralize }} again</button></p>{% endif %}
+      {% if can_delete and preview.deletable %}<p id="pc-delete-box"><b>Delete for good</b> <span class="muted">({{ preview.deletable }} item{{ preview.deletable|pluralize }} that nothing uses; the {{ preview.in_use }} that something uses are left alone.) This cannot be undone.</span><br>
+        Type <b>DELETE {{ preview.deletable }}</b> to confirm: <input type="text" name="confirm" autocomplete="off" aria-label="Confirm delete"> <button type="submit" name="action" value="delete" class="danger" id="pc-delete">Delete</button></p>{% endif %}
+    </form>
+    {% else %}<p class="muted">Nothing in this list.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

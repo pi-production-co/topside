@@ -72,6 +72,13 @@ In Topside, run **Import from QuickBooks** for purchase orders (if you use it).
 In QuickBooks (test file), enter a **bill** against one of the test POs the way your accountant does.
 - [ ] The bill matches the PO and the PO closes (or shows received), as expected.
 
+## Test 9: the unit in QuickBooks' U/M column
+
+1. On **Purchase orders**, tick **Send each line's unit in QuickBooks' U/M column** and Save.
+2. Make a small order with lines that have units (bundle, sq, ea...), place it, and send it.
+- [ ] In QuickBooks, the **U/M column** shows each line's unit, and the description no longer has it in brackets.
+- [ ] If QuickBooks refused it (**Not made**), open **Show request and answer** and send me QuickBooks' exact message. Then untick the switch and send the order again; the unit goes back into the description.
+
 ## When you are done
 
 1. In **Link page > Setup**, tick **Read-only** again and untick **Allow changes**, and Save.

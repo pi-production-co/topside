@@ -20,6 +20,7 @@
 <div class="cl" id="qbd-items">
   {% tab_strip_auto %}
   <h1>Match materials to QuickBooks items</h1>
+  <p class="muted">Is the price book full of items you never order? <a href="{% url 'pricebook_cleanup' %}">Price book clean-up</a> can hide or delete everything that is not under a QuickBooks header such as P.O. Items.</p>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; A purchase order line goes to QuickBooks on the item its material is matched to here, so the right thing is ordered and your accountant sees it on the right item. Match each material once; after that every order for it just works. Materials on recent orders are listed first.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if not has_items %}<div class="card" id="qi-noitems" style="border-color:var(--bad)"><b>QuickBooks has not sent its items yet.</b> Use "Run the read-only check" on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> first.</div>{% endif %}

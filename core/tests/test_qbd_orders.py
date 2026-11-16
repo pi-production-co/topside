@@ -586,3 +586,77 @@ class SubcontractorGroundwork(Base):
         self.assertNotIn("Item for subcontractor labor on purchase orders", qbd_settings.missing())
         qbd_settings.save(self.owner, {"po_sub_item": str(self.i_other.pk)})
         self.assertEqual(qbd.link().po_sub_item, self.i_other)
+
+
+class UnitColumn(Base):
+    """The unit can go in QuickBooks' U/M column instead of the end of the description (switch, off by default)."""
+
+    def with_units(self):
+        lk = qbd.link(); lk.send_units = True; lk.save()
+        return qbd.link()
+
+    def order_with_units(self):
+        o = self.order(lines=[(self.pb_shingle, 30, 0, "Landmark"), (self.pb_felt, 2, 0, "Felt")])
+        for ln, unit in zip(o.lines.order_by("pk"), ("bnd", "roll")):
+            ln.unit = unit; ln.save()
+        return o
+
+    def test_off_by_default_the_unit_stays_at_the_end_of_the_description(self):
+        body = qbd_orders.body_for(self.order_with_units(), 1, qbd.link())
+        self.assertIn("<Desc>Landmark (bnd)</Desc>", body)
+        self.assertNotIn("<UnitOfMeasure>", body)
+
+    def test_when_on_the_unit_goes_in_the_um_column_and_leaves_the_description(self):
+        body = qbd_orders.body_for(self.order_with_units(), 1, self.with_units())
+        self.assertIn("<Desc>Landmark</Desc><Quantity>30</Quantity><UnitOfMeasure>bnd</UnitOfMeasure><CustomerRef>", body)
+        self.assertIn("<Desc>Felt</Desc><Quantity>2</Quantity><UnitOfMeasure>roll</UnitOfMeasure>", body)
+        self.assertNotIn("(bnd)", body)
+
+    def test_the_um_comes_between_quantity_and_rate_as_quickbooks_requires(self):
+        o = self.order(lines=[(self.pb_shingle, 3, 3250, "Landmark")])
+        ln = o.lines.get(); ln.unit = "bundle"; ln.save()
+        body = qbd_orders.body_for(o, 1, self.with_units())
+        order = [body.index(t) for t in ("<ItemRef>", "<Desc>", "<Quantity>", "<UnitOfMeasure>", "<Rate>", "<Amount>", "<CustomerRef>")]
+        self.assertEqual(order, sorted(order))
+
+    def test_a_line_with_no_unit_sends_no_element_and_odd_characters_are_escaped(self):
+        o = self.order(lines=[(self.pb_shingle, 3, 0, "Landmark"), (self.pb_felt, 1, 0, "Felt")])
+        ln = o.lines.order_by("pk")[1]; ln.unit = "<b> & co"; ln.save()
+        body = qbd_orders.body_for(o, 1, self.with_units())
+        self.assertEqual(body.count("<UnitOfMeasure>"), 1)
+        self.assertIn("<UnitOfMeasure>&lt;b&gt; &amp; co</UnitOfMeasure>", body)
+
+    def test_a_very_long_unit_is_cut_to_what_quickbooks_allows(self):
+        o = self.order(lines=[(self.pb_shingle, 3, 0, "Landmark")])
+        ln = o.lines.get(); ln.unit = "x" * 20; ln.save()                      # the field itself holds 20; the cut is a safety net
+        self.assertLessEqual(len(qbd_orders.body_for(o, 1, self.with_units()).split("<UnitOfMeasure>")[1].split("<")[0]), 31)
+
+    def test_only_an_owner_can_switch_it_and_the_page_does_it(self):
+        with self.assertRaises(PermissionDenied):
+            qbd_orders.set_send_units(self.office, True)
+        self.client.force_login(self.owner)
+        self.client.post(reverse("qbd_orders"), {"action": "units", "units": "1"}, follow=True)
+        self.assertTrue(qbd.link().send_units)
+        self.assertContains(self.client.get(reverse("qbd_orders")), "qo-units")
+        self.client.post(reverse("qbd_orders"), {"action": "units"}, follow=True)
+        self.assertFalse(qbd.link().send_units)
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.post(reverse("qbd_orders"), {"action": "units", "units": "1"}).status_code, 403)
+
+    def test_a_real_send_uses_the_switch_and_a_refused_unit_can_be_sent_again_without_it(self):
+        self.with_units()
+        o = self.order_with_units()
+        qbd_orders.send(o, self.owner)
+        self.assertIn("<UnitOfMeasure>bnd</UnitOfMeasure>", QbdJob.objects.get(kind="po_add").body)
+        t = self.login()[0]
+        self.send(t, HCP)
+        self.reply(t, rs("PurchaseOrderAdd", "", code="3250", msg="The unit of measure is not valid for this item"))
+        self.assertEqual(QbdOrderPush.objects.get(order=o).outcome, "refused")
+        qbd_orders.set_send_units(self.owner, False)
+        qbd_orders.send(o, self.owner)                                          # known not made: allowed again, now with the unit in the description
+        self.assertIn("(bnd)", QbdJob.objects.filter(kind="po_add").order_by("-id").first().body)
+
+    def test_the_priced_total_shows_in_dollars_on_the_page(self):
+        o = self.order(lines=[(self.pb_shingle, 3, 3250, "")], po="4522")
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("qbd_orders")), "$97.50")

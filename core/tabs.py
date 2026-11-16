@@ -67,6 +67,7 @@ FAMILIES = {
         ("Deliveries", "deliveries", "core.roles.sees_order"),
         ("Suppliers", "admin:core_supplier_changelist", "core.roles.sees_supplier"),
         ("Price book", "admin:core_pricebookitem_changelist", "core.roles.sees_pricebook"),
+        ("Price book clean-up", "pricebook_cleanup", "core.roles.sees_pricebook_import"),
     ],
     "people": [
         ("Employees", "admin:core_employee_changelist", "core.roles.sees_employee"),

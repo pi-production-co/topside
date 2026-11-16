@@ -1284,6 +1284,7 @@ class QbdLink(Timestamped):
                                 help_text="The QuickBooks item for purchase order lines typed in by hand (not from the price book). Optional.")
     po_sub_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                     help_text="The QuickBooks item for subcontractor labor on a purchase order (used when subcontractor purchase orders are sent). Optional.")
+    send_units = models.BooleanField(default=False, help_text="Send each purchase order line's unit in QuickBooks' U/M column instead of at the end of the description.")
     auto_send_orders = models.BooleanField(default=False, help_text="Send a Material order to QuickBooks as a purchase order as soon as it is placed. Off means an owner sends them by hand.")
     owner_id = models.CharField(max_length=40, editable=False)
     file_id = models.CharField(max_length=40, editable=False)

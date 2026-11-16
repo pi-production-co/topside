@@ -377,6 +377,12 @@ def orders_page(request):
                 messages.success(request, "Placed orders are now sent to QuickBooks automatically." if request.POST.get("auto") else "Automatic sending is off. Orders are sent by hand.")
             except ValidationError as e:
                 messages.error(request, " ".join(e.messages))
+        elif request.POST.get("action") == "units":
+            try:
+                qbd_orders.set_send_units(u, bool(request.POST.get("units")))
+                messages.success(request, "Each line's unit now goes in QuickBooks' U/M column." if request.POST.get("units") else "Units are written at the end of each line's description again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
         elif request.POST.get("action") == "reset":
             push = QbdOrderPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
             try:
@@ -418,7 +424,7 @@ def orders_page(request):
     return render(request, "core/qbd_orders.html", {
         **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
         "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
-        "has_items": QbdRecord.objects.filter(kind="item").exists(), "auto_on": lk.auto_send_orders})
+        "has_items": QbdRecord.objects.filter(kind="item").exists(), "auto_on": lk.auto_send_orders, "units_on": lk.send_units})
 
 
 def items_page(request):

@@ -836,3 +836,13 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Parallel runs work**: `manage.py test --parallel 4` runs the whole suite in about 6 minutes (was about 12) on a 4-core computer. It needs `tblib` (new `requirements-dev.txt`, which also pins `ruff`), otherwise a failing test crashes the runner instead of being reported. One test (`test_r233`'s query-count check) warms the page before measuring, since the first request in a fresh worker does one-off cache queries.
 - **`tools/test_changed.py`** runs only the tests your changes can affect: it reads which core modules each test imports, follows templates and URL names back to their views, and runs everything when you change something nearly everything uses (models, settings, URLs, migrations). `--list`, `--since`, `--all`, `--fresh`.
 
+## r318 - Units in the U/M column, and a price book clean-up
+- **Units in QuickBooks' U/M column** (switch on the Purchase orders page, owners, off by default): each line's unit goes in the U/M column as typed (`bundle`, `sq`, `ea`...) instead of at the end of the description. If QuickBooks does not accept a unit for an item, that order shows Not made with QuickBooks' own message (now kept), and turning the switch off lets it be sent again. Migration 0149.
+- **Materials > Price book clean-up** (undo an import, or keep only what you order):
+  - *Not under a QuickBooks header*: price book items with no same-named, very similar or hand-matched item under a header you name (default **P.O. Items**), using the item list QuickBooks has sent. Nothing is picked on a guess.
+  - *One import*: the spreadsheet import does not remember what it added, so this finds items created within a few minutes of each other.
+  - *Hidden items*: bring them back, or delete the ones nothing uses.
+  - **Hide** (the usual choice) switches items off and can be undone; they stay on every list, order and estimate that already uses them. **Delete** is permanent and only for items nothing uses (material lists, orders, estimates, templates); it needs the delete permission and the exact count typed. A preview comes first, an action only runs if the list still matches the preview, and every action is written to Setup > Activity.
+  - Code: `core/pricebook_cleanup.py`, `core/pricebook_cleanup_views.py`; tests in `core/tests/test_pricebook_cleanup.py`.
+
+- **Test runner fix** (`core/testrunner.py`): with `--keepdb --parallel` the per-worker copies of the saved test database went stale whenever a migration was added (every test touching the new column failed with "no such column"). The runner now deletes the worker copies before each run so they are re-made from the always-migrated main one.

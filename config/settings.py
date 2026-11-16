@@ -122,6 +122,9 @@ else:
         DATABASES["default"]["TEST"] = {"NAME": str(Path(tempfile.gettempdir()) / "topside_test.sqlite3")}
         DATABASES["default"]["OPTIONS"] = {"init_command": "PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;"}
 
+# Our test runner also refreshes the per-worker database copies of `test --keepdb --parallel` (they go stale when a migration is added). See core/testrunner.py.
+TEST_RUNNER = "core.testrunner.Runner"
+
 
 # Where people land after signing in when they did not come from a particular page (for example a bookmarked sign-in link).
 LOGIN_REDIRECT_URL = "/app/"

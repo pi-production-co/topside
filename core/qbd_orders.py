@@ -57,11 +57,12 @@ def _name(line):
     return (line.description or (line.price_book_item.name if line.price_book_item_id else "") or "A line").strip()[:60]
 
 
-def line_text(line):
+def line_text(line, with_unit=True):
+    """The line's description for QuickBooks: the text, its color, and (unless the unit goes in the U/M column) the unit in brackets."""
     text = (line.description or (line.price_book_item.name if line.price_book_item_id else "") or "Material").strip()
     if line.color and line.color.lower() not in text.lower():
         text += f" - {line.color.strip()}"
-    if line.unit:
+    if with_unit and line.unit:
         text += f" ({line.unit.strip()})"
     return text[:4000]
 
@@ -131,7 +132,10 @@ def _lines_xml(order, lk, customer):
     for ln in order.lines.select_related("price_book_item", "price_book_item__qbd_item").order_by("pk"):
         item = item_for(ln, lk)
         qty = Decimal(ln.quantity)
-        body = f"<ItemRef><ListID>{escape(item.list_id)}</ListID></ItemRef><Desc>{escape(line_text(ln))}</Desc><Quantity>{_qty(qty)}</Quantity>"
+        unit = (ln.unit or "").strip()[:31] if lk.send_units else ""            # QuickBooks names a unit in at most 31 characters
+        body = f"<ItemRef><ListID>{escape(item.list_id)}</ListID></ItemRef><Desc>{escape(line_text(ln, with_unit=not unit))}</Desc><Quantity>{_qty(qty)}</Quantity>"
+        if unit:
+            body += f"<UnitOfMeasure>{escape(unit)}</UnitOfMeasure>"
         if ln.unit_cost_cents:                                  # unpriced lines go with a quantity only; the supplier's prices come back later
             total = (qty * ln.unit_cost_cents).quantize(Decimal(1), rounding=ROUND_HALF_UP)
             body += f"<Rate>{_money(ln.unit_cost_cents)}</Rate><Amount>{_money(total)}</Amount>"
@@ -353,6 +357,17 @@ def set_auto_send(user, on):
         lk.auto_send_orders = bool(on)
         lk.save(update_fields=["auto_send_orders", "updated_at"])
         qbd._log(user, f"Purchase orders are now sent to QuickBooks {'automatically when placed' if on else 'only by hand'}.")
+    return lk
+
+
+def set_send_units(user, on):
+    """Put each line's unit in QuickBooks' U/M column (on) or at the end of the description (off, the default). Only an owner. Takes effect for orders sent from then on."""
+    _need_owner(user)
+    lk = qbd.link()
+    if lk.send_units != bool(on):
+        lk.send_units = bool(on)
+        lk.save(update_fields=["send_units", "updated_at"])
+        qbd._log(user, "Purchase order units are now sent in QuickBooks' U/M column." if on else "Purchase order units are now written at the end of each line's description.")
     return lk
 
 

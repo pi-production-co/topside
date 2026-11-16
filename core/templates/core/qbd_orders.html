@@ -25,6 +25,9 @@
   {% if manage %}<form method="post" class="card" id="qo-auto">{% csrf_token %}<input type="hidden" name="action" value="auto">
     <label><input type="checkbox" name="auto" value="1"{% if auto_on %} checked{% endif %}> Send an order to QuickBooks automatically as soon as it is placed</label> <button type="submit">Save</button>
     <div class="muted">Off is the safe default. When on, only orders placed from then on go, only while changes to QuickBooks are allowed, and an order that is not ready (a supplier or material not matched, say) simply waits here with its reason. Placing an order never fails because of QuickBooks.</div></form>
+  <form method="post" class="card" id="qo-units">{% csrf_token %}<input type="hidden" name="action" value="units">
+    <label><input type="checkbox" name="units" value="1"{% if units_on %} checked{% endif %}> Send each line's unit in QuickBooks' U/M column (instead of at the end of the description)</label> <button type="submit">Save</button>
+    <div class="muted">A line's unit (bundle, sq, ea ...) goes as typed. If QuickBooks does not accept a unit for an item, that order shows <b>Not made</b> with QuickBooks' own message; untick this and send it again. Applies to orders sent from now on.</div></form>
   {% elif auto_on %}<p class="muted" id="qo-auto-note">Orders are sent to QuickBooks automatically when they are placed.</p>{% endif %}
   <form method="post" class="card" id="qo-ready">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
     <b>{{ ready_total }}</b> order{{ ready_total|pluralize }} ready{% if ready_total > ready|length %} (first {{ ready|length }} shown){% endif %}. Up to {{ max }} at a time.

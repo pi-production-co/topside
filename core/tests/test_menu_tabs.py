@@ -113,7 +113,7 @@ PAGES = {
     "sales": ["admin:core_prospect_changelist", "call_queue", "texts", "storms", "import_leads", "sales_hub"],
     "estimates": ["admin:core_estimate_changelist", "follow_ups"],
     "invoices": ["admin:core_invoice_changelist", "unpaid_invoices"],
-    "materials": ["admin:core_materialorder_changelist", "deliveries", "admin:core_supplier_changelist", "admin:core_pricebookitem_changelist"],
+    "materials": ["admin:core_materialorder_changelist", "deliveries", "admin:core_supplier_changelist", "admin:core_pricebookitem_changelist", "pricebook_cleanup"],
     "people": ["admin:core_employee_changelist", "admin:core_crew_changelist", "admin:core_subcontractor_changelist", "admin:core_subworkorder_changelist",
                "admin:core_timeentry_changelist", "payroll_hours", "time_corrections", "people_hub"],
     "money": ["money_summary", "profit_report", "margin_report", "report_emails", "report_builder", "money_hub"],
