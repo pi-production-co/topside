@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fq { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .fq { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --acc:var(--color-primary-400,#a78bfa); }
+  .fq h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .fq .muted { color:var(--m); font-size:.9rem; } .fq a { color:var(--acc); }
+  .fq .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .fq input[type=text], .fq select, .fq button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .fq button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; }
+  .fq table { width:100%; border-collapse:collapse; margin-top:8px; } .fq th { text-align:left; font-size:.8rem; color:var(--m); } .fq td, .fq th { padding:5px 8px 5px 0; border-top:1px solid var(--l); } .fq th { border-top:0; }
+  .fq .tiles { display:flex; gap:12px; flex-wrap:wrap; margin:10px 0; } .fq .tile { border:1px solid var(--l); border-radius:10px; padding:8px 14px; } .fq .tile b { display:block; font-size:1.4rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="fq" id="pricebook-from-qb">
+  {% tab_strip_auto %}
+  <h1>Add price book items from QuickBooks</h1>
+  <p class="muted"><a href="{% url 'admin:core_pricebookitem_changelist' %}">&larr; Price book</a> &middot; Topside already has your QuickBooks item list (the Web Connector pulls it), so there is nothing to type or export. Pick an item type, such as <b>Non-inventory part</b> (what purchase order items usually are), and optionally the header they sit under. Each one becomes a price book item already matched to its QuickBooks item. Nothing is made until you press the button on the preview. Made too many? <a href="{% url 'pricebook_cleanup' %}">Price book clean-up</a> hides or removes them.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  <form method="get" class="card" id="fq-scope"><input type="hidden" name="go" value="1">
+    <b>1. Which QuickBooks items?</b>
+    <p>Item type: <select name="type" aria-label="Item type">{% for key, label, n in types %}<option value="{{ key }}"{% if key == type %} selected{% endif %}>{{ label }} ({{ n }} in QuickBooks)</option>{% endfor %}</select>
+      &nbsp; Only under this header (optional): <input type="text" name="header" value="{{ header }}" placeholder="for example P.O. Items" style="min-width:220px" aria-label="Header"></p>
+    <p><label><input type="checkbox" name="rematch" value="1"{% if rematch %} checked{% endif %}> Also move price book items that are matched to a <i>different</i> QuickBooks item (for example an inventory part with the same name) over to this one</label></p>
+    <button type="submit">Preview</button>
+  </form>
+
+  {% if plan %}
+  <div class="card" id="fq-preview">
+    <b>2. Preview</b>
+    <div class="tiles"><div class="tile"><b>{{ plan.total }}</b>QuickBooks items</div><div class="tile"><b>{{ plan.new }}</b>will be added</div><div class="tile"><b>{{ plan.link }}</b>already in the price book (will be matched)</div>
+      {% if plan.relink %}<div class="tile"><b>{{ plan.relink }}</b>will be moved to this QuickBooks item</div>{% endif %}<div class="tile"><b>{{ plan.done }}</b>already matched</div>{% if plan.skipped %}<div class="tile"><b>{{ plan.skipped }}</b>skipped (name taken)</div>{% endif %}</div>
+    <table><tr><th>QuickBooks item</th><th>Price book name</th><th>Category</th><th>What happens</th></tr>
+      {% for r in plan.rows %}<tr><td>{{ r.record.full_name }}</td><td>{{ r.name }}</td><td>{{ r.category }}</td><td>{% if r.status == "new" %}added{% elif r.status == "link" %}matched to the item already there{% elif r.status == "done" %}already matched{% elif r.status == "relink" %}moved from the other QuickBooks item it was matched to{% else %}skipped: that name is matched to a different QuickBooks item (tick the box above to move it){% endif %}</td></tr>{% endfor %}</table>
+    {% if plan.total > plan.rows|length %}<div class="muted">First {{ plan.rows|length }} of {{ plan.total }} shown; the button applies to all.</div>{% endif %}
+    {% if plan.to_do %}<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="type" value="{{ type }}"><input type="hidden" name="header" value="{{ header }}"><input type="hidden" name="expect" value="{{ plan.to_do }}">{% if rematch %}<input type="hidden" name="rematch" value="1">{% endif %}
+      <button type="submit" id="fq-apply">Add {{ plan.new }}, match {{ plan.link }}{% if plan.relink %} and move {{ plan.relink }}{% endif %}</button> <span class="muted">Prices start empty (purchase orders do not need them). Nothing existing is changed except being matched.</span></form>
+    {% else %}<p class="muted">Nothing to add: everything here is already in the price book.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

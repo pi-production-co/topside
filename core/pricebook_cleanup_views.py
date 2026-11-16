@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from . import pricebook_cleanup as pc
+from . import pricebook_from_qb as fq
 
 DEFAULT_HEADER = "P.O. Items"
 
@@ -25,11 +26,12 @@ def cleanup_page(request):
         raise PermissionDenied
     src = request.POST if request.method == "POST" else request.GET
     scope, header, batch = src.get("scope", ""), src.get("header", DEFAULT_HEADER), src.get("batch", "")
-    keep = {"scope": scope, "header": header, "batch": batch}
+    item_type = src.get("type", "")
+    keep = {"scope": scope, "header": header, "batch": batch, "type": item_type}
 
     if request.method == "POST":
         try:
-            items, _note = pc.scope_items(scope, header, batch)
+            items, _note = pc.scope_items(scope, header, batch, item_type)
             if str(len(items)) != (request.POST.get("expect") or ""):
                 raise pc.CleanupError("The list changed since you previewed it. Look at it again, then choose.")
             ids = [pb.pk for pb in items]
@@ -54,11 +56,11 @@ def cleanup_page(request):
             messages.error(request, str(e))
         return HttpResponseRedirect(reverse("pricebook_cleanup") + "?" + urlencode({k: v for k, v in keep.items() if v}))
 
-    ctx = {**admin.site.each_context(request), "title": "Price book clean-up", "scope": scope, "header": header, "batch": batch, "batches": pc.batches(),
+    ctx = {**admin.site.each_context(request), "title": "Price book clean-up", "scope": scope, "header": header, "batch": batch, "item_type": item_type, "types": fq.type_counts(), "batches": pc.batches(),
            "can_delete": u.has_perm("core.delete_pricebookitem"), "total_items": pc.PriceBookItem.objects.count(), "preview": None, "note": ""}
     if scope:
         try:
-            items, note = pc.scope_items(scope, header, batch)
+            items, note = pc.scope_items(scope, header, batch, item_type)
             ctx.update(preview=pc.preview(items), note=note)
         except pc.CleanupError as e:
             messages.error(request, str(e))

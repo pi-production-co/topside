@@ -42,17 +42,24 @@ def use_counts():
 
 
 # --- scopes: which items are we talking about -----------------------------------------------------------------------------------------------------
-def header_records(header):
-    """The active QuickBooks items under a header (any depth). The header item itself is not one of them."""
+def header_records(header, item_type=""):
+    """The active QuickBooks items to keep: those under a header (any depth; the header item itself is not one of them), those of one item type
+    (such as NonInventory), or both together. At least one of the two must be given."""
     h = (header or "").strip()
-    if not h:
-        raise CleanupError("Type the QuickBooks header whose items you want to keep, for example P.O. Items.")
-    prefix = h.lower() + ":"
-    records = list(QbdRecord.objects.filter(kind="item", active=True).filter(Q(full_name__istartswith=prefix) | Q(parent_name__iexact=h) | Q(parent_name__istartswith=prefix)))
+    if not h and not item_type:
+        raise CleanupError("Type the QuickBooks header whose items you want to keep (for example P.O. Items), or choose an item type.")
+    qs = QbdRecord.objects.filter(kind="item", active=True)
+    if item_type:
+        qs = qs.filter(detail=item_type)
+    if h:
+        prefix = h.lower() + ":"
+        qs = qs.filter(Q(full_name__istartswith=prefix) | Q(parent_name__iexact=h) | Q(parent_name__istartswith=prefix))
+    records = list(qs)
     if not records:
-        have = QbdRecord.objects.filter(kind="item").exists()
-        raise CleanupError(f'QuickBooks has no items under "{h}". Check the spelling.' if have
-                           else "QuickBooks has not sent its items yet. Use Run the read-only check on the QuickBooks link page first.")
+        if not QbdRecord.objects.filter(kind="item").exists():
+            raise CleanupError("QuickBooks has not sent its items yet. Use Run the read-only check on the QuickBooks link page first.")
+        what = " and ".join(x for x in ((f"of type {item_type}" if item_type else ""), (f'under "{h}"' if h else "")) if x)
+        raise CleanupError(f"QuickBooks has no items {what}. Check the spelling and the type.")
     return records
 
 
@@ -69,10 +76,10 @@ def _similar(name, records):
     return False
 
 
-def not_under_header(header):
+def not_under_header(header, item_type=""):
     """-> (items with no match under the header, how many were kept because they match or look like a match). Nothing is ever dropped on a guess:
     a similar name counts as a match."""
-    records = header_records(header)
+    records = header_records(header, item_type)
     finder = qbd_orders._ItemFinder(records)
     record_ids = {r.pk for r in records}
     candidates, kept = [], 0
@@ -121,11 +128,12 @@ def hidden_items():
     return list(PriceBookItem.objects.filter(active=False).order_by("name"))
 
 
-def scope_items(kind, header="", batch=""):
+def scope_items(kind, header="", batch="", item_type=""):
     """-> (items, note) for a scope chosen on the page."""
     if kind == "header":
-        items, kept = not_under_header(header)
-        return items, f"{kept} price book item{'s' if kept != 1 else ''} match a QuickBooks item under \"{header.strip()}\" (same name, a very similar name, or already matched) and are kept."
+        items, kept = not_under_header(header, item_type)
+        what = " and ".join(x for x in ((f"of type {item_type}" if item_type else ""), (f'under "{header.strip()}"' if header.strip() else "")) if x)
+        return items, f"{kept} price book item{'s' if kept != 1 else ''} match a QuickBooks item {what} (same name, a very similar name, or already matched) and are kept."
     if kind == "batch":
         return batch_items(batch), ""
     if kind == "hidden":

@@ -846,3 +846,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
   - Code: `core/pricebook_cleanup.py`, `core/pricebook_cleanup_views.py`; tests in `core/tests/test_pricebook_cleanup.py`.
 
 - **Test runner fix** (`core/testrunner.py`): with `--keepdb --parallel` the per-worker copies of the saved test database went stale whenever a migration was added (every test touching the new column failed with "no such column"). The runner now deletes the worker copies before each run so they are re-made from the always-migrated main one.
+
+## r319 - Price book from QuickBooks
+- **Materials > Add from QuickBooks**: makes price book items straight from the QuickBooks item list the link has already pulled, so nothing has to be typed or exported. Pick an item type (for example **Non-inventory part**, which is what purchase order items usually are) and optionally a header they sit under (for example P.O. Items). Each one becomes a price book item already matched to its QuickBooks item, with a category guessed from its name; an item the price book already has by that name is only matched, never changed or duplicated (and, if you tick the box, one matched to a *different* QuickBooks item, for example an inventory part with the same name, is moved over to this one); two QuickBooks items that would get the same name keep their full names. A preview comes first, nothing is made until you press the button, and the Price book clean-up undoes it.
+- **Price book clean-up** can now filter by QuickBooks item type as well as header (keep only what matches a non-inventory part, say).
+- Code: `core/pricebook_from_qb.py`, `core/pricebook_from_qb_views.py`; tests in `core/tests/test_pricebook_from_qb.py`.
+

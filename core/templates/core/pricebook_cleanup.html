@@ -26,6 +26,8 @@
     <label class="opt"><input type="radio" name="scope" value="header"{% if scope == "header" %} checked{% endif %}> Everything that is <u>not</u> under this QuickBooks header</label>
     <div class="muted">Uses the item list QuickBooks has sent. An item stays if QuickBooks has an item with the same or a very similar name under the header, or you already matched it to one. Nothing is picked on a guess.</div>
     <input type="text" name="header" value="{{ header }}" style="min-width:260px" aria-label="QuickBooks header">
+    <div class="muted" style="margin-top:6px">Only count QuickBooks items of this type (for example Non-inventory part; leave on Any to count every type):
+      <select name="type" aria-label="Item type"><option value="">Any type</option>{% for key, label, n in types %}<option value="{{ key }}"{% if key == item_type %} selected{% endif %}>{{ label }} ({{ n }})</option>{% endfor %}</select></div>
     <label class="opt"><input type="radio" name="scope" value="batch"{% if scope == "batch" %} checked{% endif %}> One import</label>
     <div class="muted">Items added within a few minutes of each other, which is what one import looks like.</div>
     <select name="batch" aria-label="Import">{% for b in batches %}<option value="{{ b.key }}"{% if b.key == batch %} selected{% endif %}>{{ b.start|date:"M j, Y g:i A" }}: {{ b.count }} item{{ b.count|pluralize }} ({{ b.active }} visible)</option>{% empty %}<option value="">No imports found</option>{% endfor %}</select>
@@ -46,7 +48,7 @@
     {% if preview.total > preview.sample|length %}<div class="muted">First {{ preview.sample|length }} of {{ preview.total }} shown.</div>{% endif %}
 
     <form method="post" id="pc-actions" style="margin-top:12px">{% csrf_token %}
-      <input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="header" value="{{ header }}"><input type="hidden" name="batch" value="{{ batch }}"><input type="hidden" name="expect" value="{{ preview.total }}">
+      <input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="header" value="{{ header }}"><input type="hidden" name="batch" value="{{ batch }}"><input type="hidden" name="type" value="{{ item_type }}"><input type="hidden" name="expect" value="{{ preview.total }}">
       {% if preview.visible %}<p><button type="submit" name="action" value="hide" id="pc-hide">Hide the {{ preview.visible }} visible item{{ preview.visible|pluralize }}</button>
         <span class="muted">Switches them off. They vanish from pickers but stay on anything that already uses them, and you can show them again.</span></p>{% endif %}
       {% if preview.hidden %}<p><button type="submit" name="action" value="show" id="pc-show" class="quiet">Show the {{ preview.hidden }} hidden item{{ preview.hidden|pluralize }} again</button></p>{% endif %}

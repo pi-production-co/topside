@@ -62,6 +62,7 @@ class AddFormSpeedTests(BoardTestBase):
         from django.urls import reverse
         self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
         url = reverse("admin:core_scheduleentry_add")
+        self.client.get(url)                                       # warm up once: the first request in a fresh process does one-off cache queries
         with CaptureQueriesContext(connection) as few:
             self.client.get(url)
         for i in range(25):
