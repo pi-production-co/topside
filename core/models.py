@@ -2342,6 +2342,7 @@ class JobFile(Timestamped):
     latitude = models.FloatField(null=True, blank=True, editable=False)
     longitude = models.FloatField(null=True, blank=True, editable=False)
     visit = models.ForeignKey("ScheduleEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="photos", editable=False)
+    hcp_attachment_id = models.CharField(max_length=100, blank=True, db_index=True, editable=False, help_text="Housecall Pro's ID for this file when it was copied across, so it is never copied twice.")
 
     def __str__(self):
         return self.caption or self.file.name
@@ -2815,6 +2816,34 @@ class HcpImport(Timestamped):
 
     def __str__(self):
         return f"Housecall Pro import {self.created_at:%b %d} ({self.get_status_display()})"
+
+
+class HcpFileImport(Timestamped):
+    """One run of copying Housecall Pro job attachments onto Topside jobs (core/hcp_files.py). It can be stopped and continued."""
+
+    class Status(models.TextChoices):
+        PREVIEW = "preview", "Ready"
+        RUNNING = "running", "Running"
+        STOPPED = "stopped", "Stopped"
+        FAILED = "failed", "Stopped by a problem"
+        DONE = "done", "Finished"
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PREVIEW)
+    years = models.PositiveSmallIntegerField(default=2, help_text="Finished jobs from this many years back are included (open jobs always are).")
+    dry_run = models.BooleanField(default=False, help_text="Only count the files; save nothing.")
+    job_ids = models.JSONField(default=list, blank=True)
+    total_jobs = models.PositiveIntegerField(default=0)
+    done_jobs = models.PositiveIntegerField(default=0)
+    result = models.JSONField(default=dict, blank=True)
+    message = models.CharField(max_length=300, blank=True)
+    heartbeat = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Housecall Pro files {self.created_at:%b %d} ({self.get_status_display()})"
 
 
 class LoginFlag(models.Model):

@@ -871,3 +871,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - This changes the item in QuickBooks (one request each, through the usual gate: owner only, and only while Allow changes to QuickBooks is on). It only ever goes from no set to a set, never from one set to another. Inventory, non-inventory and service items; other charges have no unit set.
 - A recent-changes table shows how each went, with QuickBooks' message if it refused (for example an out-of-date edit sequence: run the read-only check and try again).
 - Code: `core/qbd_units.py` (`queue_item_set`, `queue_all`), job kind `item_unitset`; tests in `core/tests/test_qbd_orders.py` (ItemUnitSets).
+
+
+## r324 - Import files from Housecall Pro
+- New page **Import files from Housecall Pro** (owner only; linked from the Housecall Pro import page) copies job photos and documents across with the Housecall Pro API key: every open job plus finished jobs from the last 1 to 5 years, only for jobs already in Topside.
+- A **count only** pass first (nothing saved), then the real run. Stop and Continue at any time; nothing is copied twice (`JobFile.hcp_attachment_id`). Pictures are shrunk with thumbnails; videos and files over 30 MB are skipped and counted. Saving is refused unless Cloudflare R2 is on.
+- Needs `HCP_API_KEY` in the host's environment (never stored or shown). `manage.py hcp_probe` is a read-only check of what the API returns.
+- Setup steps (including the R2 checklist) in `docs/HCP_FILES.md`. Code: `core/hcp_files.py`; migration 0151.

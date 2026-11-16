@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}{% if running %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hf { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .hf { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .hf h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .hf .muted { color:var(--m); font-size:.9rem; } .hf a { color:var(--acc); }
+  .hf .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .hf select, .hf button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .hf button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; } .hf button.quiet { background:var(--bg); color:var(--t); border-color:var(--l); font-weight:500; }
+  .hf button[disabled] { opacity:.5; cursor:not-allowed; }
+  .hf table { width:100%; border-collapse:collapse; margin-top:8px; } .hf th { text-align:left; font-size:.8rem; color:var(--m); } .hf td, .hf th { padding:5px 8px 5px 0; border-top:1px solid var(--l); vertical-align:top; } .hf th { border-top:0; }
+  .hf .bar { background:var(--l); border-radius:999px; height:8px; width:160px; display:inline-block; vertical-align:middle; } .hf .bar i { display:block; height:8px; border-radius:999px; background:var(--acc); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="hf" id="hcp-files">
+  <h1>Import files from Housecall Pro</h1>
+  <p class="muted"><a href="{% url 'hcp_import' %}">&larr; Import from Housecall Pro</a> &middot; Copies the photos and documents attached to your jobs in Housecall Pro onto the same jobs here. Only jobs already in Topside are looked at: every open job, plus finished jobs from the last few years. Pictures are shrunk like any photo taken in the app, videos are skipped, and nothing is ever copied twice, so you can stop and continue as often as you like.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if not key_set %}<div class="card" id="hf-nokey" style="border-color:var(--bad)"><b>Housecall Pro's API key is not set.</b> In Render, open the service's Environment tab and add <code>HCP_API_KEY</code> with your key (it is never shown or saved in Topside).</div>{% endif %}
+  {% if not storage_ok %}<div class="card" id="hf-nostorage" style="border-color:var(--bad)"><b>Cloudflare R2 is not switched on.</b> Files would fill the web host's small disk, so saving is refused. You can still run a <i>count only</i> pass. Set the four R2 settings in Render to save files.</div>{% endif %}
+
+  <form method="get" class="card" id="hf-scope"><b>1. Which jobs?</b>
+    <p>Every open job ({{ n_open }}) and finished jobs from the last
+      <select name="years" aria-label="Years back">{% for y in "12345" %}<option value="{{ y }}"{% if y == years|stringformat:"d" %} selected{% endif %}>{{ y }} year{{ y|pluralize }}</option>{% endfor %}</select>
+      ({{ n_done }}). <button type="submit" class="quiet">Update the count</button></p>
+  </form>
+  <form method="post" class="card" id="hf-start">{% csrf_token %}<input type="hidden" name="action" value="begin"><input type="hidden" name="years" value="{{ years }}">
+    <b>2. Start</b>
+    <p class="muted">Start with <b>count only</b>: it reads each job's file list and tells you how many files, how many videos and so on, and saves nothing. Then run it again without the tick to copy the files.</p>
+    <p><label><input type="checkbox" name="dry" value="1" checked> Count only (save nothing)</label></p>
+    <button type="submit"{% if running or not key_set %} disabled{% endif %}>Start for {{ n_open|add:n_done }} job{{ n_open|add:n_done|pluralize }}</button>{% if running %} <span class="muted">A run is already going.</span>{% endif %}
+  </form>
+
+  {% if runs %}<div class="card" id="hf-runs"><b>Runs</b>
+    <table><tr><th>Started</th><th>Progress</th><th>What happened</th><th></th></tr>
+      {% for r in runs %}<tr id="hf-run-{{ r.pk }}"><td>{{ r.created_at|date:"M j, g:i A" }}<br><span class="muted">{{ r.get_status_display }}{% if r.dry_run %} &middot; count only{% endif %}</span></td>
+        <td><span class="bar"><i style="width:{{ r.pct }}%"></i></span> {{ r.done_jobs }} / {{ r.total_jobs }}<br><span class="muted">{{ r.message }}</span></td>
+        <td>{% with x=r.result %}{{ x.jobs_with_files|default:0 }} jobs have files &middot; {{ x.files_seen|default:0 }} files seen
+          {% if r.dry_run %}&middot; {{ x.would_save|default:0 }} would be copied{% else %}&middot; <b>{{ x.saved|default:0 }} copied</b> ({{ r.mb }} MB){% endif %}
+          {% if x.already_here %}<br><span class="muted">{{ x.already_here }} already here</span>{% endif %}{% if x.videos_skipped %}<br><span class="muted">{{ x.videos_skipped }} videos skipped</span>{% endif %}{% if x.too_big %}<br><span class="muted">{{ x.too_big }} over 30 MB skipped</span>{% endif %}
+          {% if x.failed %}<br><span style="color:var(--bad)">{{ x.failed }} files would not download</span>{% endif %}{% if x.jobs_failed %}<br><span style="color:var(--bad)">{{ x.jobs_failed }} jobs could not be read</span>{% endif %}{% endwith %}</td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}">{% if r.status == "running" %}<input type="hidden" name="action" value="stop"><button type="submit" class="quiet">Stop</button>
+          {% elif r.status == "stopped" or r.status == "failed" %}<input type="hidden" name="action" value="continue"><button type="submit">Continue</button>{% endif %}</form></td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}
