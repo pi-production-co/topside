@@ -421,6 +421,12 @@ def orders_page(request):
         elif why not in quiet:
             waiting_reason[why] = waiting_reason.get(why, 0) + 1
     pushes = list(QbdOrderPush.objects.select_related("order", "order__supplier", "job").order_by("-id")[:30])
+    from .qbd_settings import type_label
+    wanted = {ln["item"] for p in pushes for ln in p.line_info() if ln.get("item")}
+    known = {r.list_id: r for r in QbdRecord.objects.filter(kind="item", list_id__in=wanted)}
+    for p in pushes:                                         # what QuickBooks made of each line, with the item's name and type instead of its raw id
+        p.line_rows = [{**ln, "item_name": known[ln["item"]].full_name if ln.get("item") in known else "",
+                        "item_type": type_label(known[ln["item"]].detail) if ln.get("item") in known else ""} for ln in p.line_info()]
     return render(request, "core/qbd_orders.html", {
         **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
         "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
@@ -431,6 +437,7 @@ def items_page(request):
     """Match each price book material to the QuickBooks item it is bought as. Everyone who can see the link page may look; the owner matches."""
     from . import qbd_orders
     from .models import PriceBookItem
+    from .qbd_settings import type_label
     u = request.user
     if not u.has_perm("core.view_qbdjob"):
         raise PermissionDenied
@@ -461,5 +468,5 @@ def items_page(request):
     lk = qbd.link()
     return render(request, "core/qbd_items.html", {
         **admin.site.each_context(request), "title": "Match materials to QuickBooks items", "manage": manage, "show": show, "rows": rows[:300], "row_total": len(rows),
-        "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item,
+        "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item, "po_item_type": type_label(lk.po_item.detail) if lk.po_item else "",
         "same_count": sum(1 for r in rows if r["how"] == "Same name")})

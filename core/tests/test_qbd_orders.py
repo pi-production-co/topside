@@ -660,3 +660,64 @@ class UnitColumn(Base):
         o = self.order(lines=[(self.pb_shingle, 3, 3250, "")], po="4522")
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(reverse("qbd_orders")), "$97.50")
+
+
+class ItemTypes(Base):
+    """The QuickBooks item type (Non-inventory part, Inventory part ...) shown next to item names, so a wrong-type pick is easy to spot."""
+
+    def test_labels_are_words_and_unknown_types_are_spaced_out(self):
+        from ..qbd_settings import type_label
+        self.assertEqual([type_label(t) for t in ("NonInventory", "Inventory", "Service", "OtherCharge")], ["Non-inventory part", "Inventory part", "Service", "Other charge"])
+        self.assertEqual(type_label("InventoryAssembly"), "Inventory assembly")
+        self.assertEqual(type_label(""), "")
+
+    def test_the_materials_page_shows_the_type_of_the_matched_item_and_of_the_suggestion(self):
+        rec(70, "item", "Underlayment:Synthetic", "Inventory")
+        PriceBookItem.objects.create(name="Underlayment:Synthetic")                    # same name as an inventory part: it is suggested, and its type shows
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("qbd_items"), {"show": "all"})
+        html = r.content.decode()
+        self.assertRegex(html, r"Shingles:Landmark</b>\s*<span class=\"muted\">&middot; Non-inventory part</span>")        # the matched item
+        self.assertRegex(html, r"Underlayment:Synthetic</b>\s*<span class=\"muted\">&middot; Inventory part</span>")       # the suggestion
+
+    def test_the_more_than_one_fits_message_names_each_type(self):
+        pb = PriceBookItem.objects.create(name="Ice and water", category="underlayment")
+        rec(71, "item", "Underlayment:Ice A", "NonInventory")
+        rec(72, "item", "Underlayment:Ice B", "Inventory")
+        with self.assertRaises(ValidationError) as ctx:
+            qbd_orders.pick_item(self.owner, pb.pk, "ice")
+        message = " ".join(ctx.exception.messages)
+        self.assertIn("Underlayment:Ice A (Non-inventory part)", message)
+        self.assertIn("Underlayment:Ice B (Inventory part)", message)
+
+    def test_the_change_note_for_a_match_includes_the_type(self):
+        from ..models import ChangeLog
+        pb = PriceBookItem.objects.create(name="Thing")
+        qbd_orders.set_item(self.owner, pb.pk, self.i_felt.pk)
+        notes = [c.changes[0]["new"] for c in ChangeLog.objects.filter(model="qbdlink")]
+        self.assertTrue(any("Underlayment:Felt (Non-inventory part)" in n for n in notes))
+
+    def test_the_catch_all_item_is_shown_with_its_type(self):
+        lk = qbd.link(); lk.po_item = self.i_other; lk.save()
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("qbd_items")), "Other Materials</b> <span class=\"muted\">(Non-inventory part)</span>")
+
+    def test_the_request_and_answer_detail_shows_item_names_and_types_not_raw_ids(self):
+        o = self.order()
+        qbd_orders.send(o, self.owner)
+        t = self.login()[0]
+        self.send(t, HCP)
+        self.reply(t, rs("PurchaseOrderAdd", REPLY))
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("qbd_orders")).content.decode()
+        self.assertRegex(html, r"Shingles:Landmark\s*<span class=\"muted\">&middot; Non-inventory part</span>")
+        self.assertRegex(html, r"Underlayment:Felt\s*<span class=\"muted\">&middot; Non-inventory part</span>")
+
+    def test_an_item_id_we_do_not_know_falls_back_to_the_raw_id(self):
+        o = self.order()
+        qbd_orders.send(o, self.owner)
+        t = self.login()[0]
+        self.send(t, HCP)
+        self.reply(t, rs("PurchaseOrderAdd", REPLY.replace("<ListID>L3-1</ListID></ItemRef><Desc>Landmark", "<ListID>NOPE-1</ListID></ItemRef><Desc>Landmark")))
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("qbd_orders")), "<td>NOPE-1</td>")

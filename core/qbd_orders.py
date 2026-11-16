@@ -26,6 +26,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import po_numbers, qbd, qbd_invoices, qbd_match, qbd_settings
+from .qbd_settings import type_label
 from .models import MaterialOrder, MaterialOrderLine, PriceBookItem, QbdLink, QbdMatch, QbdOrderPush, QbdPush, QbdRecord
 
 log = logging.getLogger(__name__)
@@ -287,7 +288,8 @@ def materials(show="todo", days=120, today=None):
         suggestion, how = None, ""
         if current is None and finder is not None:
             suggestion, how = finder.find(pb.name)
-        rows.append({"item": pb, "used": used.get(pb.pk, 0), "current": current, "suggestion": suggestion, "how": how})
+        rows.append({"item": pb, "used": used.get(pb.pk, 0), "current": current, "suggestion": suggestion, "how": how,
+                     "current_type": type_label(current.detail) if current else "", "suggestion_type": type_label(suggestion.detail) if suggestion else ""})
     rows.sort(key=lambda r: (r["current"] is not None, -r["used"], r["item"].category, r["item"].name.lower()))
     return rows
 
@@ -303,7 +305,7 @@ def set_item(user, price_book_id, record_id):
             raise ValidationError("That is not one of QuickBooks' items for purchase orders.")
     pb.qbd_item = rec
     pb.save(update_fields=["qbd_item", "updated_at"])
-    qbd._log(user, f"Material {pb.name} matched to QuickBooks item {rec.full_name}." if rec else f"Material {pb.name} no longer matched to a QuickBooks item.")
+    qbd._log(user, f"Material {pb.name} matched to QuickBooks item {rec.full_name} ({type_label(rec.detail)})." if rec else f"Material {pb.name} no longer matched to a QuickBooks item.")
     return pb, rec
 
 
@@ -323,7 +325,7 @@ def pick_item(user, price_book_id, text):
     if not hits:
         raise ValidationError(f'QuickBooks has no item called "{text}" that can go on a purchase order. Check the spelling, and that the Web Connector has pulled the items lately.')
     if len(hits) > 1:
-        raise ValidationError("More than one fits: " + "; ".join((r.full_name or r.name) for r in hits[:6]) + (" ..." if len(hits) > 6 else "") + ". Type more of the name.")
+        raise ValidationError("More than one fits: " + "; ".join(f"{r.full_name or r.name} ({type_label(r.detail)})" for r in hits[:6]) + (" ..." if len(hits) > 6 else "") + ". Type more of the name.")
     return set_item(user, price_book_id, hits[0].pk)
 
 

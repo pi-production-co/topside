@@ -852,3 +852,8 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Price book clean-up** can now filter by QuickBooks item type as well as header (keep only what matches a non-inventory part, say).
 - Code: `core/pricebook_from_qb.py`, `core/pricebook_from_qb_views.py`; tests in `core/tests/test_pricebook_from_qb.py`.
 
+
+## r320 - QuickBooks item type shown next to item names
+- On **Material items**, every matched or suggested QuickBooks item now shows its type (Non-inventory part, Inventory part, Service, Other charge...) next to its name, as does the catch-all item note, so a wrong-type pick is easy to spot.
+- The hand-match "more than one fits" message names each candidate's type, the change history notes the type of a new match, and **Show request and answer** on the Purchase orders page shows each line's item name and type instead of a raw QuickBooks id.
+- Labels live in `core/qbd_settings.py` (`type_label`).

@@ -14,8 +14,8 @@ from django.db.models import Count, Q
 
 from . import pricebook_cleanup, pricebook_import
 from .models import PriceBookItem, QbdRecord
+from .qbd_settings import TYPE_LABELS
 
-TYPE_LABELS = {"NonInventory": "Non-inventory part", "Inventory": "Inventory part", "Service": "Service", "OtherCharge": "Other charge"}
 SHOW = 100
 
 

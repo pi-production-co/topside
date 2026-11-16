@@ -4,12 +4,22 @@ QuickBooks Desktop: which of QuickBooks' own items and accounts Topside uses whe
 Nothing here sends anything. It only records the choices, picked from the lists QuickBooks has already sent (core/qbd.py), so that later steps can refer to the exact
 QuickBooks record (its ListID) and never to a name that might be misspelled.
 """
+import re
+
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from . import qbd
 from .models import QbdRecord
 
 ITEM_TYPES = ("Service", "NonInventory", "OtherCharge", "Inventory")
+TYPE_LABELS = {"NonInventory": "Non-inventory part", "Inventory": "Inventory part", "Service": "Service", "OtherCharge": "Other charge"}
+
+
+def type_label(detail):
+    """A QuickBooks item type in words (Non-inventory part, Inventory part ...). A type not listed is spaced out: InventoryAssembly -> Inventory assembly."""
+    if not detail:
+        return ""
+    return TYPE_LABELS.get(detail) or re.sub(r"(?<!^)(?=[A-Z])", " ", detail).capitalize()
 
 # field on QbdLink -> (what it is, what it is for, record kind, allowed QuickBooks types, words that suggest it)
 FIELDS = [
