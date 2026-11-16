@@ -300,3 +300,50 @@ class Memory(Base):
         with mock.patch.object(hf, "BIG_PICTURE_PIXELS", 100):
             self.run_all([row("18-1", [att("j1", "big.jpg", "uj")])], {"uj": jpeg((200, 100))})
         self.assertEqual(JobFile.objects.get(hcp_attachment_id="j1").kind, "photo")
+
+
+class Parallel(Base):
+    def test_several_files_at_once_still_land_correctly_and_only_the_main_thread_writes_to_the_database(self):
+        atts = [att(f"p{i}", f"photo {i}.jpg", f"u{i}") for i in range(12)]
+        files = {f"u{i}": jpeg((20 + i, 10)) for i in range(12)}
+        with mock.patch.dict(os.environ, {"HCP_FILES_WORKERS": "4"}):
+            imp = self.run_all([row("18-1", atts)], files)
+        self.assertEqual((imp.status, imp.result["saved"]), ("done", 12))
+        self.assertEqual(set(JobFile.objects.filter(job=self.open_job).values_list("hcp_attachment_id", flat=True)), {f"p{i}" for i in range(12)})
+        self.assertTrue(all(f.thumb.name for f in JobFile.objects.filter(job=self.open_job)))
+
+    def test_the_same_file_listed_twice_is_copied_once(self):
+        imp = self.run_all([row("18-1", [att("d1", "a.jpg", "u"), att("d1", "a.jpg", "u")])], {"u": jpeg()})
+        self.assertEqual((imp.result["saved"], JobFile.objects.filter(hcp_attachment_id="d1").count()), (1, 1))
+
+    def test_progress_is_recorded_after_every_job_so_a_long_page_never_looks_dead(self):
+        self.job("scheduled", name="Third", address="8 Fir", hcp_id="31")
+        rows = [row("18-1", [att("a", "a.jpg", "ua")]), row("22", [att("b", "b.jpg", "ub")]), row("31", [att("c", "c.jpg", "uc")])]
+        imp = hf.create(self.boss, 2, False)
+        with mock.patch.object(hf, "api_get", self.api(rows)), mock.patch.object(hf, "download", lambda u: jpeg()):
+            with mock.patch.object(hf, "timezone", wraps=timezone) as tz:
+                hf.start(imp.pk)
+                beats = tz.now.call_count
+        imp.refresh_from_db()
+        self.assertEqual(imp.result["saved"], 3)
+        self.assertGreaterEqual(beats, 4)                                # one beat per job (three) plus the page
+
+    def test_stop_pressed_inside_a_page_stops_between_jobs_and_continue_finishes_without_doubling(self):
+        self.job("scheduled", name="Third", address="8 Fir", hcp_id="31")
+        rows = [row("18-1", [att("a", "a.jpg", "ua")]), row("22", [att("b", "b.jpg", "ub")]), row("31", [att("c", "c.jpg", "uc")])]
+        imp = hf.create(self.boss, 2, False)
+        calls = []
+
+        class Gc:                                                        # called once per finished job, in the main thread
+            @staticmethod
+            def collect():
+                calls.append(1)
+                if len(calls) == 1:
+                    hf.stop(imp.pk)                                      # Stop pressed just after the first job's file was copied
+        with mock.patch.object(hf, "api_get", self.api(rows)), mock.patch.object(hf, "download", lambda u: jpeg()), mock.patch.object(hf, "gc", Gc):
+            hf.start(imp.pk)
+            imp.refresh_from_db()
+            self.assertEqual((imp.status, imp.done_pages, JobFile.objects.exclude(hcp_attachment_id="").count()), ("stopped", 0, 1))      # the page is not marked done
+            self.assertEqual(hf.start(imp.pk), "")
+        imp.refresh_from_db()
+        self.assertEqual((imp.status, JobFile.objects.exclude(hcp_attachment_id="").count()), ("done", 3))

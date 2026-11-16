@@ -25,6 +25,7 @@ import urllib.error
 import urllib.request
 import uuid
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
@@ -42,6 +43,7 @@ API = "https://api.housecallpro.com"
 PAGE_SIZE = 100
 STALE_SECONDS = 180
 MAX_FILE_BYTES = photos.MAX_UPLOAD_BYTES
+WORKERS = 3                          # files fetched, shrunk and stored at the same time (HCP_FILES_WORKERS in the host's environment overrides it); the database is never touched by these
 BIG_PICTURE_PIXELS = 50_000_000      # a picture this large that is not a JPEG cannot be decoded at reduced size, so on a small host it is kept as it came instead of being shrunk
 PICTURE_EXT = {"jpg", "jpeg", "png", "webp"}
 VIDEO_EXT = {"mp4", "mov", "m4v", "avi", "mkv", "wmv", "3gp", "webm"}
@@ -55,6 +57,10 @@ class HcpFilesError(Exception):
 
 class TooBig(Exception):
     pass
+
+
+class StopRun(Exception):
+    """Stop was pressed while a page was being worked through."""
 
 
 # ---- talking to Housecall Pro and Amazon (module-level so tests can replace them) -------------------------------------------------------------
@@ -162,27 +168,10 @@ def _too_big_to_shrink(data):
         return False
 
 
-def save_file(job, att_id, name, data, kind):
-    """Store one downloaded file on the job. A picture is shrunk like any photo; one that cannot be read as a picture is kept as it is."""
-    safe = get_valid_filename(name or "file")[:80] or "file"
-    if kind == "photo" and _too_big_to_shrink(data):
-        kind = "other"
-    if kind == "photo":
-        try:
-            main, thumb = photos.process_image(io.BytesIO(data))
-        except photos.PhotoError:
-            kind = "other"
-        else:
-            stored = uuid.uuid4().hex + ".jpg"
-            jf = JobFile(job=job, kind=JobFile.Kind.PHOTO, caption=(name or "")[:300], hcp_attachment_id=att_id)
-            jf.file.save(stored, ContentFile(main), save=False)
-            jf.thumb.save(stored, ContentFile(thumb), save=False)
-            jf.save()
-            return len(main)
-    jf = JobFile(job=job, kind=kind_for(name), caption=(name or "")[:300], hcp_attachment_id=att_id)
-    jf.file.save(f"{uuid.uuid4().hex[:8]}_{safe}", ContentFile(data), save=False)
-    jf.save()
-    return len(data)
+def _put(field_name, name, data):
+    """Save bytes into the file storage under the field's usual folder. Touches no database, so it is safe in a worker thread."""
+    field = JobFile._meta.get_field(field_name)
+    return field.storage.save(field.generate_filename(None, name), ContentFile(data))
 
 
 def _fresh_url(api_id, att_id):
@@ -191,10 +180,49 @@ def _fresh_url(api_id, att_id):
     return next((a.get("url") for a in data.get("attachments") or [] if str(a.get("id")) == att_id), "")
 
 
-def do_files(job, api_id, atts, dry, tally):
-    """Save the files of one job that are not here yet. Counts into `tally`."""
+def fetch_and_store(api_id, att_id, name, url, kind):
+    """One file from start to finish WITHOUT touching the database, so several can run at once: download, shrink a picture, put it in storage.
+    -> {"outcome": "saved" | "too_big" | "failed", "kind", "file", "thumb", "bytes"}"""
+    try:
+        try:
+            blob = download(url)
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 401, 403):
+                raise
+            fresh = _fresh_url(api_id, att_id)                       # the link ran out of time: one new one, then give up on this file
+            if not fresh:
+                raise
+            blob = download(fresh)
+    except TooBig:
+        return {"outcome": "too_big"}
+    except Exception as exc:                                          # one file that will not come must not stop the rest
+        log.warning("HCP files: a file could not be downloaded (%s)", type(exc).__name__)
+        return {"outcome": "failed"}
+    try:
+        if kind == "photo" and _too_big_to_shrink(blob):
+            kind = "other"
+        if kind == "photo":
+            try:
+                main, thumb = photos.process_image(io.BytesIO(blob))
+            except photos.PhotoError:
+                kind = "other"                                        # not readable as a picture: keep it as it came
+            else:
+                stored = uuid.uuid4().hex + ".jpg"
+                return {"outcome": "saved", "kind": JobFile.Kind.PHOTO, "file": _put("file", stored, main), "thumb": _put("thumb", stored, thumb), "bytes": len(main)}
+        safe = get_valid_filename(name or "file")[:80] or "file"
+        return {"outcome": "saved", "kind": kind_for(name), "file": _put("file", f"{uuid.uuid4().hex[:8]}_{safe}", blob), "thumb": "", "bytes": len(blob)}
+    except Exception as exc:
+        log.warning("HCP files: a file could not be stored (%s)", type(exc).__name__)
+        return {"outcome": "failed"}
+    finally:
+        del blob
+
+
+def do_files(job, api_id, atts, dry, tally, pool=None):
+    """Save the files of one job that are not here yet, several at a time when a pool is given. Counts into `tally`."""
     tally["jobs_with_files"] += 1
     have = set(job.files.exclude(hcp_attachment_id="").values_list("hcp_attachment_id", flat=True))
+    todo = []
     for a in atts:
         att_id, name, url = str(a.get("id") or ""), a.get("file_name") or "file", a.get("url") or ""
         kind = classify(name, a.get("file_type", ""))
@@ -208,32 +236,26 @@ def do_files(job, api_id, atts, dry, tally):
         elif dry:
             tally["would_save"] += 1
         else:
-            try:
-                try:
-                    blob = download(url)
-                except urllib.error.HTTPError as e:
-                    if e.code not in (400, 401, 403):
-                        raise
-                    fresh = _fresh_url(api_id, att_id)               # the link ran out of time: one new one, then give up on this file
-                    if not fresh:
-                        raise
-                    blob = download(fresh)
-            except TooBig:
-                tally["too_big"] += 1
-                continue
-            except Exception as exc:                                  # one file that will not come must not stop the rest
-                log.warning("HCP files: a file could not be downloaded (%s)", type(exc).__name__)
-                tally["failed"] += 1
-                continue
-            tally["saved_bytes"] += save_file(job, att_id, name, blob, kind)
+            todo.append((att_id, name, url, kind))
+            have.add(att_id)                                          # the same file listed twice is copied once
+    if not todo:
+        return
+    work = lambda t: fetch_and_store(api_id, t[0], t[1], t[2], t[3])      # noqa: E731
+    results = list(pool.map(work, todo)) if pool is not None else [work(t) for t in todo]
+    for (att_id, name, _url, _kind), r in zip(todo, results):             # the database is only ever touched here, one thing at a time
+        if r["outcome"] == "saved":
+            JobFile.objects.create(job=job, kind=r["kind"], caption=name[:300], hcp_attachment_id=att_id, file=r["file"], thumb=r["thumb"])
             tally["saved"] += 1
-            have.add(att_id)
-            del blob
-            if tally["saved"] % 25 == 0:
-                gc.collect()                                          # a small host: hand memory back regularly while thousands of pictures go through
+            tally["saved_bytes"] += r["bytes"]
+        elif r["outcome"] == "too_big":
+            tally["too_big"] += 1
+        else:
+            tally["failed"] += 1
+    del results
+    gc.collect()                                                      # a small host: hand memory back after every job while thousands of pictures go through
 
 
-def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0):
+def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0, pool=None, tick=None):
     """One page of Housecall Pro jobs. With max_jobs, stops once that many jobs with files have been dealt with and returns True."""
     for row in rows:
         if max_jobs and tally["jobs_with_files"] >= max_jobs:
@@ -248,7 +270,9 @@ def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0):
         atts = row.get("attachments") or []
         if atts:
             job = jobs_by_pk.get(pk) or Job.objects.get(pk=pk)
-            do_files(job, row.get("id", ""), atts, dry, tally)
+            do_files(job, row.get("id", ""), atts, dry, tally, pool)
+            if tick:
+                tick()                                                # progress and "still alive" after every job, so a page of thousands of files never looks stuck
     return bool(max_jobs and tally["jobs_with_files"] >= max_jobs)
 
 
@@ -313,10 +337,17 @@ def run(import_id):
     matcher = Matcher(imp.job_ids)
     jobs_by_pk = {}
     page = imp.done_pages + 1
+    workers = max(1, int(os.environ.get("HCP_FILES_WORKERS", "") or getattr(settings, "HCP_FILES_WORKERS", WORKERS)))
 
     def save(**fields):
         HcpFileImport.objects.filter(pk=imp.pk).update(heartbeat=timezone.now(), result={**extra, **dict(tally)}, **fields)
 
+    def tick():
+        if HcpFileImport.objects.filter(pk=imp.pk).values_list("status", flat=True).first() != HcpFileImport.Status.RUNNING:
+            raise StopRun
+        save(message=f"Page {page:,}: {tally['jobs_with_files']:,} jobs with files done, {tally['saved']:,} files copied ({round(tally['saved_bytes'] / 1_048_576):,} MB)")
+
+    pool = ThreadPoolExecutor(max_workers=workers)
     try:
         while True:
             if HcpFileImport.objects.filter(pk=imp.pk).values_list("status", flat=True).first() != HcpFileImport.Status.RUNNING:
@@ -329,8 +360,8 @@ def run(import_id):
                 extra["topside_shape"] = sorted({shape(h) for h in list(matcher.by_id)[:20]})[:4]
             enough = False
             try:
-                enough = do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally, imp.max_jobs)
-            except HcpFilesError:
+                enough = do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally, imp.max_jobs, pool, tick)
+            except (HcpFilesError, StopRun):
                 raise
             except Exception as exc:                            # this page could not be used: note it, go on
                 log.warning("HCP files: page %s could not be used (%s)", page, type(exc).__name__)
@@ -345,6 +376,10 @@ def run(import_id):
             if pause:
                 time.sleep(pause)
         save(status=HcpFileImport.Status.DONE, message="Finished.")
+    except StopRun:
+        save(message="Stopped. Continue picks up where it left off.")                    # done_pages is not advanced: the page is read again and what is already here is skipped
     except Exception as exc:  # noqa: BLE001 - shown to the person, who can press Continue
         text = str(exc)[:240] if isinstance(exc, HcpFilesError) else f"{type(exc).__name__}"
         save(status=HcpFileImport.Status.FAILED, message=f"Stopped: {text}")
+    finally:
+        pool.shutdown(wait=False)

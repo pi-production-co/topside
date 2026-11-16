@@ -896,3 +896,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - The first trial ran out of memory on the 512 MB host. Shrinking a photo opened the whole picture and then made extra full-size copies. Now a big JPEG is decoded at reduced size (a 48-megapixel photo no longer needs ~150 MB), the thumbnail is made from the already-shrunk picture, and no extra copy is made. This also helps every photo taken or uploaded in the app.
 - The import hands memory back every 25 files, and a very large non-JPEG picture (over 50 million pixels, which cannot be decoded cheaply) is kept as it came instead of being shrunk.
 - Code: `core/photos.py`, `core/hcp_files.py`; tests in `core/tests/test_photos_cloud.py` and `core/tests/test_hcp_files.py`.
+
+
+## r328 - Housecall Pro file import: several files at once, and a heartbeat after every job
+- The trial copied about 4 to 5 seconds per file one after another, which would take days for ~109,000 files. Now up to 3 files per job are fetched, shrunk and stored at the same time (`HCP_FILES_WORKERS` in the host's environment changes the number; raise it after upgrading the host). Only the main thread writes to the database.
+- Progress and the "still alive" signal are now recorded after every job, not every page of 100 Housecall Pro jobs (a page can mean thousands of files, long enough for the page to think the run had died and let a second one start). The run line shows files copied and MB so far while it works.
+- Stop now works between jobs; Continue re-reads that page and skips what is already here. The same file listed twice is copied once. Memory is handed back after every job.
+- Code: `core/hcp_files.py`; tests in `core/tests/test_hcp_files.py` (Parallel).
