@@ -78,9 +78,9 @@ def build(params, today=None):
 
     collected = {r["invoice__job_id"]: r["t"] for r in Payment.objects.filter(invoice__job_id__in=ids).values("invoice__job_id").annotate(t=Sum("amount_cents"))}
     materials = _materials(ids)
-    labor, unapproved = {}, {}
+    hours, unapproved = {}, {}
     for e in TimeEntry.objects.filter(job_id__in=ids, clock_out__isnull=False):
-        labor[e.job_id] = labor.get(e.job_id, 0) + e.cost_cents
+        hours[e.job_id] = hours.get(e.job_id, 0) + float(e.hours)
         if not e.approved_at:
             unapproved[e.job_id] = unapproved.get(e.job_id, 0) + 1
     from . import job_bill_cost                                      # the same bill rules as Job.cost_summary, so every report agrees
@@ -91,7 +91,7 @@ def build(params, today=None):
     fees_counted = bool(BrandSettings.objects.filter(pk=1).values_list("card_fees_in_margin", flat=True).first())
     rows = []
     for j in jobs:
-        mat, lab, sub = materials.get(j.pk, 0) + bc[j.pk]["materials_delta"], labor.get(j.pk, 0), subs.get(j.pk, 0)
+        mat, lab, sub = materials.get(j.pk, 0) + bc[j.pk]["materials_delta"], 0, subs.get(j.pk, 0)      # in-house labor has no dollars here: pay is kept in QuickBooks
         cost = mat + lab + sub + bc[j.pk]["other"]
         q = j.qbo_costs(fees_counted)
         if q:                                 # QuickBooks' figure replaces the pieces; with the Detail report it also gives its own pieces
@@ -114,7 +114,7 @@ def build(params, today=None):
             "id": j.pk, "number": j.job_number or f"#{j.pk}", "customer": j.primary_contact.name, "address": j.site.address,
             "type": j.get_job_type_display(), "type_key": j.job_type, "stage": j.stage.label, "rep": j.sales_rep.name if j.sales_rep_id else "",
             "rep_id": j.sales_rep_id, "date": d, "sold": j.sold_at, "completed": j.completed_at,
-            "contract": contract, "collected": collected.get(j.pk, 0), "materials": mat, "labor": lab, "subs": sub, "cost": cost,
+            "contract": contract, "collected": collected.get(j.pk, 0), "materials": mat, "labor": lab, "hours": round(hours.get(j.pk, 0), 1), "subs": sub, "cost": cost,
             "margin": margin, "pct": pct, "unapproved": unapproved.get(j.pk, 0), "flags": flags, "qbo": j.qbo_cost_cents is not None,
         })
     keys = {
@@ -138,7 +138,7 @@ def _sum(rows):
     pm = sum(r["margin"] for r in priced)
     return {
         "jobs": len(rows), "contract": contract, "collected": sum(r["collected"] for r in rows), "materials": sum(r["materials"] for r in rows),
-        "labor": sum(r["labor"] for r in rows), "subs": sum(r["subs"] for r in rows), "cost": cost, "margin": margin,
+        "labor": sum(r["labor"] for r in rows), "hours": round(sum(r["hours"] for r in rows), 1), "subs": sum(r["subs"] for r in rows), "cost": cost, "margin": margin,
         "pct": round(pm / base * 100, 1) if base else None,                      # only jobs that have a contract total count toward the percentage
         "losses": sum(1 for r in rows if "loss" in r["flags"]), "no_costs": sum(1 for r in rows if "no_costs" in r["flags"]),
         "unapproved_jobs": sum(1 for r in rows if r["unapproved"]), "no_contract": sum(1 for r in rows if "no_contract" in r["flags"]),

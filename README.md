@@ -270,9 +270,8 @@ left, plus totals and breakdowns by job type and by sales rep. Built for the own
 - **Which jobs:** jobs with a completed date (or a sold date; switch with the first dropdown) inside the chosen period
   (this year by default). Filter by job type, sales rep, or search a job number, customer or address.
 - **How cost is worked out:** exactly like the cost summary on the job form: materials on ordered (not draft) material
-  orders, in-house labor (hours x the pay rate saved on each time entry, finished entries only), and subcontractor
-  payments less chargebacks. A test keeps the two in agreement.
-- **Labor is wages only.** Payroll taxes, workers' comp, insurance, truck and overhead are not included, so real margin is lower.
+  orders and subcontractor payments less chargebacks. A test keeps the two in agreement.
+- **In-house labor is shown as hours, not dollars.** Pay is kept in QuickBooks, so Topside keeps no pay rates and wages are not in this margin, unless the job has QuickBooks job costs loaded (those include payroll). Real margin is lower than shown.
 - **Margin %** is added up only over jobs that have a contract total.
 - **Flags** under the customer name: *no costs* (margin may be overstated), *unapproved* hours, *no contract total*;
   jobs that lost money show a red margin.

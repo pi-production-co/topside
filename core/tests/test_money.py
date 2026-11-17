@@ -262,7 +262,7 @@ class ProfitNumbersTests(ProfitBase):
                 (cs["contract_total_cents"], cs["collected_cents"], cs["materials_cents"], cs["in_house_labor_cents"], cs["sub_labor_cents"],
                  cs["total_cost_cents"], cs["margin_cents"], cs["margin_pct"], cs["unapproved_time_entries"]), job.job_number)
         row = next(r for r in self.build()["rows"] if r["id"] == a.pk)
-        self.assertEqual((row["labor"], row["subs"], row["unapproved"]), (25000, 220000, 1))
+        self.assertEqual((row["labor"], row["hours"], row["subs"], row["unapproved"]), (0, 10.0, 220000, 1))      # labor is hours (8 + 2 unapproved; the open one is not counted), no dollars
 
     def test_flags(self):
         loss = self.done(name="Loss", contract=100000)
@@ -270,6 +270,7 @@ class ProfitNumbersTests(ProfitBase):
         nocost = self.done(name="NoCost", address="3", contract=100000)
         nocontract = self.done(name="NoContract", address="4", contract=0)
         unappr = self.done(name="Unappr", address="5", contract=500000)
+        self.material(unappr, 1, 1000)                                 # hours alone no longer count as a cost
         self.hours(unappr, 1, approved=False)
         flags = {r["customer"]: r["flags"] for r in self.build()["rows"]}
         self.assertEqual(flags["Loss"], ["loss"])

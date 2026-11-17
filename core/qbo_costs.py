@@ -4,7 +4,7 @@ Pull each job's costs back from QuickBooks (so QuickBooks stays the one place co
 What it reads: supplier bills, checks / expenses / card charges, and vendor credits (negative). Only lines filed to one of
 Topside's jobs (the job's sub-customer, Job.qbo_id) count. Each line is sorted by its item or account name:
   words in "material" list -> materials; words in "subcontractor" list -> subs; anything else -> other.
-In-house labor is not in these (it comes through payroll), so Topside's own approved time-entry cost is added; the card
+In-house labor is not in these (it comes through payroll) and Topside no longer keeps pay rates, so no wages are added here; the card
 fee piece is not touched. The job's QuickBooks cost (Job.qbo_cost_cents, shown as "QuickBooks cost" in Job profit and
 margin reports) is then the total of those pieces.
 
@@ -23,7 +23,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import qbo_api
-from .models import Job, QboConnection, TimeEntry
+from .models import Job, QboConnection
 
 ENTITIES = (("Bill", 1), ("Purchase", 1), ("VendorCredit", -1))
 RUN_AFTER_HOUR = 5
@@ -74,13 +74,6 @@ def gather(conn, since, job_ids):
     return totals
 
 
-def _labor(job_ids):
-    out = defaultdict(int)
-    for e in TimeEntry.objects.filter(job_id__in=job_ids, clock_out__isnull=False):
-        out[e.job_id] += e.cost_cents
-    return out
-
-
 def ready():
     if getattr(settings, "DEMO_MODE", False):
         return False
@@ -107,15 +100,14 @@ def pull(today=None, now=None):
         msg = f"Could not read QuickBooks ({exc.__class__.__name__})."
         QboConnection.objects.filter(pk=conn.pk).update(costs_error=msg)
         return {"ok": False, "jobs": len(jobs), "updated": 0, "left_alone": 0, "error": msg}
-    labor = _labor([by_qbo[q].pk for q in totals])
     updated = left = 0
     for qid, parts in totals.items():
         job = by_qbo[qid]
         if job.qbo_cost_cents is not None and (job.qbo_detail or {}).get("source") != "api":
             left += 1                                                # typed in or imported from a report: not ours to change
             continue
-        lab = labor.get(job.pk, 0)
-        total = parts["materials"] + parts["subs"] + parts["other"] + lab
+        lab = 0                                                      # pay is kept in QuickBooks payroll, not worked out from Topside hours
+        total = parts["materials"] + parts["subs"] + parts["other"]
         detail = {"materials": parts["materials"], "subs": parts["subs"], "labor": lab, "fees": 0, "other": parts["other"], "source": "api"}
         if total != job.qbo_cost_cents or detail != job.qbo_detail:
             Job.objects.filter(pk=job.pk).update(qbo_cost_cents=total, qbo_cost_as_of=today, qbo_detail=detail)

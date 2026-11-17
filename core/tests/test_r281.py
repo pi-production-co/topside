@@ -62,14 +62,14 @@ class CostPull(PhotoBase):
         self.assertEqual(self.fresh().qbo_detail["materials"], 90000)         # the 40 on customer 99 and the 30 with no customer are not counted
         self.assertEqual(Job.objects.exclude(pk=self.job1.pk).filter(qbo_cost_cents__isnull=False).count(), 0)
 
-    def test_in_house_labor_from_time_entries_is_added(self):
+    def test_no_in_house_wages_are_added_from_time_entries(self):                 # pay is kept in QuickBooks payroll; Topside keeps hours only
         emp = Employee.objects.create(name="Lou Laborer", role="laborer")
         start = timezone.now() - timedelta(hours=8)
         TimeEntry.objects.create(employee=emp, job=self.job1, clock_in=start, clock_out=start + timedelta(hours=4), hourly_rate_cents=2000)
         qbo_costs.pull(TODAY)
         j = self.fresh()
-        self.assertEqual(j.qbo_detail["labor"], 8000)
-        self.assertEqual(j.qbo_cost_cents, 90000 + 25050 + 7525 + 8000)
+        self.assertEqual(j.qbo_detail["labor"], 0)
+        self.assertEqual(j.qbo_cost_cents, 90000 + 25050 + 7525)
 
     def test_a_hand_entered_or_imported_cost_is_left_alone(self):
         Job.objects.filter(pk=self.job1.pk).update(qbo_cost_cents=12345, qbo_detail={"materials": 1})

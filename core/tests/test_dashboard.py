@@ -344,10 +344,10 @@ class MyDayVisitsTests(MyDayBase):
 
 
 class MyDayClockTests(MyDayBase):
-    def test_clock_in_creates_an_entry_with_rate_snapshot(self):
+    def test_clock_in_creates_an_entry_and_saves_no_pay_rate(self):                # pay is kept in QuickBooks, not here
         r = myday.clock_in(self.al, self.job1.pk)
         t = r["entry"]
-        self.assertEqual((t.employee, t.job, t.source, t.clock_out, t.hourly_rate_cents), (self.al, self.job1, "clock", None, 2500))
+        self.assertEqual((t.employee, t.job, t.source, t.clock_out, t.hourly_rate_cents), (self.al, self.job1, "clock", None, 0))
 
     def test_cannot_clock_in_twice_or_on_a_missing_job(self):
         myday.clock_in(self.al, self.job1.pk)
@@ -385,11 +385,11 @@ class MyDayClockTests(MyDayBase):
             myday.clock_in(self.al, self.job2.pk, mine.pk)            # right visit, wrong job
         self.assertFalse(TimeEntry.objects.exists())
 
-    def test_clock_out_computes_hours_and_cost(self):
+    def test_clock_out_computes_hours(self):
         t0 = timezone.now() - timedelta(hours=8, minutes=30)
         myday.clock_in(self.al, self.job1.pk, now=t0)
         r = myday.clock_out(self.al, 30, now=t0 + timedelta(hours=8, minutes=30))
-        self.assertEqual((float(r["entry"].hours), r["entry"].cost_cents, r["entry"].break_minutes), (8.0, 20000, 30))
+        self.assertEqual((float(r["entry"].hours), r["entry"].break_minutes), (8.0, 30))
         self.assertIn("8h 00m", r["summary"])
 
     def test_clock_out_validation(self):

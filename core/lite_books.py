@@ -52,12 +52,11 @@ def received_total(first, last):
 
 
 def build_range(first, last):
-    """Total job costs (cents) between two dates: materials ordered, labor clocked out, sub payments."""
+    """Total job costs (cents) between two dates: materials ordered and sub payments. In-house labor is hours only (pay is kept in QuickBooks)."""
     mats = sum(int((ln.quantity * ln.unit_cost_cents).quantize(Decimal(1))) for ln in
                MaterialOrderLine.objects.exclude(order__status=MaterialOrder.Status.DRAFT).filter(order__placed_at__date__gte=first, order__placed_at__date__lte=last))
-    labor = sum(e.cost_cents for e in TimeEntry.objects.filter(clock_out__isnull=False, clock_out__date__gte=first, clock_out__date__lte=last))
     subs = sum((-s.amount_cents if s.kind == SubPayment.Kind.CHARGEBACK else s.amount_cents) for s in SubPayment.objects.filter(paid_at__gte=first, paid_at__lte=last))
-    return mats + labor + subs
+    return mats + subs
 
 
 def build(name="ytd", today=None):
@@ -87,11 +86,8 @@ def build(name="ytd", today=None):
         mats[_m(ln.order.placed_at.date())] += c
         types[ln.order.job.get_job_type_display()]["cost"] += c
 
-    for e in TimeEntry.objects.filter(clock_out__isnull=False, clock_out__date__gte=first, clock_out__date__lte=last).select_related("job"):
-        c = e.cost_cents
-        labor[_m(timezone.localtime(e.clock_out).date())] += c
-        if e.job_id:
-            types[e.job.get_job_type_display()]["cost"] += c
+    for e in TimeEntry.objects.filter(clock_out__isnull=False, clock_out__date__gte=first, clock_out__date__lte=last):
+        labor[_m(timezone.localtime(e.clock_out).date())] += float(e.hours)          # hours, not dollars: pay is kept in QuickBooks
 
     for s in SubPayment.objects.filter(paid_at__gte=first, paid_at__lte=last).select_related("work_order__job"):
         c = -s.amount_cents if s.kind == SubPayment.Kind.CHARGEBACK else s.amount_cents
@@ -100,12 +96,13 @@ def build(name="ytd", today=None):
 
     rows = []
     for m in months:
-        cost = mats[m] + labor[m] + subs[m]
+        cost = mats[m] + subs[m]
         net_in = rec[m] + refunds[m]
         rows.append({"month": m, "label": date(int(m[:4]), int(m[5:]), 1).strftime("%b %Y"), "billed": billed[m], "received": rec[m], "refunds": refunds[m],
-                     "materials": mats[m], "labor": labor[m], "subs": subs[m], "cost": cost, "net": net_in - cost, "fees": fees[m]})
-    keys = ("billed", "received", "refunds", "materials", "labor", "subs", "cost", "net", "fees")
+                     "materials": mats[m], "labor_hours": round(labor[m], 1), "subs": subs[m], "cost": cost, "net": net_in - cost, "fees": fees[m]})
+    keys = ("billed", "received", "refunds", "materials", "labor_hours", "subs", "cost", "net", "fees")
     total = {k: sum(r[k] for r in rows) for k in keys}
+    total["labor_hours"] = round(total["labor_hours"], 1)
     by_type = sorted(({"name": k, "received": v["received"], "cost": v["cost"], "net": v["received"] - v["cost"]} for k, v in types.items()), key=lambda x: -x["received"])
     by_method = sorted(({"name": k, "cents": v} for k, v in methods.items()), key=lambda x: -x["cents"])
 
@@ -129,11 +126,11 @@ def as_csv(rep):
     out = StringIO()
     w = csv.writer(out)
     d = lambda c: f"{c / 100:.2f}"                                              # noqa: E731
-    w.writerow(["Month", "Billed (sent invoices)", "Received", "Refunds", "Materials", "In-house labor", "Subcontractors", "Total costs", "Net (received minus costs)", "Card fees collected"])
+    w.writerow(["Month", "Billed (sent invoices)", "Received", "Refunds", "Materials", "In-house labor (hours)", "Subcontractors", "Total costs", "Net (received minus costs)", "Card fees collected"])
     for r in rep["rows"]:
-        w.writerow([r["label"], *(d(r[k]) for k in ("billed", "received", "refunds", "materials", "labor", "subs", "cost", "net", "fees"))])
+        w.writerow([r["label"], *(d(r[k]) for k in ("billed", "received", "refunds", "materials")), r["labor_hours"], *(d(r[k]) for k in ("subs", "cost", "net", "fees"))])
     t = rep["total"]
-    w.writerow(["TOTAL", *(d(t[k]) for k in ("billed", "received", "refunds", "materials", "labor", "subs", "cost", "net", "fees"))])
+    w.writerow(["TOTAL", *(d(t[k]) for k in ("billed", "received", "refunds", "materials")), t["labor_hours"], *(d(t[k]) for k in ("subs", "cost", "net", "fees"))])
     w.writerow([])
     w.writerow(["Job type", "Received", "Costs", "Net"])
     for x in rep["by_type"]:

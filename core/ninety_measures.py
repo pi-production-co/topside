@@ -164,7 +164,7 @@ def received(start, end):
 
 
 def spent(start, end):
-    """Money out that week on jobs: materials ordered, in-house labor, and sub payments. Works without the accounting suite."""
+    """Money out that week on jobs: materials ordered and sub payments (in-house pay is kept in QuickBooks). Works without the accounting suite."""
     from . import lite_books
     rep = lite_books.build_range(start, end)
     return _dollars(rep)
@@ -192,7 +192,7 @@ MEASURES.update({
     "ar": ("A/R", "dollar", "What customers still owe on sent invoices, as of the moment you send.", ar, True),
     "ap": ("A/P", "dollar", "What we still owe on open bills, as of the moment you send.", ap, True),
     "received": ("Money Received", "dollar", "Payments received that week, refunds taken off.", received, False),
-    "spent": ("Job Costs Paid", "dollar", "Materials ordered, in-house labor and subcontractor payments that week.", spent, False),
+    "spent": ("Job Costs Paid", "dollar", "Materials ordered and subcontractor payments that week (in-house pay is kept in QuickBooks).", spent, False),
     "cash": ("Cash on Hand", "dollar", "Bank account balances in the books, as of the moment you send.", cash, True),
     "scheduled_reroof": ("Re-Roofs Scheduled", "number", "Re-roof jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("reroof"), True),
     "scheduled_repair": ("Repairs Scheduled", "number", "Repair jobs on the calendar with a planned tear-off or install visit that has not started yet, as of the moment you send.", scheduled_for("repair"), True),

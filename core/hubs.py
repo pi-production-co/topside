@@ -86,7 +86,7 @@ HUBS = {
     ]),
     "people": ("People and time hub", "Crews, subs, hours and payroll. A red number means something is waiting on you.", [
         ("Who works for us", "Crews", "Crews and who is on them.", None),
-        ("Who works for us", "Employees", "Staff, pay rates and roles.", None),
+        ("Who works for us", "Employees", "Staff and roles.", None),
         ("Who works for us", "Subcontractors", "Subs, insurance and W-9s.", None),
         ("Who works for us", "Sub work orders", "Work handed to subs and what they are owed.", None),
         ("Hours and payroll", "Time entries", "Clock in and out records.", "approve"),

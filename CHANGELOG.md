@@ -921,3 +921,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 ## r331 - The help button tells the owner why it could not answer
 - When the AI service refuses (no credit on the account, a wrong key, a model the account cannot use), the owner now sees the reason under the friendly message, and it is written to the log. Everyone else still sees only the friendly sentence. The key is never shown.
 - Code: `core/assistant.py` (`_why`), `core/assistant_views.py`; tests in `core/tests/test_assistant.py` (Reasons).
+
+
+## r332 - No pay rates in Topside; labor is shown as hours
+- Pay is kept in QuickBooks, so Topside no longer keeps or uses pay rates. The pay-rate rows on the employee form, the Current $/hr column on the employee list, and the rate on time entries are gone from every screen, and a new time entry saves no rate.
+- In-house labor is now hours, not dollars: the job's cost box says "3.0 hours (pay is in QuickBooks)", the profit report has a Labor hrs column, and the money summary and its CSV show labor hours. Wages are no longer in Topside's own margin or in the Ninety Job Costs Paid figure; a job with QuickBooks job costs loaded still includes payroll through QuickBooks' figure. The QuickBooks Online cost pull no longer adds wages either.
+- Old pay-rate rows and the saved rate on old time entries are kept in the database, unused and unseen, so nothing is lost (migration 0154 only changes a help text).
+- Code: `core/models.py`, `core/admin.py`, `core/profit.py`, `core/lite_books.py`, `core/qbo_costs.py`; tests in `core/tests/test_no_pay_rates.py` (and six older tests updated).

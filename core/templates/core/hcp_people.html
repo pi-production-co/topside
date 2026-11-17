@@ -51,7 +51,7 @@
     <tr><td>Already in the CRM (left alone)</td><td>{{ r.people_existing|default:0 }}</td></tr>
     <tr><td>Upcoming visits that now have people on them</td><td>{{ r.visits_filled|default:0 }}</td></tr>
   </table></div>
-  <p class="lead">Added people have no login and no pay rate yet. Open each under Employees to link a login or set a pay rate.</p>
+  <p class="lead">Added people have no login yet. Open each under Employees to link a login.</p>
   <a class="hi-btn" href="{{ employees_url }}" style="text-decoration:none;display:inline-flex;align-items:center">Open Employees</a>
 
   {% else %}

@@ -121,7 +121,7 @@ class CorrectionDecisionTests(CorrectionBase):
         e = TimeEntry.objects.get(job=self.job2)
         self.assertEqual((e.employee, e.source), (self.al, "manual"))
         self.assertIsNotNone(e.approved_at)
-        self.assertEqual(e.hourly_rate_cents, 2500)
+        self.assertEqual(e.hourly_rate_cents, 0)                                   # no pay rate is saved: pay is kept in QuickBooks
 
     def test_approval_rechecks_overlap_and_open_entry(self):
         c = self.fix()

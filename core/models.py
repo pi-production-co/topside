@@ -215,13 +215,10 @@ class Employee(Timestamped):
         """Everyone who has the role, as their main role or as an extra one."""
         return cls.objects.filter(models.Q(role=role) | models.Q(extra_roles__regex=rf"(^|,)\s*{role}\s*(,|$)"))
 
-    def rate_on(self, day):
-        """Hourly rate (cents) in effect on a given date."""
-        r = self.pay_rates.filter(effective_from__lte=day).order_by("-effective_from").first()
-        return r.hourly_rate_cents if r else 0
 
 
 class EmployeePayRate(Timestamped):
+    """No longer used (r332): pay is kept in QuickBooks. The rows are kept so nothing is lost; no page shows them and no cost is worked out from them."""
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="pay_rates")
     hourly_rate_cents = cents()
     effective_from = models.DateField()
@@ -454,7 +451,8 @@ class Job(Timestamped):
         subs = bc["subs"]
 
         entries = list(TimeEntry.objects.filter(job=self, clock_out__isnull=False))
-        in_house = sum(e.cost_cents for e in entries)
+        in_house_hours = sum((e.hours for e in entries), Decimal(0))      # in-house labor is counted in hours; its dollars come from QuickBooks (below) or are not tracked here
+        in_house = 0
         unapproved = sum(1 for e in entries if not e.approved_at)
 
         tracked_cost = materials + in_house + subs + other_costs
@@ -470,6 +468,7 @@ class Job(Timestamped):
             "materials_cents": materials,
             "other_costs_cents": other_costs if q is None or not q["split"] else 0,
             "in_house_labor_cents": in_house,
+            "in_house_hours": in_house_hours,
             "sub_labor_cents": subs,
             "total_cost_cents": total_cost,
             "tracked_cost_cents": tracked_cost,
@@ -1973,7 +1972,7 @@ class TimeEntry(Timestamped):
     clock_in = models.DateTimeField()
     clock_out = models.DateTimeField(null=True, blank=True)
     break_minutes = models.PositiveSmallIntegerField(default=0)
-    hourly_rate_cents = cents(help_text="Snapshot. Filled from the employee's rate on the clock-in date if left at 0.")
+    hourly_rate_cents = cents(help_text="No longer used (r332). Kept so nothing is lost; pay is kept in QuickBooks.")
     approved_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="approved_time_entries")
     approved_at = models.DateTimeField(null=True, blank=True)
     source = models.CharField(max_length=12, choices=Source.choices, default=Source.MANUAL)
@@ -2027,21 +2026,12 @@ class TimeEntry(Timestamped):
         """The job number, or the kind of non-job time."""
         return self.job.job_number if self.job_id else self.get_activity_display()
 
-    def save(self, *args, **kwargs):
-        if not self.hourly_rate_cents:
-            self.hourly_rate_cents = self.employee.rate_on(self.clock_in.date())
-        super().save(*args, **kwargs)
-
     @property
     def hours(self):
         if not self.clock_out:
             return Decimal(0)
         secs = (self.clock_out - self.clock_in).total_seconds() - self.break_minutes * 60
         return Decimal(max(secs, 0)) / Decimal(3600)
-
-    @property
-    def cost_cents(self):
-        return int((self.hours * self.hourly_rate_cents).quantize(Decimal(1)))
 
 
 class TimeCorrection(Timestamped):

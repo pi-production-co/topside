@@ -2,7 +2,7 @@
 <div class="pr-tiles">
   <div class="pr-tile"><div class="l">Jobs</div><div class="v">{{ r.total.jobs }}</div><div class="s">{{ label }}</div></div>
   <div class="pr-tile"><div class="l">Contract total</div><div class="v">{{ r.total.contract|cents_fmt }}</div><div class="s">{{ r.total.collected|cents_fmt }} collected</div></div>
-  <div class="pr-tile"><div class="l">Total cost</div><div class="v">{{ r.total.cost|cents_fmt }}</div><div class="s">materials {{ r.total.materials|dollars }} &middot; labor {{ r.total.labor|dollars }} &middot; subs {{ r.total.subs|dollars }}</div></div>
+  <div class="pr-tile"><div class="l">Total cost</div><div class="v">{{ r.total.cost|cents_fmt }}</div><div class="s">materials {{ r.total.materials|dollars }} &middot; subs {{ r.total.subs|dollars }} &middot; {{ r.total.hours|floatformat:1 }} labor hours</div></div>
   <div class="pr-tile {% if r.total.margin < 0 %}bad{% endif %}"><div class="l">Margin</div><div class="v">{{ r.total.margin|cents_fmt }}</div><div class="s">{% if r.total.pct is not None %}{{ r.total.pct }}% of contract totals{% else %}no contract totals yet{% endif %}</div></div>
 </div>
 {% if r.total.losses or r.total.no_costs or r.total.unapproved_jobs or r.total.no_contract %}
@@ -28,7 +28,7 @@
 
 <h2 class="pr-h">Every job</h2>
 <div class="pr-wrap"><table class="pr-t">
-  <thead><tr><th>Job</th><th>Customer</th><th>Type</th><th>{% if f.basis == "sold" %}Sold{% else %}Finished{% endif %}</th><th class="n">Contract</th><th class="n">Collected</th><th class="n">Materials</th><th class="n">Labor</th><th class="n">Subs</th><th class="n">Cost</th><th class="n">Margin</th><th class="n">%</th></tr></thead>
+  <thead><tr><th>Job</th><th>Customer</th><th>Type</th><th>{% if f.basis == "sold" %}Sold{% else %}Finished{% endif %}</th><th class="n">Contract</th><th class="n">Collected</th><th class="n">Materials</th><th class="n">Labor hrs</th><th class="n">Subs</th><th class="n">Cost</th><th class="n">Margin</th><th class="n">%</th></tr></thead>
   <tbody>{% for j in r.rows %}<tr>
     <td>{% if not printing %}<a href="{% url 'admin:core_job_change' j.id %}"><b>{{ j.number }}</b></a>{% else %}<b>{{ j.number }}</b>{% endif %}</td>
     <td>{{ j.customer }}<div class="sub">{{ j.address }}</div>
@@ -37,13 +37,13 @@
       {% if "no_contract" in j.flags %}<div class="flag">no contract total</div>{% endif %}</td>
     <td>{{ j.type }}</td><td style="white-space:nowrap">{{ j.date|date:"n/j/y" }}</td>
     <td class="n">{{ j.contract|cents_fmt }}</td><td class="n">{{ j.collected|cents_fmt }}</td>
-    <td class="n">{{ j.materials|cents_fmt }}</td><td class="n">{{ j.labor|cents_fmt }}</td><td class="n">{{ j.subs|cents_fmt }}</td>
+    <td class="n">{{ j.materials|cents_fmt }}</td><td class="n">{{ j.hours|floatformat:1 }}</td><td class="n">{{ j.subs|cents_fmt }}</td>
     <td class="n">{{ j.cost|cents_fmt }}</td><td class="n{% if j.margin < 0 and j.contract %} neg{% endif %}">{{ j.margin|cents_fmt }}</td>
     <td class="n{% if 'loss' in j.flags %} neg{% endif %}">{% if j.pct is not None %}{{ j.pct }}%{% else %}-{% endif %}</td>
   </tr>{% endfor %}</tbody>
-  <tfoot><tr><td colspan="4">Total</td><td class="n">{{ r.total.contract|cents_fmt }}</td><td class="n">{{ r.total.collected|cents_fmt }}</td><td class="n">{{ r.total.materials|cents_fmt }}</td><td class="n">{{ r.total.labor|cents_fmt }}</td><td class="n">{{ r.total.subs|cents_fmt }}</td><td class="n">{{ r.total.cost|cents_fmt }}</td><td class="n{% if r.total.margin < 0 %} neg{% endif %}">{{ r.total.margin|cents_fmt }}</td><td class="n">{% if r.total.pct is not None %}{{ r.total.pct }}%{% endif %}</td></tr></tfoot>
+  <tfoot><tr><td colspan="4">Total</td><td class="n">{{ r.total.contract|cents_fmt }}</td><td class="n">{{ r.total.collected|cents_fmt }}</td><td class="n">{{ r.total.materials|cents_fmt }}</td><td class="n">{{ r.total.hours|floatformat:1 }}</td><td class="n">{{ r.total.subs|cents_fmt }}</td><td class="n">{{ r.total.cost|cents_fmt }}</td><td class="n{% if r.total.margin < 0 %} neg{% endif %}">{{ r.total.margin|cents_fmt }}</td><td class="n">{% if r.total.pct is not None %}{{ r.total.pct }}%{% endif %}</td></tr></tfoot>
 </table></div>
-<p class="pr-foot">Margin is the contract total minus materials on ordered (not draft) material orders, in-house labor (hours times each person's saved pay rate) and subcontractor payments less chargebacks. Labor is wages only, with no payroll taxes, insurance or overhead, so true margin is lower. Margin % adds up only jobs that have a contract total.</p>
+<p class="pr-foot">Margin is the contract total minus materials on ordered (not draft) material orders and subcontractor payments less chargebacks. In-house labor is shown as hours worked: pay is kept in QuickBooks, so wages are not in this margin unless the job has QuickBooks job costs loaded (those include payroll), and true margin is lower. Margin % adds up only jobs that have a contract total.</p>
 {% else %}
 <div class="pr-empty">No jobs match. This report lists jobs that have a {% if f.basis == "sold" %}sold{% else %}completed{% endif %} date in the chosen period. Try &ldquo;All time&rdquo;, or set the date on the job.</div>
 {% endif %}

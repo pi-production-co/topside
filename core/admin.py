@@ -157,7 +157,7 @@ class JobTimeEntryInline(TabularInline):
     model = m.TimeEntry
     tab = True
     extra = 0
-    fields = ("employee", "clock_in", "clock_out", "break_minutes", "hourly_rate_cents", "approved_at")
+    fields = ("employee", "clock_in", "clock_out", "break_minutes", "approved_at")
     # only job time hangs off a job, so shop, travel and training time never shows here
 
 
@@ -226,11 +226,6 @@ class ClaimAmountInline(TabularInline):
 
 class SubPaymentInline(TabularInline):
     model = m.SubPayment
-    extra = 0
-
-
-class PayRateInline(TabularInline):
-    model = m.EmployeePayRate
     extra = 0
 
 
@@ -506,7 +501,7 @@ class JobAdmin(ModelAdmin):
             dollars(s["contract_total_cents"]),
             dollars(s["collected_cents"]),
             dollars(s["materials_cents"]),
-            dollars(s["in_house_labor_cents"]),
+            dollars(s["in_house_labor_cents"]) if s["qbo_split"] and s["qbo_split"]["split"] else f'{s["in_house_hours"]:.1f} hours (pay is in QuickBooks)',
             dollars(s["sub_labor_cents"]),
             dollars(s["total_cost_cents"]),
             dollars(s["margin_cents"]),
@@ -795,17 +790,10 @@ class EmployeeForm(forms.ModelForm):
 class EmployeeAdmin(ModelAdmin):
     form = EmployeeForm
     list_before_template = "core/_phone_generic.html"
-    list_display = ("name", "roles_col", "phone", "current_rate", "active")
+    list_display = ("name", "roles_col", "phone", "active")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
-    inlines = [PayRateInline]
     PROTECTED_ROLES = ("owner", "executive")                 # only an owner hands these out, as a main role or an extra one
-
-    def get_list_display(self, request):
-        cols = super().get_list_display(request)
-        if not request.user.has_perm("core.view_employeepayrate"):
-            cols = tuple(c for c in cols if c != "current_rate")           # pay is for owners only
-        return cols
 
     @staticmethod
     def _boss(request):
@@ -888,10 +876,6 @@ class EmployeeAdmin(ModelAdmin):
         if make:
             tail = f" Temporary password: {password}  (shown once; they will be asked to choose their own when they first sign in)." if generated else " They sign in with the password you typed and will be asked to choose their own."
             messages.success(request, f"Login created for {obj.name}. Username: {user.username}.{tail}")
-
-    @admin.display(description="Current $/hr")
-    def current_rate(self, obj):
-        return dollars(obj.rate_on(timezone.localdate()))
 
 
 
@@ -1189,10 +1173,11 @@ class ScheduleEntryAdmin(ModelAdmin):
 class TimeEntryAdmin(ModelAdmin):
     list_before_template = "core/_saved_filters.html"
     list_select_related = ("employee", "job", "job__site")
-    list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "rate", "approved_at", "source", "where_flag")
+    list_display = ("employee", "job", "activity", "clock_in", "clock_out", "hours_display", "approved_at", "source", "where_flag")
     list_filter = ("activity", "source", "employee", ("approved_at", admin.EmptyFieldListFilter), ("clock_out", admin.EmptyFieldListFilter), "geo_flag")
     date_hierarchy = "clock_in"
     autocomplete_fields = ("job", "schedule_entry")
+    exclude = ("hourly_rate_cents",)                      # pay is kept in QuickBooks, not here
     actions = ["approve_selected", "location_ok"]
 
     @admin.display(description="Location")
@@ -1214,10 +1199,6 @@ class TimeEntryAdmin(ModelAdmin):
     @admin.display(description="Hours")
     def hours_display(self, obj):
         return f"{obj.hours:.2f}"
-
-    @admin.display(description="Rate")
-    def rate(self, obj):
-        return dollars(obj.hourly_rate_cents)
 
     @admin.action(description="Approve selected time entries")
     def approve_selected(self, request, queryset):
