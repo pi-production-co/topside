@@ -1527,7 +1527,8 @@ class QbdOrderUpdate(Timestamped):
     it is safe, and only then queues the change (`change_job`). Outcomes: waiting (in progress), posted (updated), refused (nothing was changed, safe to try again, `error` says why),
     unknown (no answer came back to the change: look in QuickBooks before trying again).
     """
-    push = models.ForeignKey(QbdOrderPush, on_delete=models.CASCADE, related_name="updates")
+    push = models.ForeignKey(QbdOrderPush, null=True, blank=True, on_delete=models.CASCADE, related_name="updates")
+    sub_push = models.ForeignKey("QbdSubOrderPush", null=True, blank=True, on_delete=models.CASCADE, related_name="updates", help_text="Set instead of `push` when the purchase order is a subcontractor work order's (core/qbd_sub_order_updates.py).")
     check_job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_update_checks")
     change_job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_update_changes")
     outcome = models.CharField(max_length=8, choices=QbdPush.Outcome.choices, default=QbdPush.Outcome.WAITING, db_index=True)
@@ -1543,7 +1544,7 @@ class QbdOrderUpdate(Timestamped):
         ordering = ["-id"]
 
     def __str__(self):
-        return f"Update of {self.push} ({self.get_outcome_display()})"
+        return f"Update of {self.push or self.sub_push} ({self.get_outcome_display()})"
 
 
 class QbdSubOrderPush(Timestamped):

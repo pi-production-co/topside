@@ -289,9 +289,12 @@ def _refuse(upd, why):
 
 def record_check(job, rs):
     """QuickBooks answered the read. Decide, and either stop with the reason or queue the change."""
-    upd = QbdOrderUpdate.objects.select_related("push", "push__order", "push__order__job", "push__order__supplier").filter(check_job=job).first()
+    upd = QbdOrderUpdate.objects.select_related("push", "push__order", "push__order__job", "push__order__supplier", "sub_push").filter(check_job=job).first()
     if upd is None or upd.outcome != QbdPush.Outcome.WAITING:
         return
+    if upd.sub_push_id:                                            # a subcontractor work order's purchase order
+        from . import qbd_sub_order_updates
+        return qbd_sub_order_updates.record_check(upd, rs)
     try:
         lk = qbd.link()
         push, order = upd.push, upd.push.order
@@ -326,9 +329,12 @@ def blocked_after_read(order, lk):
 # --- step 3: the change was made -------------------------------------------------------------------------------------------------------------
 def record_change(job, rs):
     """QuickBooks said yes to the modify. Refresh what Topside remembers of the purchase order, so 'changed since sent' clears."""
-    upd = QbdOrderUpdate.objects.select_related("push").filter(change_job=job).first()
+    upd = QbdOrderUpdate.objects.select_related("push", "sub_push").filter(change_job=job).first()
     if upd is None:
         return
+    if upd.sub_push_id:
+        from . import qbd_sub_order_updates
+        return qbd_sub_order_updates.record_change(upd, rs)
     ret = next((e for e in rs if e.tag == "PurchaseOrderRet"), None)
     if ret is None or not (ret.findtext("TxnID", "") or ""):
         raise qbd.QbdError("QuickBooks answered but did not say which purchase order it changed.")

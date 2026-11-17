@@ -351,7 +351,7 @@ def orders_page(request):
 
     from django.utils import timezone
 
-    from . import qbd_invoices, qbd_order_updates, qbd_orders, qbd_sub_orders
+    from . import qbd_invoices, qbd_order_updates, qbd_orders, qbd_sub_order_updates, qbd_sub_orders
     from .models import MaterialOrder, QbdOrderPush, QbdOrderUpdate, QbdSubOrderPush, SubWorkOrder
     u = request.user
     if not u.has_perm("core.view_qbdjob"):
@@ -389,6 +389,15 @@ def orders_page(request):
                 if upd is None or not request.POST.get("looked"):
                     raise ValidationError("Tick the box to say you looked at the purchase order in QuickBooks.")
                 qbd_order_updates.reset(upd, u)
+                messages.success(request, "Reset. An update can be tried again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        elif request.POST.get("action") == "sub_update_reset":
+            upd = QbdOrderUpdate.objects.filter(pk=int(request.POST.get("update") or 0), sub_push__isnull=False).first()
+            try:
+                if upd is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked at the purchase order in QuickBooks.")
+                qbd_sub_order_updates.reset(upd, u)
                 messages.success(request, "Reset. An update can be tried again.")
             except ValidationError as e:
                 messages.error(request, " ".join(e.messages))
@@ -473,6 +482,11 @@ def orders_page(request):
         elif why not in sub_quiet:
             sub_waiting[why] = sub_waiting.get(why, 0) + 1
     sub_pushes = list(QbdSubOrderPush.objects.select_related("work_order", "work_order__subcontractor", "job").order_by("-id")[:30])
+    for p in sub_pushes:                                     # a work order changed since it was sent can be updated (owner), with the state of the last attempt
+        p.last_update = qbd_sub_order_updates.latest(p)
+        p.update_line = qbd_sub_order_updates.status_line(p.last_update)
+        p.changed = p.outcome == "posted" and bool(p.fingerprint) and p.fingerprint != qbd_sub_orders.fingerprint(p.work_order, lk)
+        p.update_why = qbd_sub_order_updates.blocked(p.work_order, lk) if p.changed else ""
     return render(request, "core/qbd_orders.html", {
         "sub_ready": sub_ready[:100], "sub_ready_total": len(sub_ready), "sub_skipped": sorted(sub_waiting.items(), key=lambda kv: -kv[1]), "sub_pushes": sub_pushes,
         "sub_item": lk.po_sub_item,
@@ -506,7 +520,37 @@ def order_update_page(request, pk):
     why = qbd_order_updates.blocked(order, lk)
     detail = qbd_order_updates.describe(order, push, lk) if push is not None else {"header": [], "lines": [], "count": 0}
     return render(request, "core/qbd_order_update.html", {
-        **admin.site.each_context(request), "title": "Update a purchase order in QuickBooks", "order": order, "why": why, "detail": detail, "ref": (push.ref_number if push else "") or order.po_number})
+        **admin.site.each_context(request), "title": "Update a purchase order in QuickBooks", "order": order, "why": why, "detail": detail, "ref": (push.ref_number if push else "") or order.po_number,
+        "who": order.supplier.name, "job_number": order.job.job_number})
+
+
+def sub_order_update_page(request, pk):
+    """The same, for a subcontractor work order's purchase order (core/qbd_sub_order_updates.py). Owners only."""
+    from django.shortcuts import get_object_or_404
+
+    from . import qbd_sub_order_updates
+    from .models import SubWorkOrder
+    u = request.user
+    if not u.has_perm("core.change_qbdlink"):
+        raise PermissionDenied
+    wo = get_object_or_404(SubWorkOrder.objects.select_related("job", "subcontractor"), pk=pk)
+    if request.method == "POST":
+        try:
+            qbd_sub_order_updates.request_update(wo, u)
+            messages.success(request, "Update queued. The Web Connector first reads the purchase order from QuickBooks and only changes it if that looks safe; the result shows on the Purchase orders page.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return HttpResponseRedirect(reverse("qbd_orders"))
+    lk = qbd.link()
+    try:
+        push = wo.qbd_push
+    except Exception:                                              # noqa: BLE001 - never sent
+        push = None
+    why = qbd_sub_order_updates.blocked(wo, lk)
+    detail = qbd_sub_order_updates.describe(wo, push) if push is not None else {"header": [], "lines": [], "count": 0}
+    return render(request, "core/qbd_order_update.html", {
+        **admin.site.each_context(request), "title": "Update a purchase order in QuickBooks", "why": why, "detail": detail, "ref": (push.ref_number if push else "") or wo.po_number or wo.pk,
+        "who": wo.subcontractor.company, "job_number": wo.job.job_number})
 
 
 def items_page(request):

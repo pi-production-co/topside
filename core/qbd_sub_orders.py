@@ -171,7 +171,10 @@ def status_text(wo):
     if push.outcome == QbdPush.Outcome.POSTED:
         text = f"In QuickBooks as PO {push.ref_number or wo.po_number}, sent {push.posted_at:%b} {push.posted_at.day}."
         if push.fingerprint and push.fingerprint != fingerprint(wo):
-            text += " Changed since it was sent: update it in QuickBooks by hand."
+            text += " Changed since it was sent: an owner can use Update in QuickBooks on the Purchase orders page, or update it there by hand."
+        upd = push.updates.first()
+        if upd is not None and upd.outcome == QbdPush.Outcome.WAITING:
+            text += " An update is on its way to QuickBooks."
         return text
     if push.outcome == QbdPush.Outcome.WAITING:
         return "On its way to QuickBooks."

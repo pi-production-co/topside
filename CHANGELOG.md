@@ -968,3 +968,11 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Lines:** every line is sent again (a line left out would be deleted by QuickBooks), new lines are added, lines taken off the order are removed. A price the accountant put on a line in QuickBooks is kept. The supplier on a sent order is never changed this way.
 - **Results:** Updated, Not updated (with QuickBooks' reason; safe to try again), or "never got an answer" (look in QuickBooks, then tick the box to allow another try). One update at a time per order.
 - Only material orders so far. First try it on the test copy of the company file (see `docs/DESIGN_QBD_PURCHASE_ORDER_UPDATES.md`, section 10). Migration 0158; tests in `core/tests/test_qbd_order_updates.py`.
+
+
+## r338 - Update a subcontractor purchase order that is already in QuickBooks
+
+- **Subcontractor work orders that changed after they were sent can now be updated in QuickBooks**, the same way as material orders. In the "Subcontractor work orders" section of **QuickBooks > Purchase orders**, a sent work order that changed (squares, rate, the typed PO total, the breakdown or the install dates) shows **Changed since it was sent** with **Update in QuickBooks** (owners). It lists the old and new line and total and asks you to confirm. Nothing is automatic.
+- **Read first, then change.** The Web Connector reads the purchase order from QuickBooks and only goes ahead if it is still open, nothing is received or billed against it, it is still the same vendor, and it still has exactly the one labor line Topside sent (same item, same customer:job). Otherwise it stops and says why (update it in QuickBooks by hand). The subcontractor on a sent work order is never changed this way.
+- The result is Updated, Not updated (QuickBooks' reason; safe to try again), or "never got an answer" (look in QuickBooks, then tick the box to allow another try). The work order's own page shows the status.
+- Migration 0159. Code: `core/qbd_sub_order_updates.py`; tests in `core/tests/test_qbd_sub_order_updates.py`. Try it first on the test copy of the company file.

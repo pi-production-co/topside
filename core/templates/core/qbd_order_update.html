@@ -15,8 +15,8 @@
 {% block content %}
 <div class="cl" id="qbd-order-update">
   {% tab_strip_auto %}
-  <h1>Update purchase order {{ ref|default:order.pk }} in QuickBooks</h1>
-  <p class="muted"><a href="{% url 'qbd_orders' %}">&larr; Purchase orders</a> &middot; {{ order.supplier.name }} &middot; job {{ order.job.job_number }}</p>
+  <h1>Update purchase order {{ ref }} in QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_orders' %}">&larr; Purchase orders</a> &middot; {{ who }} &middot; job {{ job_number }}</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   <div class="card">
     <b>What would change</b>
@@ -31,7 +31,7 @@
   </div>
   <div class="card">
     <b>How it works</b>
-    <p class="muted">Pressing the button does not change anything yet. The next time the Web Connector runs, Topside first <b>reads the purchase order from QuickBooks</b>. It only goes ahead if the purchase order is still open, nothing has been received or billed against it, it is still for the same vendor, and nobody added, removed or re-pointed a line there. Otherwise it stops, says why on the Purchase orders page, and changes nothing: update it in QuickBooks by hand. The supplier on an order can never be changed this way.</p>
+    <p class="muted">Pressing the button does not change anything yet. The next time the Web Connector runs, Topside first <b>reads the purchase order from QuickBooks</b>. It only goes ahead if the purchase order is still open, nothing has been received or billed against it, it is still for the same vendor, and nobody added, removed or re-pointed a line there. Otherwise it stops, says why on the Purchase orders page, and changes nothing: update it in QuickBooks by hand. The supplier or subcontractor on a sent purchase order can never be changed this way.</p>
     {% if why %}<p id="qou-why" style="color:var(--bad)"><b>Cannot be updated now:</b> {{ why }}</p>
     {% elif detail.count %}<form method="post">{% csrf_token %}<button type="submit" id="qou-go">Update it in QuickBooks</button></form>{% endif %}
   </div>
