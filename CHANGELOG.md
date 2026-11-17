@@ -934,3 +934,11 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - New **Paperwork > Report inbox**: report PDFs that arrive at the company mailbox (Microsoft 365 or IMAP, the same connection leads use) or are added by hand are read for their numbers (squares, pitch, ridge, hip, valley, eave, rake, area by pitch), matched to a job by the address on the report, and attached: the PDF as a file on the job and the job's measurement report filled in. Exactly one open job at that address: attached by itself. Otherwise the report waits for a person to pick the job. "Wrong job? Take it back" undoes an attachment.
 - Roofr and RoofOrders layouts are read (made from real samples); any other PDF can still be attached as a file. Only recognised PDFs are kept from email. The same PDF is never taken twice.
 - New library `pypdf` (requirements.txt). Docs in `docs/MEASUREMENT_REPORTS.md`. Migration 0155; code in `core/measurement_pdf.py`, `core/measurement_inbox.py`; tests in `core/tests/test_measurement_inbox.py`.
+
+
+## r334 - Pictures for people
+
+- **Each employee can have a picture.** Add it on the employee page (Records > Employees > the person > Picture). Any JPG, PNG or WebP is fine; Topside cuts it to a small centred square, so a big phone photo takes almost no space.
+- **Where it shows:** in the round badge in the top corner when that person is signed in (their initial is shown until a picture is added), and as a small round picture at the left of the Employees list.
+- Pictures open only for people who are signed in, like every other uploaded file. Removing the picture is the "Clear" tick on the employee page.
+- Migration 0156. Code: `core/people_photos.py`; tests in `core/tests/test_people_photos.py`.

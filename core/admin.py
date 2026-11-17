@@ -790,7 +790,8 @@ class EmployeeForm(forms.ModelForm):
 class EmployeeAdmin(ModelAdmin):
     form = EmployeeForm
     list_before_template = "core/_phone_generic.html"
-    list_display = ("name", "roles_col", "phone", "active")
+    list_display = ("picture_col", "name", "roles_col", "phone", "active")
+    list_display_links = ("picture_col", "name")
     list_filter = ("role", "active")
     search_fields = ("name", "hcp_id")
     PROTECTED_ROLES = ("owner", "executive")                 # only an owner hands these out, as a main role or an extra one
@@ -831,6 +832,12 @@ class EmployeeAdmin(ModelAdmin):
             return False                                           # only an owner edits an owner (main role or extra)
         return super().has_change_permission(request, obj)
 
+    @admin.display(description="")
+    def picture_col(self, obj):
+        if obj.photo:
+            return format_html('<img src="{}" alt="" style="width:32px;height:32px;border-radius:50%;object-fit:cover">', obj.photo.url)
+        return format_html('<span style="display:inline-flex;width:32px;height:32px;border-radius:50%;background:#e5e7eb;color:#374151;align-items:center;justify-content:center;font-weight:600">{}</span>', (obj.name or "?")[:1].upper())
+
     @admin.display(description="Role", ordering="role")
     def roles_col(self, obj):
         return obj.roles_label
@@ -857,7 +864,10 @@ class EmployeeAdmin(ModelAdmin):
         if before is not None and not self._boss(request):
             chosen += [r for r in before.extra_role_list if r in self.PROTECTED_ROLES]       # not shown to them, so never dropped by their save
         obj.extra_roles = ",".join(r for r in dict.fromkeys(chosen) if r != obj.role)
-        make = form.cleaned_data.get("create_login") and self._may_make_login(request) and not obj.user_id
+        if "photo" in getattr(form, "changed_data", ()) and form.cleaned_data.get("photo"):
+            from . import people_photos
+            obj.photo.save(f"{obj.pk or 'new'}.jpg", people_photos.square(form.cleaned_data["photo"]), save=False)      # a small centred square, whatever the camera sent
+        make =form.cleaned_data.get("create_login") and self._may_make_login(request) and not obj.user_id
         if make:
 
             from django.contrib.auth import get_user_model

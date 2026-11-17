@@ -21,7 +21,7 @@ from django.db import models
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 from django.utils import timezone
 
-from . import branding
+from . import branding, people_photos
 
 
 REMINDER_FIELDS = ("first_name", "company", "kind", "day", "time", "address")
@@ -183,6 +183,7 @@ class Employee(Timestamped):
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     active = models.BooleanField(default=True)
+    photo = models.FileField("Picture", upload_to="people/%Y/%m/", blank=True, validators=[people_photos.validate_photo], help_text="Optional. Any JPG, PNG or WebP; it is cut to a small square. Shown in the top corner when this person is signed in, and in the Employees list.")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
     task_email = models.BooleanField("Email me my task list", default=True, help_text="A morning email with this person's overdue and due-today tasks, when task reminders are on (Setup > Branding). Uses the email above, or their login's email.")
     task_text = models.BooleanField("Text me my task list", default=False, help_text="A short morning text to the phone number above. Tick it only for someone who asked for it; they can reply STOP at any time. Needs a Twilio number.")
