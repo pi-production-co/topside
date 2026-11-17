@@ -35,6 +35,7 @@ FAMILIES = {
         ("Inspections", "inspections", "core.roles.sees_inspection"),
         ("Insurance claims", "claims_tracker", "core.roles.sees_claims_page"),
         ("Measurement reports", "admin:core_measurementreport_changelist", "core.roles.sees_measurement"),
+        ("Report inbox", "measurement_inbox", "core.roles.sees_measurement"),
     ],
     "schedule": [
         ("Board", "schedule_board", "core.roles.sees_schedule"),

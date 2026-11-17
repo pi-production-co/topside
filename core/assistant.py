@@ -49,6 +49,7 @@ HINTS = {
     "usage": "which pages are used most",
     "backups": "backups and photo and file storage",
     "my_work": "everything assigned to me",
+    "measurement_inbox": "roof measurement reports from Roofr and RoofOrders waiting for a job; add a report PDF",
     "tasks": "my to-do list and reminders",
 }
 

@@ -1,0 +1,55 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .mi { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .mi { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .mi h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .mi .muted { color:var(--m); font-size:.9rem; } .mi a { color:var(--acc); }
+  .mi .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .mi select, .mi input[type=text], .mi button { font-size:.95rem; padding:7px 10px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .mi button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; font-weight:700; } .mi button.quiet { background:var(--bg); color:var(--t); border-color:var(--l); font-weight:500; }
+  .mi .badge { display:inline-block; font-size:.75rem; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--l); margin-right:6px; }
+  .mi .nums { display:flex; flex-wrap:wrap; gap:6px 18px; margin:6px 0; font-size:.92rem; } .mi .nums b { font-weight:700; }
+  .mi form.inline { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+  .mi table { width:100%; border-collapse:collapse; margin-top:8px; } .mi th { text-align:left; font-size:.8rem; color:var(--m); } .mi td, .mi th { padding:5px 8px 5px 0; border-top:1px solid var(--l); vertical-align:top; } .mi th { border-top:0; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="mi" id="measurement-inbox">
+  {% tab_strip_auto %}
+  <h1>Report inbox</h1>
+  <p class="muted">Roof measurement reports from Roofr and RoofOrders. When one arrives at the company mailbox, or you add it here, Topside reads its numbers and finds the job by the address on the report. If exactly one open job is at that address it is attached by itself (the PDF as a file on the job, and the measurement report filled in). Anything less certain waits below for you to pick the job. <a href="{% url 'admin:core_measurementreport_changelist' %}">All measurement reports</a></p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if can %}
+  <form method="post" enctype="multipart/form-data" class="card" id="mi-upload">{% csrf_token %}<input type="hidden" name="action" value="upload">
+    <b>Add reports by hand</b> <span class="muted">One or more PDFs, for example ones downloaded from a service's website.</span>
+    <p><input type="file" name="pdfs" accept="application/pdf,.pdf" multiple required> <button type="submit">Add</button></p>
+    {% if mail_on %}<span class="muted">The mailbox is checked for new reports about every hour, and when this page is opened.</span>
+    <button type="submit" name="action" value="check_mail" class="quiet" formnovalidate>Check the mailbox now</button>{% else %}<span class="muted">The company mailbox is not connected to Topside yet, so reports are not picked up from email (Setup &gt; Email inbox).</span>{% endif %}
+  </form>
+  {% endif %}
+
+  <div class="card" id="mi-waiting"><b>Waiting for a job ({{ waiting|length }})</b>
+    {% for w in waiting %}<div style="border-top:1px solid var(--l); margin-top:10px; padding-top:10px" id="mi-item-{{ w.item.pk }}">
+      <span class="badge">{% if w.item.provider == "roofr" %}Roofr{% elif w.item.provider == "rooforders" %}RoofOrders{% else %}Not a layout we read{% endif %}</span>
+      <b>{{ w.item.address|default:w.item.file_name }}</b> <span class="muted">&middot; {{ w.item.received_at|date:"M j, Y" }}{% if w.item.from_addr %} &middot; from {{ w.item.from_addr }}{% endif %} &middot; <a href="{{ w.item.file.url }}" target="_blank" rel="noopener">Open the PDF</a></span>
+      {% if w.item.provider %}<div class="nums"><span><b>{{ w.p.total_squares|default:"?" }}</b> squares</span><span>pitch <b>{{ w.p.predominant_pitch|default:"?" }}</b></span><span>ridge <b>{{ w.p.ridge_ft|default_if_none:"-" }}</b></span><span>hip <b>{{ w.p.hip_ft|default_if_none:"-" }}</b></span><span>valley <b>{{ w.p.valley_ft|default_if_none:"-" }}</b></span><span>eave <b>{{ w.p.eave_ft|default_if_none:"-" }}</b></span><span>rake <b>{{ w.p.rake_ft|default_if_none:"-" }}</b></span></div>
+      {% elif w.item.note %}<div class="muted">{{ w.item.note }}. It can still be attached to a job as a file.</div>{% endif %}
+      {% if w.item.address and not w.jobs %}<div class="muted">No job was found at that address. Type the job number below.</div>{% elif w.jobs|length > 1 %}<div class="muted">{{ w.jobs|length }} jobs are at that address, so it was not attached automatically.</div>{% elif w.jobs and not w.item.provider %}<div class="muted">The numbers could not be read, so it was not attached automatically.</div>{% endif %}
+      {% if can %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="attach"><input type="hidden" name="item" value="{{ w.item.pk }}">
+        <select name="job" aria-label="Job for {{ w.item.address }}"><option value="">{% if w.jobs %}Pick the job{% else %}No job found at that address{% endif %}</option>{% for j in w.jobs %}<option value="{{ j.pk }}"{% if w.best and j.pk == w.best.pk and w.jobs|length == 1 %} selected{% endif %}>{{ j.job_number|default:j.pk }} &middot; {{ j.primary_contact.name }} &middot; {{ j.stage.label }}</option>{% endfor %}</select>
+        <span class="muted">or job number</span> <input type="text" name="job_number" size="10" aria-label="Job number">
+        <button type="submit">Attach</button></form>
+      <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="ignore"><input type="hidden" name="item" value="{{ w.item.pk }}"><button type="submit" class="quiet">Ignore</button></form>{% endif %}
+    </div>{% empty %}<p class="muted">Nothing is waiting.</p>{% endfor %}
+  </div>
+
+  {% if recent %}<div class="card" id="mi-recent"><b>Attached lately</b>
+    <table><tr><th>Report</th><th>Job</th><th>How</th><th></th></tr>
+      {% for r in recent %}<tr><td>{{ r.address|default:r.file_name }}<br><span class="muted">{{ r.get_source_display|default:r.source }} {{ r.attached_at|date:"M j, g:i A" }}</span></td>
+        <td>{% if r.job %}<a href="{% url 'job_overview' r.job.pk %}">{{ r.job.job_number|default:r.job.pk }}</a>{% else %}-{% endif %}</td>
+        <td>{% if r.auto %}by itself (one open job at that address){% else %}by {{ r.attached_by|default:"someone" }}{% endif %}</td>
+        <td>{% if can %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="undo"><input type="hidden" name="item" value="{{ r.pk }}"><button type="submit" class="quiet">Wrong job? Take it back</button></form>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>
+{% endblock %}

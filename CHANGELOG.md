@@ -928,3 +928,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - In-house labor is now hours, not dollars: the job's cost box says "3.0 hours (pay is in QuickBooks)", the profit report has a Labor hrs column, and the money summary and its CSV show labor hours. Wages are no longer in Topside's own margin or in the Ninety Job Costs Paid figure; a job with QuickBooks job costs loaded still includes payroll through QuickBooks' figure. The QuickBooks Online cost pull no longer adds wages either.
 - Old pay-rate rows and the saved rate on old time entries are kept in the database, unused and unseen, so nothing is lost (migration 0154 only changes a help text).
 - Code: `core/models.py`, `core/admin.py`, `core/profit.py`, `core/lite_books.py`, `core/qbo_costs.py`; tests in `core/tests/test_no_pay_rates.py` (and six older tests updated).
+
+
+## r333 - Roof measurement reports from Roofr and RoofOrders
+- New **Paperwork > Report inbox**: report PDFs that arrive at the company mailbox (Microsoft 365 or IMAP, the same connection leads use) or are added by hand are read for their numbers (squares, pitch, ridge, hip, valley, eave, rake, area by pitch), matched to a job by the address on the report, and attached: the PDF as a file on the job and the job's measurement report filled in. Exactly one open job at that address: attached by itself. Otherwise the report waits for a person to pick the job. "Wrong job? Take it back" undoes an attachment.
+- Roofr and RoofOrders layouts are read (made from real samples); any other PDF can still be attached as a file. Only recognised PDFs are kept from email. The same PDF is never taken twice.
+- New library `pypdf` (requirements.txt). Docs in `docs/MEASUREMENT_REPORTS.md`. Migration 0155; code in `core/measurement_pdf.py`, `core/measurement_inbox.py`; tests in `core/tests/test_measurement_inbox.py`.

@@ -876,6 +876,7 @@ class MeasurementReport(Timestamped):
     class Provider(models.TextChoices):
         EAGLEVIEW = "eagleview", "EagleView"
         ROOFR = "roofr", "Roofr"
+        ROOFORDERS = "rooforders", "RoofOrders"
         HOVER = "hover", "Hover"
         MANUAL = "manual", "Manual"
 
@@ -901,6 +902,41 @@ class MeasurementReport(Timestamped):
         if self.total_squares is None:
             return None
         return (self.total_squares * (1 + self.waste_percent / 100)).quantize(Decimal("0.01"))
+
+
+class MeasurementInbox(Timestamped):
+    """A roof measurement report PDF that has arrived (by email or an upload) and is waiting for, or has been given, its job (core/measurement_inbox.py)."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "Waiting for a job"
+        ATTACHED = "attached", "Attached"
+        IGNORED = "ignored", "Ignored"
+
+    file = models.FileField(upload_to="measurement_inbox/%Y/%m/")
+    file_name = models.CharField(max_length=200, blank=True)
+    sha256 = models.CharField(max_length=64, unique=True, help_text="So the same PDF is never taken in twice.")
+    provider = models.CharField(max_length=12, blank=True, help_text="roofr, rooforders, or blank when the layout is not one we read.")
+    parsed = models.JSONField(default=dict, blank=True)
+    address = models.CharField(max_length=250, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW, db_index=True)
+    source = models.CharField(max_length=10, default="upload", help_text="upload or email")
+    from_addr = models.CharField(max_length=200, blank=True)
+    subject = models.CharField(max_length=300, blank=True)
+    message_id = models.CharField(max_length=300, blank=True)
+    received_at = models.DateTimeField(default=timezone.now)
+    job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    report = models.ForeignKey(MeasurementReport, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    job_file = models.ForeignKey("JobFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    attached_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    attached_at = models.DateTimeField(null=True, blank=True)
+    auto = models.BooleanField(default=False, help_text="Attached by Topside itself because exactly one open job is at that address.")
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-received_at", "-id"]
+
+    def __str__(self):
+        return f"{self.provider or 'Measurement'} report {self.file_name or self.pk}"
 
 
 class RoofSection(models.Model):

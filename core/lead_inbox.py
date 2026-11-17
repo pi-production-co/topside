@@ -32,7 +32,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import datefmt as _datefmt
-from . import branding, estimates, lead_alerts, lead_sequence
+from . import branding, estimates, lead_alerts, lead_sequence, measurement_inbox
 from .models import Employee, InboxStatus, LeadAlertSettings, LeadEmail, LeadLog, MailboxLink, Prospect
 
 log = logging.getLogger(__name__)
@@ -218,7 +218,16 @@ def poll(now=None):
             for i in ids:
                 typ, parts = conn.fetch(i, "(BODY.PEEK[])")
                 raw = next((p[1] for p in parts if isinstance(p, tuple)), None) if typ == "OK" else None
-                if raw and from_message(email.message_from_bytes(raw, policy=policy.default), now):
+                if not raw:
+                    continue
+                parsed_msg = email.message_from_bytes(raw, policy=policy.default)
+                try:
+                    kept = measurement_inbox.from_email_message(parsed_msg)                                          # roof measurement report PDFs (core/measurement_inbox.py)
+                    if kept:
+                        out["reports"] = out.get("reports", 0) + kept
+                except Exception:                                      # noqa: BLE001 - reading reports must never stop the lead mail
+                    log.exception("Report inbox: reading an email's PDFs failed")
+                if from_message(parsed_msg, now):
                     out["found"] += 1
         finally:
             try:
@@ -299,7 +308,7 @@ def _stamp_utc(dt):
 
 def _messages(address, folder, field, since, token):
     flt = urllib.parse.quote(f"{field} ge {_stamp_utc(since)}")
-    select = "id,internetMessageId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,sentDateTime,isDraft"
+    select = "id,internetMessageId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,sentDateTime,isDraft,hasAttachments"
     url = f"{GRAPH}/users/{urllib.parse.quote(address)}/mailFolders/{folder}/messages?$filter={flt}&$orderby={field}%20desc&$top=50&$select={select}"
     pages = 0
     while url and pages < 4:
@@ -329,6 +338,10 @@ def sync_mailbox(link, now=None):
     for m in _messages(link.address, "inbox", "receivedDateTime", since, token):
         if m.get("isDraft"):
             continue
+        try:
+            measurement_inbox.from_graph_message(link.address, m, lambda u: _graph_get(u, token), GRAPH)      # roof measurement report PDFs (core/measurement_inbox.py)
+        except Exception:                                              # noqa: BLE001 - reading reports must never stop the lead mail
+            log.warning("Report inbox: reading a message's PDFs failed")
         body = (m.get("body") or {}).get("content", "")
         if (m.get("body") or {}).get("contentType", "").lower() == "html":
             body = _html_to_text(body)
