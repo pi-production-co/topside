@@ -109,7 +109,7 @@
         body: JSON.stringify({ question: q, history: history.slice(-4) })
       }).then(function (r) { return r.json().catch(function () { return { error: "The help button could not answer just now." }; }); })
         .then(function (d) {
-          if (d.error) { say("bot", d.error); return; }
+          if (d.error) { say("bot", d.error + (d.detail ? "\n\nFor the owner: " + d.detail : "")); return; }
           history.push({ role: "user", content: q }, { role: "assistant", content: d.answer });
           say("bot", d.answer, d.links);
         })

@@ -7,6 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from . import assistant
+from .roles import may_hcp_import
 
 
 def _staff(request):
@@ -36,4 +37,7 @@ def ask(request):
     try:
         return JsonResponse(assistant.ask(request, data.get("question"), data.get("history")))
     except assistant.AssistantError as exc:
-        return JsonResponse({"error": str(exc)})
+        out = {"error": str(exc)}
+        if exc.detail and may_hcp_import(request.user):            # the owner sees the technical reason (a staff member just sees the friendly sentence)
+            out["detail"] = exc.detail
+        return JsonResponse(out)

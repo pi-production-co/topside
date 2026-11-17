@@ -63,7 +63,29 @@ SYSTEM = (
 
 
 class AssistantError(Exception):
-    """Something to tell the person in words (rate limit, service trouble)."""
+    """Something to tell the person in words (rate limit, service trouble). `detail` is the technical reason: shown to the owner only, and written to the log."""
+
+    def __init__(self, message, detail=""):
+        super().__init__(message)
+        self.detail = detail
+
+
+def _why(exc):
+    """Why a call to the AI service failed, in a short line with no secrets: what the service itself said, or the kind of network trouble."""
+    if isinstance(exc, urllib.error.HTTPError):
+        said = ""
+        try:
+            err = json.loads(exc.read().decode("utf-8", "replace")).get("error", {})
+            said = f'{err.get("type", "")}: {err.get("message", "")}'.strip(": ")
+        except Exception:
+            pass
+        text = f"The service answered HTTP {exc.code}" + (f" ({said})" if said else "")
+    elif isinstance(exc, urllib.error.URLError):
+        text = f"Could not reach the service ({exc.reason})"
+    else:
+        text = f"{type(exc).__name__}: {exc}"
+    key = api_key()
+    return (text.replace(key, "***") if key else text)[:300]
 
 
 def api_key():
@@ -164,8 +186,9 @@ def call_model(system, messages):
         with urllib.request.urlopen(req, timeout=25) as r:
             data = json.loads(r.read().decode("utf-8", "replace"))
     except Exception as exc:
-        log.warning("Assistant: the AI service could not be used (%s)", type(exc).__name__)
-        raise AssistantError("The help button could not answer just now. Please try again in a moment.")
+        detail = _why(exc)
+        log.warning("Assistant: the AI service could not be used (%s)", detail)
+        raise AssistantError("The help button could not answer just now. Please try again in a moment.", detail=detail)
     return "".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
 
 

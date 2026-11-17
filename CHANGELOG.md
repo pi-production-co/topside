@@ -916,3 +916,8 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - Nothing is stored: no questions, answers or history on the server; the chat lives in the page and disappears when it is left. The question and up to four earlier lines go to Anthropic's API, at a small cost per question. Each person is limited to 40 questions an hour and 200 a day.
 - Off until ANTHROPIC_API_KEY is set on the host (CRM_ASSISTANT=0 switches it off; ASSISTANT_MODEL picks another model). Not shown on the login page.
 - Code: `core/assistant.py`, `core/assistant_views.py`, `core/static/core/assistant.js`; tests in `core/tests/test_assistant.py`.
+
+
+## r331 - The help button tells the owner why it could not answer
+- When the AI service refuses (no credit on the account, a wrong key, a model the account cannot use), the owner now sees the reason under the friendly message, and it is written to the log. Everyone else still sees only the friendly sentence. The key is never shown.
+- Code: `core/assistant.py` (`_why`), `core/assistant_views.py`; tests in `core/tests/test_assistant.py` (Reasons).

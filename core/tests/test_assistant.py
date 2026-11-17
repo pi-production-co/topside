@@ -154,6 +154,44 @@ class Safeguards(Base):
             self.assertEqual(c.post(reverse("assistant_ask"), body, content_type="application/json", HTTP_X_CSRFTOKEN=token).json()["answer"], "ok")
 
 
+class Reasons(Base):
+    """When the AI service says no, the owner is told why (billing, key, model); everyone else only gets the friendly sentence."""
+
+    def refuse(self, code, message, kind="invalid_request_error"):
+        import io
+        import urllib.error
+        body = json.dumps({"type": "error", "error": {"type": kind, "message": message}}).encode()
+        return urllib.error.HTTPError("https://api.anthropic.com/v1/messages", code, "x", {}, io.BytesIO(body))
+
+    def post(self, client=None):
+        return (client or self.client).post(reverse("assistant_ask"), json.dumps({"question": "where is x"}), content_type="application/json")
+
+    def test_the_owner_sees_what_the_service_said(self):
+        with mock.patch("urllib.request.urlopen", side_effect=self.refuse(400, "Your credit balance is too low to access the API.")):
+            data = self.post().json()
+        self.assertIn("could not answer", data["error"])
+        self.assertIn("HTTP 400", data["detail"])
+        self.assertIn("credit balance is too low", data["detail"])
+
+    def test_a_staff_member_without_owner_rights_only_sees_the_friendly_sentence(self):
+        self.limited_user("view_job")
+        with mock.patch("urllib.request.urlopen", side_effect=self.refuse(404, "model: not found", "not_found_error")):
+            data = self.post().json()
+        self.assertIn("could not answer", data["error"])
+        self.assertNotIn("detail", data)
+
+    def test_the_key_never_appears_in_the_reason(self):
+        with mock.patch("urllib.request.urlopen", side_effect=self.refuse(401, "invalid x-api-key: test-key", "authentication_error")):
+            data = self.post().json()
+        self.assertIn("authentication_error", data["detail"])
+        self.assertNotIn("test-key", data["detail"])
+
+    def test_network_trouble_is_named_too(self):
+        import urllib.error
+        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("timed out")):
+            self.assertIn("Could not reach the service (timed out)", self.post().json()["detail"])
+
+
 class Page(Base):
     def test_the_script_is_on_every_page_and_only_builds_the_button_when_the_service_says_on(self):
         self.assertContains(self.client.get(reverse("hcp_import")), "core/assistant.js")
