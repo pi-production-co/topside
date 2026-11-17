@@ -111,7 +111,7 @@ def call_queue_page(request):
     auto = bool(request.GET.get("auto"))
     can_call = call_views.can_call(request)
     ctx = {**admin.site.each_context(request), "title": "Call queue", "auto": auto, "go": auto and can_call and bool(request.GET.get("go")) and not request.GET.get("p"),
-           "scripts": _scripts_for(current["prospect"], request.user) if current else [], "mine_today": call_queue.today_counts(request.user), "listq": listq, "listq_enc": quote(listq), "q": q, "current": current, "scope": scope, "order": order,
+           "call_scripts": _scripts_for(current["prospect"], request.user) if current else [], "mine_today": call_queue.today_counts(request.user), "listq": listq, "listq_enc": quote(listq), "q": q, "current": current, "scope": scope, "order": order,
            "others": others, "outcomes": leads.OUTCOMES,
            "more": max(0, q["total"] - 1 - len(others)), "can_call": can_call, "today": timezone.localdate()}
     return render(request, "core/call_queue.html", ctx)

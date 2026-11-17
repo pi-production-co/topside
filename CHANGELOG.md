@@ -942,3 +942,11 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Where it shows:** in the round badge in the top corner when that person is signed in (their initial is shown until a picture is added), and as a small round picture at the left of the Employees list.
 - Pictures open only for people who are signed in, like every other uploaded file. Removing the picture is the "Clear" tick on the employee page.
 - Migration 0156. Code: `core/people_photos.py`; tests in `core/tests/test_people_photos.py`.
+
+
+## r335 - Help button: clear of the Save bar, and on every page
+
+- **The ? button no longer covers Save.** On pages with a Save bar along the bottom it sits just above that bar, and drops back to the corner on pages without one. The chat box moves with it.
+- **It was missing on the Call queue page.** That page passed its own list called "scripts", which replaced the page scripts the menu theme loads, so the button (and the fuller time pickers) did not load there. The list is now called `call_scripts`.
+- The crew day sheet (a printable page) deliberately has no button.
+- Code: `core/static/core/assistant.js`, `core/lead_views.py`, `core/templates/core/call_queue.html`; tests in `core/tests/test_assistant.py`. No migration.

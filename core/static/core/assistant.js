@@ -66,6 +66,24 @@
     var history = [];
     var busy = false;
 
+    // Keep clear of the Save bar: on a form page it sits along the bottom edge (id "submit-row"), so lift the button above it, and drop back down when it is out of the way.
+    function place() {
+      var bar = document.getElementById("submit-row");
+      var lift = 18;
+      if (bar) {
+        var r = bar.getBoundingClientRect();
+        if (r.height && r.top < window.innerHeight && r.bottom > window.innerHeight - 100) { lift = Math.round(window.innerHeight - r.top) + 14; }
+      }
+      btn.style.bottom = lift + "px";
+      box.style.bottom = (lift + 66) + "px";
+      box.style.maxHeight = "min(560px," + "calc(100vh - " + (lift + 92) + "px))";
+    }
+    place();
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    window.addEventListener("load", place);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(place); ro.observe(document.body); }
+
     function say(who, text, links) {
       var m = el("div", { class: "m " + (who === "me" ? "me" : "bot") });
       m.appendChild(document.createTextNode(text));

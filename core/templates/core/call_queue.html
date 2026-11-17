@@ -54,7 +54,7 @@
       </div>
       <div class="outs">{% for k, v in outcomes %}<button class="btn" type="submit" name="outcome" value="{{ k }}" data-key="{{ forloop.counter }}">{{ forloop.counter }}. {{ v }}</button>{% endfor %}</div>
     </form>
-    {% if scripts %}<details class="why" id="cq-scripts" style="margin-top:10px"><summary>Scripts</summary>{% for s in scripts %}<p style="margin:8px 0 2px"><b>{{ s.name }}</b></p><div class="cq-notes" style="max-height:none">{{ s.body }}</div>{% endfor %}</details>{% endif %}
+    {% if call_scripts %}<details class="why" id="cq-scripts" style="margin-top:10px"><summary>Scripts</summary>{% for s in call_scripts %}<p style="margin:8px 0 2px"><b>{{ s.name }}</b></p><div class="cq-notes" style="max-height:none">{{ s.body }}</div>{% endfor %}</details>{% endif %}
     <script>
     (function(){
       document.addEventListener("keydown",function(e){

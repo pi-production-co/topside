@@ -196,6 +196,15 @@ class Page(Base):
     def test_the_script_is_on_every_page_and_only_builds_the_button_when_the_service_says_on(self):
         self.assertContains(self.client.get(reverse("hcp_import")), "core/assistant.js")
 
+    def test_the_call_queue_keeps_the_script_too(self):
+        # Unfold draws its page scripts from a template variable called "scripts"; a page must never pass its own under that name (the call queue once did, and lost the button)
+        self.assertContains(self.client.get(reverse("call_queue")), "core/assistant.js")
+
+    def test_the_button_lifts_itself_above_the_save_bar(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parent.parent / "static" / "core" / "assistant.js").read_text(encoding="utf-8")
+        self.assertIn("submit-row", js)
+
     def test_the_script_never_puts_text_in_as_html(self):
         from pathlib import Path
         js = (Path(__file__).resolve().parent.parent / "static" / "core" / "assistant.js").read_text(encoding="utf-8")
