@@ -2919,6 +2919,8 @@ class HcpFileImport(Timestamped):
     years = models.PositiveSmallIntegerField(default=2, help_text="Finished jobs from this many years back are included (open jobs always are).")
     dry_run = models.BooleanField(default=False, help_text="Only count the files; save nothing.")
     max_jobs = models.PositiveIntegerField(default=0, help_text="0 = all. Otherwise the run ends after this many jobs that have files (a trial batch).")
+    videos = models.BooleanField(default=False, help_text="Also copy video clips (or, in a count-only run, add up how many there are and how big). Off: videos are skipped and counted.")
+    max_video_mb = models.PositiveIntegerField(default=100, help_text="The biggest single video that is copied, in MB. A bigger one is skipped and counted.")
     job_ids = models.JSONField(default=list, blank=True)
     total_jobs = models.PositiveIntegerField(default=0)
     done_jobs = models.PositiveIntegerField(default=0)

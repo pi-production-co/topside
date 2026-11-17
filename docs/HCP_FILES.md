@@ -5,7 +5,7 @@ Copies the photos and documents attached to jobs in Housecall Pro onto the same 
 ## What it does
 - Looks only at jobs already in Topside that carry a Housecall Pro job ID: **every open job, plus finished (Paid) jobs from the last 1 to 5 years** (default 2).
 - Reads Housecall Pro's job list page by page (`GET /jobs?page=N&page_size=100&expand[]=attachments`), matches each job to a Topside job **by job number** (Topside keeps the export's *Job #* as the Housecall Pro ID; the API's `invoice_number` is compared with it; a number used twice is not guessed) and downloads each file straight away. The page shows how many Housecall Pro jobs were read and how many matched; if none match it shows what each numbering style looks like (digits as 9, letters as A, no real numbers). The download links are short-lived Amazon links, fetched without the API key and never stored.
-- Pictures (JPEG, PNG, WEBP) are shrunk and given a thumbnail like any photo taken in the app. PDFs and other files are kept as they are (a file name with *contract*, *permit*, *receipt* or *report* in it gets that kind). Videos are skipped and counted. Files over 30 MB are skipped and counted.
+- Pictures (JPEG, PNG, WEBP) are shrunk and given a thumbnail like any photo taken in the app. PDFs and other files are kept as they are (a file name with *contract*, *permit*, *receipt* or *report* in it gets that kind). Videos are skipped and counted unless the run includes them (see Videos below). Files over 30 MB are skipped and counted.
 - Safe to stop and continue: each saved file keeps its Housecall Pro attachment ID, so nothing is copied twice, even across separate runs.
 - Refuses to save files unless Cloudflare R2 is on (the web host's disk is only 2 GB). A **count only** run needs no storage.
 
@@ -33,3 +33,10 @@ Copies the photos and documents attached to jobs in Housecall Pro onto the same 
 - Files attached only to a customer: none were seen (customers had no attachments in the first 50 checked).
 - `python manage.py hcp_probe` (read-only) shows how the API answers, with `HCP_API_KEY` set in the window.
 - Code: `core/hcp_files.py`, `core/hcp_files_views.py`, `core/templates/core/hcp_files.html`; tests in `core/tests/test_hcp_files.py`.
+
+## Videos (r339)
+Videos are skipped and counted unless the run ticks **Include videos** (with a size limit of 100, 250 or 500 MB each).
+- **Count only + Include videos** reads each video link's size (a request for the first byte only; nothing is downloaded or saved) and reports how many videos there are, how many fit the limit and how many MB that is, plus how many are bigger. Use it to see the storage before copying.
+- **A real run with Include videos** copies each video one at a time, streamed through a temporary file so a long clip never sits in memory. Only MP4, MOV and WEBM are kept (the kinds the app can play); a bigger or other kind is skipped and counted. A video has no preview picture.
+- It is safe to run on top of the photo copy: files already here are recognised by their Housecall Pro attachment id, so only the videos are new. A video skipped earlier comes with the next video run.
+- Code: `download_video`, `video_size`, `fetch_video`, `do_videos` in `core/hcp_files.py`; tests in `core/tests/test_hcp_videos.py`. Migration 0160 (`HcpFileImport.videos`, `max_video_mb`).

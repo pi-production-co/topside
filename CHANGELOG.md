@@ -976,3 +976,12 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Read first, then change.** The Web Connector reads the purchase order from QuickBooks and only goes ahead if it is still open, nothing is received or billed against it, it is still the same vendor, and it still has exactly the one labor line Topside sent (same item, same customer:job). Otherwise it stops and says why (update it in QuickBooks by hand). The subcontractor on a sent work order is never changed this way.
 - The result is Updated, Not updated (QuickBooks' reason; safe to try again), or "never got an answer" (look in QuickBooks, then tick the box to allow another try). The work order's own page shows the status.
 - Migration 0159. Code: `core/qbd_sub_order_updates.py`; tests in `core/tests/test_qbd_sub_order_updates.py`. Try it first on the test copy of the company file.
+
+
+## r339 - Videos from Housecall Pro
+
+- **The Housecall Pro file import can now bring videos across.** On **Setup > Import files from Housecall Pro** there is a new **Include videos** box with a size limit (100, 250 or 500 MB each; 100 is the same as the app's own upload limit).
+- **Size estimate first:** with **Count only** ticked as well, it adds up how many videos there are, how many fit the limit and how many MB that is, and how many are bigger. It only asks each link how big the file is; nothing is downloaded or saved, so you can see the storage before deciding.
+- **A real run** copies each video onto its job, one at a time, without holding it in memory. Videos show where videos always show on a job. A video bigger than the limit, or in a kind the app cannot play (only MP4, MOV and WEBM are kept), is skipped and counted. Videos have no preview picture. A video that will not come is counted and the run carries on.
+- Nothing is copied twice, and photos and documents already copied are not touched: running it with videos ticked after the photos finished only adds videos. The run list shows the video numbers.
+- Migration 0160. Docs in `docs/HCP_FILES.md`; tests in `core/tests/test_hcp_videos.py`.

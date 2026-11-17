@@ -9,7 +9,10 @@ How it works (found with `manage.py hcp_probe`):
   * `url` is a short-lived Amazon link. It is fetched without the Housecall Pro key (sending the key makes Amazon refuse it), is never stored, and is asked for again once if it has expired.
   * Only jobs already in Topside are wanted: every open job, plus finished jobs from the last few years. Everything else in Housecall Pro's list is passed over.
   * Safe to stop and run again: each saved file keeps its Housecall Pro attachment ID (JobFile.hcp_attachment_id) and is skipped next time; a run continues from the page it reached.
-  * Pictures go through the same shrink-and-thumbnail step as photos taken in the app; videos are skipped (counted); anything over 30 MB is skipped.
+  * Pictures go through the same shrink-and-thumbnail step as photos taken in the app; anything over 30 MB is skipped.
+  * Videos (r339) are skipped and counted unless the run asks for them. A count-only run that asks for them adds up how many there are and how big (it reads each link's size, it downloads
+    nothing). A real run copies each video one at a time, streamed through a temporary file so a big clip never sits in memory, up to the run's size limit (100 MB by default); a bigger
+    one, or one that is not an MP4/MOV/WEBM, is skipped and counted. A video has no preview picture (there is nothing here to make one).
   * It refuses to save files unless Cloudflare R2 is switched on, because the web host's disk is small.
 The API key is read from the HCP_API_KEY environment setting on the host. It is never stored, logged or shown.
 """
@@ -19,6 +22,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 import threading
 import time
 import urllib.error
@@ -29,7 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.files.base import ContentFile
+from django.core.files.base import ContentFile, File
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import get_valid_filename
@@ -100,6 +104,41 @@ def download(url):
     if len(data) > MAX_FILE_BYTES:
         raise TooBig
     return data
+
+
+def download_video(url, cap):
+    """GET a video's link (no key), streamed into a temporary file -> the open file, rewound. Raises TooBig past `cap` bytes. The caller closes it (which deletes it)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Topside"})
+    out = tempfile.TemporaryFile()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            if int(r.headers.get("Content-Length", "0") or 0) > cap:
+                raise TooBig
+            total = 0
+            while True:
+                chunk = r.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > cap:
+                    raise TooBig
+                out.write(chunk)
+        out.seek(0)
+        return out
+    except BaseException:
+        out.close()
+        raise
+
+
+def video_size(url):
+    """How big the file behind a link is, in bytes, without downloading it (asks for the first byte only: the links are signed for GET, so a HEAD would be refused). None when it cannot be told."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Topside", "Range": "bytes=0-0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rng = r.headers.get("Content-Range", "")
+        if "/" in rng and rng.rsplit("/", 1)[1].strip().isdigit():
+            return int(rng.rsplit("/", 1)[1])
+        size = int(r.headers.get("Content-Length", "0") or 0)
+        return size or None
 
 
 # ---- which jobs ------------------------------------------------------------------------------------------------------------------------------
@@ -218,11 +257,88 @@ def fetch_and_store(api_id, att_id, name, url, kind):
         del blob
 
 
-def do_files(job, api_id, atts, dry, tally, pool=None):
-    """Save the files of one job that are not here yet, several at a time when a pool is given. Counts into `tally`."""
+def _with_fresh_link(api_id, att_id, url, fn):
+    """fn(url); when the link has run out of time, once more with a new one from Housecall Pro."""
+    try:
+        return fn(url)
+    except urllib.error.HTTPError as e:
+        if e.code not in (400, 401, 403):
+            raise
+        fresh = _fresh_url(api_id, att_id)
+        if not fresh:
+            raise
+        return fn(fresh)
+
+
+def fetch_video(api_id, att_id, name, url, cap):
+    """One video from start to finish WITHOUT touching the database: streamed to a temporary file, checked to be a video the app can play, put in storage.
+    -> {"outcome": "saved" | "too_big" | "format" | "failed", "file", "bytes"}"""
+    try:
+        fh = _with_fresh_link(api_id, att_id, url, lambda u: download_video(u, cap))
+    except TooBig:
+        return {"outcome": "too_big"}
+    except Exception as exc:                                          # one video that will not come must not stop the rest
+        log.warning("HCP files: a video could not be downloaded (%s)", type(exc).__name__)
+        return {"outcome": "failed"}
+    try:
+        ext = photos.video_kind(fh.read(16))
+        if not ext:
+            return {"outcome": "format"}
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        fh.seek(0)
+        field = JobFile._meta.get_field("file")
+        stored = field.storage.save(field.generate_filename(None, uuid.uuid4().hex + ext), File(fh))
+        return {"outcome": "saved", "file": stored, "bytes": size}
+    except Exception as exc:
+        log.warning("HCP files: a video could not be stored (%s)", type(exc).__name__)
+        return {"outcome": "failed"}
+    finally:
+        fh.close()
+
+
+def do_videos(job, api_id, vids, dry, tally, cap, tick=None):
+    """The videos of one job that are not here yet. A count-only run adds up how many and how big; a real run copies them one at a time."""
+    for att_id, name, url in vids:
+        tally["videos_found"] += 1
+        if dry:
+            try:
+                size = _with_fresh_link(api_id, att_id, url, video_size)
+            except Exception:                                         # noqa: BLE001 - a size that cannot be read is counted, not fatal
+                size = None
+            if size is None:
+                tally["videos_size_unknown"] += 1
+            elif size > cap:
+                tally["videos_too_big"] += 1
+                tally["videos_over_bytes"] += size
+            else:
+                tally["videos_would_save"] += 1
+                tally["videos_bytes"] += size
+            if tick:
+                tick()
+            continue
+        r = fetch_video(api_id, att_id, name, url, cap)
+        if r["outcome"] == "saved":
+            JobFile.objects.create(job=job, kind=JobFile.Kind.VIDEO, caption=(name or "")[:300], hcp_attachment_id=att_id, file=r["file"])
+            tally["saved"] += 1
+            tally["saved_bytes"] += r["bytes"]
+            tally["videos_saved"] += 1
+        elif r["outcome"] == "too_big":
+            tally["videos_too_big"] += 1
+        elif r["outcome"] == "format":
+            tally["videos_other_format"] += 1
+        else:
+            tally["videos_failed"] += 1
+        if tick:
+            tick()                                                    # a long clip: show we are alive after each one
+        gc.collect()
+
+
+def do_files(job, api_id, atts, dry, tally, pool=None, videos=False, max_video_bytes=0, tick=None):
+    """Save the files of one job that are not here yet, several at a time when a pool is given. Counts into `tally`. With `videos`, the job's videos are dealt with too."""
     tally["jobs_with_files"] += 1
     have = set(job.files.exclude(hcp_attachment_id="").values_list("hcp_attachment_id", flat=True))
-    todo = []
+    todo, vids = [], []
     for a in atts:
         att_id, name, url = str(a.get("id") or ""), a.get("file_name") or "file", a.get("url") or ""
         kind = classify(name, a.get("file_type", ""))
@@ -232,30 +348,35 @@ def do_files(job, api_id, atts, dry, tally, pool=None):
         elif att_id in have:
             tally["already_here"] += 1
         elif kind == "video":
-            tally["videos_skipped"] += 1
+            if videos and max_video_bytes:
+                vids.append((att_id, name, url))
+                have.add(att_id)
+            else:
+                tally["videos_skipped"] += 1
         elif dry:
             tally["would_save"] += 1
         else:
             todo.append((att_id, name, url, kind))
             have.add(att_id)                                          # the same file listed twice is copied once
-    if not todo:
-        return
-    work = lambda t: fetch_and_store(api_id, t[0], t[1], t[2], t[3])      # noqa: E731
-    results = list(pool.map(work, todo)) if pool is not None else [work(t) for t in todo]
-    for (att_id, name, _url, _kind), r in zip(todo, results):             # the database is only ever touched here, one thing at a time
-        if r["outcome"] == "saved":
-            JobFile.objects.create(job=job, kind=r["kind"], caption=name[:300], hcp_attachment_id=att_id, file=r["file"], thumb=r["thumb"])
-            tally["saved"] += 1
-            tally["saved_bytes"] += r["bytes"]
-        elif r["outcome"] == "too_big":
-            tally["too_big"] += 1
-        else:
-            tally["failed"] += 1
-    del results
-    gc.collect()                                                      # a small host: hand memory back after every job while thousands of pictures go through
+    if todo:
+        work = lambda t: fetch_and_store(api_id, t[0], t[1], t[2], t[3])      # noqa: E731
+        results = list(pool.map(work, todo)) if pool is not None else [work(t) for t in todo]
+        for (att_id, name, _url, _kind), r in zip(todo, results):             # the database is only ever touched here, one thing at a time
+            if r["outcome"] == "saved":
+                JobFile.objects.create(job=job, kind=r["kind"], caption=name[:300], hcp_attachment_id=att_id, file=r["file"], thumb=r["thumb"])
+                tally["saved"] += 1
+                tally["saved_bytes"] += r["bytes"]
+            elif r["outcome"] == "too_big":
+                tally["too_big"] += 1
+            else:
+                tally["failed"] += 1
+        del results
+        gc.collect()                                                      # a small host: hand memory back after every job while thousands of pictures go through
+    if vids:
+        do_videos(job, api_id, vids, dry, tally, max_video_bytes, tick)
 
 
-def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0, pool=None, tick=None):
+def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0, pool=None, tick=None, videos=False, max_video_bytes=0):
     """One page of Housecall Pro jobs. With max_jobs, stops once that many jobs with files have been dealt with and returns True."""
     for row in rows:
         if max_jobs and tally["jobs_with_files"] >= max_jobs:
@@ -270,7 +391,7 @@ def do_page(rows, matcher, jobs_by_pk, dry, tally, max_jobs=0, pool=None, tick=N
         atts = row.get("attachments") or []
         if atts:
             job = jobs_by_pk.get(pk) or Job.objects.get(pk=pk)
-            do_files(job, row.get("id", ""), atts, dry, tally, pool)
+            do_files(job, row.get("id", ""), atts, dry, tally, pool, videos, max_video_bytes, tick)
             if tick:
                 tick()                                                # progress and "still alive" after every job, so a page of thousands of files never looks stuck
     return bool(max_jobs and tally["jobs_with_files"] >= max_jobs)
@@ -285,9 +406,10 @@ def is_running(imp):
     return imp.status == HcpFileImport.Status.RUNNING and imp.heartbeat and (timezone.now() - imp.heartbeat).total_seconds() < STALE_SECONDS
 
 
-def create(user, years, dry, max_jobs=0):
+def create(user, years, dry, max_jobs=0, videos=False, max_video_mb=100):
     ids, n_open, n_done = eligible_jobs(years)
-    return HcpFileImport.objects.create(created_by=user, years=int(years), dry_run=bool(dry), max_jobs=max(0, int(max_jobs or 0)), job_ids=ids, total_jobs=len(ids), result={"open_jobs": n_open, "finished_jobs": n_done})
+    return HcpFileImport.objects.create(created_by=user, years=int(years), dry_run=bool(dry), max_jobs=max(0, int(max_jobs or 0)), videos=bool(videos), max_video_mb=max(1, min(2000, int(max_video_mb or 100))),
+                                        job_ids=ids, total_jobs=len(ids), result={"open_jobs": n_open, "finished_jobs": n_done})
 
 
 def start(import_id):
@@ -360,7 +482,7 @@ def run(import_id):
                 extra["topside_shape"] = sorted({shape(h) for h in list(matcher.by_id)[:20]})[:4]
             enough = False
             try:
-                enough = do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally, imp.max_jobs, pool, tick)
+                enough = do_page(rows, matcher, jobs_by_pk, imp.dry_run, tally, imp.max_jobs, pool, tick, imp.videos, imp.max_video_mb * 1_048_576 if imp.videos else 0)
             except (HcpFilesError, StopRun):
                 raise
             except Exception as exc:                            # this page could not be used: note it, go on
