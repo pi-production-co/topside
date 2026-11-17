@@ -909,3 +909,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Fix business names** (Setup > Import from Housecall Pro): customers imported before the importer learned to file a business under its company name can show a contact's name instead. Upload the customer export from Housecall Pro; it applies the importer's own rule to the customers already here (matched by Housecall Pro customer ID), shows the list, and changes nothing until the button is pressed. A customer renamed by hand since the import is left alone, a business name another customer already has is skipped, and the person's old name moves to Contact person. Every change goes in the change history.
 - Saving a customer from the edit form now returns to that customer's page, not the customer list. "Save and continue editing" still stays on the form.
 - Code: `core/business_names.py`, `core/business_names_views.py`, `ContactAdmin.response_post_save_change`; tests in `core/tests/test_business_names.py`.
+
+
+## r330 - The help button
+- A "?" button in the bottom-right corner of every page opens a small chat that helps people FIND pages ("where do I send a purchase order?"). It only knows the pages that person may open (the sidebar and tab pages, checked with the menu's own permission rules), answers in a few plain sentences and links to at most three of them; links outside that list are dropped. It sees no customers, jobs or money and changes nothing.
+- Nothing is stored: no questions, answers or history on the server; the chat lives in the page and disappears when it is left. The question and up to four earlier lines go to Anthropic's API, at a small cost per question. Each person is limited to 40 questions an hour and 200 a day.
+- Off until ANTHROPIC_API_KEY is set on the host (CRM_ASSISTANT=0 switches it off; ASSISTANT_MODEL picks another model). Not shown on the login page.
+- Code: `core/assistant.py`, `core/assistant_views.py`, `core/static/core/assistant.js`; tests in `core/tests/test_assistant.py`.
