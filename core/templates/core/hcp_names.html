@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .hn { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .hn { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --acc:var(--color-primary-400,#a78bfa); }
+  .hn h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .hn .muted { color:var(--m); font-size:.9rem; } .hn a { color:var(--acc); }
+  .hn .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .hn button { font-size:.95rem; padding:7px 14px; border-radius:8px; border:1px solid var(--acc); background:var(--acc); color:#fff; cursor:pointer; font-weight:700; } .hn button.quiet { background:var(--bg); color:var(--t); border-color:var(--l); font-weight:500; }
+  .hn table { width:100%; border-collapse:collapse; margin-top:8px; } .hn th { text-align:left; font-size:.8rem; color:var(--m); } .hn td, .hn th { padding:5px 8px 5px 0; border-top:1px solid var(--l); } .hn th { border-top:0; }
+  .hn .tiles { display:flex; gap:12px; flex-wrap:wrap; margin:10px 0; } .hn .tile { border:1px solid var(--l); border-radius:10px; padding:8px 14px; } .hn .tile b { display:block; font-size:1.4rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="hn" id="hcp-names">
+  <h1>Fix business names</h1>
+  <p class="muted"><a href="{% url 'hcp_import' %}">&larr; Import from Housecall Pro</a> &middot; Some customers imported earlier show a contact's name where the business should be (an apartment complex shown as the person you deal with). New imports already get this right. This applies the same rule to the customers you already have, using the customer export from Housecall Pro, and nothing changes until you press the button below the list.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if not imp %}
+  <form method="post" enctype="multipart/form-data" class="card" id="hn-upload">{% csrf_token %}
+    <b>Customer export</b> <span class="muted">The customers CSV from Housecall Pro (the same file you used for the import, or a fresh export). It is read, not saved.</span>
+    <p><input type="file" name="customers" accept=".csv,text/csv" required></p>
+    <button type="submit">Read it and show me what would change</button>
+  </form>
+  {% else %}
+  <div class="card" id="hn-review">
+    <div class="tiles"><div class="tile"><b>{{ s.in_file|default:0 }}</b>customers in the file</div><div class="tile"><b>{{ s.matched|default:0 }}</b>found here</div><div class="tile"><b>{{ total }}</b>names to fix</div>
+      {% if s.already %}<div class="tile"><b>{{ s.already }}</b>already right</div>{% endif %}{% if s.edited %}<div class="tile"><b>{{ s.edited }}</b>renamed by hand (left alone)</div>{% endif %}{% if s.name_taken %}<div class="tile"><b>{{ s.name_taken }}</b>skipped: the business name is already a customer</div>{% endif %}</div>
+    {% if s.name_taken and s.taken_examples %}<p class="muted">Skipped because another customer already has that name (probably a duplicate for <a href="{% url 'merge_customers' %}">Merge duplicate customers</a>): {{ s.taken_examples|join:", " }}{% if s.name_taken > s.taken_examples|length %} ...{% endif %}</p>{% endif %}
+    {% if s.matched == 0 %}<p style="color:#b91c1c"><b>None of the customers in the file were found here.</b> Check that it is the customer export (not jobs) from the same Housecall Pro account.</p>{% endif %}
+    {% if total %}
+    <table><tr><th>Now</th><th>Becomes</th><th>Kept as contact person</th></tr>
+      {% for r in rows %}<tr><td>{{ r.old }}</td><td><b>{{ r.new }}</b></td><td>{{ r.person|default:"(already has one)" }}</td></tr>{% endfor %}</table>
+    {% if total > rows|length %}<div class="muted">First {{ rows|length }} of {{ total }} shown; the button changes all of them.</div>{% endif %}
+    {% if imp.status == "preview" %}<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="apply"><input type="hidden" name="expect" value="{{ total }}"><button type="submit" id="hn-apply">Fix {{ total }} name{{ total|pluralize }}</button>
+      <span class="muted">A customer renamed since this list was made is skipped. Every change goes in the change history.</span></form>
+    <form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="discard"><button type="submit" class="quiet">Throw this list away</button></form>{% endif %}
+    {% else %}<p class="muted">Nothing to fix.</p>{% endif %}
+    {% if imp.status == "done" %}<p><b>Done:</b> {{ imp.message }}</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

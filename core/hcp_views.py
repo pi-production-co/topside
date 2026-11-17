@@ -68,6 +68,8 @@ def hcp_review(request, pk):
     imp = _get(pk)
     if imp.summary.get("kind") == "people":
         return HttpResponseRedirect(reverse("hcp_people_review", args=[pk]))
+    if imp.summary.get("kind") == "names":
+        return HttpResponseRedirect(reverse("hcp_names_review", args=[pk]))
     context = {**admin.site.each_context(request), "title": "Import from Housecall Pro", "imp": imp, "s": imp.summary, "r": imp.result,
                "act_url": reverse("hcp_act", args=[pk]), "status_url": reverse("hcp_status", args=[pk]), "fix_url": reverse("hcp_fix_totals", args=[pk]),
                "running": hcp.is_running(imp)}

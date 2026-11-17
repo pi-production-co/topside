@@ -903,3 +903,9 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - Progress and the "still alive" signal are now recorded after every job, not every page of 100 Housecall Pro jobs (a page can mean thousands of files, long enough for the page to think the run had died and let a second one start). The run line shows files copied and MB so far while it works.
 - Stop now works between jobs; Continue re-reads that page and skips what is already here. The same file listed twice is copied once. Memory is handed back after every job.
 - Code: `core/hcp_files.py`; tests in `core/tests/test_hcp_files.py` (Parallel).
+
+
+## r329 - Fix business names on existing customers; Save returns to the customer page
+- **Fix business names** (Setup > Import from Housecall Pro): customers imported before the importer learned to file a business under its company name can show a contact's name instead. Upload the customer export from Housecall Pro; it applies the importer's own rule to the customers already here (matched by Housecall Pro customer ID), shows the list, and changes nothing until the button is pressed. A customer renamed by hand since the import is left alone, a business name another customer already has is skipped, and the person's old name moves to Contact person. Every change goes in the change history.
+- Saving a customer from the edit form now returns to that customer's page, not the customer list. "Save and continue editing" still stays on the form.
+- Code: `core/business_names.py`, `core/business_names_views.py`, `ContactAdmin.response_post_save_change`; tests in `core/tests/test_business_names.py`.

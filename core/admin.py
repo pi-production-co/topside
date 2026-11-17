@@ -591,6 +591,12 @@ class ContactAdmin(ModelAdmin):
 
     actions_detail = ["open_customer_page"]
 
+    def response_post_save_change(self, request, obj):
+        """Save returns to the customer's own page (where editing was started), not the customer list. 'Save and continue editing' still stays on the form."""
+        if "_popup" in request.POST:
+            return super().response_post_save_change(request, obj)
+        return HttpResponseRedirect(reverse("customer_page", args=[obj.pk]))
+
     def save_formset(self, request, form, formset, change):
         instances = formset.save()
         if formset.model is m.Property:
