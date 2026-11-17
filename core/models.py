@@ -1519,6 +1519,37 @@ class QbdOrderPush(Timestamped):
         return data if isinstance(data, list) else []
 
 
+class QbdSubOrderPush(Timestamped):
+    """
+    One Subcontractor work order sent (or being sent) to QuickBooks Desktop as a purchase order to the sub's vendor, with one labor line (core/qbd_sub_orders.py; design in
+    docs/DESIGN_QBD_SUBCONTRACTOR_POS.md). Same shape and same "never send twice" rule as QbdOrderPush. `fingerprint` is a hash of what was sent so a later change can be noticed;
+    Topside never changes or closes the purchase order in QuickBooks (the accountant's bill does that).
+    """
+    work_order = models.OneToOneField("SubWorkOrder", on_delete=models.CASCADE, related_name="qbd_push")
+    job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="sub_order_pushes")
+    outcome = models.CharField(max_length=8, choices=QbdPush.Outcome.choices, default=QbdPush.Outcome.WAITING, db_index=True)
+    txn_id = models.CharField(max_length=40, blank=True)
+    edit_sequence = models.CharField(max_length=40, blank=True)
+    ref_number = models.CharField(max_length=20, blank=True)
+    amount_cents = models.BigIntegerField(default=0)
+    fingerprint = models.CharField(max_length=40, blank=True)
+    line_ids = models.TextField(blank=True, editable=False, help_text="What QuickBooks made of the labor line, as JSON: its line id, item, quantity, rate and amount.")
+    error = models.CharField(max_length=500, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    def __str__(self):
+        return f"{self.work_order} -> QuickBooks ({self.get_outcome_display()})"
+
+    def line_info(self):
+        import json
+        try:
+            data = json.loads(self.line_ids or "[]")
+        except ValueError:
+            return []
+        return data if isinstance(data, list) else []
+
+
 class StripePayout(Timestamped):
     """
     One Stripe payout as Stripe reported it, and what became of it in QuickBooks. Topside sends ONE bank deposit per payout: the customer payments it covered

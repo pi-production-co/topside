@@ -36,7 +36,7 @@ PER_HOUR, PER_DAY = 40, 200
 
 # What a page is for, where its title alone would not say: url name -> words a person might use
 HINTS = {
-    "qbd_orders": "send material orders to QuickBooks as purchase orders (PO)",
+    "qbd_orders": "send material orders and subcontractor work orders to QuickBooks as purchase orders (PO)",
     "qbd_items": "match materials to QuickBooks items and unit sets",
     "qbd_link": "QuickBooks connection, settings and the Web Connector",
     "hcp_import": "import customers and jobs from Housecall Pro",

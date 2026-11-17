@@ -950,3 +950,12 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **It was missing on the Call queue page.** That page passed its own list called "scripts", which replaced the page scripts the menu theme loads, so the button (and the fuller time pickers) did not load there. The list is now called `call_scripts`.
 - The crew day sheet (a printable page) deliberately has no button.
 - Code: `core/static/core/assistant.js`, `core/lead_views.py`, `core/templates/core/call_queue.html`; tests in `core/tests/test_assistant.py`. No migration.
+
+
+## r336 - Subcontractor purchase orders to QuickBooks
+
+- **Subcontractor work orders can now go to QuickBooks Desktop as purchase orders**, from a new "Subcontractor work orders" section on **QuickBooks > Purchase orders**, under the material orders. Owners tick the ones to send; nothing is ticked for you and nothing is sent automatically.
+- **What goes in:** a purchase order to the subcontractor's QuickBooks vendor, on the job's customer:job, with one labor line on the "subcontractor labor" item from the QuickBooks settings page. The line is squares times the rate per square, or quantity 1 at the PO total you typed when that total is different. The description carries the scope, the breakdown and the install dates. The PO number is the Topside one, and the date is the day it is sent. The crew's special instructions stay in Topside.
+- **Which work orders:** Accepted or later (an offer nobody has accepted waits). The subcontractor must be matched to a QuickBooks vendor (QuickBooks > Match), the job to a customer:job, and the labor item chosen. Each one that cannot go says why.
+- **Same safety rules as material orders:** only while "Allow changes to QuickBooks" is on, sent once, a refusal can be tried again, a silent failure must be checked in QuickBooks before sending again. Topside never changes or closes the purchase order afterwards; the work order's page shows "In QuickBooks as PO ..." and warns if it was changed after sending.
+- Migration 0157. Code: `core/qbd_sub_orders.py`; tests in `core/tests/test_qbd_sub_orders.py`; design in `docs/DESIGN_QBD_SUBCONTRACTOR_POS.md`.

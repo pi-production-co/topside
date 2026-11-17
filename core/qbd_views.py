@@ -351,8 +351,8 @@ def orders_page(request):
 
     from django.utils import timezone
 
-    from . import qbd_invoices, qbd_orders
-    from .models import MaterialOrder, QbdOrderPush
+    from . import qbd_invoices, qbd_orders, qbd_sub_orders
+    from .models import MaterialOrder, QbdOrderPush, QbdSubOrderPush, SubWorkOrder
     u = request.user
     if not u.has_perm("core.view_qbdjob"):
         raise PermissionDenied
@@ -383,6 +383,28 @@ def orders_page(request):
                 messages.success(request, "Each line's unit now goes in QuickBooks' U/M column." if request.POST.get("units") else "Units are written at the end of each line's description again.")
             except ValidationError as e:
                 messages.error(request, " ".join(e.messages))
+        elif request.POST.get("action") == "sub_reset":
+            push = QbdSubOrderPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
+            try:
+                if push is None or not request.POST.get("looked"):
+                    raise ValidationError("Tick the box to say you looked in QuickBooks and the purchase order is not there.")
+                qbd_sub_orders.reset(push, u)
+                messages.success(request, "Reset. It can be sent again.")
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+        elif request.POST.get("action") == "sub_send":
+            ids = [int(i) for i in request.POST.getlist("sub") if i.isdigit()][:qbd_sub_orders.MAX_PER_SEND]
+            sent, problems = 0, []
+            for wo in SubWorkOrder.objects.filter(pk__in=ids).select_related("job", "subcontractor"):
+                try:
+                    qbd_sub_orders.send(wo, u, since)
+                    sent += 1
+                except ValidationError as e:
+                    problems.append(f"{wo.po_number or 'work order ' + str(wo.pk)}: {' '.join(e.messages)}")
+            if sent:
+                messages.success(request, f"{sent} subcontractor purchase order{'s' if sent != 1 else ''} queued. The Web Connector sends them the next time it runs.")
+            for pr in problems[:5]:
+                messages.error(request, pr)
         elif request.POST.get("action") == "reset":
             push = QbdOrderPush.objects.filter(pk=int(request.POST.get("push") or 0)).first()
             try:
@@ -427,7 +449,19 @@ def orders_page(request):
     for p in pushes:                                         # what QuickBooks made of each line, with the item's name and type instead of its raw id
         p.line_rows = [{**ln, "item_name": known[ln["item"]].full_name if ln.get("item") in known else "",
                         "item_type": type_label(known[ln["item"]].detail) if ln.get("item") in known else ""} for ln in p.line_info()]
+    # subcontractor work orders (r336): the same lists, for the labor POs
+    sub_ready, sub_waiting, sub_quiet = [], {}, ("Made before the start date.", "Not accepted yet.", "Already in QuickBooks.", "On its way to QuickBooks.")
+    for wo in SubWorkOrder.objects.select_related("job", "subcontractor").order_by("-pk")[:60]:
+        why = qbd_sub_orders.blocked(wo, since, lk)
+        if not why:
+            sub_ready.append({"wo": wo, "number": wo.po_number or "assigned when sent", "amount": f"{qbd_sub_orders.total_cents(wo) / 100:,.2f}",
+                              "vendor": qbd_sub_orders.matched_vendor(wo.subcontractor), "customer": qbd_invoices.matched_record(wo.job)})
+        elif why not in sub_quiet:
+            sub_waiting[why] = sub_waiting.get(why, 0) + 1
+    sub_pushes = list(QbdSubOrderPush.objects.select_related("work_order", "work_order__subcontractor", "job").order_by("-id")[:30])
     return render(request, "core/qbd_orders.html", {
+        "sub_ready": sub_ready[:100], "sub_ready_total": len(sub_ready), "sub_skipped": sorted(sub_waiting.items(), key=lambda kv: -kv[1]), "sub_pushes": sub_pushes,
+        "sub_item": lk.po_sub_item,
         **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
         "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
         "has_items": QbdRecord.objects.filter(kind="item").exists(), "auto_on": lk.auto_send_orders, "units_on": lk.send_units})

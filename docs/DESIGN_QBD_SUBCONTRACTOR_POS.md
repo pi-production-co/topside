@@ -1,6 +1,6 @@
 # Design: subcontractor work orders to QuickBooks as purchase orders (stage 4)
 
-Status: **proposal, nothing built.** Prep already in place: a subcontractor can be matched to a QuickBooks vendor by hand (Match tab, same as suppliers), and a **"Item for subcontractor labor on purchase orders"** choice exists on the QuickBooks settings page (optional). Everything else reuses stage 1.
+Status: **built (r336)** with these choices: sent by hand by an owner from the Purchase orders page, Accepted or later, dated the day it is sent, one labor item for all subs, one line per work order. Code `core/qbd_sub_orders.py`, model `QbdSubOrderPush`. Prep that was already in place: a subcontractor can be matched to a QuickBooks vendor by hand (Match tab, same as suppliers), and a **"Item for subcontractor labor on purchase orders"** choice exists on the QuickBooks settings page (optional). Everything else reuses stage 1.
 
 ## 1. What a sub work order is
 

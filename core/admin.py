@@ -1247,8 +1247,11 @@ class SubWorkOrderAdmin(ModelAdmin):
     def purchase_order(self, obj):
         if obj is None or not obj.pk:
             return "Save the work order first."
+        from . import qbd_sub_orders
         label = f"Print PO {obj.po_number}" if obj.po_number else "Make and print PO"
-        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', reverse("sub_po", args=[obj.pk]), label)
+        link = format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', reverse("sub_po", args=[obj.pk]), label)
+        status = qbd_sub_orders.status_text(obj)
+        return format_html('{} <span style="opacity:.75;margin-left:10px">{}</span>', link, status) if status else link
 
     @admin.display(description="$/sq")
     def rate_sq(self, obj):

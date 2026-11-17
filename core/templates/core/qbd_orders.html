@@ -49,5 +49,24 @@
         <p><b>What QuickBooks answered</b></p><pre style="white-space:pre-wrap;word-break:break-all">{{ p.job.response|default:"(nothing kept: this was sent before answers were kept)" }}</pre></details></td></tr>{% endif %}
       {% endfor %}</table>
     {% else %}<span class="muted"> Nothing yet.</span>{% endif %}</div>
+  <h2 id="qo-subs-head" style="font-size:1.2rem;font-weight:750;margin:26px 0 4px">Subcontractor work orders</h2>
+  <p class="muted">The labor purchase order for a crew: one line for the work, to the subcontractor's QuickBooks vendor, on the job's customer:job{% if sub_item %}, on the item <b>{{ sub_item.full_name }}</b>{% endif %}. Only work orders that have been accepted. The line is squares times the rate, or the PO total you typed. It is dated the day it is sent, and the crew's special instructions stay in Topside. Sent by hand, once, and Topside never changes or closes it in QuickBooks afterwards.{% if not sub_item %} <b>Choose the subcontractor labor item on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> first.</b>{% endif %}</p>
+  <form method="post" class="card" id="qo-sub-ready">{% csrf_token %}<input type="hidden" name="action" value="sub_send"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+    <b>{{ sub_ready_total }}</b> work order{{ sub_ready_total|pluralize }} ready{% if sub_ready_total > sub_ready|length %} (first {{ sub_ready|length }} shown){% endif %}. Up to {{ max }} at a time.
+    {% if sub_ready %}<table><tr><th></th><th>PO</th><th>Subcontractor &rarr; QuickBooks vendor</th><th>Job &rarr; QuickBooks customer:job</th><th>Work</th><th>Amount</th></tr>
+      {% for r in sub_ready %}<tr><td><input type="checkbox" name="sub" value="{{ r.wo.pk }}" aria-label="Send work order {{ r.wo.pk }}"></td><td>{{ r.number }} <span class="muted">{{ r.wo.get_status_display }}</span></td><td>{{ r.wo.subcontractor.company }} &rarr; {{ r.vendor.full_name }}</td><td>{{ r.wo.job.job_number }} &rarr; {{ r.customer.full_name }}</td><td>{{ r.wo.scope }}</td><td>${{ r.amount }}</td></tr>{% endfor %}</table>
+    {% if manage and writes_open %}<p><button type="submit" id="qo-sub-send">Send the ticked work orders</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}{% endif %}
+  </form>
+  {% if sub_skipped %}<div class="card" id="qo-sub-skipped"><b>Work orders not ready, and why</b><ul class="muted">{% for why, n in sub_skipped %}<li>{{ n }}: {{ why }}</li>{% endfor %}</ul>
+    <p class="muted">Match the subcontractor and the job on the <a href="{% url 'qbd_match' %}">Match</a> tab.</p></div>{% endif %}
+  <div class="card" id="qo-sub-pushes"><b>Subcontractor orders recently sent</b>
+    {% if sub_pushes %}<table>{% for p in sub_pushes %}<tr><td>{{ p.ref_number|default:p.work_order_id }}</td><td>{{ p.work_order.subcontractor.company }}</td><td>{{ p.get_outcome_display }}</td><td class="muted">{{ p.error }}</td>
+      <td>{% if manage and p.outcome == "unknown" or manage and p.outcome == "refused" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sub_reset"><input type="hidden" name="push" value="{{ p.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+        <label class="muted"><input type="checkbox" name="looked" value="1"> I looked in QuickBooks: it is not there</label> <button type="submit">Allow sending again</button></form>{% endif %}</td></tr>
+      {% if manage and p.job %}<tr><td colspan="5"><details class="muted"><summary>Show request and answer</summary>
+        <p><b>What Topside sent</b></p><pre style="white-space:pre-wrap;word-break:break-all">{{ p.job.body }}</pre>
+        <p><b>What QuickBooks answered</b></p><pre style="white-space:pre-wrap;word-break:break-all">{{ p.job.response|default:"(nothing kept)" }}</pre></details></td></tr>{% endif %}
+      {% endfor %}</table>
+    {% else %}<span class="muted"> Nothing yet.</span>{% endif %}</div>
 </div>
 {% endblock %}
