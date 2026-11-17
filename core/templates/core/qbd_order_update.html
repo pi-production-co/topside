@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 900px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl button { font-size:.95rem; padding:8px 14px; border-radius:8px; border:1px solid var(--acc); background:var(--acc); color:#fff; cursor:pointer; font-weight:700; }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl table { width:100%; border-collapse:collapse; margin-top:8px; } .cl th { text-align:left; font-size:.8rem; color:var(--m); }
+  .cl td, .cl th { padding:6px 8px 6px 0; vertical-align:top; }
+  .cl .st-added td:last-child { color:var(--ok); } .cl .st-removed td:nth-child(2) { color:var(--bad); text-decoration:line-through; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-order-update">
+  {% tab_strip_auto %}
+  <h1>Update purchase order {{ ref|default:order.pk }} in QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_orders' %}">&larr; Purchase orders</a> &middot; {{ order.supplier.name }} &middot; job {{ order.job.job_number }}</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <div class="card">
+    <b>What would change</b>
+    {% if detail.count %}
+      <table>
+        {% for h in detail.header %}<tr><th>{{ h.label }}</th><td>{{ h.old }}</td><td>&rarr; {{ h.new }}</td></tr>{% endfor %}
+        <tr><th>Line</th><th>Now in QuickBooks (as sent)</th><th>Will become</th></tr>
+        {% for r in detail.lines %}{% if r.state != "same" %}<tr class="st-{{ r.state }}"><td>{% if r.state == "added" %}New line{% elif r.state == "removed" %}Taken off{% else %}Changed{% endif %}</td><td>{{ r.old }}</td><td>{% if r.state == "removed" %}<b>will be removed</b>{% else %}{{ r.new }}{% endif %}</td></tr>{% endif %}{% endfor %}
+      </table>
+      <p class="muted">Lines that did not change are sent again as they are. A price put on a line in QuickBooks is kept.</p>
+    {% else %}<p class="muted">Nothing differs from what was sent.</p>{% endif %}
+  </div>
+  <div class="card">
+    <b>How it works</b>
+    <p class="muted">Pressing the button does not change anything yet. The next time the Web Connector runs, Topside first <b>reads the purchase order from QuickBooks</b>. It only goes ahead if the purchase order is still open, nothing has been received or billed against it, it is still for the same vendor, and nobody added, removed or re-pointed a line there. Otherwise it stops, says why on the Purchase orders page, and changes nothing: update it in QuickBooks by hand. The supplier on an order can never be changed this way.</p>
+    {% if why %}<p id="qou-why" style="color:var(--bad)"><b>Cannot be updated now:</b> {{ why }}</p>
+    {% elif detail.count %}<form method="post">{% csrf_token %}<button type="submit" id="qou-go">Update it in QuickBooks</button></form>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -78,6 +78,17 @@ def fingerprint(order, lk=None):
     return hashlib.sha1("\n".join(parts).encode()).hexdigest()
 
 
+def snapshot(order, lk=None):
+    """What an order asks the supplier for, as a dict: the expected date and each line (its Topside id, text, quantity, unit, QuickBooks item). Saved when the order is sent, so a later update
+    can show a before and after, and pair each line with the line QuickBooks made."""
+    lk = lk or qbd.link()
+    lines = []
+    for ln in order.lines.select_related("price_book_item", "price_book_item__qbd_item").order_by("pk"):
+        rec = item_for(ln, lk)
+        lines.append({"pk": ln.pk, "text": line_text(ln, with_unit=False), "unit": ln.unit or "", "qty": _qty(Decimal(ln.quantity)), "item": rec.list_id if rec else ""})
+    return {"expected": order.delivery_date.isoformat() if order.delivery_date else "", "lines": lines}
+
+
 def blocked(order, since=None, lk=None):
     """Why this order cannot be sent right now, in words for the office; '' when it can."""
     lk = lk or qbd.link()
@@ -180,6 +191,7 @@ def send(order, user=None, since=None):
         job = qbd.enqueue_write("po_add", lambda pk: body_for(order, pk, lk), user)
         push.job, push.outcome, push.error, push.requested_by = job, QbdPush.Outcome.WAITING, "", user
         push.amount_cents, push.ref_number, push.fingerprint = priced_total_cents(order), order.po_number, fingerprint(order, lk)
+        push.snapshot = json.dumps(snapshot(order, lk))
         push.save()
     return push
 
@@ -228,7 +240,10 @@ def status_text(order):
     if push.outcome == QbdPush.Outcome.POSTED:
         text = f"In QuickBooks as PO {push.ref_number or order.po_number}, sent {push.posted_at:%b} {push.posted_at.day}."
         if push.fingerprint and push.fingerprint != fingerprint(order):
-            text += " Changed since it was sent: update it in QuickBooks by hand."
+            text += " Changed since it was sent: an owner can use Update in QuickBooks on the Purchase orders page, or update it there by hand."
+        upd = push.updates.first()
+        if upd is not None and upd.outcome == QbdPush.Outcome.WAITING:
+            text += " An update is on its way to QuickBooks."
         return text
     if push.outcome == QbdPush.Outcome.WAITING:
         return "On its way to QuickBooks."

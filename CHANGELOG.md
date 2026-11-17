@@ -959,3 +959,12 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Which work orders:** Accepted or later (an offer nobody has accepted waits). The subcontractor must be matched to a QuickBooks vendor (QuickBooks > Match), the job to a customer:job, and the labor item chosen. Each one that cannot go says why.
 - **Same safety rules as material orders:** only while "Allow changes to QuickBooks" is on, sent once, a refusal can be tried again, a silent failure must be checked in QuickBooks before sending again. Topside never changes or closes the purchase order afterwards; the work order's page shows "In QuickBooks as PO ..." and warns if it was changed after sending.
 - Migration 0157. Code: `core/qbd_sub_orders.py`; tests in `core/tests/test_qbd_sub_orders.py`; design in `docs/DESIGN_QBD_SUBCONTRACTOR_POS.md`.
+
+
+## r337 - Update a purchase order that is already in QuickBooks
+
+- **Material orders that changed after they were sent can now be updated in QuickBooks.** On **QuickBooks > Purchase orders**, a sent order that has changed (a quantity, a material added or taken off, the delivery date) shows **Changed since it was sent** with **Update in QuickBooks** (owners). It opens a page that lists exactly what will change, old and new, and asks you to confirm. Nothing is ever updated automatically.
+- **It reads before it writes.** After you confirm, the Web Connector first reads the purchase order from QuickBooks, and only changes it if that is safe: the PO is still open, nothing has been received or billed against it, it is still for the same vendor, and nobody added, removed or re-pointed a line in QuickBooks. Otherwise it stops, says why on the page, and changes nothing ("update it in QuickBooks by hand"). It uses the fresh edit number, so an accountant's edits cannot collide.
+- **Lines:** every line is sent again (a line left out would be deleted by QuickBooks), new lines are added, lines taken off the order are removed. A price the accountant put on a line in QuickBooks is kept. The supplier on a sent order is never changed this way.
+- **Results:** Updated, Not updated (with QuickBooks' reason; safe to try again), or "never got an answer" (look in QuickBooks, then tick the box to allow another try). One update at a time per order.
+- Only material orders so far. First try it on the test copy of the company file (see `docs/DESIGN_QBD_PURCHASE_ORDER_UPDATES.md`, section 10). Migration 0158; tests in `core/tests/test_qbd_order_updates.py`.

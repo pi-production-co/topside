@@ -409,6 +409,9 @@ def _fail(job, msg):
     elif job.kind == "sub_po_add":
         from . import qbd_sub_orders
         qbd_sub_orders.record_failure(job, msg, was_sent)
+    elif job.kind in ("po_check", "po_mod"):
+        from . import qbd_order_updates
+        qbd_order_updates.record_failure(job, msg, was_sent)
 
 
 def _handle(job, response):
@@ -478,6 +481,12 @@ def _handle_write(job, root):
     elif job.kind == "sub_po_add":
         from . import qbd_sub_orders
         qbd_sub_orders.record_answer(job, rs)
+    elif job.kind == "po_check":
+        from . import qbd_order_updates
+        qbd_order_updates.record_check(job, rs)
+    elif job.kind == "po_mod":
+        from . import qbd_order_updates
+        qbd_order_updates.record_change(job, rs)
     elif job.kind == "item_unitset":
         from . import qbd_units
         qbd_units.record_answer(job, rs)

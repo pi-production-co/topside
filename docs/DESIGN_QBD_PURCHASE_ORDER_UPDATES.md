@@ -62,3 +62,9 @@ Stage 1 only writes; this stage also needs a **parameterised read** (one transac
 1. How often do sent orders change? (If rarely, the confirm screen and the by-hand fallback may be enough for a long time.)
 2. Does your accountant edit purchase orders in QuickBooks, or only receive items and enter bills against them?
 3. Is a confirmation screen with a before/after comfortable, or too heavy for a quantity change?
+
+## 10. As built (r337)
+
+Built for **Material orders** (subcontractor purchase orders are not covered yet). Code: `core/qbd_order_updates.py`; models `QbdOrderUpdate` and `QbdOrderPush.snapshot` (migration 0158); the confirmation page is `QuickBooks > Purchase orders > Update in QuickBooks` (`qbd_order_update`). The read and the change are two Web Connector jobs, `po_check` and `po_mod`, run one after the other in the same session. The refusal rules of section 3 are all in `evaluate()`. Two small choices beyond the design: a price the accountant put on a line in QuickBooks is kept when Topside has no price for it, and an order's delivery date is only sent when it has one (clearing a date in Topside does not clear it in QuickBooks).
+
+**Still to verify on the test file (section 8):** that QuickBooks answers the read with the fields `evaluate()` looks at (`IsManuallyClosed`, `IsFullyReceived`, `LinkedTxn`, each line's `ReceivedQuantity`), and that it accepts the modify with the saved line ids. Until that has been seen once, treat the first update as a test: do it on the test copy of the company file, and read "Show request and answer".

@@ -1502,6 +1502,7 @@ class QbdOrderPush(Timestamped):
     amount_cents = models.BigIntegerField(default=0)
     fingerprint = models.CharField(max_length=40, blank=True)
     line_ids = models.TextField(blank=True, editable=False, help_text="What QuickBooks made of each line, as JSON: its line id, item, quantity, rate and amount. A later update needs the line ids.")
+    snapshot = models.TextField(blank=True, editable=False, help_text="What was sent, as JSON: the expected date and, for each line, the Topside line, its text, quantity and item. Lets an update show a before and after, and pair each line with QuickBooks' line.")
     error = models.CharField(max_length=500, blank=True)
     posted_at = models.DateTimeField(null=True, blank=True)
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
@@ -1517,6 +1518,32 @@ class QbdOrderPush(Timestamped):
         except ValueError:
             return []
         return data if isinstance(data, list) else []
+
+
+class QbdOrderUpdate(Timestamped):
+    """
+    One attempt to change a Material order's purchase order that is already in QuickBooks (core/qbd_order_updates.py; design in docs/DESIGN_QBD_PURCHASE_ORDER_UPDATES.md).
+    Two steps, so a change is never built from stale data: the Web Connector first reads the purchase order from QuickBooks (`check_job`), Topside decides from that fresh answer whether
+    it is safe, and only then queues the change (`change_job`). Outcomes: waiting (in progress), posted (updated), refused (nothing was changed, safe to try again, `error` says why),
+    unknown (no answer came back to the change: look in QuickBooks before trying again).
+    """
+    push = models.ForeignKey(QbdOrderPush, on_delete=models.CASCADE, related_name="updates")
+    check_job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_update_checks")
+    change_job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_update_changes")
+    outcome = models.CharField(max_length=8, choices=QbdPush.Outcome.choices, default=QbdPush.Outcome.WAITING, db_index=True)
+    stage = models.CharField(max_length=8, default="check", help_text="check = waiting for QuickBooks' answer to the read; change = the change itself is queued or sent.")
+    error = models.CharField(max_length=500, blank=True)
+    fingerprint_before = models.CharField(max_length=40, blank=True)
+    fingerprint_after = models.CharField(max_length=40, blank=True)
+    plan = models.TextField(blank=True, editable=False, help_text="What was asked of QuickBooks, as JSON (the line each Topside line was paired with), kept so the answer can refresh the saved line ids.")
+    finished_at = models.DateTimeField(null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"Update of {self.push} ({self.get_outcome_display()})"
 
 
 class QbdSubOrderPush(Timestamped):
