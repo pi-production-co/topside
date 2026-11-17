@@ -15,7 +15,7 @@
 {% block content %}
 <div class="ei" id="email-inbox">
   <h1>Email inbox</h1>
-  <p class="why">When a lead writes back to your company email, the reply appears on their timeline, the automatic emails to them stop, they go on today's call list, and the team is told. Only mail from people on the Prospects list is kept. Everything else is ignored and not saved.</p>
+  <p class="why">When a lead writes back to your company email, the reply appears on their timeline, the automatic emails to them stop, they go on today's call list, and the team is told. Only mail from people on the Prospects list is kept. Everything else is ignored and not saved, with one exception: roof measurement report PDFs from Roofr and RoofOrders in the mailboxes read here are also picked up for <a href="{% url 'measurement_inbox' %}">Paperwork &gt; Report inbox</a> (the PDF is kept, nothing else in the email). The company mailbox (the company email under Setup &gt; Branding) is where those reports arrive, so tick it below.</p>
   <div class="ei-card" id="ei-graph"><h2>Microsoft 365: each estimator's own mailbox (recommended)</h2>
     <p>Microsoft connection set up: {% if graph %}<b class="ok">yes</b>{% else %}<b class="no">no</b>{% endif %}</p>
     {% if graph %}<form method="post">{% csrf_token %}<input type="hidden" name="save_mailboxes" value="1">
