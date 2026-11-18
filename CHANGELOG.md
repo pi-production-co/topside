@@ -985,3 +985,12 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **A real run** copies each video onto its job, one at a time, without holding it in memory. Videos show where videos always show on a job. A video bigger than the limit, or in a kind the app cannot play (only MP4, MOV and WEBM are kept), is skipped and counted. Videos have no preview picture. A video that will not come is counted and the run carries on.
 - Nothing is copied twice, and photos and documents already copied are not touched: running it with videos ticked after the photos finished only adds videos. The run list shows the video numbers.
 - Migration 0160. Docs in `docs/HCP_FILES.md`; tests in `core/tests/test_hcp_videos.py`.
+
+
+## r340 - Less access for the email setup, and report PDFs by forwarding
+
+- **Setup > Email inbox now starts with a plain explanation of how much of your email Topside gets**, from least to most: by hand, forwarding only the report emails, Microsoft 365 limited to one shared mailbox, and Microsoft 365 with several mailboxes. Whatever is chosen, only report PDFs and replies from your Prospects are kept.
+- **Microsoft 365 steps rewritten around one mailbox.** The restriction step now says to make a group of **only the company mailbox** (add estimators only if their lead conversations should be tracked), and gives the `Test-ApplicationAccessPolicy` check so IT can prove Topside can open that mailbox and no other. The page also notes Microsoft's newer RBAC for Applications does the same job.
+- **Forwarding with no mailbox access at all.** New steps on the page: a mail-receiving service (Postmark, Mailgun or SendGrid) posts the forwarded emails to Topside's inbound address, and IT adds one Exchange mail flow rule that Bccs only the Roofr and RoofOrders emails to it. Topside then never connects to Microsoft.
+- **The inbound address now takes report PDFs** (before, it only read the text of replies): as uploaded files, as a list of base64 attachments (Postmark, Zapier, Make), or inside the whole email. Same rules as the other doors: only recognised reports are kept, never twice, nothing else in the email is saved. Posts up to 40 MB are accepted.
+- No migration. Docs in `docs/MEASUREMENT_REPORTS.md`; tests in `core/tests/test_inbound_reports.py`.

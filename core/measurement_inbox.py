@@ -10,6 +10,8 @@ Email: from_email_message() reads the PDFs attached to a message (IMAP); from_gr
 email, so ordinary attachments never clutter the inbox. The same PDF is never taken twice (its checksum is unique).
 """
 import base64
+import email
+import email.policy
 import hashlib
 import logging
 import re
@@ -194,6 +196,48 @@ def from_email_message(msg):
             continue
         if take_pdf(data, name, "email", str(msg["From"] or ""), str(msg["Subject"] or ""), (msg["Message-ID"] or "").strip(), _received(msg), only_known=True):
             kept += 1
+    return kept
+
+
+def _looks_like_mime(text):
+    head = (text or "")[:6000].lower()
+    return "mime-version:" in head or "\ncontent-type:" in head or head.startswith("content-type:")
+
+
+def from_inbound(files=(), listed=(), raw="", from_addr="", subject="", message_id=""):
+    """The report PDFs in an email a mail service posted to Topside's inbound address (core/inbox_views.py). Services send attachments in different ways, all taken here:
+    `files` = uploaded files of a form post (SendGrid, Mailgun), `listed` = a list of {Name/name, Content/content (base64), ContentType} (Postmark, Zapier, Make), `raw` = the whole
+    email as text (SendGrid raw mode, a Cloudflare Email Worker). Only PDFs this system recognises are kept; nothing else in the email is saved. Returns how many were kept."""
+    kept = 0
+
+    def keep(data, name):
+        nonlocal kept
+        if take_pdf(data, name, "email", from_addr, subject, message_id, None, only_known=True):
+            kept += 1
+
+    for f in files or ():
+        name = getattr(f, "name", "") or ""
+        if _is_pdf(name, getattr(f, "content_type", "")) and (getattr(f, "size", 0) or 0) <= MAX_PDF:
+            keep(f.read(MAX_PDF + 1), name)
+    for a in (listed if isinstance(listed, (list, tuple)) else ()):
+        if not isinstance(a, dict):
+            continue
+        name = str(a.get("Name") or a.get("name") or a.get("filename") or a.get("FileName") or "")
+        ctype = str(a.get("ContentType") or a.get("content_type") or a.get("type") or "")
+        content = a.get("Content") or a.get("content") or ""
+        if not _is_pdf(name, ctype) or not isinstance(content, str) or len(content) * 3 // 4 > MAX_PDF + 4:
+            continue
+        try:
+            data = base64.b64decode(content, validate=False)
+        except Exception:                                                      # noqa: BLE001 - one odd attachment never blocks the rest
+            continue
+        keep(data, name)
+    if raw and _looks_like_mime(raw):
+        try:
+            msg = email.message_from_bytes(raw.encode("utf-8", "replace") if isinstance(raw, str) else raw, policy=email.policy.default)
+            kept += from_email_message(msg)
+        except Exception:                                                      # noqa: BLE001
+            log.warning("Report inbox: an inbound email could not be read")
     return kept
 
 

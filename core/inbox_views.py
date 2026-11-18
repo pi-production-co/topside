@@ -11,8 +11,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import lead_inbox
+from django.core.exceptions import RequestDataTooBig
+
+from . import lead_inbox, measurement_inbox
 from .models import Employee, InboxStatus, LeadEmail, MailboxLink
+
+MAX_INBOUND = 40 * 1024 * 1024        # the biggest post accepted at the inbound address (an email with a roof report PDF or two)
 
 
 def can_manage(request):
@@ -25,18 +29,39 @@ def inbound(request, token):
     want = lead_inbox.secret()
     if not want or not hmac.compare_digest(token.encode(), want.encode()):
         raise Http404
-    data = request.POST
+    try:
+        declared = int(request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        declared = 0
+    if declared > MAX_INBOUND:
+        return JsonResponse({"ok": False, "error": "too large"}, status=413)
+    files = []
+    try:
+        data = request.POST
+        files = list(request.FILES.values())
+    except RequestDataTooBig:                                      # a very large text field (a whole email posted as one field): refused rather than guessed at
+        return JsonResponse({"ok": False, "error": "too large"}, status=413)
     if request.content_type == "application/json":
         try:
-            data = json.loads(request.body or b"{}")
+            data = json.loads(request.read(MAX_INBOUND + 1) or b"{}")           # read directly: attachments inside the JSON are bigger than the usual limit on text fields
         except ValueError:
+            return JsonResponse({"ok": False}, status=400)
+        if not isinstance(data, dict):
             return JsonResponse({"ok": False}, status=400)
 
     def pick(*keys):
         return next((str(data.get(k)) for k in keys if data.get(k)), "")
     body = pick("text", "body-plain", "stripped-text", "TextBody", "body") or lead_inbox._html_to_text(pick("html", "body-html", "HtmlBody"))
-    rec = lead_inbox.ingest(pick("from", "From", "sender"), pick("subject", "Subject"), body, pick("message_id", "Message-Id", "MessageID", "message-id"))
-    return JsonResponse({"ok": True, "stored": bool(rec)})
+    sender, subject, mid = pick("from", "From", "sender"), pick("subject", "Subject"), pick("message_id", "Message-Id", "MessageID", "message-id")
+    rec = lead_inbox.ingest(sender, subject, body, mid)
+    out = {"ok": True, "stored": bool(rec)}
+    try:                                                           # roof measurement report PDFs (core/measurement_inbox.py); never allowed to break taking in a reply
+        reports = measurement_inbox.from_inbound(files, data.get("Attachments") or data.get("attachments") or [], pick("raw", "RawEmail", "raw_email", "email"), sender, subject, mid)
+    except Exception:                                              # noqa: BLE001
+        reports = 0
+    if reports:
+        out["reports"] = reports
+    return JsonResponse(out)
 
 
 @never_cache
