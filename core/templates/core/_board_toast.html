@@ -71,7 +71,6 @@ window.BoardKit = (function () {
       '<select name="type" aria-label="What are you logging?">' + logCfg.types.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('') + '</select>';
     if (ctx.jobs) h += '<select name="job" aria-label="Which job?">' + ctx.jobs.map(function (j) { return '<option value="' + j[0] + '">' + esc(j[1]) + '</option>'; }).join('') + '<option value="">No specific job</option></select>';
     h += '<textarea name="body" placeholder="What happened? Type @ to mention someone." aria-label="Details" maxlength="5000"></textarea>';
-    if (logCfg.qbo) h += '<label class="lg-qb" style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" name="qb" value="1"> Send this note to QuickBooks</label>';
     var mic = (logCfg.voice && logCfg.voice.on && window.TopsideVoice && TopsideVoice.supported()) ? '<button type="button" class="lg-mic vc-btn">Dictate</button>' : '';
     h += '<div class="lg-row">' + mic + '<small>Ctrl+Enter to add</small><button type="submit">Add</button></div></form>';
     return h;

@@ -73,6 +73,11 @@ def save(user, posted):
         if (getattr(lk, field + "_id") or None) != (rec.pk if rec else None):
             setattr(lk, field, rec)
             changes.append(f"{label}: {rec.full_name if rec else 'none'}")
+    if "job_label" in posted:                                          # the word a job with no name of its own is called when matching it to QuickBooks
+        label = " ".join((posted.get("job_label") or "").split())[:60] or "Roofing"
+        if label != lk.job_label:
+            lk.job_label = label
+            changes.append(f"Job name in QuickBooks: {label}")
     if changes:
         lk.save()
         qbd._log(user, "QuickBooks settings changed. " + "; ".join(changes))

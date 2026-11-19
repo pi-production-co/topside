@@ -8,13 +8,12 @@ Getting started (r341): a welcome tour shown once to a new login, and a Getting 
     Everyone who had a login when this was added was marked as having seen it, so only people added later get the tour on their own; anyone can replay it.
   * Nothing here changes any customer, job or money record.
 """
-from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from . import assistant, branding, myday
-from .models import Employee, OnboardingProgress
+from .models import OnboardingProgress
 
 # What each kind of person does first. (key, title, what it is for, url name). A step is only shown when that person may open the page.
 EVERYONE = [

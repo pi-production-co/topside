@@ -132,5 +132,5 @@ class PageTests(MatchBase):
 
 
 def customer_full(contact):
-    from ..qbo_invoices import customer_name
+    from ..qb_names import customer_name
     return customer_name(contact)

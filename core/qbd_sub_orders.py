@@ -12,7 +12,7 @@ Special instructions (for the crew) stay in Topside. Topside never changes or cl
 import hashlib
 import json
 import logging
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from xml.sax.saxutils import escape
 
 from django.core.exceptions import ValidationError

@@ -24,13 +24,13 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from . import branding, changelog, estimates, invoices, qbo_invoices
+from . import branding, changelog, estimates, invoices
 from .estimate_share import (  # noqa: F401  (client_ip is re-exported for the views)
     _BOTS,
     _when,
     client_ip,
 )
-from .models import Communication, Invoice, Payment, QboConnection
+from .models import Communication, Invoice, Payment
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +75,6 @@ def make_live(invoice):
     if changed:
         invoice.save(update_fields=["status", "sent_at", "updated_at"])
     ensure_token(invoice)
-    qbo_invoices.auto(invoice)           # best effort: the customer's link works even if QuickBooks is down
     return changed
 
 
@@ -116,18 +115,10 @@ def record_view(invoice, request):
 # --------------------------------------------------------------------------
 # Paying
 # --------------------------------------------------------------------------
-def pay_url(invoice):
-    """QuickBooks' payment page for this invoice, or '' (not sent there yet, paying online turned off, or QuickBooks gave no page)."""
-    if getattr(settings, "DEMO_MODE", False) or not invoice or not invoice.qbo_pay_url:
-        return ""
-    conn = QboConnection.current()
-    return invoice.qbo_pay_url if conn.online_pay and conn.status == QboConnection.Status.CONNECTED else ""
-
-
 def pay_online_ready():
     """
     True when the customer page may show the demo's pretend Pay button (demo site only, fictional data). On the real site the
-    Pay button is a link to QuickBooks' own payment page: see pay_url().
+    Pay button is Stripe's, when Stripe is set up (core/stripe_pay.py).
     """
     return bool(getattr(settings, "DEMO_MODE", False))
 

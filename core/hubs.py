@@ -127,7 +127,6 @@ HUBS = {
         ("Imports and cleanup", "Import from Housecall Pro", "Bring in customers and jobs.", None),
         ("Imports and cleanup", "Import HCP estimates & invoices", "Bring in estimates and invoices.", None),
         ("Imports and cleanup", "Import from QuickBooks", "Bring in QuickBooks data.", None),
-        ("Imports and cleanup", "QuickBooks connection", "Connect to QuickBooks Online.", None),
         ("Imports and cleanup", "Merge duplicate customers", "Fold the same customer, entered many times, into one.", None),
         ("Imports and cleanup", "Merge job segments", "Join split-up jobs.", None),
         ("Imports and cleanup", "Close out old imported jobs", "Clear out jobs nobody will touch again.", None),

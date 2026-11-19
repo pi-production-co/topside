@@ -207,12 +207,6 @@ DEFAULT_FROM_EMAIL = os.environ.get("CRM_EMAIL_FROM", "").strip() or os.environ.
 # Error alerts: set CRM_ALERT_EMAIL (one address or several, separated by commas) to be emailed when a page crashes (core/alerts.py).
 CRM_ALERT_EMAIL = os.environ.get("CRM_ALERT_EMAIL", "").strip()
 
-# Live QuickBooks connection (core/qbo_api.py). The keys come from the app you made at developer.intuit.com and live ONLY in the host's
-# environment settings, never in the code. QBO_ENVIRONMENT is "sandbox" (Intuit's fake companies) or "production".
-QBO_CLIENT_ID = os.environ.get("QBO_CLIENT_ID", "").strip()
-QBO_CLIENT_SECRET = os.environ.get("QBO_CLIENT_SECRET", "").strip()
-QBO_ENVIRONMENT = os.environ.get("QBO_ENVIRONMENT", "sandbox").strip().lower()
-QBO_REDIRECT_URI = os.environ.get("QBO_REDIRECT_URI", "").strip()       # normally left blank; the address is worked out from the page
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -499,7 +493,6 @@ UNFOLD = {
                     {"title": "Import from Housecall Pro", "icon": "upload_file", "link": reverse_lazy("hcp_import"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Import HCP estimates & invoices", "icon": "history_edu", "link": reverse_lazy("hcp_docs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Import from QuickBooks", "icon": "request_page", "link": reverse_lazy("qbo_import"), "permission": "core.roles.sees_hcp_import"},
-                    {"title": "QuickBooks connection", "icon": "link", "link": reverse_lazy("qbo_connection"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge duplicate customers", "icon": "merge_type", "link": reverse_lazy("merge_customers"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Merge job segments", "icon": "merge", "link": reverse_lazy("merge_jobs"), "permission": "core.roles.sees_hcp_import"},
                     {"title": "Close out old imported jobs", "icon": "archive", "link": reverse_lazy("closeout"), "permission": "core.roles.sees_hcp_import"},

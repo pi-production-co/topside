@@ -269,16 +269,6 @@ class PageTests(PayAppBase):
         self.assertEqual(Invoice.objects.count(), 0)
 
 
-class QuickBooksTests(PayAppBase):
-    def test_an_application_goes_to_quickbooks_as_one_line_for_the_amount_due(self):
-        from .. import qbo_invoices as qi
-        inv = self.send(self.make(tear=(20000, 0), shingles=(10000, 0)))
-        lines = qi._lines(inv)
-        self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0]["amount"], D(27000))
-        self.assertIn("Application for Payment No. 1", lines[0]["description"])
-
-
 class EditDraftTests(PayAppBase):
     def test_a_draft_changes_in_place_and_keeps_its_number(self):
         self.send(self.make(tear=(20000, 0)))

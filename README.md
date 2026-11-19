@@ -53,7 +53,6 @@ On your own computer none of these are needed. On the web host (Render) they are
 | `CRM_EMAIL_FROM`, `CRM_ALERT_EMAIL` | The From address, and who is emailed when a page crashes. |
 | `CRM_IMAP_*`, `CRM_MS_*`, `CRM_INBOUND_SECRET` | Reading the inbox for lead emails (see Email inbox in Setup). |
 | **Connections** | |
-| `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `QBO_ENVIRONMENT`, `QBO_REDIRECT_URI` | The QuickBooks **Online** link. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Online payments with Stripe. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Texts and calls. |
 | `GOOGLE_MAPS_API_KEY`, `GOOGLE_PLACES_BIAS` | Map views and address suggestions. |

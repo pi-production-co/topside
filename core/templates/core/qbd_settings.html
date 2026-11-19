@@ -29,6 +29,9 @@
       </select>
       <span class="muted">{{ f.help }}{% if not f.choices %} <b>QuickBooks has none of the right type.</b>{% endif %}</span></div>
     {% endfor %}
+    <div class="row"><label for="f-job_label">Job name in QuickBooks</label>
+      <input type="text" name="job_label" id="f-job_label" value="{{ job_label }}" maxlength="60"{% if not manage %} disabled{% endif %}>
+      <span class="muted">Used only to match a job that has no name of its own, as "Roofing 2026.07.16" (the word, then the date it was sold).</span></div>
     {% if manage %}<button type="submit" id="qs-save">Save</button> <span class="muted">A choice marked "suggested" is only a guess from its name. Nothing is saved until you press Save.</span>{% endif %}
   </form>{% endif %}
 </div>

@@ -580,8 +580,8 @@ def log_types_for(user):
 
 def log_cfg_for(user):
     """Settings the shared log form needs on the page (rendered with json_script)."""
-    from . import qbo_notes, voice
-    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"), "qbo": qbo_notes.ready(),
+    from . import voice
+    return {"types": log_types_for(user), "url": reverse("log_add"), "undo": reverse("log_undo"),
             "voice": voice.cfg(reverse("voice_transcribe")), "uid": user.pk, "mentions": reverse("mention_names")}
 
 
@@ -594,7 +594,7 @@ def log_add(request):
         allowed = {v for v, _ in log_types_for(request.user)}
         if entry_type in {v for v, _ in logs.ENTRY_TYPES} and entry_type not in allowed:
             return _fail("You don't have permission to add that.", 403)
-        result = logs.add_entry(request.user, entry_type, data.get("body"), data.get("job"), data.get("contact"), data.get("qb") is True)
+        result = logs.add_entry(request.user, entry_type, data.get("body"), data.get("job"), data.get("contact"))
     except (moves.MoveError, logs.LogError) as exc:
         return _fail(str(exc))
     from .models import Communication, Note
@@ -1407,7 +1407,7 @@ def invoice_print(request, pk):
     inv = get_object_or_404(Invoice, pk=pk)
     from django.contrib import messages
 
-    from . import estimates as _est, invoice_share as _share, pay_apps, qbo_invoices as _qbo, send_link
+    from . import estimates as _est, invoice_share as _share, pay_apps, send_link
 
     doc = invoices.build(inv, request)
     info = _share.summary(inv)
@@ -1419,7 +1419,6 @@ def invoice_print(request, pk):
         "sl": send_link.form_context("invoice", inv, request, show_email=False) if can_share and info["live"] else None, "next_url": request.get_full_path(),
         "email_ready": _est.email_ready(), "to": doc["customer_email"],
         "edit_app_url": reverse("pay_app_edit", args=[inv.pk]) if request.user.has_perm("core.change_invoice") and pay_apps.can_edit(inv) else "",
-        "qbo": _qbo.status(inv), "can_qbo": request.user.has_perm("core.change_invoice"),
         "subject": _share.default_subject(doc), "message": _share.default_message(doc),
         "flash": list(messages.get_messages(request)),
         "edit_url": reverse("admin:core_invoice_change", args=[inv.pk]) if request.user.has_perm("core.change_invoice") else "",

@@ -1320,6 +1320,7 @@ class QbdLink(Timestamped):
                                 help_text="The QuickBooks item for purchase order lines typed in by hand (not from the price book). Optional.")
     po_sub_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                     help_text="The QuickBooks item for subcontractor labor on a purchase order (used when subcontractor purchase orders are sent). Optional.")
+    job_label = models.CharField("Job name in QuickBooks", max_length=60, default="Roofing", help_text="Used to name a job that has no name of its own when matching it to QuickBooks: \"Roofing 2026.07.16\".")
     send_units = models.BooleanField(default=False, help_text="Send each purchase order line's unit in QuickBooks' U/M column instead of at the end of the description.")
     auto_send_orders = models.BooleanField(default=False, help_text="Send a Material order to QuickBooks as a purchase order as soon as it is placed. Off means an owner sends them by hand.")
     owner_id = models.CharField(max_length=40, editable=False)
@@ -3014,7 +3015,8 @@ class ChangeLog(models.Model):
 
 
 class QboConnection(models.Model):
-    """The one live connection to the company's QuickBooks (core/qbo_api.py). Tokens are stored encrypted and never shown anywhere."""
+    """NO LONGER USED (r344): the live QuickBooks Online connection was retired and its code removed. The row (and its stored, encrypted tokens) is only kept until the table is dropped
+    (see the changelog); nothing reads it any more. The "Job name in QuickBooks" setting moved to QbdLink.job_label."""
     class Status(models.TextChoices):
         CONNECTED = "connected", "Connected"
         RECONNECT = "reconnect", "Needs to be reconnected"
@@ -3059,7 +3061,7 @@ class QboConnection(models.Model):
 
 
 class QboLog(models.Model):
-    """Every failed call to QuickBooks and every connect / refresh / disconnect, for troubleshooting. Never holds a token, key or customer record."""
+    """NO LONGER USED (r344): the log of the retired QuickBooks Online connection. Kept only until the table is dropped."""
     at = models.DateTimeField(auto_now_add=True, db_index=True)
     what = models.CharField(max_length=40)
     request = models.CharField(max_length=300, blank=True)

@@ -21,7 +21,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 
 from .models import Contact, Invoice, Job, QbdMatch, QbdRecord, Subcontractor, Supplier  # noqa: F401
 from .pipeline import CLOSED_KEYS
-from .qbo_invoices import _name_options, job_name
+from .qb_names import job_name, name_options as _name_options
 
 CUTOFF = 0.86
 MAX_SUGGESTIONS = 3
@@ -283,8 +283,8 @@ def children_of(contact):
 
 
 def _job_label():
-    from .models import QboConnection
-    return QboConnection.current().job_label
+    from . import qbd
+    return qbd.link().job_label
 
 
 def decide(match_id, yes, user):

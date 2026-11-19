@@ -292,7 +292,7 @@ def settings_page(request):
             messages.error(request, " ".join(e.messages))
         return HttpResponseRedirect(reverse("qbd_settings"))
     return render(request, "core/qbd_settings.html", {**admin.site.each_context(request), "title": "QuickBooks items and accounts", "manage": manage, "fields": qbd_settings.options(),
-                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists()})
+                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists(), "job_label": qbd.link().job_label})
 
 
 def match_page(request):

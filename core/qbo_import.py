@@ -322,61 +322,6 @@ def _cents(value):
         return 0
 
 
-def _api_lines(doc, total):
-    """Lines of a QuickBooks estimate or invoice as the importer wants them; anything the lines do not explain (tax) becomes one more line."""
-    lines = []
-    for ln in doc.get("Line") or []:
-        kind = ln.get("DetailType")
-        amount = _cents(ln.get("Amount"))
-        if kind == "SalesItemLineItemDetail":
-            d = ln.get("SalesItemLineItemDetail") or {}
-            item = ((d.get("ItemRef") or {}).get("name") or "").strip()
-            desc = _tidy(ln.get("Description") or "")
-            text = f"{_section_name(item)} - {desc}" if item and desc else (desc or item or "Item")
-            qty, unit = _qty(str(d.get("Qty") or "")), _cents(d.get("UnitPrice"))
-            if not qty or not unit or int((qty * unit).quantize(Decimal(1))) != amount:
-                qty, unit = Decimal(1), amount
-            if amount == 0 and not desc:
-                continue
-            lines.append({"text": text[:300], "qty": str(qty), "unit": unit})
-        elif kind == "DiscountLineDetail" and amount:
-            lines.append({"text": "Discount", "qty": "1", "unit": -amount})
-    left = total - sum(int((Decimal(ln["qty"]) * ln["unit"]).quantize(Decimal(1))) for ln in lines)
-    if left:
-        lines.append({"text": "Sales tax and adjustments", "qty": "1", "unit": left})
-    return lines
-
-
-def _api_row(doc, mode, skipped):
-    total = _cents(doc.get("TotalAmt"))
-    if total <= 0:
-        skipped["with no amount"] += 1
-        return None
-    number = str(doc.get("DocNumber") or doc.get("Id") or "")[:60]
-    if not number:
-        skipped["with no number"] += 1
-        return None
-    memo = " ".join(x for x in (doc.get("PrivateNote") or "", (doc.get("CustomerMemo") or {}).get("value") or "") if x)
-    row = {"number": number, "date": (doc.get("TxnDate") or "")[:10], "due": (doc.get("DueDate") or "")[:10] if mode == "invoices" else "",
-           "customer": (doc.get("CustomerRef") or {}).get("name", ""), "vendor": "", "job_text": memo[:300], "open": None,
-           "lines": _api_lines(doc, total), "total": total, "total_dollars": f"{total / 100:,.2f}"}
-    if mode == "estimates":
-        row.update(match_total=-1, txn_status=(doc.get("TxnStatus") or "").lower())
-    else:
-        row["open"] = max(min(_cents(doc.get("Balance")), total), 0)
-    return row
-
-
-def rows_from_api(items, mode):
-    """Estimates or invoices fetched through the live connection, shaped like the rows read from a report file."""
-    skipped, rows = Counter(), []
-    for doc in items:
-        r = _api_row(doc, mode, skipped)
-        if r:
-            rows.append(r)
-    return rows, dict(skipped)
-
-
 NO_ANSWER_DAYS = 60            # an unsold estimate older than this is "No answer", not still waiting
 
 

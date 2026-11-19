@@ -12,12 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import backup, qbo_api
+from . import backup
 from . import hcp_import as hcp
 from . import qbo_detail
 from .demo import qbo as demo_qbo
 from . import qbo_import as qbo
-from .models import BrandSettings, Job, QboConnection
+from .models import BrandSettings, Job
 from .roles import may_hcp_import, may_profit
 
 log = logging.getLogger(__name__)
@@ -39,9 +39,8 @@ def _context(request, **extra):
     state, _last = backup.status()
     demo = [{"label": label, "help": text, "url": reverse("qbo_sample", args=[key])} for key, label, text, _f in demo_qbo.SAMPLES] if settings.DEMO_MODE else []
     return {**admin.site.each_context(request), "title": "Import from QuickBooks", "backup_state": state,
-            "backups_url": reverse("backups"), "demo_samples": demo, "qbo_ready": QboConnection.current().status == QboConnection.Status.CONNECTED and not settings.DEMO_MODE,
-            "qbo_needs_reconnect": QboConnection.current().status == QboConnection.Status.RECONNECT, "connection_url": reverse("qbo_connection"),
-            "since_default": (timezone.localdate() - datetime.timedelta(days=365)).isoformat(), **extra}
+            "backups_url": reverse("backups"), "demo_samples": demo,
+                        "since_default": (timezone.localdate() - datetime.timedelta(days=365)).isoformat(), **extra}
 
 
 def qbo_sample(request, name):
@@ -69,29 +68,6 @@ def _preview(request, mode, plan, skipped, open_info=None, owed=None):
                        no_balance=no_balance, open_info=open_info, open_missing=[n for n in (owed or {}) if n not in ready_numbers][:30] if open_info else [],
                        sample=[r for r in plan if r["status"] == "ready"][:15])
     return render(request, "core/qbo_import.html", context)
-
-
-def _pull(request):
-    """Estimates or invoices straight from the connected QuickBooks (core/qbo_api.py), then the same preview as a file."""
-    kind = "estimates" if request.POST.get("kind") == "estimates" else "invoices"
-    try:
-        since = datetime.date.fromisoformat(request.POST.get("since", "")) if request.POST.get("since") else timezone.localdate() - datetime.timedelta(days=365)
-    except ValueError:
-        since = timezone.localdate() - datetime.timedelta(days=365)
-    try:
-        items = qbo_api.query_all("Estimate" if kind == "estimates" else "Invoice", where=f"TxnDate >= '{since.isoformat()}'", order="TxnDate")
-        rows, skipped = qbo.rows_from_api(items, kind)
-        plan = qbo.make_plan(rows, kind)
-        if kind == "estimates":
-            qbo.decide_estimates([r for r in plan if r["status"] == "ready"])
-    except qbo_api.QboError as exc:
-        messages.error(request, str(exc) + (f" (intuit_tid {exc.tid})" if exc.tid else ""))
-        return HttpResponseRedirect(reverse("qbo_import"))
-    info = None
-    if kind == "invoices":
-        owing = [r for r in plan if (r.get("open") or 0) > 0]
-        info = {"invoices_n": len(owing), "owed_cents": sum(r["open"] for r in owing), "unapplied_n": 0, "api": True}
-    return _preview(request, kind, plan, skipped, info, {})
 
 
 @never_cache
@@ -123,8 +99,6 @@ def qbo_import(request):
             bits.append(f"{made['duplicates']} already there")
         messages.success(request, ". ".join(bits) + ".")
         return HttpResponseRedirect(reverse("qbo_import"))
-    if request.method == "POST" and request.POST.get("do") == "pull":
-        return _pull(request)
     if request.method == "POST":
         upload = request.FILES.get("report")
         mode = request.POST.get("mode") if request.POST.get("mode") in ("purchases", "jobcost", "estimates") else "invoices"

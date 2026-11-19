@@ -76,12 +76,12 @@ class JobNameTests(TestCase):
         self.assertContains(r, "Repair 2025.02.14")
 
     def test_quickbooks_uses_the_job_name(self):
-        from core import qbo_invoices
+        from core import qb_names
         j = self.mk(name="Re-roof 2026.10.02")
-        self.assertEqual(qbo_invoices.job_name(j, "Roofing"), "Re-roof 2026.10.02")
+        self.assertEqual(qb_names.job_name(j, "Roofing"), "Re-roof 2026.10.02")
         Job.objects.filter(pk=j.pk).update(name="")
         j.refresh_from_db()
-        self.assertRegex(qbo_invoices.job_name(j, "Roofing"), r"^Roofing \d{4}\.\d{2}\.\d{2}$")
+        self.assertRegex(qb_names.job_name(j, "Roofing"), r"^Roofing \d{4}\.\d{2}\.\d{2}$")
 
     def test_customers_page_finds_job_by_name(self):
         self.mk(name="Repair 2025.02.14")

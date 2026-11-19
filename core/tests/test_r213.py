@@ -188,12 +188,6 @@ class CheckoutTests(Base):
         self.assertContains(r, "being confirmed")
         self.assertEqual(Payment.objects.count(), 0)
 
-    def test_qbo_link_is_hidden_while_stripe_is_on(self):
-        Invoice.objects.filter(pk=self.inv.pk).update(qbo_pay_url="https://qbo.example/pay")
-        with mock.patch("core.invoice_share.pay_url", return_value="https://qbo.example/pay"):
-            page = self.client.get(reverse("invoice_public", args=[self.inv_token()]))
-        self.assertNotContains(page, "qbo.example")
-
 
 class SettingsTests(Base):
     def test_page_saves_and_never_shows_keys(self):

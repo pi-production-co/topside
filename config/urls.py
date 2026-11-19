@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import timing, job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, daily_report_views, job_docs_views, jobkit_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, text_views, ai_views, bulk_email_views, marketing_views, portfolio_views, sales_hub_views, oncall_views, report_mail_views, automation_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, closeout_views, label_names_views, contact_merge_views, job_names_views, pay_app_views, numbers_views, photo_views, qbo_connect_views, qbo_payment_views, qbo_views, review_views, sort_views, estimator_fix_views, storm_views, after_hours_views, lite_books_views, hubs, views, usage_views, pricebook_cleanup_views, pricebook_from_qb_views, hcp_files_views, business_names_views, assistant_views, measurement_inbox_views, onboarding_views
+from core import timing, job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, daily_report_views, job_docs_views, jobkit_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, text_views, ai_views, bulk_email_views, marketing_views, portfolio_views, sales_hub_views, oncall_views, report_mail_views, automation_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, closeout_views, label_names_views, contact_merge_views, job_names_views, pay_app_views, numbers_views, photo_views, qbo_views, review_views, sort_views, estimator_fix_views, storm_views, after_hours_views, lite_books_views, hubs, views, usage_views, pricebook_cleanup_views, pricebook_from_qb_views, hcp_files_views, business_names_views, assistant_views, measurement_inbox_views, onboarding_views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -232,7 +232,6 @@ urlpatterns = [
     path("app/invoice/<int:pk>/payment/new/", admin.site.admin_view(payment_new_views.payment_new), name="payment_new"),
     path("app/invoice/<int:pk>/print/", admin.site.admin_view(views.invoice_print), name="invoice_print"),
     path("app/invoice/<int:pk>/share/", admin.site.admin_view(invoice_share_views.invoice_share), name="invoice_share"),
-    path("app/invoice/<int:pk>/quickbooks/", admin.site.admin_view(invoice_share_views.invoice_qbo), name="invoice_qbo"),
     path("app/invoice/<int:pk>/email-link/", admin.site.admin_view(invoice_share_views.invoice_email_link), name="invoice_email_link"),
     path("app/day-sheet/", admin.site.admin_view(views.day_sheet), name="day_sheet"),
     path("app/import/", admin.site.admin_view(hcp_views.hcp_import), name="hcp_import"),
@@ -243,16 +242,6 @@ urlpatterns = [
     path("app/price-book/from-quickbooks/", admin.site.admin_view(pricebook_from_qb_views.from_quickbooks), name="pricebook_from_qb"),
     path("app/import/hcp-documents/", admin.site.admin_view(hcp_docs_views.hcp_docs_import), name="hcp_docs"),
     path("app/import/quickbooks/", admin.site.admin_view(qbo_views.qbo_import), name="qbo_import"),
-    path("app/quickbooks/", admin.site.admin_view(qbo_connect_views.qbo_connection), name="qbo_connection"),
-    path("app/quickbooks/connect/", admin.site.admin_view(qbo_connect_views.qbo_connect), name="qbo_connect"),
-    path("app/quickbooks/callback/", admin.site.admin_view(qbo_connect_views.qbo_callback), name="qbo_callback"),
-    path("app/quickbooks/disconnect/", admin.site.admin_view(qbo_connect_views.qbo_disconnect), name="qbo_disconnect"),
-    path("app/quickbooks/invoice-settings/", admin.site.admin_view(qbo_connect_views.qbo_invoice_settings), name="qbo_invoice_settings"),
-    path("app/quickbooks/cost-settings/", admin.site.admin_view(qbo_connect_views.qbo_cost_settings), name="qbo_cost_settings"),
-    path("app/quickbooks/pull-costs/", admin.site.admin_view(qbo_connect_views.qbo_pull_costs), name="qbo_pull_costs"),
-    path("app/quickbooks/send-notes/", admin.site.admin_view(qbo_connect_views.qbo_send_notes), name="qbo_send_notes"),
-    path("app/quickbooks/payments/", admin.site.admin_view(qbo_payment_views.qbo_payments_page), name="qbo_payments"),
-    path("app/quickbooks/log/", admin.site.admin_view(qbo_connect_views.qbo_log), name="qbo_log"),
     path("app/import/quickbooks/sample/<str:name>.csv", admin.site.admin_view(qbo_views.qbo_sample), name="qbo_sample"),
     path("app/jobs/<int:pk>/qbo-detail/", admin.site.admin_view(qbo_views.qbo_job_detail), name="qbo_job_detail"),
     path("app/import/files/", admin.site.admin_view(hcp_files_views.hcp_files), name="hcp_files"),
@@ -315,7 +304,6 @@ urlpatterns = [
     path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
     path("app/payroll/hours/", admin.site.admin_view(payroll_views.payroll_page), name="payroll_hours"),
     path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
-    path("app/notes/<int:pk>/quickbooks/", admin.site.admin_view(job_overview_views.note_quickbooks_toggle), name="note_quickbooks"),
     path("app/reports/", admin.site.admin_view(report_views.report_page), name="report_builder"),
     path("app/reports/save/", admin.site.admin_view(report_views.report_save), name="report_save"),
     path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),

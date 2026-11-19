@@ -87,17 +87,7 @@
   </form>
   {% endif %}
 
-  {% if qbo_ready and not plan %}<form class="hi-card" id="qbo-pull" method="post">{% csrf_token %}<input type="hidden" name="do" value="pull">
-    <h2>Pull straight from QuickBooks</h2>
-    <p class="lead" style="margin:0 0 6px">Reads from the connected QuickBooks (this page only reads) and shows the same preview as a file would. Nothing is saved until you confirm.</p>
-    <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="estimates" checked> <span>Estimates <small>With their lines and QuickBooks' own accepted / rejected status.</small></span></label>
-    <label class="tick" style="margin:2px 0"><input type="radio" name="kind" value="invoices"> <span>Invoices <small>With lines and what is still owed (no Open Invoices file needed).</small></span></label>
-    <label>From this date on <small>Estimates or invoices dated on or after it.</small></label>
-    <input type="date" name="since" value="{{ since_default }}" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg-soft);color:var(--text)">
-    <div><button class="hi-btn" type="submit">Read from QuickBooks and show me what would happen</button></div>
-    <p class="lead" style="margin:8px 0 0">Looking for customers' payments? <a id="qbo-payments-link" href="{% url 'qbo_payments' %}">Pull payments from QuickBooks</a>.</p></form>
-  {% elif qbo_needs_reconnect and not plan %}<div class="hi-note" id="qbo-pull-reconnect">QuickBooks needs to be reconnected before you can pull from it. <a href="{{ connection_url }}">Open the QuickBooks connection</a>.</div>
-  {% elif not plan %}<p class="lead" style="margin:0 0 12px">Want to skip the exports? <a href="{{ connection_url }}">Connect Topside to QuickBooks</a>.</p>{% endif %}
+
 
   {% if demo_samples and not plan %}<div class="hi-card" id="qbo-demo-samples"><h2>Demo: sample QuickBooks files</h2>
     <p class="lead" style="margin:0 0 6px">This is a demo copy, so here are fictional reports in QuickBooks' own layouts, built from the demo's jobs. Download one, upload it below and show the preview.</p>

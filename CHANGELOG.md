@@ -1018,3 +1018,15 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **GitHub now runs all of Topside's tests on every push** (`.github/workflows/tests.yml`): the Django checks, a check that no database change was forgotten, and the whole test suite on a clean computer. A green tick on a commit means it all passed; a red cross means something broke, with the failing test in the run's log (GitHub > Actions).
 - **Next step, in Render:** set the web service's **Auto-Deploy** to **After CI Checks Pass**, so a push that fails its tests is not put on the live site. Steps are in `docs/SAFETY_NET.md`.
 - Nothing in the app changes. The tests use their own throwaway database and never touch the live site's data.
+
+
+## r344 - QuickBooks Online is retired
+
+Topside works with QuickBooks **Desktop** (the Web Connector). The separate live connection to QuickBooks **Online** was never going to be used, so its code, pages and menu entries are gone.
+
+- **Removed:** the QuickBooks connection page and its log; sending invoices to QuickBooks Online (and its Send / Update / Void buttons on the invoice page); the QuickBooks payment page on the customer's invoice; pulling payments and job costs from QuickBooks Online (including the daily cost pull in the hourly job); sending job notes to QuickBooks (the "Send this note to QuickBooks" tick box and links); "Pull straight from QuickBooks" on the Import from QuickBooks page; the four `QBO_*` settings; and about 1,500 lines of code with their tests.
+- **Kept:** everything for QuickBooks Desktop, and the **report-file imports** (Setup > Import from QuickBooks, and the job cost uploads that feed Job Profit), which read files you upload and never connect to QuickBooks.
+- **Moved, not lost:** Desktop's matching still names customers and jobs the way the accountant does ("Hayes, Pat and Sam"), now from `core/qb_names.py`. The "Job name in QuickBooks" setting moved from the Online connection to the QuickBooks Desktop settings page (QuickBooks > Settings), and its old value was copied across (migration 0162).
+- **Privacy page:** the paragraph about connecting to QuickBooks now describes the Desktop connection and no longer mentions QuickBooks' payment page. Please read it once, since it is customer-facing.
+- **Left in place on purpose:** the little "QuickBooks id" columns on invoices, customers and jobs (history, and Desktop uses one to avoid re-sending an invoice that is already in QuickBooks), and the two unused database tables for the old connection (its saved sign-in tokens and log). Dropping those tables is a separate, undoable-only-by-backup step that waits for an owner's go-ahead.
+- Tests: `core/tests/test_qbo_retired.py`. The CI check (r343) now uses newer versions of its GitHub building blocks.
