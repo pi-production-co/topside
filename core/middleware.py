@@ -39,6 +39,34 @@ class RequirePasswordChange:
         return self.get_response(request)
 
 
+class RequireTwoStep:
+    """Owners, executives, bookkeepers and accountants must use two-step sign-in (core/two_step.py). Before the start date set in Setup > Branding they see a reminder once a day;
+    from that date they can only reach the Two-step sign-in page (and sign out, change the password, and load the page's own files) until it is switched on."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and not request.path.startswith(OPEN_PREFIXES):
+            from . import two_step
+            st = two_step.state(user)
+            if st == "enforced":
+                page = reverse("two_step")
+                if request.path not in (page, reverse("admin:logout"), reverse("admin:login"), reverse("admin:password_change"), reverse("admin:password_change_done")):
+                    if request.method == "GET":
+                        messages.warning(request, "Your role needs two-step sign-in. Please set it up now (it takes about two minutes): you can use Topside as soon as it is on.")
+                    return HttpResponseRedirect(page)
+            elif st == "reminder" and request.method == "GET" and not request.path.startswith(("/app/assistant/", "/app/getting-started/tour/")):
+                from django.utils import timezone
+                today = timezone.localdate().isoformat()
+                if request.session.get("ts_reminded") != today:
+                    request.session["ts_reminded"] = today
+                    start = two_step.start_date()
+                    messages.warning(request, f"Your role will need two-step sign-in from {start:%B} {start.day}. Please set it up before then: My day > Two-step sign-in.")
+        return self.get_response(request)
+
+
 class RememberWho:
     """Lets the change history (core/changelog.py) know who is signed in while a request is handled."""
     def __init__(self, get_response):

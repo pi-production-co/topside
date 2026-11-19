@@ -27,6 +27,9 @@
   <h1>Two-step sign-in</h1>
   <p class="muted">An extra safety step: after your password, the app asks for a 6-digit code from an authenticator app on your phone. It is optional. Even if someone learns your password, they cannot sign in without your phone.</p>
 
+  {% if policy == "enforced" %}<p class="err" id="ts-required">Your role requires two-step sign-in. Set it up below to continue using Topside.</p>
+  {% elif policy == "reminder" %}<p class="err" id="ts-required">Your role will require two-step sign-in from {{ start|date:"F j" }}. Please set it up before then.</p>
+  {% elif required and on %}<p class="muted" id="ts-required">Two-step sign-in is required for your role, and it is on.</p>{% endif %}
   {% if message %}<p class="ok" id="ts-message">{{ message }}</p>{% endif %}
   {% if error %}<p class="err" id="ts-error">{{ error }}</p>{% endif %}
 

@@ -1720,7 +1720,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     change_password_form = AdminPasswordChangeForm
     actions = ["require_new_password", "reset_two_step"]
     list_before_template = "core/_phone_generic.html"
-    list_display = ("username", "employee_link", "email", "is_staff", "is_active", "two_step_on")
+    list_display = ("username", "employee_link", "email", "is_staff", "is_active", "two_step_on", "two_step_must")
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("employee", "two_step")
@@ -1759,6 +1759,11 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     def two_step_on(self, obj):
         ts = getattr(obj, "two_step", None)
         return bool(ts and ts.enabled)
+
+    @admin.display(description="Must use two-step", boolean=True)
+    def two_step_must(self, obj):
+        from . import two_step
+        return two_step.required_for(obj)
 
     @admin.action(description="Switch off two-step sign-in (lost phone)")
     def reset_two_step(self, request, queryset):
@@ -1800,6 +1805,10 @@ class BrandSettingsAdmin(ModelAdmin):
         ("Subcontractor purchase orders", {
             "description": "The agreement printed on every subcontractor purchase order, after the job description.",
             "fields": ("sub_po_terms",),
+        }),
+        ("Sign-in security", {
+            "description": "Owners, executives, bookkeepers and accountants can be required to use two-step sign-in. Pick the date it starts: before it they see a reminder, from it they must set it up before using Topside. Anyone who loses their phone can be reset from Users.",
+            "fields": ("two_step_required_from",),
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",

@@ -1060,3 +1060,12 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - This permanently deletes whatever was stored there; the only way back is restoring a backup taken before the deploy. The invoice, customer and job "QuickBooks id" columns, and the report-file imports, are untouched.
 - If Topside was ever connected to QuickBooks Online, the access it was given still shows in your Intuit developer account until you revoke it there (the saved tokens are gone, but it is tidier to remove the authorisation too).
 - Test: `core/tests/test_qbo_retired.py`.
+
+
+## r348 - Two-step sign-in is required for the people in charge
+
+- **Owners, executives, bookkeepers and accountants must now use two-step sign-in** (a code from an authenticator app, after the password), from a date an owner sets at **Setup > Branding > Sign-in security**. Nothing changes until a date is set.
+- **Before the date:** they see a reminder once a day. **From the date:** they are taken to the Two-step sign-in page and can only sign out, change their password or set it up, until it is on; then everything opens again. Once the requirement applies they cannot switch it off (an owner can reset someone who lost their phone from Users).
+- **Other roles are not affected.** Users shows two columns, **Two-step** (has it) and **Must use two-step** (their role requires it). The Getting started checklist says "Your role requires it." where that applies.
+- **Lockout protection:** owners can reset anyone from Users; `python manage.py reset_two_step <username>` does it from the host's Shell when no owner can; and `CRM_REQUIRE_TWO_STEP=0` on the host switches the whole requirement off in an emergency. The guide is in `docs/TWO_STEP.md`.
+- Migration 0166 (the date). Code: `core/two_step.py`, `core/middleware.py`; tests in `core/tests/test_two_step_required.py`.

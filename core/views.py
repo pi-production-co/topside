@@ -1763,6 +1763,8 @@ def two_step_page(request):
             ctx["codes"], ctx["message"] = codes, "Two-step sign-in is on."
         else:
             ctx["error"] = "That code was not right. Check the code in your app and try again (it changes every 30 seconds)."
+    elif action == "off" and ts is not None and two_step.locked_in(u):
+        ctx["error"] = "Your role requires two-step sign-in, so it cannot be switched off. If you lost your phone, ask an owner to reset it."
     elif action == "off" and ts is not None and need_password():
         ts.delete()
         ts = None
@@ -1777,6 +1779,9 @@ def two_step_page(request):
         ts = None
 
     ctx["on"] = bool(ts and ts.enabled)
+    ctx["policy"] = two_step.state(u)
+    ctx["required"] = two_step.required_for(u) and two_step.start_date() is not None
+    ctx["start"] = two_step.start_date()
     if ts is not None and not ts.enabled:
         issuer = branding.site_title(request)
         ctx["secret"] = ts.secret

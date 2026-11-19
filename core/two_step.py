@@ -4,6 +4,10 @@ Optional two-step sign-in with an authenticator app (Google Authenticator, Micro
 Standard time-based codes (RFC 6238: HMAC-SHA1, 30-second steps, 6 digits). A code is accepted for the current step and one step either
 side (clock drift), and only once. Eight one-time recovery codes are made when it is switched on; they are stored hashed and shown once.
 An owner can switch someone's two-step off from Users (they lose their phone); the person can switch it on again afterwards.
+
+Required for some roles (r348): owners, executives, bookkeepers and accountants. An owner sets "Require two-step sign-in from" (Setup > Branding). Before that date those people
+get a reminder; from it, they are taken to the Two-step sign-in page until it is on (core/middleware.py RequireTwoStep). Switch the whole requirement off in an emergency with
+CRM_REQUIRE_TWO_STEP=0 on the host; reset one person who lost their phone from Users, or with `manage.py reset_two_step <username>`.
 """
 import base64
 import hashlib
@@ -101,3 +105,46 @@ def accept(user, code):
 def recovery_left(user):
     ts = TwoStep.objects.filter(user=user).first()
     return len([x for x in ts.recovery.split("\n") if x]) if ts else 0
+
+
+# ---- who must use it, and from when (r348) ------------------------------------------------------------------------------------------------
+REQUIRED_ROLES = ("owner", "executive", "bookkeeper", "accountant")
+
+
+def required_for(user):
+    """True for a signed-in staff login that has one of the roles that must use two-step: owner, executive, bookkeeper, accountant (any of its roles). A superuser with no
+    employee record counts as an owner."""
+    if not user or not getattr(user, "is_authenticated", False) or not user.is_active or not user.is_staff:
+        return False
+    from .models import Employee
+    emp = Employee.objects.filter(user=user).first()
+    if emp is None:
+        return bool(user.is_superuser)
+    return any(r in REQUIRED_ROLES for r in emp.all_roles)
+
+
+def start_date():
+    from . import branding
+    return branding.current().two_step_required_from
+
+
+def state(user, today=None):
+    """'off' (nothing asked of this person), 'reminder' (required, not on yet, and the start date is still ahead) or 'enforced' (required, not on, and the date has come)."""
+    from django.conf import settings
+    from django.utils import timezone
+    if getattr(settings, "DEMO_MODE", False) or not getattr(settings, "REQUIRE_TWO_STEP", True):
+        return "off"
+    start = start_date()
+    if start is None or not required_for(user) or is_on(user):
+        return "off"
+    return "enforced" if (today or timezone.localdate()) >= start else "reminder"
+
+
+def locked_in(user, today=None):
+    """True when this person's two-step may not be switched off, because their role requires it and the start date has come."""
+    from django.conf import settings
+    from django.utils import timezone
+    if getattr(settings, "DEMO_MODE", False) or not getattr(settings, "REQUIRE_TWO_STEP", True):
+        return False
+    start = start_date()
+    return bool(start is not None and required_for(user) and (today or timezone.localdate()) >= start)

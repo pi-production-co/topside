@@ -421,6 +421,7 @@ How to read the names: `thing.py` holds the rules and data, `thing_views.py` hol
 - `geocode_properties`: Find latitude/longitude for properties that don't have them yet (for aerial views).
 - `hcp_probe`: Read-only look at how the Housecall Pro API hands over attachments, before any import is built.
 - `push_ninety`: Send last full week's numbers to the Ninety scorecard (or the week containing --week YYYY-MM-DD). Same as the Send now button.
+- `reset_two_step`: Emergency reset of one person's two-step sign-in (a lost phone with no recovery codes, and no other owner to do it from Users).
 - `restore_db`: Replace the database with one from a backup zip. Stop the CRM server first.
 - `seed_demo`: Fill the database with believable fake data so the boards have something to show.
 - `seed_stages`: Create or update the default job pipeline stages (safe to re-run).

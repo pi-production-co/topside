@@ -132,6 +132,10 @@ def steps_for(request):
         if not url or key in seen or url not in open_urls:
             continue
         seen.add(key)
+        if key == "two_step":
+            from . import two_step
+            if two_step.required_for(request.user) and two_step.start_date() is not None:
+                text = "Your role requires it. " + text
         out.append({"key": key, "title": title, "text": text, "url": url})
     return out
 

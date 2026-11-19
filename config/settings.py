@@ -78,7 +78,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.RequirePasswordChange",       # after sessions, auth and messages
+    "core.middleware.RequireTwoStep",              # owners, executives, bookkeepers and accountants must use two-step sign-in, from the date set in Setup > Branding
 ]
+
+# Emergency off-switch for the two-step requirement (core/two_step.py): set CRM_REQUIRE_TWO_STEP=0 on the host. The requirement is also off until a start date is set in Setup > Branding.
+REQUIRE_TWO_STEP = os.environ.get("CRM_REQUIRE_TWO_STEP", "1").strip() != "0"
 
 ROOT_URLCONF = "config.urls"
 
