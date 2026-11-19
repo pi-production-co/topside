@@ -1052,3 +1052,11 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - Same safety rules as the other report emails: nobody receives it unless their own login can open the jobs, invoices and money pages (anyone who cannot is named and skipped), at most one email per day, and nothing is attached because the numbers are in the message itself.
 - Needs email set up on the host (the same settings as every other email Topside sends) and the hourly job running, which already drives the other scheduled emails.
 - Migration 0164 (the new kind). Code: `core/executive_summary.py`, `core/report_mail.py`; tests in `core/tests/test_executive_summary.py`.
+
+
+## r347 - The unused QuickBooks Online database tables are dropped
+
+- **The two database tables of the retired QuickBooks Online connection are removed** (migration 0165): the saved connection record (including its stored, encrypted sign-in tokens) and the log of what happened. Nothing in Topside reads them any more, and the one setting still in use, "Job name in QuickBooks", was moved to the QuickBooks Desktop settings in r344.
+- This permanently deletes whatever was stored there; the only way back is restoring a backup taken before the deploy. The invoice, customer and job "QuickBooks id" columns, and the report-file imports, are untouched.
+- If Topside was ever connected to QuickBooks Online, the access it was given still shows in your Intuit developer account until you revoke it there (the saved tokens are gone, but it is tidier to remove the authorisation too).
+- Test: `core/tests/test_qbo_retired.py`.

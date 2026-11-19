@@ -11,7 +11,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from .. import qb_names, qbd, qbd_match, qbd_settings
-from ..models import Contact, Invoice, QbdLink, QboConnection
+from ..models import Contact, Invoice, QbdLink
 from .common import DashboardBase
 
 
@@ -105,14 +105,12 @@ class DesktopKeepsWorking(DashboardBase):
         self.client.post(reverse("qbd_settings"), {"job_label": "Tear-off"}, follow=True)
         self.assertEqual(QbdLink.objects.get().job_label, "Tear-off")
 
-    def test_the_old_value_is_carried_across_by_the_migration(self):
-        mig = importlib.import_module("core.migrations.0162_qbd_job_label")
-        qbd.link()
-        QboConnection.objects.all().delete()
-        QboConnection.objects.create(job_label="Tear-off")
-        mig.copy_job_label(django_apps, None)
-        self.assertEqual(QbdLink.objects.get().job_label, "Tear-off")
-        QboConnection.objects.update(job_label="   ")
-        QbdLink.objects.update(job_label="Kept")
-        mig.copy_job_label(django_apps, None)
-        self.assertEqual(QbdLink.objects.get().job_label, "Kept")                           # a blank old value never overwrites
+    def test_the_two_online_tables_are_gone_from_the_database(self):
+        from django.db import connection
+        tables = set(connection.introspection.table_names())
+        self.assertNotIn("core_qboconnection", tables)
+        self.assertNotIn("core_qbolog", tables)
+        from .. import models
+        self.assertFalse(hasattr(models, "QboConnection"))
+        self.assertFalse(hasattr(models, "QboLog"))
+        self.assertIn("core_qbdlink", tables)                                                # the Desktop link and its settings are untouched

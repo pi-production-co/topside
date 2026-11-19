@@ -3046,65 +3046,6 @@ class ChangeLog(models.Model):
         return f"{self.who} {self.get_action_display().lower()} {self.label} {self.object_repr}"
 
 
-class QboConnection(models.Model):
-    """NO LONGER USED (r344): the live QuickBooks Online connection was retired and its code removed. The row (and its stored, encrypted tokens) is only kept until the table is dropped
-    (see the changelog); nothing reads it any more. The "Job name in QuickBooks" setting moved to QbdLink.job_label."""
-    class Status(models.TextChoices):
-        CONNECTED = "connected", "Connected"
-        RECONNECT = "reconnect", "Needs to be reconnected"
-        DISCONNECTED = "disconnected", "Not connected"
-
-    realm_id = models.CharField(max_length=40, blank=True)
-    environment = models.CharField(max_length=12, default="sandbox")
-    access_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
-    refresh_token = models.TextField(blank=True, editable=False, help_text="Encrypted")
-    access_expires_at = models.DateTimeField(null=True, blank=True, editable=False)
-    refresh_expires_at = models.DateTimeField(null=True, blank=True, editable=False)
-    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DISCONNECTED)
-    company_name = models.CharField(max_length=200, blank=True)
-    connected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    connected_at = models.DateTimeField(null=True, blank=True)
-    last_used_at = models.DateTimeField(null=True, blank=True)
-    last_error = models.CharField(max_length=300, blank=True)
-    # Sending invoices to QuickBooks (core/qbo_invoices.py). Off until an owner turns it on.
-    push_invoices = models.BooleanField("Send invoices to QuickBooks", default=False)
-    item_name = models.CharField("QuickBooks item for invoice lines", max_length=100, default="Services")
-    tax_item_name = models.CharField("QuickBooks item for sales tax", max_length=100, default="Sales tax")
-    job_label = models.CharField("Job name in QuickBooks", max_length=60, default="Roofing", help_text="Each job becomes a sub-customer named like \"Roofing 2026.07.16\".")
-    online_pay = models.BooleanField("Let customers pay online", default=True)
-    push_notes = models.BooleanField("Send job notes to QuickBooks", default=False, help_text="Keeps a block of each job's notes in the Notes box of the job's customer in QuickBooks (core/qbo_notes.py).")
-    # QuickBooks class on every invoice line (core/qbo_invoices.py class_for). The class comes from the job's customer type or work type.
-    class_source = models.CharField("Class on invoice lines", max_length=14, blank=True, default="", choices=[("", "Do not send a class"), ("customer_type", "Customer type (Residential, Commercial)"), ("work_type", "Work type (Re-roof, Repair, ...)")])
-    # Pulling each job's costs back from QuickBooks (core/qbo_costs.py). Off until an owner turns it on; then once a day.
-    pull_costs = models.BooleanField("Pull job costs from QuickBooks every day", default=False)
-    cost_materials_words = models.CharField("Words that mark a material cost", max_length=200, default="material, supplies, shingle, lumber, roofing")
-    cost_subs_words = models.CharField("Words that mark a subcontractor cost", max_length=200, default="subcontract, contract labor, sub-contract, labor")
-    costs_pulled_at = models.DateTimeField(null=True, blank=True, editable=False)
-    costs_error = models.CharField(max_length=300, blank=True, editable=False)
-    costs_summary = models.CharField(max_length=300, blank=True, editable=False)
-    class_names = models.JSONField("QuickBooks class names", default=dict, blank=True, help_text="Which QuickBooks class goes with each customer type or work type. Blank means the type's own name.")
-
-    def __str__(self):
-        return f"QuickBooks ({self.get_status_display()})"
-
-    @classmethod
-    def current(cls):
-        return cls.objects.order_by("id").first() or cls.objects.create()
-
-
-class QboLog(models.Model):
-    """NO LONGER USED (r344): the log of the retired QuickBooks Online connection. Kept only until the table is dropped."""
-    at = models.DateTimeField(auto_now_add=True, db_index=True)
-    what = models.CharField(max_length=40)
-    request = models.CharField(max_length=300, blank=True)
-    status = models.PositiveSmallIntegerField(null=True, blank=True)
-    intuit_tid = models.CharField(max_length=120, blank=True)
-    message = models.CharField(max_length=500, blank=True)
-
-    class Meta:
-        ordering = ["-at", "-id"]
-
-
 # --------------------------------------------------------------------------
 # Waiting on something (r168): why a job is paused, and for how long
 # --------------------------------------------------------------------------
