@@ -205,7 +205,7 @@ How to read the names: `thing.py` holds the rules and data, `thing_views.py` hol
 - `api_views`: Read-only API endpoints and the Setup > API access page (rules in core/api.py).
 - `app_icon`: The icon and name a phone uses when someone taps "Add to Home Screen".
 - `apps`: App setup: connects sign-in lockout, the change history, role groups and the signals that keep logins, visits, notes, stages and the ledger in step.
-- `assistant`: The help button (r330): a small chat in the bottom-right corner of every page that helps people FIND pages ("where do I send a purchase order?").
+- `assistant`: The help button (r330), called "Ask Topside" (r342): a small chat in the bottom-right corner of every page that helps people FIND pages ("where do I send a purchase...
 - `assistant_views`: The two addresses behind the help button (rules in core/assistant.py). Plain JSON, for signed-in staff only.
 - `attention`: "Needs attention": the short list of things on the dashboard that are quietly going wrong and need a person. Every item is a count, a plain sentence and a link to...
 - `automation_views`: Setup > Automations: "when this happens, do that" rules (rules in core/workflows.py).

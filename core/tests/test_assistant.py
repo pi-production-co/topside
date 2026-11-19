@@ -205,6 +205,13 @@ class Page(Base):
         js = (Path(__file__).resolve().parent.parent / "static" / "core" / "assistant.js").read_text(encoding="utf-8")
         self.assertIn("submit-row", js)
 
+    def test_the_button_is_called_ask_topside_with_the_word_hidden_on_phones(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parent.parent / "static" / "core" / "assistant.js").read_text(encoding="utf-8")
+        self.assertIn('"Ask Topside"', js)
+        self.assertIn("Ask Topside: ask where to find something", js)
+        self.assertIn("max-width:640px", js)
+
     def test_the_script_never_puts_text_in_as_html(self):
         from pathlib import Path
         js = (Path(__file__).resolve().parent.parent / "static" / "core" / "assistant.js").read_text(encoding="utf-8")

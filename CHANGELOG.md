@@ -1003,3 +1003,11 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Only pages the person can open.** Every step is checked against the same rules the menu and the help button use, so nobody is pointed at a page they cannot open. Nothing in it changes any customer, job or money record.
 - **Who sees the tour on its own:** only logins added from now on. Everyone who already had a login was marked as having seen it; they can still play it from Getting started. The help button also knows the new page.
 - The wording lives in `core/onboarding.py` (STEPS, EVERYONE and the TOUR texts), so it is easy to change. Migration 0161 (`OnboardingProgress`). Code: `core/onboarding.py`, `core/onboarding_views.py`, `core/static/core/tour.js`, `core/templates/core/getting_started.html`; tests in `core/tests/test_onboarding.py`.
+
+
+## r342 - The help button is called Ask Topside
+
+- **The ? button is now named "Ask Topside".** On computers it reads "? Ask Topside"; on phones it stays the small ? circle. Its chat box has the same name at the top, and it still sits above the Save bar.
+- **The welcome tour and Getting started page use the name,** and only mention the button when your company has it switched on (before, the tour said "when your company has switched it on" even where it was).
+- **Getting started on a phone:** each step's Open link now drops under its text instead of sitting at the right edge, where the floating button could cover it, and the page leaves room at the bottom so the last step scrolls clear.
+- No migration. Files: `core/static/core/assistant.js`, `core/onboarding.py`, `core/templates/core/getting_started.html`; tests in `core/tests/test_assistant.py` and `core/tests/test_onboarding.py`.

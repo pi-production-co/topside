@@ -15,6 +15,9 @@
   .gs .tick { width:22px; height:22px; margin-top:2px; accent-color:var(--acc); cursor:pointer; flex:none; }
   .gs .st-title { font-weight:700; } .gs li.done .st-title { text-decoration:line-through; color:var(--muted); }
   .gs a.open { color:var(--acc); font-weight:650; white-space:nowrap; }
+  .gs .open-wrap { margin-left:auto; }
+  .gs { padding-bottom:84px; }
+  @media (max-width:640px) { .gs li.step { flex-wrap:wrap; } .gs .open-wrap { margin-left:34px; flex-basis:100%; } }
   .gs .btn { display:inline-block; padding:8px 14px; border-radius:8px; border:1px solid var(--acc); background:var(--acc); color:#fff; font-weight:700; text-decoration:none; cursor:pointer; }
   .gs .btn.quiet { background:transparent; color:var(--acc); }
   .gs dl { margin:0; } .gs dt { font-weight:700; margin-top:8px; } .gs dd { margin:0; color:var(--muted); font-size:.92rem; }
@@ -27,7 +30,7 @@
   <h1>Getting started</h1>
   <p class="lead">A few things to try first{% if role %}, picked for your role ({{ role }}){% endif %}. Tick each one when you have done it. Nothing here changes any customer or job.</p>
   <div class="card" id="gs-tour"><h2>Take the tour</h2>
-    <p class="why">A one-minute walk through the menu, the search box and the help button.</p>
+    <p class="why">A one-minute walk through the menu and how to find things.</p>
     <a class="btn" href="{% url 'getting_started' %}?tour=1" id="gs-replay">{% if tour_seen %}Play the welcome tour again{% else %}Play the welcome tour{% endif %}</a></div>
   <div class="card" id="gs-steps"><h2>Your first steps</h2>
     {% if steps %}<span class="bar" aria-hidden="true"><i style="width:{{ pct }}%"></i></span><div class="why" id="gs-count">{{ done }} of {{ total }} done</div>
@@ -35,12 +38,12 @@
       <form method="post" action="{% url 'getting_started_toggle' %}" class="gs-toggle">{% csrf_token %}<input type="hidden" name="key" value="{{ s.key }}"><input type="hidden" name="done" value="{% if s.done %}0{% else %}1{% endif %}">
         <input type="checkbox" class="tick" aria-label="Done: {{ s.title }}"{% if s.done %} checked{% endif %} onchange="this.form.submit()"></form>
       <div><div class="st-title">{{ s.title }}</div><div class="why">{{ s.text }}</div></div>
-      <div style="margin-left:auto"><a class="open" href="{{ s.url }}">Open</a></div></li>{% endfor %}</ol>
+      <div class="open-wrap"><a class="open" href="{{ s.url }}">Open</a></div></li>{% endfor %}</ol>
     {% else %}<p class="why">There are no suggested steps for your login yet. Ask the office what your role can open.</p>{% endif %}</div>
   {% if groups %}<div class="card" id="gs-menu"><h2>What is in the menu</h2>
     <p class="why">These are the parts of the menu your role can open.</p>
     <dl>{% for g, titles in groups %}<dt>{{ g }}</dt><dd>{{ titles|join:", " }}</dd>{% endfor %}</dl></div>{% endif %}
   <div class="card" id="gs-help"><h2>Finding things</h2>
-    <p class="why">The search box at the top finds customers, jobs, phone numbers and addresses. If your company has switched on the help button, the purple ? in the bottom-right corner can point you to the right page: just ask it in your own words.</p></div>
+    <p class="why">The search box at the top finds customers, jobs, phone numbers and addresses.{% if help_on %} If you cannot find a page, the purple <b>Ask Topside</b> button in the bottom-right corner will point you to it: type what you are trying to do, in your own words.{% endif %}</p></div>
 </div>
 {% endblock %}

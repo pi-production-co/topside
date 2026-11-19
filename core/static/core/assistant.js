@@ -21,7 +21,9 @@
   function build(csrf) {
     var css = el("style");
     css.textContent =
-      "#ts-help-btn{position:fixed;right:18px;bottom:18px;z-index:2147483000;width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;background:#7c3aed;color:#fff;font:700 24px/1 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.28)}" +
+      "#ts-help-btn{position:fixed;right:18px;bottom:18px;z-index:2147483000;min-width:54px;height:54px;padding:0 18px;border-radius:27px;border:0;cursor:pointer;background:#7c3aed;color:#fff;font:700 15px/1 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;gap:8px}" +
+      "#ts-help-btn .q{font-size:24px;line-height:1}" +
+      "@media (max-width:640px){#ts-help-btn{width:54px;padding:0}#ts-help-btn .t{display:none}}" +
       "#ts-help-btn:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #7c3aed}" +
       "#ts-help{position:fixed;right:18px;bottom:84px;z-index:2147483000;width:350px;max-width:calc(100vw - 24px);max-height:min(560px,calc(100vh - 110px));display:none;flex-direction:column;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);font:14px/1.45 system-ui,sans-serif}" +
       "html.dark #ts-help{background:#111827;color:#f3f4f6;border-color:#2a2f3a}" +
@@ -48,10 +50,12 @@
       "@media print{#ts-help-btn,#ts-help{display:none!important}}";
     document.head.appendChild(css);
 
-    var btn = el("button", { id: "ts-help-btn", type: "button", "aria-label": "Help: ask where to find something", "aria-expanded": "false", "aria-controls": "ts-help", title: "Ask where to find something" }, "?");
+    var btn = el("button", { id: "ts-help-btn", type: "button", "aria-label": "Ask Topside: ask where to find something", "aria-expanded": "false", "aria-controls": "ts-help", title: "Ask Topside where to find something" });
+    btn.appendChild(el("span", { class: "q", "aria-hidden": "true" }, "?"));
+    btn.appendChild(el("span", { class: "t" }, "Ask Topside"));
     var box = el("div", { id: "ts-help", role: "dialog", "aria-label": "Help" });
     var head = el("header");
-    head.appendChild(el("span", {}, "Where is it?"));
+    head.appendChild(el("span", {}, "Ask Topside"));
     var clear = el("button", { type: "button" }, "Clear");
     head.appendChild(clear);
     var msgs = el("div", { class: "msgs", "aria-live": "polite" });

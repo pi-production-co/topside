@@ -2,7 +2,9 @@
 # ruff: noqa
 import importlib
 import json
+import os
 from pathlib import Path
+from unittest import mock
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
@@ -148,6 +150,32 @@ class Tour(Base):
         u = self.person("laborer")
         self.assertFalse(OnboardingProgress.objects.filter(user=u).exists())
         self.assertTrue(self.get(u).json()["show"])
+
+
+class AskTopsideWording(Base):
+    def finding(self, key):
+        self.client.force_login(self.person("office", username=f"w_{key}"))
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": key, "CRM_ASSISTANT": "1"}):
+            d = self.client.get(reverse("onboarding_tour")).json()
+            page = self.client.get(reverse("getting_started"))
+        return next(s for s in d["steps"] if s["title"] == "Finding things"), page
+
+    def test_the_tour_and_page_name_the_button_when_it_is_on(self):
+        step, page = self.finding("test-key")
+        self.assertIn("Ask Topside", step["text"])
+        self.assertContains(page, "Ask Topside")
+
+    def test_they_say_nothing_about_it_when_it_is_off(self):
+        step, page = self.finding("")
+        self.assertNotIn("Ask Topside", step["text"])
+        self.assertNotContains(page, "Ask Topside")
+        self.assertIn("search box", step["text"])
+
+    def test_the_checklist_keeps_its_open_links_clear_of_the_floating_button_on_phones(self):
+        self.client.force_login(self.person("sales", username="phone"))
+        r = self.client.get(reverse("getting_started"))
+        self.assertContains(r, "max-width:640px")
+        self.assertContains(r, 'class="open-wrap"')
 
 
 class Page(Base):

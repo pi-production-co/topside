@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import onboarding
+from . import assistant, onboarding
 
 
 def _staff(request):
@@ -23,7 +23,7 @@ def page(request):
     done = sum(1 for s in steps if s["done"])
     return render(request, "core/getting_started.html", {
         **admin.site.each_context(request), "title": "Getting started", "steps": steps, "done": done, "total": len(steps), "pct": round(100 * done / len(steps)) if steps else 0,
-        "role": onboarding.role_label(request.user), "groups": onboarding.menu_summary(request), "tour_seen": onboarding.tour_seen(request.user)})
+        "role": onboarding.role_label(request.user), "help_on": assistant.enabled(), "groups": onboarding.menu_summary(request), "tour_seen": onboarding.tour_seen(request.user)})
 
 
 @never_cache

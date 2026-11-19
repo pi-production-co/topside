@@ -84,7 +84,7 @@ TRACK_OF_ROLE = {
 
 TOUR_WELCOME = "{name} is where the whole company runs jobs, from the first phone call to the final payment. This one-minute tour shows you where things are. You can skip it, and you can play it again any time from Getting started."
 TOUR_SEARCH = ("The search box at the top finds customers, jobs, phone numbers and addresses. Start typing and pick a result.",
-               "If you cannot find a page, the purple ? button in the bottom-right corner (when your company has switched it on) will point you to it. Just ask it in your own words.")
+               "If you cannot find a page, the purple Ask Topside button in the bottom-right corner will point you to it. Type what you are trying to do, in your own words.")
 
 
 def _employee(user):
@@ -206,7 +206,7 @@ def tour_steps(request):
     if groups:
         steps.append({"title": "The menu on the left", "text": "Everything you can open is in the menu on the left. Your role decides what shows up, so you only see what is yours.",
                       "items": [{"label": g, "text": ", ".join(t), "url": ""} for g, t in groups[:8]]})
-    steps.append({"title": "Finding things", "text": TOUR_SEARCH[0] + "\n\n" + TOUR_SEARCH[1], "items": []})
+    steps.append({"title": "Finding things", "text": TOUR_SEARCH[0] + ("\n\n" + TOUR_SEARCH[1] if assistant.enabled() else ""), "items": []})
     mine = checklist(request)[:4]
     if mine:
         steps.append({"title": "Good first steps for you", "text": "These fit your role. Each one opens the page. There is a longer checklist on Getting started.",

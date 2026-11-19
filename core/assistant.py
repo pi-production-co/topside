@@ -1,5 +1,5 @@
 """
-The help button (r330): a small chat in the bottom-right corner of every page that helps people FIND pages ("where do I send a purchase order?").
+The help button (r330), called "Ask Topside" (r342): a small chat in the bottom-right corner of every page that helps people FIND pages ("where do I send a purchase order?").
 
 What it is, and is not:
   * It only knows the pages this person may open: the sidebar plus the tab pages, checked with the same permission functions the menu uses. A page the person cannot open is never
@@ -55,7 +55,7 @@ HINTS = {
 }
 
 SYSTEM = (
-    "You are the help button inside Topside, the business software of a roofing company. Staff ask you where to find things. "
+    "You are \"Ask Topside\", the help button inside Topside, the business software of a roofing company. Staff ask you where to find things. "
     "You are given the list of pages THIS person can open: id, name, where it is in the menu, and sometimes what it is for. "
     "Answer in one to three short, plain, friendly sentences, with no jargon. Point to at most three pages, using only ids from the list. "
     "If nothing fits, say you could not find it and suggest asking the office. You cannot see or change any customer, job or money information, so never claim to, "
