@@ -105,7 +105,7 @@ HUBS = {
         ("Users and security", "Error alerts", "Problems the system noticed.", None),
         ("Users and security", "Feedback", "What your team found confusing or broken.", "feedback"),
         ("Users and security", "API access", "Keys for other tools.", None),
-        ("Users and security", "Backups", "Copies of your data.", None),
+        ("Users and security", "Backups", "Copies of your data.", "backup_test"),
         ("Company", "Branding", "Name, logo and colors.", None),
         ("Company", "Online payments", "Taking cards and bank payments.", None),
         ("Company", "Calling", "Recording notice, transcripts, ringing.", None),
@@ -203,8 +203,12 @@ def _counts(request, wanted):
         from .models import Feedback
         return Feedback.objects.filter(status=Feedback.Status.NEW).count()
 
+    def backup_test():
+        from . import restore_drill
+        return 1 if restore_drill.overdue() else 0
+
     for k, f in (("open_jobs", open_jobs), ("stuck", stuck), ("overdue", overdue), ("unassigned", unassigned), ("deliveries", deliveries),
-                 ("approve", approve), ("corrections", corrections), ("feedback", feedback)):
+                 ("approve", approve), ("corrections", corrections), ("feedback", feedback), ("backup_test", backup_test)):
         run(k, f)
     return out
 

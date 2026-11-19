@@ -1491,7 +1491,7 @@ def backups_page(request):
         except backup.BackupError as e:
             messages.error(request, str(e))
         return HttpResponseRedirect(reverse("backups"))
-    from . import cloud, offsite
+    from . import cloud, offsite, restore_drill
     state, last = backup.status()
     rows = backup.list_backups()
     for b in rows:
@@ -1516,8 +1516,28 @@ def backups_page(request):
         "cloud_pending": len(cloud.pending()) if cloud.active() else 0,
         "cloud_local": len(cloud.local_names()),
         "offsite": offsite.summary(),
+        "drill": restore_drill.summary(),
     }
     return render(request, "core/backups.html", context)
+
+
+def backup_drill(request):
+    """Owner-only: start a restore drill (a backup loaded into a throwaway scratch database, checked, and deleted). Changes nothing live."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.http import HttpResponseRedirect
+
+    from . import restore_drill
+    if not backup.can_manage(request):
+        raise PermissionDenied
+    if request.method == "POST":
+        name = request.POST.get("name") or None
+        try:
+            row = restore_drill.start(name, request.user)
+            messages.success(request, f"The restore drill has started on {row.backup_name}. It takes a few minutes; this page shows the result when it is done. Nothing live is touched.")
+        except restore_drill.DrillError as e:
+            messages.error(request, str(e))
+    return HttpResponseRedirect(reverse("backups"))
 
 
 def cloud_action(request, action):

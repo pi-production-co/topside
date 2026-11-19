@@ -7,9 +7,10 @@ def copy_job_label(apps, schema_editor):
     """The "Job name in QuickBooks" setting used to live on the QuickBooks Online connection record. Carry the value across so QuickBooks Desktop matching names jobs the same way."""
     Qbo = apps.get_model("core", "QboConnection")
     Link = apps.get_model("core", "QbdLink")
-    old = Qbo.objects.order_by("id").first()
+    db = schema_editor.connection.alias
+    old = Qbo.objects.using(db).order_by("id").first()
     if old is not None and (old.job_label or "").strip():
-        Link.objects.update(job_label=old.job_label.strip()[:60])
+        Link.objects.using(db).update(job_label=old.job_label.strip()[:60])
 
 
 class Migration(migrations.Migration):

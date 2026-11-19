@@ -1592,6 +1592,32 @@ class Feedback(Timestamped):
         return f"{self.get_kind_display()}: {self.message[:60]}"
 
 
+class RestoreTest(Timestamped):
+    """One restore drill (core/restore_drill.py): a backup loaded into a brand-new scratch database, checked, and thrown away. The live data is never touched. The newest passed one
+    tells the Backups page, the Setup hub and the executive summary whether backups have been proven lately."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        PASSED = "passed", "Passed"
+        FAILED = "failed", "Failed"
+
+    backup_name = models.CharField(max_length=120)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.RUNNING, db_index=True)
+    records = models.PositiveIntegerField(default=0)
+    kinds = models.PositiveIntegerField(default=0, help_text="How many kinds of record (tables) the backup held.")
+    seconds = models.FloatField(default=0)
+    message = models.CharField(max_length=500, blank=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    run_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+
+    def __str__(self):
+        return f"Restore drill of {self.backup_name} ({self.get_status_display()})"
+
+
 class QbdSubOrderPush(Timestamped):
     """
     One Subcontractor work order sent (or being sent) to QuickBooks Desktop as a purchase order to the sub's vendor, with one labor line (core/qbd_sub_orders.py; design in

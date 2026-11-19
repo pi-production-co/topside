@@ -248,6 +248,7 @@ urlpatterns = [
     path("app/import/files/", admin.site.admin_view(hcp_files_views.hcp_files), name="hcp_files"),
     path("app/measurement-reports/inbox/", admin.site.admin_view(measurement_inbox_views.inbox), name="measurement_inbox"),
     path("app/feedback/", admin.site.admin_view(feedback_views.feedback_form), name="feedback"),
+    path("app/backups/drill/", admin.site.admin_view(views.backup_drill), name="backup_drill"),
     path("app/getting-started/", admin.site.admin_view(onboarding_views.page), name="getting_started"),
     path("app/getting-started/tour/", onboarding_views.tour, name="onboarding_tour"),
     path("app/getting-started/tour/done/", onboarding_views.tour_done, name="onboarding_tour_done"),

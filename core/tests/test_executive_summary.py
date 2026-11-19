@@ -24,6 +24,14 @@ def at(day, hour=12):
 class Base(DashboardBase):
     def setUp(self):
         super().setUp()
+        import shutil, tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        d = tempfile.mkdtemp()
+        ov = override_settings(BACKUP_DIR=Path(d))                      # an empty backups folder, so the numbers do not depend on this computer's real backups
+        ov.enable()
+        self.addCleanup(ov.disable)
+        self.addCleanup(shutil.rmtree, d, True)
         p = mock.patch("core.estimates.email_ready", return_value=True)
         p.start()
         self.addCleanup(p.stop)

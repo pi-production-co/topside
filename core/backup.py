@@ -13,6 +13,7 @@ import json
 import re
 import shutil
 import sqlite3
+import time
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -300,6 +301,64 @@ def test_restore(path):
         if problem:
             raise BackupError("The backup loaded but the numbers did not match (nothing was changed). " + problem)
         return {"records": total_records, "models": len(expected), "kind": "portable"}
+
+
+# ---- the restore drill: load a backup into a scratch database that is thrown away (r349) -------------------------------------------------------
+DRILL_ENV = "TOPSIDE_DRILL_DB"
+DRILL_TIMEOUT = 30 * 60
+
+
+def drill_restore(path):
+    """
+    The real test of a backup. Loads it into a brand-new scratch database (the tables built from this version of the code, then the backup's records loaded in), checks that every kind of
+    record came back in the right number and that no link is broken, then deletes the scratch database.
+
+    It runs in a SEPARATE PROCESS whose only database is the scratch file (settings read TOPSIDE_DRILL_DB), so nothing in it can read or change the live database, not even a migration
+    that forgets which database it was given. Nobody waits and nothing live is touched.
+    Returns {"records": n, "kinds": k, "kind": "portable"|"file", "seconds": s}. Raises BackupError (saying what went wrong) when the backup cannot be restored.
+    """
+    import os
+    import subprocess
+    import sys
+    started = time.time()
+    path = Path(path)
+    if not path.is_file():
+        raise BackupError(f"No such file: {path}")
+    verify_zip(path)
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+    with tempfile.TemporaryDirectory(prefix="topside-drill-") as tmp:
+        if "data.json" not in names:                        # an SQLite file copy: all that can be proven is that it opens and its own integrity check passes
+            with zipfile.ZipFile(path) as z:
+                z.extract("db.sqlite3", tmp)
+            tables, rows = check_db_file(Path(tmp) / "db.sqlite3")
+            if tables == 0:
+                raise BackupError("That backup has no tables in it.")
+            return {"records": rows, "kinds": tables, "kind": "file", "seconds": round(time.time() - started, 1)}
+        with zipfile.ZipFile(path) as z:
+            z.extract("data.json", tmp)
+        snap = Path(tmp) / "data.json"
+        try:
+            _scan_json(snap)
+        except ValueError:
+            raise BackupError("The data inside that backup is not readable.")
+        env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "CRM_AUTO_BACKUP")}
+        env[DRILL_ENV] = str(Path(tmp) / "drill.sqlite3")
+        env["PYTHONIOENCODING"] = "utf-8"
+        try:
+            done = subprocess.run([sys.executable, str(Path(settings.BASE_DIR) / "manage.py"), "drill_worker", str(snap)], env=env, cwd=str(settings.BASE_DIR),
+                                  capture_output=True, text=True, timeout=DRILL_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise BackupError(f"The drill took longer than {DRILL_TIMEOUT // 60} minutes and was stopped. Nothing live was touched.")
+        lines = [ln for ln in (done.stdout or "").splitlines() if ln.startswith("DRILL ")]
+        try:
+            result = json.loads(lines[-1][len("DRILL "):]) if lines else {}
+        except ValueError:
+            result = {}
+        if done.returncode != 0 or not result.get("ok"):
+            why = result.get("error") or (done.stderr or "").strip().splitlines()[-1:] or ["the scratch copy could not be built"]
+            raise BackupError(f"The backup could not be restored into a scratch copy: {why if isinstance(why, str) else why[0]}")
+    return {"records": result["records"], "kinds": result["kinds"], "kind": "portable", "seconds": round(time.time() - started, 1)}
 
 
 # ---- making a backup --------------------------------------------------------

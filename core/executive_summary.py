@@ -29,6 +29,7 @@ ATTENTION = [
     ("approve", "Time entries waiting for approval", "admin:core_timeentry_changelist"),
     ("corrections", "Time corrections waiting for an answer", "time_corrections"),
     ("feedback", "New feedback from your team", "admin:core_feedback_changelist"),
+    ("backup_test", "Backups not proven by a restore drill lately (a drill takes one click on the Backups page)", "backups"),
 ]
 
 

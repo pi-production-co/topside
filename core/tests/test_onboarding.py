@@ -142,7 +142,9 @@ class Tour(Base):
         mig = importlib.import_module("core.migrations.0161_onboarding_progress")
         old = get_user_model().objects.create_user("old_timer", password="pw", is_staff=True)
         OnboardingProgress.objects.filter(user=old).delete()
-        mig.existing_people_have_seen_it(django_apps, None)
+        from django.db import connection
+        from types import SimpleNamespace
+        mig.existing_people_have_seen_it(django_apps, SimpleNamespace(connection=connection))
         self.assertTrue(OnboardingProgress.objects.get(user=old).tour_done_at)
         self.assertEqual(OnboardingProgress.objects.filter(user=old).count(), 1)
 

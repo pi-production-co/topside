@@ -109,7 +109,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 # With DATABASE_URL set (the web host provides it) the CRM uses PostgreSQL; otherwise the local SQLite file.
-if os.environ.get("DATABASE_URL"):
+if os.environ.get("TOPSIDE_DRILL_DB"):                 # a restore drill's own process (core/backup.py drill_restore): its ONLY database is this scratch file, never the live one
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.environ["TOPSIDE_DRILL_DB"],
+                             "OPTIONS": {"init_command": "PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF;"}}}      # a throwaway file: speed over crash safety
+elif os.environ.get("DATABASE_URL"):
     import dj_database_url
     DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=300)}
 else:

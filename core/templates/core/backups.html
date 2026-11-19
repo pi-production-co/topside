@@ -38,6 +38,20 @@
     {% else %}<b class="ok">Backups are current.</b> Last one {{ last.when|date:"M j, g:i A" }}.{% endif %}
   </div>
 
+  <div class="bk-card" id="bk-drill">
+    <h2>Restore drill</h2>
+    {% if drill.running %}<p id="bk-drill-running"><b class="stale">A drill is running.</b> It loads the backup into a throwaway scratch copy and checks it. It takes a few minutes. This page refreshes by itself.</p>
+      <meta http-equiv="refresh" content="15">
+    {% elif drill.last_ok %}<p><b class="ok">Last passed:</b> {{ drill.last_ok.finished_at|date:"M j, g:i A" }} ({{ drill.age_days }} day{{ drill.age_days|pluralize }} ago). {{ drill.last_ok.backup_name }}: {{ drill.last_ok.records|floatformat:"0g" }} records in {{ drill.last_ok.kinds }} kinds, restored in {{ drill.last_ok.seconds|floatformat:"0" }} seconds.</p>
+    {% else %}<p>No drill has been run yet.</p>{% endif %}
+    {% if drill.overdue and not drill.running %}<p id="bk-drill-overdue"><b class="stale">{{ drill.why }}</b> Run one now.</p>{% endif %}
+    {% if drill.last and drill.last.status == "failed" and not drill.running %}<p id="bk-drill-failed"><b class="none">The last drill failed:</b> {{ drill.last.message }}</p>{% endif %}
+    <p class="bk-sub">A backup you have never restored is only a hope. A drill proves the newest backup can really be restored: it loads it into a brand-new scratch database (never the live one), checks every kind of record came back in the right number with no broken links, and deletes the scratch copy. Nobody waits and nothing live is touched. Run one about once a month.</p>
+    <form method="post" action="{% url 'backup_drill' %}">{% csrf_token %}<button class="bk-btn" type="submit"{% if drill.running or not rows %} disabled{% endif %}>Run a restore drill on the newest backup</button></form>
+    {% if drill.history %}<table style="margin-top:10px"><thead><tr><th>Started</th><th>Backup</th><th>Result</th></tr></thead><tbody>
+      {% for h in drill.history %}<tr><td>{{ h.started_at|date:"M j, g:i A" }}</td><td>{{ h.backup_name }}</td><td>{{ h.get_status_display }}{% if h.status == "passed" %}: {{ h.records|floatformat:"0g" }} records, {{ h.seconds|floatformat:"0" }} s{% elif h.status == "failed" %}: {{ h.message }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </div>
+
   <form method="post" class="bk-now">{% csrf_token %}
     <button class="bk-btn" type="submit">Back up now</button>
     {% if media_exists %}<label><input type="checkbox" name="media" value="1"> Include uploaded files</label>{% endif %}

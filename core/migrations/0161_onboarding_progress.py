@@ -8,10 +8,11 @@ from django.db import migrations, models
 def existing_people_have_seen_it(apps, schema_editor):
     """Everyone who already has a login is marked as done, so the welcome tour is for people added from now on (anyone can replay it from Getting started)."""
     from django.utils import timezone
+    db = schema_editor.connection.alias
     User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
     Progress = apps.get_model("core", "OnboardingProgress")
     now = timezone.now()
-    Progress.objects.bulk_create([Progress(user_id=pk, tour_done_at=now, tour_skipped=False, done_keys=[]) for pk in User.objects.values_list("pk", flat=True)])
+    Progress.objects.using(db).bulk_create([Progress(user_id=pk, tour_done_at=now, tour_skipped=False, done_keys=[]) for pk in User.objects.using(db).values_list("pk", flat=True)])
 
 
 class Migration(migrations.Migration):

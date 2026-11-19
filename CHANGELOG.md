@@ -1069,3 +1069,13 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - **Other roles are not affected.** Users shows two columns, **Two-step** (has it) and **Must use two-step** (their role requires it). The Getting started checklist says "Your role requires it." where that applies.
 - **Lockout protection:** owners can reset anyone from Users; `python manage.py reset_two_step <username>` does it from the host's Shell when no owner can; and `CRM_REQUIRE_TWO_STEP=0` on the host switches the whole requirement off in an emergency. The guide is in `docs/TWO_STEP.md`.
 - Migration 0166 (the date). Code: `core/two_step.py`, `core/middleware.py`; tests in `core/tests/test_two_step_required.py`.
+
+
+## r349 - Backup restore drills
+
+- **Setup > Backups now has a Restore drill.** One button loads the newest backup into a brand-new scratch database, checks that every kind of record came back in the right number with no broken links between records, and deletes the scratch copy. It takes a few minutes in the background; the page shows each run (passed with the record counts and time, or failed with the reason).
+- **It cannot touch live data.** The drill runs in a separate process whose only database is the scratch file (a setting read only by that process), and its worker refuses to run on anything else. Nobody waits while it runs. This replaces relying on the older "Test restore" button, which loaded the backup into the live database inside a transaction it then undid (still there for a quick look, but the drill is the safer test).
+- **It reminds you.** If no drill has passed in 35 days (or none ever has, or the last one failed): a line on the Backups page, a red number on the Setup hub's Backups card, and a "Backups not proven by a restore drill lately" line in the weekly executive summary.
+- **A command for drills on another computer:** `python manage.py verify_backup <backup zip>` does the same drill for a downloaded backup, for the "Render is gone" test. `docs/BACKUP_DRILL.md` has the monthly routine, the off-server drill, what a drill does not prove (photos in the bucket, an off-site copy, the hosting provider's own backups), and how a real emergency restore goes.
+- Found while building it: two of this week's data migrations ignored which database they were given; they now use the one they are run on.
+- Migration 0167. Code: `core/backup.py`, `core/restore_drill.py`, `core/management/commands/drill_worker.py`; tests in `core/tests/test_restore_drill.py`.
