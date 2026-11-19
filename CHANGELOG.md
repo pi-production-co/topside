@@ -1011,3 +1011,10 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **The welcome tour and Getting started page use the name,** and only mention the button when your company has it switched on (before, the tour said "when your company has switched it on" even where it was).
 - **Getting started on a phone:** each step's Open link now drops under its text instead of sitting at the right edge, where the floating button could cover it, and the page leaves room at the bottom so the last step scrolls clear.
 - No migration. Files: `core/static/core/assistant.js`, `core/onboarding.py`, `core/templates/core/getting_started.html`; tests in `core/tests/test_assistant.py` and `core/tests/test_onboarding.py`.
+
+
+## r343 - A safety net: tests run automatically on every push
+
+- **GitHub now runs all of Topside's tests on every push** (`.github/workflows/tests.yml`): the Django checks, a check that no database change was forgotten, and the whole test suite on a clean computer. A green tick on a commit means it all passed; a red cross means something broke, with the failing test in the run's log (GitHub > Actions).
+- **Next step, in Render:** set the web service's **Auto-Deploy** to **After CI Checks Pass**, so a push that fails its tests is not put on the live site. Steps are in `docs/SAFETY_NET.md`.
+- Nothing in the app changes. The tests use their own throwaway database and never touch the live site's data.
