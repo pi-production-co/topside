@@ -24,7 +24,7 @@ class MenuLayoutTests(EstimateBase):
     def test_no_link_is_listed_twice(self):
         titles = [i["title"] for g in nav() for i in g["items"]]
         self.assertEqual(len(titles), len(set(titles)))
-        self.assertEqual(len(titles), 129)
+        self.assertEqual(len(titles), 130)
 
     def test_contacts_and_properties_are_not_in_the_menu(self):
         titles = [i["title"] for g in nav() for i in g["items"]]

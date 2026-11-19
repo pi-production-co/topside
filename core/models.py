@@ -1547,6 +1547,18 @@ class QbdOrderUpdate(Timestamped):
         return f"Update of {self.push or self.sub_push} ({self.get_outcome_display()})"
 
 
+class OnboardingProgress(Timestamped):
+    """One person's place in the welcome tour and the Getting started checklist (core/onboarding.py). No row yet = a brand new login, who is shown the tour once. Everyone who
+    already had a login when this was added got a row marked as done, so only people added later see the tour on their own (anyone can replay it from Getting started)."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="onboarding")
+    tour_done_at = models.DateTimeField(null=True, blank=True)
+    tour_skipped = models.BooleanField(default=False)
+    done_keys = models.JSONField(default=list, blank=True, help_text="The Getting started steps this person has ticked off.")
+
+    def __str__(self):
+        return f"Getting started for {self.user}"
+
+
 class QbdSubOrderPush(Timestamped):
     """
     One Subcontractor work order sent (or being sent) to QuickBooks Desktop as a purchase order to the sub's vendor, with one labor line (core/qbd_sub_orders.py; design in

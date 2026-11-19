@@ -299,7 +299,8 @@ UNFOLD = {
     "COMMAND": {"search_callback": "core.search.command_results"},
     "STYLES": [lambda request: static("core/admin_fixes.css")],        # small layout fixes (core/static/core/admin_fixes.css)
     "SCRIPTS": [lambda request: static("core/time_choices.js"),         # a fuller time picker on every time box (see the file)
-                lambda request: static("core/assistant.js")],           # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
+                lambda request: static("core/assistant.js"),          # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
+                lambda request: static("core/tour.js")],              # the welcome tour, shown once to a new login (core/onboarding.py)
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": False,
@@ -462,6 +463,7 @@ UNFOLD = {
                     {"title": "Users", "icon": "person", "link": reverse_lazy("admin:auth_user_changelist"), "permission": "core.roles.sees_user"},
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
                     {"title": "Two-step sign-in", "icon": "phonelink_lock", "link": reverse_lazy("two_step")},
+                    {"title": "Getting started", "icon": "waving_hand", "link": reverse_lazy("getting_started")},
                     {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},

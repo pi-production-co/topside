@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .gs { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --acc:var(--color-primary-600,#7c3aed); color:var(--text); max-width:820px; }
+  .dark .gs { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --acc:var(--color-primary-400,#a78bfa); }
+  .gs h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .gs h2 { font-size:1.05rem; margin:0 0 8px; }
+  .gs .lead, .gs .why { color:var(--muted); font-size:.92rem; }
+  .gs .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin:14px 0; }
+  .gs .bar { display:block; height:8px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); overflow:hidden; margin:8px 0 4px; }
+  .gs .bar i { display:block; height:100%; background:var(--acc); }
+  .gs ol { list-style:none; margin:0; padding:0; }
+  .gs li.step { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+  .gs li.step:first-child { border-top:0; }
+  .gs .tick { width:22px; height:22px; margin-top:2px; accent-color:var(--acc); cursor:pointer; flex:none; }
+  .gs .st-title { font-weight:700; } .gs li.done .st-title { text-decoration:line-through; color:var(--muted); }
+  .gs a.open { color:var(--acc); font-weight:650; white-space:nowrap; }
+  .gs .btn { display:inline-block; padding:8px 14px; border-radius:8px; border:1px solid var(--acc); background:var(--acc); color:#fff; font-weight:700; text-decoration:none; cursor:pointer; }
+  .gs .btn.quiet { background:transparent; color:var(--acc); }
+  .gs dl { margin:0; } .gs dt { font-weight:700; margin-top:8px; } .gs dd { margin:0; color:var(--muted); font-size:.92rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="gs" id="getting-started">
+  {% tab_strip_auto %}
+  <h1>Getting started</h1>
+  <p class="lead">A few things to try first{% if role %}, picked for your role ({{ role }}){% endif %}. Tick each one when you have done it. Nothing here changes any customer or job.</p>
+  <div class="card" id="gs-tour"><h2>Take the tour</h2>
+    <p class="why">A one-minute walk through the menu, the search box and the help button.</p>
+    <a class="btn" href="{% url 'getting_started' %}?tour=1" id="gs-replay">{% if tour_seen %}Play the welcome tour again{% else %}Play the welcome tour{% endif %}</a></div>
+  <div class="card" id="gs-steps"><h2>Your first steps</h2>
+    {% if steps %}<span class="bar" aria-hidden="true"><i style="width:{{ pct }}%"></i></span><div class="why" id="gs-count">{{ done }} of {{ total }} done</div>
+    <ol>{% for s in steps %}<li class="step{% if s.done %} done{% endif %}" id="gs-{{ s.key }}">
+      <form method="post" action="{% url 'getting_started_toggle' %}" class="gs-toggle">{% csrf_token %}<input type="hidden" name="key" value="{{ s.key }}"><input type="hidden" name="done" value="{% if s.done %}0{% else %}1{% endif %}">
+        <input type="checkbox" class="tick" aria-label="Done: {{ s.title }}"{% if s.done %} checked{% endif %} onchange="this.form.submit()"></form>
+      <div><div class="st-title">{{ s.title }}</div><div class="why">{{ s.text }}</div></div>
+      <div style="margin-left:auto"><a class="open" href="{{ s.url }}">Open</a></div></li>{% endfor %}</ol>
+    {% else %}<p class="why">There are no suggested steps for your login yet. Ask the office what your role can open.</p>{% endif %}</div>
+  {% if groups %}<div class="card" id="gs-menu"><h2>What is in the menu</h2>
+    <p class="why">These are the parts of the menu your role can open.</p>
+    <dl>{% for g, titles in groups %}<dt>{{ g }}</dt><dd>{{ titles|join:", " }}</dd>{% endfor %}</dl></div>{% endif %}
+  <div class="card" id="gs-help"><h2>Finding things</h2>
+    <p class="why">The search box at the top finds customers, jobs, phone numbers and addresses. If your company has switched on the help button, the purple ? in the bottom-right corner can point you to the right page: just ask it in your own words.</p></div>
+</div>
+{% endblock %}

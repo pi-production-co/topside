@@ -994,3 +994,12 @@ Top of sidebar (templates/unfold/helpers/app_list.html + core/templatetags/newme
 - **Forwarding with no mailbox access at all.** New steps on the page: a mail-receiving service (Postmark, Mailgun or SendGrid) posts the forwarded emails to Topside's inbound address, and IT adds one Exchange mail flow rule that Bccs only the Roofr and RoofOrders emails to it. Topside then never connects to Microsoft.
 - **The inbound address now takes report PDFs** (before, it only read the text of replies): as uploaded files, as a list of base64 attachments (Postmark, Zapier, Make), or inside the whole email. Same rules as the other doors: only recognised reports are kept, never twice, nothing else in the email is saved. Posts up to 40 MB are accepted.
 - No migration. Docs in `docs/MEASUREMENT_REPORTS.md`; tests in `core/tests/test_inbound_reports.py`.
+
+
+## r341 - Welcome tour and Getting started
+
+- **A short welcome tour for new people.** The first time a new login signs in, a few pop-up steps explain: what Topside is, the menu on the left (only the parts that person can open), the search box and the ? help button, and a few good first steps for their role. It can be skipped (Skip tour, or the Esc key) and it is only shown once.
+- **A Getting started page** (menu: My day > Getting started) for everyone. It has a checklist of first steps that fits the person's role (owner, office, dispatcher, sales, project manager, warehouse, marketing, bookkeeper or accountant, crew), each with an Open link and a tick box that is remembered per person, a button to play the tour again, and a summary of what is in their menu. A person with two roles gets both lists.
+- **Only pages the person can open.** Every step is checked against the same rules the menu and the help button use, so nobody is pointed at a page they cannot open. Nothing in it changes any customer, job or money record.
+- **Who sees the tour on its own:** only logins added from now on. Everyone who already had a login was marked as having seen it; they can still play it from Getting started. The help button also knows the new page.
+- The wording lives in `core/onboarding.py` (STEPS, EVERYONE and the TOUR texts), so it is easy to change. Migration 0161 (`OnboardingProgress`). Code: `core/onboarding.py`, `core/onboarding_views.py`, `core/static/core/tour.js`, `core/templates/core/getting_started.html`; tests in `core/tests/test_onboarding.py`.
