@@ -43,6 +43,9 @@
   {% if groups %}<div class="card" id="gs-menu"><h2>What is in the menu</h2>
     <p class="why">These are the parts of the menu your role can open.</p>
     <dl>{% for g, titles in groups %}<dt>{{ g }}</dt><dd>{{ titles|join:", " }}</dd>{% endfor %}</dl></div>{% endif %}
+  <div class="card" id="gs-feedback"><h2>Tell us what is confusing</h2>
+    <p class="why">Stuck, or something does not make sense? Tell the office. It takes a minute and it helps us make Topside easier for everyone.</p>
+    <a class="btn quiet" href="{% url 'feedback' %}">Send feedback</a></div>
   <div class="card" id="gs-help"><h2>Finding things</h2>
     <p class="why">The search box at the top finds customers, jobs, phone numbers and addresses.{% if help_on %} If you cannot find a page, the purple <b>Ask Topside</b> button in the bottom-right corner will point you to it: type what you are trying to do, in your own words.{% endif %}</p></div>
 </div>

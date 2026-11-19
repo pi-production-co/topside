@@ -103,6 +103,7 @@ HUBS = {
         ("Users and security", "Activity", "Who changed what.", None),
         ("Users and security", "Page usage", "Which pages your team opens, and which nobody does.", None),
         ("Users and security", "Error alerts", "Problems the system noticed.", None),
+        ("Users and security", "Feedback", "What your team found confusing or broken.", "feedback"),
         ("Users and security", "API access", "Keys for other tools.", None),
         ("Users and security", "Backups", "Copies of your data.", None),
         ("Company", "Branding", "Name, logo and colors.", None),
@@ -198,8 +199,12 @@ def _counts(request, wanted):
         from .models import TimeCorrection
         return TimeCorrection.objects.filter(status=TimeCorrection.Status.PENDING).count()
 
+    def feedback():
+        from .models import Feedback
+        return Feedback.objects.filter(status=Feedback.Status.NEW).count()
+
     for k, f in (("open_jobs", open_jobs), ("stuck", stuck), ("overdue", overdue), ("unassigned", unassigned), ("deliveries", deliveries),
-                 ("approve", approve), ("corrections", corrections)):
+                 ("approve", approve), ("corrections", corrections), ("feedback", feedback)):
         run(k, f)
     return out
 

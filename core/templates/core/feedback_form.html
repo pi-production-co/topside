@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fb { --line:#e5e7eb; --muted:#6b7280; --text:#111827; --bg:#fff; --bg-soft:#f9fafb; --acc:var(--color-primary-600,#7c3aed); color:var(--text); max-width:680px; }
+  .dark .fb { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --acc:var(--color-primary-400,#a78bfa); }
+  .fb h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .fb .lead, .fb .why { color:var(--muted); font-size:.92rem; }
+  .fb .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin:14px 0; }
+  .fb label.kind { display:flex; gap:10px; align-items:flex-start; padding:8px 0; cursor:pointer; }
+  .fb textarea { width:100%; min-height:140px; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); color:var(--text); font:inherit; }
+  .fb .btn { padding:9px 16px; border-radius:8px; border:1px solid var(--acc); background:var(--acc); color:#fff; font-weight:700; cursor:pointer; font-size:1rem; }
+  .fb .from { background:var(--bg-soft); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:.88rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="fb" id="feedback">
+  {% tab_strip_auto %}
+  <h1>Send feedback</h1>
+  <p class="lead">Tell us what confused you, what is not working, or what would help. It is saved, and the office reads it. Please do not type passwords or a customer's private details.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" class="card">{% csrf_token %}
+    <input type="hidden" name="from" value="{{ page }}"><input type="hidden" name="title" value="{{ page_title }}"><input type="hidden" name="screen" id="fb-screen" value="">
+    {% if page %}<p class="from" id="fb-from">About the page you were on: <b>{{ page_title|default:page }}</b></p>{% endif %}
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:700">What kind?</legend>
+      {% for value, label in kinds %}<label class="kind"><input type="radio" name="kind" value="{{ value }}"{% if value == kind %} checked{% endif %}> <span>{{ label }}</span></label>{% endfor %}</fieldset>
+    <p style="margin:12px 0 4px"><label for="fb-message" style="font-weight:700">What happened?</label></p>
+    <textarea name="message" id="fb-message" maxlength="{{ max }}" placeholder="For example: I could not find where to add a purchase order." required>{{ text }}</textarea>
+    <p style="margin:12px 0 0"><button type="submit" class="btn" id="fb-send">Send</button></p>
+  </form>
+</div>
+<script>try { document.getElementById("fb-screen").value = window.innerWidth <= 640 ? "phone" : "computer"; } catch (e) {}</script>
+{% endblock %}

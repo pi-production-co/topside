@@ -1560,6 +1560,38 @@ class OnboardingProgress(Timestamped):
         return f"Getting started for {self.user}"
 
 
+class Feedback(Timestamped):
+    """Something a person told the office about Topside itself: a page that confused them, something that did not work, an idea (core/feedback_views.py). Only the page's address
+    (never its query, which can hold a search or a name) and title are kept with it, plus the person who sent it. Read by owners on Setup > Feedback."""
+
+    class Kind(models.TextChoices):
+        CONFUSING = "confusing", "Something is confusing"
+        BROKEN = "broken", "Something is not working"
+        IDEA = "idea", "An idea"
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        SEEN = "seen", "Seen"
+        DONE = "done", "Done"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    who = models.CharField(max_length=150, blank=True, editable=False)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.CONFUSING)
+    message = models.TextField(max_length=2000)
+    page = models.CharField("Page", max_length=300, blank=True, editable=False, help_text="The address of the page they were on (without anything after a ?).")
+    page_title = models.CharField(max_length=200, blank=True, editable=False)
+    screen = models.CharField(max_length=10, blank=True, editable=False, help_text="phone or computer, from the width of the screen.")
+    status = models.CharField(max_length=6, choices=Status.choices, default=Status.NEW, db_index=True)
+    note = models.TextField(blank=True, help_text="For the office only: what was done about it.")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name_plural = "feedback"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.message[:60]}"
+
+
 class QbdSubOrderPush(Timestamped):
     """
     One Subcontractor work order sent (or being sent) to QuickBooks Desktop as a purchase order to the sub's vendor, with one labor line (core/qbd_sub_orders.py; design in

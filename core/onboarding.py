@@ -210,5 +210,5 @@ def tour_steps(request):
     if mine:
         steps.append({"title": "Good first steps for you", "text": "These fit your role. Each one opens the page. There is a longer checklist on Getting started.",
                       "items": [{"label": s["title"], "text": s["text"], "url": s["url"]} for s in mine]})
-    steps.append({"title": "You can come back any time", "text": "Getting started is in the menu under My day. It keeps your checklist and can play this tour again. Have a good first day!", "items": []})
+    steps.append({"title": "You can come back any time", "text": "Getting started is in the menu under My day. It keeps your checklist and can play this tour again. If anything confuses you, use Send feedback there and tell us. Have a good first day!", "items": []})
     return steps

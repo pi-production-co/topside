@@ -22,6 +22,7 @@ FAMILIES = {
         ("Calendar feed", "calendar_feed", "core.calendar_feed.can_use"),
         ("Two-step sign-in", "two_step", None),          # everyone's own setting, so it lives here and not under Admin
         ("Getting started", "getting_started", None),    # the first-steps checklist and the welcome tour: for everyone
+        ("Send feedback", "feedback", None),             # tell the office what is confusing or broken: for everyone
     ],
     "jobs": [
         ("Pipeline", "pipeline_board", "core.roles.sees_job"),

@@ -2051,3 +2051,40 @@ class JobKitUseAdmin(ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(m.Feedback)
+class FeedbackAdmin(ModelAdmin):
+    """Setup > Feedback: what people told the office about Topside. Owners read it, mark it Seen or Done, and keep a note."""
+    list_display = ("sent", "who", "kind", "summary", "where", "status")
+    list_filter = ("status", "kind")
+    search_fields = ("message", "who", "page", "page_title", "note")
+    fields = ("status", "note", "kind", "who", "message", "page_title", "page", "screen", "created_at")
+    readonly_fields = ("kind", "who", "message", "page_title", "page", "screen", "created_at")
+    actions = ["mark_seen", "mark_done"]
+
+    def has_add_permission(self, request):
+        return False                                           # people send feedback from the Send feedback page
+
+    @admin.display(description="Sent", ordering="created_at")
+    def sent(self, obj):
+        t = timezone.localtime(obj.created_at)
+        return f"{t:%b} {t.day}, {t.hour % 12 or 12}:{t:%M} {'AM' if t.hour < 12 else 'PM'}"
+
+    @admin.display(description="What they said")
+    def summary(self, obj):
+        return (obj.message[:90] + "...") if len(obj.message) > 90 else obj.message
+
+    @admin.display(description="Page")
+    def where(self, obj):
+        return obj.page_title or obj.page or "-"
+
+    @admin.action(description="Mark as seen")
+    def mark_seen(self, request, queryset):
+        n = queryset.filter(status="new").update(status="seen")
+        self.message_user(request, f"{n} marked as seen.")
+
+    @admin.action(description="Mark as done")
+    def mark_done(self, request, queryset):
+        n = queryset.exclude(status="done").update(status="done")
+        self.message_user(request, f"{n} marked as done.")

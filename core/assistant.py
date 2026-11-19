@@ -52,6 +52,7 @@ HINTS = {
     "measurement_inbox": "roof measurement reports from Roofr and RoofOrders waiting for a job; add a report PDF",
     "tasks": "my to-do list and reminders",
     "getting_started": "a short guide for new users: first steps for my role and the welcome tour",
+    "feedback": "tell the office something is confusing, not working, or an idea (send feedback)",
 }
 
 SYSTEM = (

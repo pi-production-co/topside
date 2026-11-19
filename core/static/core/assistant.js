@@ -64,7 +64,12 @@
     var send = el("button", { type: "submit" }, "Ask");
     form.appendChild(input); form.appendChild(send);
     var note = el("div", { class: "note" }, "Finds pages for you; it can't see customers or change anything. Please don't type customer names or private details. Nothing you type here is saved.");
-    box.appendChild(head); box.appendChild(msgs); box.appendChild(form); box.appendChild(note);
+    var fb = el("div", { class: "note" });
+    var fbLink = el("a", { href: "/app/feedback/" }, "Something confusing? Tell us.");
+    fbLink.style.cssText = "text-decoration:underline;font-weight:700";
+    fbLink.addEventListener("click", function () { fbLink.href = "/app/feedback/?from=" + encodeURIComponent(location.pathname) + "&title=" + encodeURIComponent((document.title || "").slice(0, 120)); });      // the page you were on, without its search or details
+    fb.appendChild(fbLink);
+    box.appendChild(head); box.appendChild(msgs); box.appendChild(form); box.appendChild(note); box.appendChild(fb);
     document.body.appendChild(box); document.body.appendChild(btn);
 
     var history = [];

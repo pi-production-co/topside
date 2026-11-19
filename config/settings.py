@@ -458,6 +458,8 @@ UNFOLD = {
                     {"title": "Roles", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist"), "permission": "core.roles.sees_group"},
                     {"title": "Two-step sign-in", "icon": "phonelink_lock", "link": reverse_lazy("two_step")},
                     {"title": "Getting started", "icon": "waving_hand", "link": reverse_lazy("getting_started")},
+                    {"title": "Send feedback", "icon": "rate_review", "link": reverse_lazy("feedback")},
+                    {"title": "Feedback", "icon": "feedback", "link": reverse_lazy("admin:core_feedback_changelist"), "permission": "core.roles.sees_feedback"},
                     {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_brandsettings_changelist"), "permission": "core.branding.can_edit"},
                     {"title": "Ninety scorecard", "icon": "scoreboard", "link": reverse_lazy("ninety"), "permission": "core.branding.can_edit"},
                     {"title": "Backups", "icon": "backup", "link": reverse_lazy("backups"), "permission": "core.backup.can_manage"},

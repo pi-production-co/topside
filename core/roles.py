@@ -44,7 +44,7 @@ ALL_CORE = [
     "materiallist", "materiallistitem", "materialtemplate", "materialtemplateitem", "prospect", "expenseaccount", "bill", "billline", "billpayment", "creditmemo", "account", "accountmap", "journalentry", "journalline", "bankaccount", "bankimport", "banktransaction", "reconciliation", "monthclose", "qbdlink", "qbdjob", "qbdrecord", "leadalertsettings", "leadlog", "snippet", "leademail", "inboxstatus", "mailboxlink",
     "task", "tasktemplate", "tasktemplateitem", "jobkit", "jobkituse", "dailyreport", "intakequestion", "jobphase", "phasetemplate", "phasetemplateitem", "changeorder", "changeorderline", "orderreceipt", "orderreceiptline",
     "stagemessage", "stagemessagesent", "apikey", "stripesettings", "callsettings", "callrecord", "calllisten", "leadsequence", "leadsequencestep", "sequencesend", "roofplan", "roofpin", "marketingsettings", "marketingpost",
-    "stormsettings", "stormevent", "stormbatch", "stormrecipient", "afterhourssettings", "afterhoursalert",
+    "stormsettings", "stormevent", "stormbatch", "stormrecipient", "afterhourssettings", "afterhoursalert", "feedback",
 ]
 
 
@@ -234,6 +234,7 @@ sees_property = _sees("property")
 sees_estimate = _sees("estimate")
 sees_inspection = _sees("inspection")
 sees_changeorder = _sees("changeorder")
+sees_feedback = _sees("feedback")
 
 
 def sees_sales_report(request):

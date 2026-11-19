@@ -1030,3 +1030,12 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - **Privacy page:** the paragraph about connecting to QuickBooks now describes the Desktop connection and no longer mentions QuickBooks' payment page. Please read it once, since it is customer-facing.
 - **Left in place on purpose:** the little "QuickBooks id" columns on invoices, customers and jobs (history, and Desktop uses one to avoid re-sending an invoice that is already in QuickBooks), and the two unused database tables for the old connection (its saved sign-in tokens and log). Dropping those tables is a separate, undoable-only-by-backup step that waits for an owner's go-ahead.
 - Tests: `core/tests/test_qbo_retired.py`. The CI check (r343) now uses newer versions of its GitHub building blocks.
+
+
+## r345 - Send feedback
+
+- **Anyone signed in can tell the office what is confusing.** The new **Send feedback** page (menu: My day > Send feedback) takes a kind (something is confusing, something is not working, or an idea) and a few words. It remembers who sent it and which page they were on (the page's address without anything after a ?, and its title), and nothing else about them. A person can send up to 10 an hour.
+- **From where people get stuck:** the Ask Topside box has a "Something confusing? Tell us." link that opens the form with the page you were on filled in, and Getting started has a Send feedback card. The tour's last step mentions it.
+- **Owners read it on Setup > Feedback**: a list with Sent, Who, Kind, What they said, Page and Status, with filters, search, and "Mark as seen" / "Mark as done" (plus a note box for what was done). The Setup hub shows a number for how many are new. Owners and executives can open the list; nobody can add entries there by hand.
+- This is saved and read by people, unlike Ask Topside, which stores nothing; the form says so ("it is saved, and the office reads it") and asks people not to type passwords or customers' private details.
+- Migration 0163. Code: `core/feedback_views.py`, `FeedbackAdmin` in `core/admin.py`, `core/templates/core/feedback_form.html`; tests in `core/tests/test_feedback.py`.
