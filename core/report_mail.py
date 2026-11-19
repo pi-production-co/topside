@@ -14,7 +14,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
 from django.utils import timezone
 
-from . import branding, estimates, margin_report, profit, report_builder as rb, sales_report
+from . import branding, estimates, executive_summary, margin_report, profit, report_builder as rb, sales_report
 from .models import ReportEmail
 
 log = logging.getLogger(__name__)
@@ -31,6 +31,8 @@ def may_see(user, sched):
     from . import report_views, roles, sales_report_views
     if not user or not user.is_active:
         return False
+    if sched.kind == "executive":
+        return executive_summary.may_view(user)
     if sched.kind == "sales":
         return sales_report_views.may_view(user)
     if sched.kind == "margin":
@@ -50,6 +52,8 @@ def kinds_for(user):
         out.append("margin")
     if report_views.allowed_subjects(user):
         out.append("saved")
+    if executive_summary.may_view(user):
+        out.append("executive")                  # last, so a new schedule still starts as the first of the older kinds
     return out
 
 
@@ -109,6 +113,11 @@ def _qs(query):
 
 
 def build_message(sched, today):
+    if sched.kind == "executive":                                   # a digest in the message itself: no table, no attachment
+        summary = executive_summary.build(today)
+        text, html = executive_summary.render(summary)
+        start = executive_summary.window(today)[0]
+        return f"{sched.name} - week of {start:%b} {start.day}", text, html, (None, None)
     heading, head, rows, csv_name, csv_text, link = content(sched, today)
     base = (getattr(settings, "PUBLIC_URL", "") or "").rstrip("/")
     full = f"{base}{link}" if base else ""
@@ -159,7 +168,8 @@ def send(sched, now=None, only_to=None):
         for e in to:
             msg = EmailMultiAlternatives(subject, text, sender, [e.email.strip()])
             msg.attach_alternative(html, "text/html")
-            msg.attach(csv_name, csv_text, "text/csv")
+            if csv_name:
+                msg.attach(csv_name, csv_text, "text/csv")
             msg.send()
             sent += 1
     return {"sent": sent, "skipped": skipped}

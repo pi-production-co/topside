@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import profit, report_mail
+from . import executive_summary, profit, report_mail
 from .models import Employee, ReportEmail, SavedReport
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -44,7 +44,25 @@ def report_emails(request):
     for s in ReportEmail.objects.select_related("saved_report").prefetch_related("recipients"):
         when = {"daily": "every day", "weekly": f"every {WEEKDAYS[s.weekday % 7]}", "monthly": f"on day {s.month_day} of each month"}[s.frequency]
         rows.append({"s": s, "when": f"{when} at {s.send_hour % 12 or 12} {'AM' if s.send_hour < 12 else 'PM'}", "kind": dict(ReportEmail.KINDS)[s.kind], "people": ", ".join(e.name for e in s.recipients.all()) or "nobody yet"})
-    return render(request, "core/report_emails.html", {**admin.site.each_context(request), "title": "Report emails", "rows": rows})
+    can_quickstart = executive_summary.may_view(request.user) and not ReportEmail.objects.filter(kind="executive").exists()
+    return render(request, "core/report_emails.html", {**admin.site.each_context(request), "title": "Report emails", "rows": rows, "can_quickstart": can_quickstart})
+
+
+@require_POST
+def report_email_executive(request):
+    """One click: make the weekly executive summary (Monday 7 AM, to every active owner and executive with an email), switched OFF so the owner can send a test first."""
+    _guard(request)
+    if not executive_summary.may_view(request.user):
+        raise PermissionDenied
+    if ReportEmail.objects.filter(kind="executive").exists():
+        messages.info(request, "The weekly executive summary is already set up.")
+        return HttpResponseRedirect(reverse("report_emails"))
+    s = ReportEmail.objects.create(name="Weekly executive summary", kind="executive", frequency="weekly", weekday=0, send_hour=7, enabled=False, created_by=request.user)
+    people = [e for e in Employee.objects.filter(active=True).select_related("user") if e.has_role("owner", "executive") and (e.email or "").strip() and report_mail.may_see(e.user, s)]
+    s.recipients.set(people)
+    names = ", ".join(e.name for e in people) or "nobody yet (add people on the edit page)"
+    messages.success(request, f"Made it: every Monday at 7 AM to {names}. It is switched off. Use Email me a test, then Switch on.")
+    return HttpResponseRedirect(reverse("report_emails"))
 
 
 @never_cache

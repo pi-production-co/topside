@@ -19,6 +19,9 @@
   <h1>Report emails</h1>
   <p class="lead">Pick a report, how often, and who gets it. Each person is emailed the key numbers, with the full table attached. People only receive reports their own login can open.</p>
   {% for m in messages %}<p style="font-weight:600">{{ m }}</p>{% endfor %}
+  {% if can_quickstart %}<div class="card" id="re-quickstart"><b>Weekly executive summary</b>
+    <p class="why">One email each Monday for the people in charge: new leads, estimates, jobs sold, money in and owed, and the things waiting on you, set beside the week before. It starts switched off, so you can send yourself a test first.</p>
+    <form method="post" action="{% url 'report_email_executive' %}">{% csrf_token %}<button class="btn" type="submit">Set it up for the owners and executives</button></form></div>{% endif %}
   <p><a class="btn" href="{% url 'report_email_new' %}">New report email</a></p>
   {% for r in rows %}
   <div class="card">

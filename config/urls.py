@@ -74,6 +74,7 @@ urlpatterns = [
     path("app/on-call/", admin.site.admin_view(oncall_views.on_call), name="on_call"),
     path("app/report-emails/", admin.site.admin_view(report_mail_views.report_emails), name="report_emails"),
     path("app/report-emails/new/", admin.site.admin_view(report_mail_views.report_email_edit), name="report_email_new"),
+    path("app/report-emails/executive/", admin.site.admin_view(report_mail_views.report_email_executive), name="report_email_executive"),
     path("app/report-emails/<int:pk>/", admin.site.admin_view(report_mail_views.report_email_edit), name="report_email_edit"),
     path("app/report-emails/<int:pk>/do/", admin.site.admin_view(report_mail_views.report_email_action), name="report_email_action"),
     path("app/weather/act/", admin.site.admin_view(views.weather_action), name="weather_action"),

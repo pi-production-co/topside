@@ -1039,3 +1039,16 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - **Owners read it on Setup > Feedback**: a list with Sent, Who, Kind, What they said, Page and Status, with filters, search, and "Mark as seen" / "Mark as done" (plus a note box for what was done). The Setup hub shows a number for how many are new. Owners and executives can open the list; nobody can add entries there by hand.
 - This is saved and read by people, unlike Ask Topside, which stores nothing; the form says so ("it is saved, and the office reads it") and asks people not to type passwords or customers' private details.
 - Migration 0163. Code: `core/feedback_views.py`, `FeedbackAdmin` in `core/admin.py`, `core/templates/core/feedback_form.html`; tests in `core/tests/test_feedback.py`.
+
+
+## r346 - Weekly executive summary email
+
+- **One email each week for the people in charge**, so they see how the business is doing without opening Topside. It covers the seven days ending yesterday, set beside the seven days before:
+  - **Sales:** new leads, estimates sent, jobs sold and what they were worth, and estimates still waiting for an answer.
+  - **Work:** jobs finished, and jobs in progress now.
+  - **Money:** invoices sent and the amount invoiced, payments received, what is owed to you now, and how much of that is overdue.
+  - **Needs you** (only things that have something waiting): stuck, waiting or late jobs, overdue invoices, visits this week with no crew, late deliveries, time entries to approve, time corrections, and new feedback, each with a link into Topside.
+- **Set up in one click:** Money > Report emails shows a "Weekly executive summary" card with **Set it up for the owners and executives**. It makes a schedule (every Monday at 7 AM) to every active person with the Owner or Executive role who has an email address, and starts it **switched off**, so you can press **Email me a test** first and then **Switch on**. The day, hour and people can be changed on the schedule's edit page, like any other report email.
+- Same safety rules as the other report emails: nobody receives it unless their own login can open the jobs, invoices and money pages (anyone who cannot is named and skipped), at most one email per day, and nothing is attached because the numbers are in the message itself.
+- Needs email set up on the host (the same settings as every other email Topside sends) and the hourly job running, which already drives the other scheduled emails.
+- Migration 0164 (the new kind). Code: `core/executive_summary.py`, `core/report_mail.py`; tests in `core/tests/test_executive_summary.py`.

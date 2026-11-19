@@ -3794,7 +3794,7 @@ class AfterHoursAlert(models.Model):
 
 class ReportEmail(Timestamped):
     """A report that is emailed on a schedule to chosen people (core/report_mail.py). Nobody receives a report their own account could not open."""
-    KINDS = [("sales", "Sales report (leads, estimates, jobs sold, by estimator)"), ("margin", "Quoted vs actual margin"), ("saved", "A saved Report builder report")]
+    KINDS = [("executive", "Weekly executive summary (the week at a glance)"), ("sales", "Sales report (leads, estimates, jobs sold, by estimator)"), ("margin", "Quoted vs actual margin"), ("saved", "A saved Report builder report")]
     FREQUENCIES = [("daily", "Every day"), ("weekly", "Every week"), ("monthly", "Every month")]
     name = models.CharField(max_length=120)
     kind = models.CharField(max_length=10, choices=KINDS)

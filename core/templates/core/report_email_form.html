@@ -23,6 +23,7 @@
     <select name="kind" id="rf-kind">{% for k, v in kinds %}<option value="{{ k }}"{% if s.kind == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
     <div data-kind="saved"><label class="l">Saved report</label><select name="saved_report"><option value="">Pick one</option>{% for x in saved %}<option value="{{ x.pk }}"{% if s.saved_report_id == x.pk %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>
       <div class="why">Save a report in the Report builder first, then pick it here.</div></div>
+    <div data-kind="executive" class="why">The week at a glance, in the email itself: no table to attach, nothing else to pick.</div>
     <div data-kind="margin"><label class="l">Which jobs</label><select name="period">{% for k, v in periods %}<option value="{{ k }}"{% if s.period == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
     <label class="l">How often</label>
     <select name="frequency" id="rf-freq">{% for k, v in frequencies %}<option value="{{ k }}"{% if s.frequency == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
