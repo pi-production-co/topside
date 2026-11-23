@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from .. import attention, dashboard as dash, deliveries as dv, job_status as js, material_lists as ml, report_builder as rb
 from ..demo import pipeline as demo_pipeline
-from ..models import MaterialOrder, ScheduleEntry, Supplier
+from ..models import Estimate, MaterialOrder, ScheduleEntry, Supplier
 from .common import PhotoBase
 
 
@@ -147,6 +147,23 @@ class BoardTests(DeliveryBase):
         self.order(self.job1, "placed", None, 0)
         self.assertEqual(dv.jobs_needing_orders(self.today), [])
 
+    def test_owner_shown_or_unassigned(self):
+        self.work(self.job1, 4)
+        rows = dv.jobs_needing_orders(self.today)
+        self.assertIsNone(rows[0]["owner"])
+        self.job1.project_manager = self.al
+        self.job1.save()
+        rows = dv.jobs_needing_orders(self.today)
+        self.assertEqual(rows[0]["owner"], self.al)
+
+    def test_sorted_by_earliest_work_date_with_multiple_visits(self):
+        self.work(self.job1, 10)
+        self.work(self.job1, 3)                                             # earlier visit on the same job should win
+        self.work(self.job2, 6)
+        rows = dv.jobs_needing_orders(self.today)
+        self.assertEqual([r["job"] for r in rows], [self.job1, self.job2])
+        self.assertEqual(rows[0]["work_day"], self.today + timedelta(days=3))
+
     def test_closed_jobs_are_left_out(self):
         job = self.job("paid", name="Closed Folk", address="9 Done St")
         self.order(job, "confirmed", self.today - timedelta(days=9), 20)
@@ -185,6 +202,24 @@ class PageTests(DeliveryBase):
         self.assertEqual(r.status_code, 302)
         self.assertTrue(r["Location"].startswith("/app/"))
         self.assertIsNone(MaterialOrder.objects.get(pk=o.pk).delivery_date)
+
+    def test_need_order_shows_owner_and_gated_materials_link(self):
+        self.work(self.job1, 4)
+        self.client.force_login(self.office)
+        r = self.client.get(reverse("deliveries"))
+        self.assertContains(r, 'id="dl-need"')
+        self.assertContains(r, "Unassigned")
+        self.assertContains(r, reverse("material_page", args=[self.job1.pk]))
+        self.job1.project_manager = self.al
+        self.job1.save()
+        r = self.client.get(reverse("deliveries"))
+        self.assertContains(r, "PM: Al Laborer")
+
+        bookkeeper = self.staffer("bookkeeper")                                   # may see the deliveries page, but not this job's material list
+        self.client.force_login(bookkeeper)
+        r = self.client.get(reverse("deliveries"))
+        self.assertContains(r, "dl-need")
+        self.assertNotContains(r, reverse("material_page", args=[self.job1.pk]))
 
     def test_who_may_see_and_change(self):
         o = self.order(self.job1, "confirmed", self.today, 2)
@@ -240,6 +275,18 @@ class AttentionAndReportTests(DeliveryBase):
         self.client.force_login(self.office)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
+    def test_need_order_alert_links_to_the_exact_set_it_counts(self):
+        self.work(self.job1, 3)
+        d = dash.build_dashboard()
+        urls = {"deliveries": "/app/deliveries/", "materials_worklist": "/app/deliveries/#dl-need"}
+        keys = {i["key"]: i for i in attention.build_attention(d, materials=True, urls=urls)}
+        self.assertEqual(keys["need_order"]["url"], "/app/deliveries/#dl-need")
+        self.client.force_login(self.office)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        r = self.client.get(reverse("deliveries"))
+        self.assertEqual(len(dv.jobs_needing_orders(self.today)), keys["need_order"]["count"])
+        self.assertContains(r, self.job1.primary_contact.name)
+
     def test_report_builder_orders(self):
         self.order(self.job1, "confirmed", self.today - timedelta(days=1), 4, po="P-1")
         self.order(self.job1, "delivered", self.today - timedelta(days=9), 12, po="P-2")
@@ -253,6 +300,66 @@ class AttentionAndReportTests(DeliveryBase):
         self.assertContains(self.client.get(reverse("report_builder") + "?subject=orders"), "Material orders")
         self.client.force_login(self.al_user)
         self.assertEqual(self.client.get(reverse("report_builder") + "?subject=orders").status_code, 403)
+
+
+class HandoffTests(DeliveryBase):
+    def test_none_without_an_accepted_estimate(self):
+        self.assertIsNone(js.handoff_summary(self.job1))
+        Estimate.objects.create(job=self.job1, version=1, status="sent")
+        self.assertIsNone(js.handoff_summary(self.job1))
+
+    def test_hidden_once_the_job_is_closed(self):
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        self.assertIsNotNone(js.handoff_summary(self.job1, self.today))
+        for key in js.CLOSED_KEYS & self.s.keys():      # same "done" stages health() already treats as closed (the test fixture only seeds some of them)
+            self.job1.stage = self.s[key]
+            self.job1.save()
+            self.assertIsNone(js.handoff_summary(self.job1, self.today), key)
+        self.client.force_login(self.office)
+        r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
+        self.assertNotContains(r, "Production handoff")
+
+    def test_missing_pieces_shown_plainly(self):
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        h = js.handoff_summary(self.job1, self.today)
+        self.assertIsNone(h["owner"])
+        self.assertIsNone(h["work_day"])
+        self.assertEqual(h["materials_state"], "none")
+
+    def test_updates_as_pieces_are_filled_in(self):
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        self.job1.project_manager = self.al
+        self.job1.save()
+        self.work(self.job1, 4)
+        h = js.handoff_summary(self.job1, self.today)
+        self.assertEqual(h["owner"], self.al)
+        self.assertEqual(h["work_day"], self.today + timedelta(days=4))
+        self.assertEqual(h["materials_state"], "missing")
+
+        self.order(self.job1, "confirmed", self.today + timedelta(days=1), 0)
+        h = js.handoff_summary(self.job1, self.today)
+        self.assertEqual(h["materials_state"], "ordered")
+
+        self.order(self.job1, "confirmed", self.today + timedelta(days=10), 0)   # arrives after the crew: an issue
+        h = js.handoff_summary(self.job1, self.today)
+        self.assertEqual(h["materials_state"], "issue")
+
+    def test_jobs_with_no_materials_needed(self):
+        self.job1.needs_materials = False
+        self.job1.save()
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        self.assertEqual(js.handoff_summary(self.job1, self.today)["materials_state"], "not_needed")
+
+    def test_page_shows_the_handoff_card(self):
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        self.client.force_login(self.office)
+        r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
+        self.assertContains(r, "Production handoff")
+        self.assertContains(r, "Not scheduled yet")
+
+        job_without = self.job2
+        r = self.client.get(reverse("job_overview", args=[job_without.pk]))
+        self.assertNotContains(r, "Production handoff")
 
 
 class DemoTests(DeliveryBase):

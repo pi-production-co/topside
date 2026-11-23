@@ -2,5 +2,10 @@
   <select name="reason" aria-label="Waiting on" class="jo-sel" style="flex:1 1 240px">{% for value, label in hold_reasons %}<option value="{{ value }}"{% if status.hold and status.hold.reason == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <input type="text" name="note" maxlength="300" placeholder="Who or what, like: State Farm check" aria-label="Details" class="jo-sel" style="flex:2 1 240px" value="{{ status.hold.note|default:'' }}">
   <input type="date" name="expected_on" aria-label="Expected to clear on" class="jo-sel" style="flex:0 1 160px" value="{{ status.hold.expected_on|date:'Y-m-d' }}">
+  <select name="follow_up_owner" aria-label="Follow-up owner" class="jo-sel" style="flex:1 1 200px">
+    <option value="">Follow-up owner: none</option>
+    {% for emp in followup_employees %}<option value="{{ emp.pk }}"{% if status.hold and status.hold.follow_up_owner.pk == emp.pk %} selected{% endif %}>{{ emp.name }}</option>{% endfor %}
+  </select>
+  <input type="date" name="follow_up_on" aria-label="Follow up on" class="jo-sel" style="flex:0 1 160px" value="{{ status.hold.follow_up_on|date:'Y-m-d' }}" title="When this owner should check back">
   <button type="submit" class="jo-btn">{% if status.hold %}Save{% else %}Mark as waiting{% endif %}</button>
 </form>

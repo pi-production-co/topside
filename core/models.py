@@ -3097,6 +3097,10 @@ class JobHold(models.Model):
     started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     cleared_at = models.DateTimeField(null=True, blank=True)
     cleared_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    follow_up_owner = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="hold_follow_ups",
+                                         help_text="Who should check back on this, separate from the expected-clear date (the customer may have given none).")
+    follow_up_on = models.DateField(null=True, blank=True, help_text="When that person should follow up.")
+    follow_up_task = models.ForeignKey(Task, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
 
     class Meta:
         ordering = ["-started_at", "-id"]

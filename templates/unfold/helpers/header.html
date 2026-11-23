@@ -6,8 +6,9 @@
             <div class="flex items-center w-full">
                 {% if has_permission and not is_popup %}
                 <form action="{% url 'search_page' %}" method="get" role="search" class="ts-hsearch" id="ts-hsearch">
+                    <label for="ts-hsearch-q" class="sr-only">Find a customer or job (also matches estimates, invoices and notes)</label>
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search customers, jobs, phone, address&hellip;" aria-label="Search customers and jobs" autocomplete="off" minlength="2" maxlength="100">
+                    <input type="search" id="ts-hsearch-q" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Find a customer or job&hellip;" aria-label="Find a customer or job. Also matches estimates, invoices and notes." autocomplete="off" minlength="2" maxlength="100">
                 </form>
                 {% endif %}
                 {% block usertools %}

@@ -57,6 +57,73 @@ class HoldTests(StatusBase):
         self.assertFalse(js.hold_view(h)["late"])
 
 
+class FollowUpTests(StatusBase):
+    def test_set_update_reassign(self):
+        h = js.place_hold(self.job1, "insurance", "Adjuster", self.today + timedelta(days=10), self.boss, follow_up_owner=self.al, follow_up_on=self.today + timedelta(days=2))
+        t = h.follow_up_task
+        self.assertIsNotNone(t)
+        self.assertEqual((t.assigned_to, t.due_on, t.job, t.done_at), (self.al, self.today + timedelta(days=2), self.job1, None))
+        rows = js.follow_ups_for(self.al)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["job_id"], self.job1.pk)
+        self.assertFalse(rows[0]["late"])
+
+        again = js.place_hold(self.job1, "insurance", "Adjuster", self.today + timedelta(days=10), self.boss, follow_up_owner=self.bo, follow_up_on=self.today + timedelta(days=5))
+        self.assertEqual(again.follow_up_task_id, t.pk)             # same task, reassigned rather than duplicated
+        t.refresh_from_db()
+        self.assertEqual((t.assigned_to, t.due_on), (self.bo, self.today + timedelta(days=5)))
+        self.assertEqual(js.follow_ups_for(self.al), [])
+        self.assertEqual(len(js.follow_ups_for(self.bo)), 1)
+
+    def test_finishing_the_task_leaves_the_hold_open(self):
+        from .. import tasks as tasks_mod
+        h = js.place_hold(self.job1, "materials", "", None, self.boss, follow_up_owner=self.al, follow_up_on=self.today)
+        tasks_mod.set_done(h.follow_up_task, self.boss)
+        self.assertIsNotNone(js.active_hold(self.job1))             # the hold is untouched
+        self.assertEqual(js.follow_ups_for(self.al), [])             # but it drops off the open follow-up list
+
+    def test_clearing_the_hold_closes_the_task_but_keeps_it(self):
+        h = js.place_hold(self.job1, "materials", "", None, self.boss, follow_up_owner=self.al, follow_up_on=self.today)
+        t = h.follow_up_task
+        js.clear_hold(self.job1, self.boss)
+        t.refresh_from_db()
+        self.assertIsNotNone(t.done_at)
+        self.assertEqual(Task.objects.filter(pk=t.pk).count(), 1)
+        self.assertEqual(js.follow_ups_for(self.al), [])
+
+    def test_a_later_hold_gets_its_own_follow_up(self):
+        h1 = js.place_hold(self.job1, "materials", "", None, self.boss, follow_up_owner=self.al, follow_up_on=self.today)
+        js.clear_hold(self.job1, self.boss)
+        h2 = js.place_hold(self.job1, "weather", "", None, self.boss, follow_up_owner=self.al, follow_up_on=self.today + timedelta(days=1))
+        self.assertNotEqual(h1.follow_up_task_id, h2.follow_up_task_id)
+        self.assertEqual(Task.objects.filter(job=self.job1).count(), 2)
+
+    def test_blank_follow_up_fields_create_no_task(self):
+        h = js.place_hold(self.job1, "permit", "", self.today + timedelta(days=3), self.boss)
+        self.assertIsNone(h.follow_up_task)
+        self.assertEqual(Task.objects.count(), 0)
+
+    def test_overdue_follow_up_flagged(self):
+        h = js.place_hold(self.job1, "materials", "", None, self.boss, follow_up_owner=self.al, follow_up_on=self.today - timedelta(days=1))
+        self.assertTrue(js.hold_view(h)["follow_up_late"])
+        self.assertTrue(js.follow_ups_for(self.al)[0]["late"])
+
+    def test_owner_picker_is_limited_to_employees_who_can_view_jobs(self):
+        names = {e.name for e in js.followup_owner_choices()}
+        self.assertIn(self.office.employee.name, names)                 # office role: has core.view_job
+        self.assertNotIn(self.al.name, names)                            # laborer role: My day only, no job permission
+
+    def test_hold_form_only_offers_eligible_owners(self):
+        # Al Laborer legitimately appears elsewhere on the page (the Tasks card's assignee picker is unrestricted),
+        # so check the follow-up owner <select> specifically rather than the whole page.
+        self.client.force_login(self.office)
+        page = self.client.get(reverse("job_overview", args=[self.job1.pk])).content.decode()
+        start = page.index('name="follow_up_owner"')
+        owner_options = page[start:page.index("</select>", start)]
+        self.assertIn(self.office.employee.name, owner_options)
+        self.assertNotIn(self.al.name, owner_options)
+
+
 class HealthTests(StatusBase):
     def test_ok_stalled_waiting_late(self):
         self.age_stage(self.job1, 2)
@@ -141,6 +208,21 @@ class PageTests(StatusBase):
         self.assertContains(page, "jo-hold-clear")
         self.client.post(reverse("job_hold_clear", args=[self.job1.pk]))
         self.assertIsNotNone(JobHold.objects.get().cleared_at)
+
+    def test_follow_up_owner_and_date_from_the_hold_form(self):
+        self.client.force_login(self.office)
+        url = reverse("job_hold_set", args=[self.job1.pk])
+        r = self.client.post(url, {"reason": "insurance", "note": "State Farm check", "follow_up_owner": str(self.al.pk),
+                                    "follow_up_on": (self.today - timedelta(days=1)).isoformat()})
+        self.assertEqual(r.status_code, 302)
+        hold = JobHold.objects.get()
+        self.assertEqual((hold.follow_up_owner, hold.follow_up_on), (self.al, self.today - timedelta(days=1)))
+        page = self.client.get(reverse("job_overview", args=[self.job1.pk]))
+        self.assertContains(page, "Follow-up: <b>Al Laborer</b>")
+        self.assertContains(page, "overdue")
+        self.client.post(reverse("job_hold_clear", args=[self.job1.pk]))
+        hold.follow_up_task.refresh_from_db()
+        self.assertIsNotNone(hold.follow_up_task.done_at)
 
     def test_bad_input_changes_nothing_and_next_is_safe(self):
         self.client.force_login(self.office)

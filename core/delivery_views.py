@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import deliveries
+from . import deliveries, material_lists as ml_rules
 from .material_views import _log
 from .models import MaterialOrder
 
@@ -24,6 +24,8 @@ def deliveries_page(request):
         raise PermissionDenied
     data = deliveries.board()
     total = sum(len(rows) for _, _, rows in data["groups"]) + len(data["need_order"])
+    for r in data["need_order"]:
+        r["material_url"] = reverse("material_page", args=[r["job"].pk]) if ml_rules.can_view(request.user, r["job"]) else ""
     return render(request, "core/deliveries.html", {
         **admin.site.each_context(request), "title": "Deliveries", "groups": data["groups"], "need_order": data["need_order"], "open_count": data["open"], "total": total,
         "can_change": deliveries.may_change(request.user), "today": timezone.localdate(), "next": reverse("deliveries"),

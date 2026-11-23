@@ -954,7 +954,7 @@ def dashboard(request):
         tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u), people=show["pipeline"] and _may(u, "job"),
         urls={
             "job_people": reverse("job_people"),
-            "deliveries": reverse("deliveries"), "gantt": reverse("gantt"),
+            "deliveries": reverse("deliveries"), "materials_worklist": reverse("deliveries") + "#dl-need", "gantt": reverse("gantt"),
             "tasks": reverse("tasks") + "?who=all", "stuck": reverse("stuck_jobs"),
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,

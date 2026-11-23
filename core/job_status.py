@@ -11,7 +11,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from . import deliveries, phases
-from .models import Job, JobHold, JobStageHistory, MaterialOrder, ScheduleEntry, StageDefinition, Task
+from .models import Estimate, Job, JobHold, JobStageHistory, MaterialOrder, ScheduleEntry, StageDefinition, Task
 
 STALE_DAYS = 14                      # same as the pipeline board's "stuck" age
 CLOSED_KEYS = {"paid", "warranty", "lost", "closed_out"}
@@ -33,17 +33,51 @@ def active_hold(job):
     return JobHold.objects.filter(job=job, cleared_at__isnull=True).select_related("started_by").first()
 
 
-def place_hold(job, reason, note="", expected_on=None, user=None):
-    """Mark the job as waiting. If it already is waiting, the open hold is updated rather than a second one added."""
+def _finish_follow_up_task(task, user=None):
+    if task.done_at is None:
+        task.done_at = timezone.now()
+        task.done_by = user if getattr(user, "pk", None) else None
+        task.save(update_fields=["done_at", "done_by", "updated_at"])
+
+
+def _sync_follow_up(hold, user=None):
+    """Keep this hold's linked Task (if any) matching its follow-up owner/date: one open task per active hold."""
+    if not (hold.follow_up_owner_id and hold.follow_up_on):
+        if hold.follow_up_task_id:
+            _finish_follow_up_task(hold.follow_up_task, user)
+        return
+    label = hold.get_reason_display().split(" (")[0]
+    title = f"Follow up: {hold.job.job_number or hold.job} waiting on {label.lower()}"
+    if hold.follow_up_task_id:
+        t = hold.follow_up_task
+        changed = t.assigned_to_id != hold.follow_up_owner_id or t.due_on != hold.follow_up_on
+        t.assigned_to, t.due_on, t.job, t.title = hold.follow_up_owner, hold.follow_up_on, hold.job, title
+        if changed and t.done_at is not None:
+            t.done_at, t.done_by = None, None
+        t.save()
+    else:
+        t = Task.objects.create(job=hold.job, assigned_to=hold.follow_up_owner, due_on=hold.follow_up_on, title=title,
+                                 created_by=user if getattr(user, "pk", None) else None)
+        hold.follow_up_task = t
+        hold.save(update_fields=["follow_up_task"])
+
+
+def place_hold(job, reason, note="", expected_on=None, user=None, *, follow_up_owner=None, follow_up_on=None):
+    """Mark the job as waiting. If it already is waiting, the open hold is updated rather than a second one added.
+    follow_up_owner/follow_up_on are a separate "someone should check back" reminder: optional, independent of expected_on."""
     if reason not in JobHold.Reason.values:
         raise HoldError("Pick what the job is waiting on.")
     note = " ".join((note or "").split())[:300]
     cur = active_hold(job)
     if cur:
         cur.reason, cur.note, cur.expected_on = reason, note, expected_on
-        cur.save(update_fields=["reason", "note", "expected_on"])
-        return cur
-    return JobHold.objects.create(job=job, reason=reason, note=note, expected_on=expected_on, started_by=user if getattr(user, "pk", None) else None)
+        cur.follow_up_owner, cur.follow_up_on = follow_up_owner, follow_up_on
+        cur.save(update_fields=["reason", "note", "expected_on", "follow_up_owner", "follow_up_on"])
+    else:
+        cur = JobHold.objects.create(job=job, reason=reason, note=note, expected_on=expected_on, started_by=user if getattr(user, "pk", None) else None,
+                                      follow_up_owner=follow_up_owner, follow_up_on=follow_up_on)
+    _sync_follow_up(cur, user)
+    return cur
 
 
 def clear_hold(job, user=None):
@@ -53,6 +87,8 @@ def clear_hold(job, user=None):
     cur.cleared_at = timezone.now()
     cur.cleared_by = user if getattr(user, "pk", None) else None
     cur.save(update_fields=["cleared_at", "cleared_by"])
+    if cur.follow_up_task_id:
+        _finish_follow_up_task(cur.follow_up_task, user)        # clearing the hold takes its reminder off open work, but keeps the task as history
     return cur
 
 
@@ -73,8 +109,10 @@ def hold_view(hold, today=None):
     days = max((today - timezone.localtime(hold.started_at).date()).days, 0)
     late = bool(hold.expected_on and hold.expected_on < today)
     forgotten = not hold.expected_on and days >= LONG_HOLD_DAYS
+    follow_up_late = bool(hold.follow_up_on and hold.follow_up_on < today and not hold.cleared_at)
     return {"id": hold.pk, "reason": hold.reason, "label": hold.get_reason_display().split(" (")[0], "note": hold.note, "expected_on": hold.expected_on,
             "days": days, "late": late, "forgotten": forgotten,
+            "follow_up_owner": hold.follow_up_owner, "follow_up_on": hold.follow_up_on, "follow_up_late": follow_up_late,
             "text": f"Waiting on {hold.get_reason_display().split(' (')[0].lower()}" + (f": {hold.note}" if hold.note else "")}
 
 
@@ -239,6 +277,43 @@ def overview(job, today=None):
                            for h in JobHold.objects.filter(job=job, cleared_at__isnull=False).order_by("-cleared_at")[:5]]}
 
 
+def handoff_summary(job, today=None):
+    """
+    The "Production handoff" card: once an estimate is accepted, what a PM needs to know without opening four
+    other pages - which estimate, what's next, are materials ordered, who owns it. None for a job that has
+    never had an estimate accepted (nothing to hand off yet), or that is already done (the same stages
+    `health()` treats as closed - paid, warranty, lost, closed out): nothing left to hand off there either.
+    """
+    today = today or timezone.localdate()
+    if job.stage.key in CLOSED_KEYS:
+        return None
+    est = job.estimates.filter(status=Estimate.Status.ACCEPTED).order_by("-accepted_at", "-version", "-pk").first()
+    if not est:
+        return None
+    start = timezone.make_aware(timezone.datetime.combine(today, timezone.datetime.min.time()))
+    visit = (ScheduleEntry.objects.filter(job=job, kind__in=deliveries.WORK_KINDS, ends_at__gte=start)
+             .exclude(status__in=deliveries.DEAD_VISIT).order_by("starts_at").first())
+    work_day = timezone.localtime(visit.starts_at).date() if visit else None
+    orders = deliveries.job_orders(job, today)
+    open_orders = [r for r in orders if r["info"]["state"] != "delivered"]
+    if job.no_materials:
+        materials_state, materials_text = "not_needed", "No materials needed for this job."
+    elif open_orders:
+        bad_flags = [f for r in open_orders for f in r["info"]["flags"]]
+        materials_state = "issue" if any(r["info"]["bad"] for r in open_orders) else "ordered"
+        materials_text = "; ".join(bad_flags) if bad_flags else "Ordered."
+    elif orders:
+        materials_state, materials_text = "delivered", "Delivered."
+    elif work_day and (work_day - today).days <= deliveries.NEED_ORDER_DAYS:
+        materials_state, materials_text = "missing", "Work is coming and nothing has been ordered yet."
+    else:
+        materials_state, materials_text = "none", "Not ordered yet."
+    return {
+        "estimate": est, "visit": visit, "work_day": work_day, "owner": job.project_manager,
+        "materials_state": materials_state, "materials_text": materials_text,
+    }
+
+
 def waiting_jobs(today=None):
     """Open jobs that are on hold: [(job, hold_view)] with the longest waiting first."""
     today = today or timezone.localdate()
@@ -251,6 +326,27 @@ def attention_counts(today=None):
     """(holds past their expected date or forgotten, [names]) for the dashboard."""
     names = [j.primary_contact.name for j, v in waiting_jobs(today) if v["late"] or v["forgotten"]]
     return len(names), sorted(names)
+
+
+def follow_ups_for(emp, today=None):
+    """Open holds whose follow-up is assigned to this employee, soonest first, for My day."""
+    today = today or timezone.localdate()
+    rows = []
+    qs = JobHold.objects.filter(follow_up_owner=emp, cleared_at__isnull=True).exclude(follow_up_task__done_at__isnull=False).select_related("job__primary_contact")
+    for h in qs:
+        v = hold_view(h, today)
+        rows.append({"job_id": h.job_id, "job_number": h.job.job_number or "", "customer": h.job.primary_contact.name,
+                     "reason": v["label"], "note": h.note, "follow_up_on": h.follow_up_on, "late": v["follow_up_late"]})
+    rows.sort(key=lambda r: (r["follow_up_on"] is None, r["follow_up_on"] or today))
+    return rows
+
+
+def followup_owner_choices():
+    """Active employees who could sensibly own a hold follow-up: ones whose login can already open a job page.
+    An assignee who cannot see jobs would get a My day card linking to a page they can't open."""
+    from .models import Employee
+    return [e for e in Employee.objects.filter(active=True, user__isnull=False, user__is_active=True).select_related("user").order_by("name")
+            if e.user.has_perm("core.view_job") or e.user.has_perm("core.change_job")]
 
 
 def stuck_report(today=None):
@@ -309,6 +405,7 @@ class _Held:
         self.v = v
         self.reason, self.note, self.expected_on, self.pk = v["reason"], v["note"], v["expected_on"], v["id"]
         self.started_at = timezone.now() - timedelta(days=v["days"])
+        self.follow_up_owner, self.follow_up_on, self.cleared_at = v.get("follow_up_owner"), v.get("follow_up_on"), None
 
     def get_reason_display(self):
         return dict(JobHold.Reason.choices).get(self.reason, self.reason)

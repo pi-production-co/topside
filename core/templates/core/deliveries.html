@@ -31,9 +31,9 @@
   {% if need_order %}<section class="dl-card need" id="dl-need">
     <h2>Work is scheduled and nothing is ordered ({{ need_order|length }})</h2>
     {% for r in need_order %}<div class="dl-row">
-      <div><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small></div>
+      <div><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.primary_contact.name }}</a><small>{{ r.job.job_number }} &middot; {{ r.job.site.address }}</small><small>{% if r.owner %}PM: {{ r.owner.name }}{% else %}<span class="bad">Unassigned</span>{% endif %}</small></div>
       <div class="bad">Crew starts {{ r.work_day|date:"D M j" }}</div>
-      <div>{% if r.has_draft %}A draft order exists but is not placed.{% elif r.has_list %}Material list exists, no order made yet.{% else %}No material list yet.{% endif %} <a href="{% url 'material_page' r.job.pk %}">Open materials</a></div>
+      <div>{% if r.has_draft %}A draft order exists but is not placed.{% elif r.has_list %}Material list exists, no order made yet.{% else %}No material list yet.{% endif %} {% if r.material_url %}<a href="{{ r.material_url }}">Open materials</a>{% endif %}</div>
     </div>{% endfor %}
   </section>{% endif %}
 

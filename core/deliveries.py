@@ -173,9 +173,9 @@ def jobs_needing_orders(today=None):
     drafts = set(MaterialOrder.objects.filter(job_id__in=list(wd), status="draft").values_list("job_id", flat=True))
     lists = set(MaterialList.objects.filter(job_id__in=list(wd)).values_list("job_id", flat=True))
     rows = []
-    for j in Job.objects.filter(pk__in=wd).select_related("primary_contact", "site", "stage"):
+    for j in Job.objects.filter(pk__in=wd).select_related("primary_contact", "site", "stage", "project_manager"):
         if wd[j.pk] <= horizon:
-            rows.append({"job": j, "work_day": wd[j.pk], "has_draft": j.pk in drafts, "has_list": j.pk in lists})
+            rows.append({"job": j, "work_day": wd[j.pk], "has_draft": j.pk in drafts, "has_list": j.pk in lists, "owner": j.project_manager})
     rows.sort(key=lambda r: r["work_day"])
     return rows
 

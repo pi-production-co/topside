@@ -27,3 +27,18 @@ class HeaderSearchTests(PipelineTestBase):
         j = self.job("lead", name="Zed Zimmer", address="9 Elm St")
         resp = self.client.get(reverse("search_page"), {"q": "zimmer"})
         self.assertContains(resp, reverse("job_overview", args=[j.pk]))
+
+    def test_header_search_has_a_visible_and_accessible_label(self):
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse("jobs_hub")).content.decode()
+        self.assertIn('for="ts-hsearch-q"', page)                     # a real <label>, not just a placeholder
+        self.assertIn("Find a customer or job", page)
+        self.assertIn('aria-label="Find a customer or job. Also matches estimates, invoices and notes."', page)
+
+    def test_sidebar_search_names_its_wider_scope_and_is_keyboard_reachable(self):
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse("jobs_hub")).content.decode()
+        self.assertIn("Find a page or tool", page)                    # distinguishable from the header's own search
+        self.assertIn('aria-label="Find a page or tool, or a customer, job, estimate, invoice or note"', page)
+        self.assertIn('role="button"', page)
+        self.assertIn('tabindex="0"', page)

@@ -342,6 +342,18 @@ class MyDayVisitsTests(MyDayBase):
         self.visit()
         self.assertIn("12+Oak+St", myday.build_my_day(self.al).today_visits[0]["maps_url"])
 
+    def test_hold_follow_ups_appear_and_clear(self):
+        from .. import job_status as js
+        js.place_hold(self.job1, "insurance", "Adjuster", None, follow_up_owner=self.al, follow_up_on=timezone.localdate())
+        rows = myday.build_my_day(self.al).hold_follow_ups
+        self.assertEqual([r["job_id"] for r in rows], [self.job1.pk])
+        self.assertEqual(myday.build_my_day(self.bo).hold_follow_ups, [])
+        self.client.force_login(self.al_user)
+        self.assertContains(self.client.get(reverse("myday")), "Your hold follow-ups")
+        js.clear_hold(self.job1)
+        self.assertEqual(myday.build_my_day(self.al).hold_follow_ups, [])
+        self.assertNotContains(self.client.get(reverse("myday")), "Your hold follow-ups")
+
 
 class MyDayClockTests(MyDayBase):
     def test_clock_in_creates_an_entry_and_saves_no_pay_rate(self):                # pay is kept in QuickBooks, not here

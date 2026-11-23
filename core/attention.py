@@ -153,7 +153,7 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         if late_orders:
             items.append(_item("orders_late", "bad", late_orders, f"material {_plural(late_orders, 'order is', 'orders are')} late, or will arrive after the crew", urls.get("deliveries", ""), names))
         if no_order:
-            items.append(_item("need_order", "bad", no_order, f"{_plural(no_order, 'job has', 'jobs have')} work scheduled in the next {deliveries.NEED_ORDER_DAYS} days with no materials ordered", urls.get("deliveries", "")))
+            items.append(_item("need_order", "bad", no_order, f"{_plural(no_order, 'job has', 'jobs have')} work scheduled in the next {deliveries.NEED_ORDER_DAYS} days with no materials ordered", urls.get("materials_worklist") or urls.get("deliveries", "")))
 
     if pipeline:
         from . import phases as phases_mod

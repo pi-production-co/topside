@@ -118,8 +118,21 @@
       {% elif can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}">{% csrf_token %}<button type="submit" class="jo-btn" id="jo-status-start-inspection">Start an inspection</button></form>{% endif %}
     </div>
     {% endif %}
+    {% if handoff %}
+    <div class="jo-handoff" id="jo-handoff" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px">
+      <b style="display:block;margin-bottom:4px">Production handoff</b>
+      <div class="sm">Accepted: {% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' handoff.estimate.pk %}">Version {{ handoff.estimate.version }}{% if handoff.estimate.tier != "single" %} &middot; {{ handoff.estimate.get_tier_display }}{% endif %}</a>{% else %}Version {{ handoff.estimate.version }}{% endif %}{% if handoff.estimate.accepted_at %} on {{ handoff.estimate.accepted_at|date:"M j" }}{% endif %}</div>
+      <div class="sm">Next work: {% if handoff.work_day %}{{ handoff.work_day|date:"D M j" }}{% else %}<span style="color:var(--bad)">Not scheduled yet</span>{% if add_visit_url %} &middot; <a href="{{ add_visit_url }}">Add a visit</a>{% endif %}{% endif %}</div>
+      <div class="sm">Materials: {% if handoff.materials_state == "issue" or handoff.materials_state == "missing" %}<span style="color:var(--bad)">{{ handoff.materials_text }}</span>{% else %}{{ handoff.materials_text }}{% endif %}{% if materials %} &middot; <a href="{{ materials_url }}">Open materials</a>{% endif %}</div>
+      <div class="sm">Owner: {% if handoff.owner %}{{ handoff.owner.name }}{% else %}<span style="color:var(--bad)">Unassigned</span>{% if may_assign_pm %} &middot; <a href="{{ edit_url }}">Assign a PM</a>{% endif %}{% endif %}</div>
+    </div>
+    {% endif %}
     {% if status.hold %}
       <p style="margin:6px 0"><b>{{ status.hold.text }}</b>{% if status.hold.expected_on %} &middot; expected {{ status.hold.expected_on|date:"M j" }}{% endif %} &middot; {{ status.hold.days }} day{{ status.hold.days|pluralize }} so far</p>
+      <p style="margin:0 0 6px" class="sm">
+        {% if status.hold.follow_up_owner %}Follow-up: <b>{{ status.hold.follow_up_owner.name }}</b>{% if status.hold.follow_up_on %}{% if status.hold.follow_up_late %}<span style="color:var(--bad)"> &middot; overdue, was due {{ status.hold.follow_up_on|date:"M j" }}</span>{% else %} &middot; by {{ status.hold.follow_up_on|date:"M j" }}{% endif %}{% else %}<span style="color:var(--bad)"> &middot; no follow-up date set</span>{% endif %}
+        {% else %}<span style="color:var(--bad)">No follow-up owner assigned</span>{% endif %}
+      </p>
       {% if can_hold %}<form method="post" action="{% url 'job_hold_clear' job.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="jo-btn primary" id="jo-hold-clear">It cleared: no longer waiting</button></form>
         <details style="margin-top:8px"><summary>Change what it is waiting on</summary>{% include "core/_hold_form.html" %}</details>{% endif %}
     {% elif can_hold %}

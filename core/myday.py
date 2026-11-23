@@ -122,6 +122,7 @@ class MyDay:
     job_groups: list = field(default_factory=list)      # [(group label, [(job id, label)])]
     fix: dict = field(default_factory=dict)             # see corrections.for_my_day
     phases: list = field(default_factory=list)          # project phases this person is assigned to (r174)
+    hold_follow_ups: list = field(default_factory=list)  # jobs on hold with a follow-up assigned to this person (see core/job_status.py)
 
 
 def fmt_hours(hours):
@@ -406,12 +407,15 @@ def build_my_day(emp, today=None, now=None):
     groups = [g for g in [("On your schedule today", first), ("Other open jobs", others)] if g[1]]
 
     phase_cards = _phase_cards(emp, today)
+    from . import job_status
+    hold_follow_ups = job_status.follow_ups_for(emp, today)
 
     return MyDay(
         phases=phase_cards,
         name=emp.name, today=today, clock=clock, today_visits=todays, upcoming=upcoming, entries_today=today_rows,
         week=week, week_total=fmt_hours(sum(per_day.values())), today_total=fmt_hours(per_day.get(today, 0.0)), job_groups=groups,
         fix=corrections.for_my_day(emp, now),
+        hold_follow_ups=hold_follow_ups,
     )
 
 
