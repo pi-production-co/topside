@@ -50,7 +50,7 @@ def due(days=DEFAULT_DAYS, now=None, since=None):
         groups.setdefault((e.job_id, e.version), []).append(e)
     reminded = _reminders({k[0] for k in groups})
     brand = branding.current()
-    today = timezone.localdate()
+    today = timezone.localtime(now).date()                        # relative to `now`, not the real clock, so a simulated run checks expiry consistently
     rows = []
     for (job_id, version), g in groups.items():
         if any(e.status in (Estimate.Status.ACCEPTED, Estimate.Status.DECLINED) for e in g):

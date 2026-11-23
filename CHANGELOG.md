@@ -1071,6 +1071,10 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - Migration 0166 (the date). Code: `core/two_step.py`, `core/middleware.py`; tests in `core/tests/test_two_step_required.py`.
 
 
+## r351 - Fixed a quiet bug in the follow-up emails' "expired" check
+
+- **`core/followups.due()` checked expiry against the real clock instead of the `now` it was given.** Harmless in production (the hourly job always uses the real time anyway), but it meant the automatic-follow-up tests (`test_r209.py`) used a fixed sample date and then slowly drifted into "expired" as real time passed the estimate's 30-day validity window - which is exactly what broke CI on this date, unrelated to anything else just shipped. One-line fix: `today = timezone.localtime(now).date()`.
+
 ## r350 - Every writing helper now runs on Claude
 
 - **One AI service, not two.** The lead writing helper (Setup > Calling: "Summarize this lead", "Draft a reply", r247), call summaries (r243) and marketing caption suggestions (r252) used to go through the same OpenAI-compatible service as voice-to-text dictation (`TRANSCRIBE_API_KEY`). They now talk to Claude instead, the same AI service that already ran the help button (`ANTHROPIC_API_KEY`, r330). Voice-to-text itself (turning a recording into words) is unaffected and still needs its own `TRANSCRIBE_API_KEY` - Claude does not take audio.
