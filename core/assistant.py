@@ -15,19 +15,15 @@ import os
 import re
 import threading
 import time
-import urllib.error
-import urllib.request
 
 from django.conf import settings
 from django.urls import Resolver404, resolve
 from django.utils.module_loading import import_string
 
-from . import menu, tabs
+from . import claude, menu, tabs
 
 log = logging.getLogger(__name__)
 
-API_URL = "https://api.anthropic.com/v1/messages"
-DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_QUESTION = 400
 MAX_HISTORY = 4
 MAX_HISTORY_CHARS = 600
@@ -73,30 +69,8 @@ class AssistantError(Exception):
         self.detail = detail
 
 
-def _why(exc):
-    """Why a call to the AI service failed, in a short line with no secrets: what the service itself said, or the kind of network trouble."""
-    if isinstance(exc, urllib.error.HTTPError):
-        said = ""
-        try:
-            err = json.loads(exc.read().decode("utf-8", "replace")).get("error", {})
-            said = f'{err.get("type", "")}: {err.get("message", "")}'.strip(": ")
-        except Exception:
-            pass
-        text = f"The service answered HTTP {exc.code}" + (f" ({said})" if said else "")
-    elif isinstance(exc, urllib.error.URLError):
-        text = f"Could not reach the service ({exc.reason})"
-    else:
-        text = f"{type(exc).__name__}: {exc}"
-    key = api_key()
-    return (text.replace(key, "***") if key else text)[:300]
-
-
-def api_key():
-    return os.environ.get("ANTHROPIC_API_KEY", "").strip()
-
-
 def enabled():
-    return bool(api_key()) and os.environ.get("CRM_ASSISTANT", "1").strip() != "0"
+    return claude.configured() and os.environ.get("CRM_ASSISTANT", "1").strip() != "0"
 
 
 # ---- which pages this person may open ---------------------------------------------------------------------------------------------------------
@@ -183,16 +157,11 @@ def check_limits(user):
 # ---- the AI service ---------------------------------------------------------------------------------------------------------------------------
 def call_model(system, messages):
     """-> the model's text. Raises AssistantError when the service cannot be used."""
-    body = json.dumps({"model": os.environ.get("ASSISTANT_MODEL", "").strip() or DEFAULT_MODEL, "max_tokens": 400, "system": system, "messages": messages}).encode()
-    req = urllib.request.Request(API_URL, data=body, method="POST", headers={"x-api-key": api_key(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            data = json.loads(r.read().decode("utf-8", "replace"))
-    except Exception as exc:
-        detail = _why(exc)
-        log.warning("Assistant: the AI service could not be used (%s)", detail)
-        raise AssistantError("The help button could not answer just now. Please try again in a moment.", detail=detail)
-    return "".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
+        return claude.call(system, messages, max_tokens=400)
+    except claude.ClaudeError as exc:
+        log.warning("Assistant: the AI service could not be used (%s)", exc.detail)
+        raise AssistantError("The help button could not answer just now. Please try again in a moment.", detail=exc.detail) from exc
 
 
 def parse_reply(text, pages):

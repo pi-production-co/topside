@@ -7,11 +7,11 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .. import calls, voice
+from .. import calls, claude, voice
 from ..models import CallRecord, CallSettings, Prospect
 from .common import DashboardBase
 
-ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100", "TRANSCRIBE_API_KEY": "sk-test"}
+ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100", "TRANSCRIBE_API_KEY": "sk-test", "ANTHROPIC_API_KEY": "sk-ant-test"}
 WORDS = "Hi this is Pat. I had hail damage last week and want someone to come look at the roof. Can you come Thursday at ten? Yes that works, see you then."
 
 
@@ -33,7 +33,7 @@ class Base(DashboardBase):
         self.asr = mock.patch.object(voice, "_post", return_value={"text": WORDS})
         self.asr_mock = self.asr.start()
         self.addCleanup(self.asr.stop)
-        self.chat = mock.patch.object(voice, "_post_json", return_value={"choices": [{"message": {"content": "Pat wants a roof look after hail.\nNext step: visit Thursday 10."}}]})
+        self.chat = mock.patch.object(claude, "_request", return_value={"content": [{"type": "text", "text": "Pat wants a roof look after hail.\nNext step: visit Thursday 10."}]})
         self.chat_mock = self.chat.start()
         self.addCleanup(self.chat.stop)
         self.client.force_login(self.boss)
@@ -48,7 +48,7 @@ class TranscribeTests(Base):
         self.assertIsNotNone(self.rec.transcribed_at)
         fields = self.asr_mock.call_args[0][2]
         self.assertIn("roofing", fields["prompt"])
-        self.assertEqual(self.chat_mock.call_args[0][0], "https://api.openai.com/v1/chat/completions")
+        self.assertIn(WORDS[:40], self.chat_mock.call_args[0][0]["messages"][0]["content"])
 
     def test_off_means_nothing_is_sent(self):
         s = CallSettings.current()

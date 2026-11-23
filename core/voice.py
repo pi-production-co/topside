@@ -1,14 +1,19 @@
 """
-Voice to text (r173): turn a short recording into words, for notes and inspections.
+Voice to text (r173): turn a short recording into words, for notes and inspections. This module also carries the writing/summarizing
+helpers that used to share this speech vendor (call summaries, r243; the lead writing helper, r247; marketing captions, r252) - those
+now run on Claude (core/claude.py) instead, since speech-to-text and writing are different jobs.
 
 The phone records a clip (the browser's MediaRecorder), sends it here, and gets text back. The audio is passed to a speech-to-text service and then
 thrown away: only a small VoiceLog row (who, how big, worked or not) is kept for the hourly limit and for cost. Never the audio, never the words.
 
-Turn it on with environment variables (Render > Environment; never paste keys into chat or the code):
+Turn transcription on with environment variables (Render > Environment; never paste keys into chat or the code):
     TRANSCRIBE_API_KEY   the service's key. Without it, the mic buttons are hidden.
     TRANSCRIBE_URL       optional. Default is OpenAI's https://api.openai.com/v1/audio/transcriptions. Any service with the same
                          "audio/transcriptions" shape works (for example Groq at https://api.groq.com/openai/v1/audio/transcriptions).
     TRANSCRIBE_MODEL     optional. Default gpt-transcribe. Change it if the service retires or renames a model.
+
+The chat helpers below (chat(), summarize_call()) need ANTHROPIC_API_KEY instead (see core/claude.py); they work independently of the
+transcription settings above.
 
 In demo mode (CRM_DEMO=1) with no key, a fixed sample sentence comes back so the feature can be shown without a vendor. Stdlib only; tests swap `_post`.
 """
@@ -21,6 +26,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
+
+from . import claude
 
 DEFAULT_URL = "https://api.openai.com/v1/audio/transcriptions"
 DEFAULT_MODEL = "gpt-transcribe"
@@ -129,8 +136,7 @@ def transcribe(user, data, filename="clip.webm", content_type="audio/webm", cont
 
 
 # --------------------------------------------------------------------------
-# Phone calls (r243): the same service writes out a recorded call and says what it was about.
-# Uses the same TRANSCRIBE_* settings. The summary uses the service's chat endpoint (CALL_SUMMARY_MODEL, default gpt-4o-mini).
+# Phone calls (r243): the same speech service writes out a recorded call. What it was about is then summarised by Claude (below).
 # --------------------------------------------------------------------------
 CALL_HINT = ("A phone call between a roofing company's estimator or office staff and a homeowner or business customer. Terms that may come up: "
              "estimate, inspection, roof, shingles, squares, leak, hail, storm damage, insurance claim, adjuster, deductible, gutters, flashing, "
@@ -138,23 +144,11 @@ CALL_HINT = ("A phone call between a roofing company's estimator or office staff
 DEMO_CALL_TEXT = ("Thanks for calling. Hi, I had hail damage in last week's storm and I'd like someone to look at my roof. "
                   "Sure, I can get an estimator out Thursday morning. Does ten work? Yes, ten is fine. Great, we'll see you then.")
 DEMO_CALL_SUMMARY = "Homeowner with hail damage asked for a roof look. Appointment set for Thursday at 10 a.m. Next step: estimator visit Thursday."
-SUMMARY_MODEL = "gpt-4o-mini"
 SUMMARY_PROMPT = ("You write short call notes for a roofing company. Using only what is said in the transcript, write 2 to 4 plain sentences on what the call was about "
                   "and how it ended, then, if there was one, a final line starting 'Next step:' with what was promised or agreed (who, what, when). "
                   "Do not guess or add anything that was not said. If it is only a voicemail greeting or too little was said, say so in one sentence.")
 MAX_CALL_BYTES = 24 * 1024 * 1024          # the speech service refuses files over about 25 MB
 MAX_SUMMARY_CHARS = 24000
-
-
-def _chat_url():
-    return (_env("TRANSCRIBE_URL") or DEFAULT_URL).replace("/audio/transcriptions", "/chat/completions")
-
-
-def _post_json(url, key, payload, timeout=90):
-    """One JSON POST. Returns the parsed JSON. Swapped out in tests."""
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", "replace") or "{}")
 
 
 def _http_error(exc):
@@ -187,44 +181,39 @@ def transcribe_call(data, filename="call.mp3"):
     return " ".join(str((out or {}).get("text") or "").split())
 
 
+def chat_enabled():
+    """Should the writing helper (lead summaries/drafts, r247), marketing captions (r252) and call summaries offer to run?"""
+    return claude.configured() or bool(getattr(settings, "DEMO_MODE", False))
+
+
 def chat(system, user, limit=3000, max_chars=6000, temperature=0.3):
-    """One chat answer for the writing helper (r247). Raises VoiceError. Without a key, only demo mode answers (with a fixed sample)."""
-    if not configured():
+    """One chat answer for the writing helper (r247) and marketing captions (r252), from Claude. Raises VoiceError. Without a key,
+    only demo mode answers (with a fixed sample)."""
+    if not claude.configured():
         if getattr(settings, "DEMO_MODE", False):
             return DEMO_CHAT
-        raise VoiceError("The writing helper needs the dictation key (TRANSCRIBE_API_KEY) set on the server.")
-    payload = {"model": _env("CALL_SUMMARY_MODEL") or SUMMARY_MODEL, "temperature": temperature,
-               "messages": [{"role": "system", "content": system}, {"role": "user", "content": user[-max_chars:]}]}
+        raise VoiceError("The writing helper needs ANTHROPIC_API_KEY set on the server.")
     try:
-        out = _post_json(_chat_url(), _env("TRANSCRIBE_API_KEY"), payload)
-    except urllib.error.HTTPError as exc:
-        raise _http_error(exc)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-        raise VoiceError("Could not reach the writing service.", retry=True)
-    try:
-        return str(out["choices"][0]["message"]["content"]).strip()[:limit]
-    except (KeyError, IndexError, TypeError):
+        text = claude.call(system, [{"role": "user", "content": user[-max_chars:]}], max_tokens=max(256, limit // 3), temperature=temperature)
+    except claude.ClaudeError as exc:
+        raise VoiceError(str(exc), retry=exc.retry) from exc
+    if not text:
         raise VoiceError("The answer came back in a form Topside could not read.")
+    return text[:limit]
 
 
 DEMO_CHAT = "Subject: Following up on your roof\n\nHi, thanks for getting in touch. We would be glad to come take a look. What day this week works for you?"
 
 
 def summarize_call(text):
-    """A few sentences about the call from its words, or '' when there is too little to say."""
+    """A few sentences about the call from its words (written by Claude), or '' when there is too little to say, Claude is not
+    set up, or it could not be reached just now - the transcript itself matters more than the summary, so this never blocks it."""
     if len((text or "").split()) < 12:
         return ""
-    if not configured():
-        return DEMO_CALL_SUMMARY
-    payload = {"model": _env("CALL_SUMMARY_MODEL") or SUMMARY_MODEL, "temperature": 0.2,
-               "messages": [{"role": "system", "content": SUMMARY_PROMPT}, {"role": "user", "content": text[:MAX_SUMMARY_CHARS]}]}
+    if not claude.configured():
+        return DEMO_CALL_SUMMARY if getattr(settings, "DEMO_MODE", False) else ""
     try:
-        out = _post_json(_chat_url(), _env("TRANSCRIBE_API_KEY"), payload)
-    except urllib.error.HTTPError as exc:
-        raise _http_error(exc)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-        raise VoiceError("Could not reach the speech service.", retry=True)
-    try:
-        return str(out["choices"][0]["message"]["content"]).strip()[:1500]
-    except (KeyError, IndexError, TypeError):
-        raise VoiceError("The summary came back in a form Topside could not read.")
+        out = claude.call(SUMMARY_PROMPT, [{"role": "user", "content": text[:MAX_SUMMARY_CHARS]}], max_tokens=300, temperature=0.2)
+    except claude.ClaudeError:
+        return ""
+    return out.strip()[:1500] if out else ""

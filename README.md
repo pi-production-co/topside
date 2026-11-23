@@ -42,7 +42,7 @@ On your own computer none of these are needed. On the web host (Render) they are
 | `CRM_QUICKBOOKS=on` | Turns on the QuickBooks Desktop pages and the Web Connector address, with the ledger suite still off. |
 | `CRM_ACCOUNTING=on` | Turns on the whole accounting suite (ledger, bank, reports, statements) **and** the QuickBooks Desktop pages. |
 | `CRM_USAGE=0` | Turns off the page usage counter (Setup > Page usage). On by default. |
-| `ANTHROPIC_API_KEY` | Switches on the help button (the "?" in the bottom-right corner that helps people find pages). Without it the button is hidden. Each question costs a small amount. `CRM_ASSISTANT=0` switches it off even with a key; `ASSISTANT_MODEL` picks another model. Nothing typed into it is stored. |
+| `ANTHROPIC_API_KEY` | Switches on every Claude feature: the help button (the "?" in the bottom-right corner that helps people find pages), the lead writing helper (Setup > Calling), call summaries, and marketing captions. Without it those are hidden or fall back to plain templates. `CRM_ASSISTANT=0` turns off only the help button; `ASSISTANT_MODEL` picks another model for all of them. Nothing typed into the help button is stored. |
 | `HCP_API_KEY`, `HCP_FILES_WORKERS` | Housecall Pro's API key and how many files are copied at once, for Import files from Housecall Pro (docs/HCP_FILES.md). Remove the key when the import is done. |
 | **Files and backups** | |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (`R2_ENDPOINT` optional) | Cloudflare R2 for photos and files. All four turn it on. |
@@ -58,7 +58,7 @@ On your own computer none of these are needed. On the web host (Render) they are
 | `GOOGLE_MAPS_API_KEY`, `GOOGLE_PLACES_BIAS` | Map views and address suggestions. |
 | `META_APP_ID`, `META_APP_SECRET` | Facebook posting. |
 | `NINETY_API_TOKEN` | Weekly numbers to Ninety. |
-| `TRANSCRIBE_API_KEY` (`TRANSCRIBE_URL`, `TRANSCRIBE_MODEL`) | Voice notes. Without the key the microphone buttons are hidden. |
+| `TRANSCRIBE_API_KEY` (`TRANSCRIBE_URL`, `TRANSCRIBE_MODEL`) | Voice notes and call recordings, turned into text. Without the key the microphone buttons are hidden. Separate from `ANTHROPIC_API_KEY` above; call summaries need both (the text, then Claude to summarize it). |
 | `WEATHER_LAT`, `WEATHER_LON` | A fixed location for the weather watch. |
 
 ## How the code is laid out

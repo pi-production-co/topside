@@ -4,11 +4,11 @@ from unittest import mock
 
 from django.urls import reverse
 
-from .. import ai_assist, sms, texting, voice
+from .. import ai_assist, claude, sms, texting
 from ..models import CallSettings, Prospect, TextMessage
 from .common import DashboardBase
 
-ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100", "TRANSCRIBE_API_KEY": "sk-test"}
+ENV = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tok", "TWILIO_FROM": "+15015550100", "ANTHROPIC_API_KEY": "sk-ant-test"}
 
 
 class Base(DashboardBase):
@@ -19,7 +19,7 @@ class Base(DashboardBase):
             self.addCleanup(p.stop)
         s = CallSettings.current(); s.ai_assist = True; s.texting = True; s.save()
         self.p = Prospect.objects.create(name="Pat Lee", phone="501-555-0101", email="pat@example.com", notes="Hail damage on the back slope.")
-        self.chat = mock.patch.object(voice, "_post_json", return_value={"choices": [{"message": {"content": "Subject: Your roof visit\n\nHi Pat, can we come Thursday?"}}]})
+        self.chat = mock.patch.object(claude, "_request", return_value={"content": [{"type": "text", "text": "Subject: Your roof visit\n\nHi Pat, can we come Thursday?"}]})
         self.chat_mock = self.chat.start()
         self.addCleanup(self.chat.stop)
         self.client.force_login(self.boss)
@@ -27,19 +27,19 @@ class Base(DashboardBase):
 
 class Helper(Base):
     def test_summary_saved_and_shown(self):
-        self.chat_mock.return_value = {"choices": [{"message": {"content": "Wants a hail inspection.\nNext: book a visit."}}]}
+        self.chat_mock.return_value = {"content": [{"type": "text", "text": "Wants a hail inspection.\nNext: book a visit."}]}
         r = self.client.post(reverse("lead_summarize", args=[self.p.pk]), follow=True)
         self.assertContains(r, "Wants a hail inspection.")
         self.p.refresh_from_db()
         self.assertIsNotNone(self.p.ai_summary_at)
-        sent = self.chat_mock.call_args[0][2]["messages"][1]["content"]
+        sent = self.chat_mock.call_args[0][0]["messages"][0]["content"]
         self.assertIn("Hail damage on the back slope", sent)
 
     def test_email_draft_prefills_reply(self):
         r = self.client.post(reverse("lead_draft", args=[self.p.pk]), {"kind": "email", "instruction": "ask for a day"}, follow=True)
         self.assertContains(r, "Hi Pat, can we come Thursday?")
         self.assertContains(r, 'value="Your roof visit"')
-        self.assertIn("ask for a day", self.chat_mock.call_args[0][2]["messages"][1]["content"])
+        self.assertIn("ask for a day", self.chat_mock.call_args[0][0]["messages"][0]["content"])
         self.assertEqual(TextMessage.objects.count(), 0)
 
     def test_draft_is_shown_once(self):
@@ -54,7 +54,7 @@ class Helper(Base):
         self.assertNotContains(r, "Writing helper")
 
     def test_no_key_message(self):
-        with mock.patch.dict(os.environ, {"TRANSCRIBE_API_KEY": ""}):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
             with self.assertRaises(ai_assist.AiError):
                 ai_assist.summarize(self.p)
 

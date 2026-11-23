@@ -1071,6 +1071,15 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - Migration 0166 (the date). Code: `core/two_step.py`, `core/middleware.py`; tests in `core/tests/test_two_step_required.py`.
 
 
+## r350 - Every writing helper now runs on Claude
+
+- **One AI service, not two.** The lead writing helper (Setup > Calling: "Summarize this lead", "Draft a reply", r247), call summaries (r243) and marketing caption suggestions (r252) used to go through the same OpenAI-compatible service as voice-to-text dictation (`TRANSCRIBE_API_KEY`). They now talk to Claude instead, the same AI service that already ran the help button (`ANTHROPIC_API_KEY`, r330). Voice-to-text itself (turning a recording into words) is unaffected and still needs its own `TRANSCRIBE_API_KEY` - Claude does not take audio.
+- **Setup > Calling** explains this on both boxes now, and says plainly when `ANTHROPIC_API_KEY` is missing.
+- **A call's transcript no longer waits on the summary.** If Claude is not set up (or is briefly unreachable) while the lead-facing writing helper still raises a clear message, a call's own write-out now just comes back without a summary line rather than being marked failed and retried - the transcript is the part that matters.
+- **New shared module:** `core/claude.py` is the one place that talks to Anthropic's API (`ANTHROPIC_API_KEY`, `ASSISTANT_MODEL` to pick another model); `core/assistant.py` (help button) and `core/voice.py`'s `chat()` / `summarize_call()` (writing helper, call summaries, marketing captions) both call into it.
+- Migration 0168 (wording only, on `CallSettings.ai_assist` and `CallSettings.transcribe`; no data changes). Tests: `core/tests/test_claude.py`, and updated fakes in `core/tests/test_r243.py` and `core/tests/test_r247.py`.
+
+
 ## r349 - Backup restore drills
 
 - **Setup > Backups now has a Restore drill.** One button loads the newest backup into a brand-new scratch database, checks that every kind of record came back in the right number with no broken links between records, and deletes the scratch copy. It takes a few minutes in the background; the page shows each run (passed with the record counts and time, or failed with the reason).

@@ -1,7 +1,7 @@
 """The writing helper (r247): a short summary of a lead from their history, and a first draft of an email or text reply.
 
-Nothing is sent from here. A person reads every draft and sends it (or not). The lead's history leaves Topside for the same AI service
-that writes out dictation and calls, so it is off until an owner ticks the box in Setup > Calling.
+Nothing is sent from here. A person reads every draft and sends it (or not). The lead's history leaves Topside for Claude
+(ANTHROPIC_API_KEY, core/claude.py), so it is off until an owner ticks the box in Setup > Calling.
 """
 from django.utils import timezone
 
@@ -26,7 +26,7 @@ class AiError(Exception):
 
 
 def enabled():
-    return CallSettings.current().ai_assist and voice.enabled()
+    return CallSettings.current().ai_assist and voice.chat_enabled()
 
 
 def history(prospect):

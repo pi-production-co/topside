@@ -14,7 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import calls, voice
+from . import calls, claude, voice
 from .models import CallRecord, CallSettings, Employee, Job, Prospect
 
 log = logging.getLogger(__name__)
@@ -142,7 +142,8 @@ def settings_page(request):
             messages.success(request, "Saved.")
         return HttpResponseRedirect(reverse("call_settings"))
     ctx = {**admin.site.each_context(request), "title": "Calling", "s": s, "ready": calls.configured(), "number": calls.number(),
-           "voice_ready": voice.enabled(), "webhook": calls.webhook_address(request), "sms_webhook": calls.base_url(request) + "/sms/incoming/", "sms_ready": calls.sms.configured(), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
+           "voice_ready": voice.enabled(), "claude_ready": claude.configured(), "webhook": calls.webhook_address(request),
+           "sms_webhook": calls.base_url(request) + "/sms/incoming/", "sms_ready": calls.sms.configured(), "company_phone": bool(calls.sms.normalize(calls.branding.current().company_phone))}
     return render(request, "core/call_settings.html", ctx)
 
 
