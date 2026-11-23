@@ -648,8 +648,9 @@ def _customer_visit_url(contact, jobs, user):
 
 
 def _customer_estimate_url(contact, jobs, user):
-    """Customer page > "+ New estimate": the estimate form for their one job (next version number), or the find-the-job page when they have several.
-    With no job yet it opens the new-job form (then=estimate) and saving the job carries on to the estimate form. Empty when the person may not add estimates."""
+    """Customer page > "Create estimate": the estimate form for their one job (next version number), or the find-the-job page when they have several.
+    With no job yet it opens the new-job form (then=estimate) and saving the job carries on to the estimate form. Empty when the person may not add estimates.
+    The multiple-job case scopes the picker to this customer's id (not a name search), so a same-named customer's jobs never show up there."""
     jobs = list(jobs)
     if not user.has_perm("core.add_estimate"):
         return ""
@@ -660,7 +661,7 @@ def _customer_estimate_url(contact, jobs, user):
     if len(jobs) == 1:
         last = jobs[0].estimates.order_by("-version").values_list("version", flat=True).first() or 0
         return f"{reverse('admin:core_estimate_add')}?job={jobs[0].pk}&version={last + 1}"
-    return f"{reverse('estimate_pick_job')}?{urlencode({'q': contact.name})}"
+    return f"{reverse('estimate_pick_job')}?{urlencode({'customer': contact.pk})}"
 
 
 def _availability_card(user, contact=None, job=None, jobs=()):

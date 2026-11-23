@@ -216,6 +216,17 @@ def timeline(job, today=None):
     return ev
 
 
+def timeline_preview(events, today=None, past_keep=2, future_keep=4):
+    """A short slice of timeline() for the job page card: the most recent past items plus the upcoming ones, so a job with a long
+    history doesn't bury what's coming up. Returns the full list unchanged when it's already short enough that there's nothing to hide."""
+    today = today or timezone.localdate()
+    if len(events) <= past_keep + future_keep:
+        return events
+    past = [e for e in events if e["day"] < today]
+    future = [e for e in events if e["day"] >= today]
+    return past[-past_keep:] + future[:future_keep]
+
+
 def overview(job, today=None):
     """What the job page's status banner and progress show."""
     today = today or timezone.localdate()

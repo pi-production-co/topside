@@ -465,7 +465,7 @@ editing stays in the form. Money is hidden from logins that cannot see invoices.
 
 ## Overview shortcuts and demo invoices (r56)
 
-The shortcut bar on a job's overview now opens the edit form on the matching tab (Days = visits, Estimates, Invoices, Materials, Time, Subs, Notes).
+The shortcut bar on a job's overview jumps to that section further down the same page where one exists (Days, Estimates, Invoices, Materials, Notes); Time and Subs have no section of their own on the overview, so those two still open the edit form on the matching tab, marked with a small &#8599; (r352).
 On the demo copy, `demo_reset --load` also adds invoices and payments (`core/demo_seed.py`): finished jobs get a final invoice, paid in full
 (one in six half paid), and in-progress jobs with a price get a paid 30% deposit. Real data is never touched; the command refuses unless CRM_DEMO=1.
 

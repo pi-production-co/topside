@@ -309,8 +309,13 @@ class JobOverviewTests(DashboardBase):
 
     def test_shortcut_bar_links_to_the_form_tabs(self):
         html = self.client.get(reverse("job_overview", args=[self.j.pk])).content.decode()
-        for tab in ("schedule_entries", "estimates", "invoices", "material_orders", "time_entries", "sub_work_orders", "notes"):
+        # where Overview already shows the section itself, the shortcut jumps there instead of opening the form
+        for anchor in ("jo-schedule", "jo-estimates", "jo-invoices", "jo-materials", "jo-notes"):
+            self.assertIn(f'href="#{anchor}"', html)
+        # Time and Subs have no section of their own on Overview, so they still open the form tab (clearly marked as such)
+        for tab in ("time_entries", "sub_work_orders"):
             self.assertIn(f"?edit=1#{tab}", html)
+        self.assertIn("Opens the job form", html)
         # the tab names are the form's own inline prefixes, so Unfold opens the right tab
         form = self.client.get(self.change + "?edit=1")
         prefixes = {fs.formset.prefix for fs in form.context["inline_admin_formsets"]}

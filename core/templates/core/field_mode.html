@@ -106,8 +106,8 @@
   <div class="fm-visit fm-search">
     <h2>Find a job</h2>
     <div class="sub">{% if day.clock.open %}To clock in somewhere else, clock out first.{% else %}Not on today&rsquo;s list? Search by job number, name or street.{% endif %}</div>
-    <input type="search" id="fm-q" placeholder="Job number, name or street" autocomplete="off" aria-label="Search for a job">
-    <div id="fm-hits"></div>
+    <input type="search" id="fm-q" placeholder="Job number, name or street" autocomplete="off" aria-label="Search for a job" aria-controls="fm-hits">
+    <div id="fm-hits" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
   {% endif %}
 
@@ -148,6 +148,8 @@
       }).catch(function () { om.disabled = false; Kit.show('Could not reach the server. Nothing was sent.', 'error'); });
       return;
     }
+    var retry = e.target.closest('#fm-retry');
+    if (retry) { runSearch(retry.dataset.retryQ); return; }
     var b = e.target.closest('button[data-clock]'); if (!b) return;
     if (b.dataset.clock === 'in') {
       var body = { action: 'in', job: +b.dataset.job }; if (b.dataset.visit) body.visit = +b.dataset.visit;
@@ -162,7 +164,7 @@
   var q = document.getElementById('fm-q'), hits = document.getElementById('fm-hits'), timer = null, seq = 0;
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   var clockedIn = !!root.querySelector('button[data-clock="out"]');
-  function show(list) {
+  function renderResults(list) {
     hits.innerHTML = list.length ? list.map(function (j) {
       return '<div class="fm-hit"><b>' + esc(j.number) + ' &middot; ' + esc(j.customer) + '</b><span>' + esc(j.address) + '</span>' +
         '<button type="button" class="fm-big cn-open" data-cn-job="' + j.id + '" style="min-height:56px;font-size:1.1rem;margin-bottom:8px">&#9998; Add a note</button>' +
@@ -170,16 +172,30 @@
         '<a class="fm-big" href="' + esc(j.maps_url) + '" target="_blank" rel="noopener">Directions</a></div></div>';
     }).join('') : '<div class="fm-status" style="margin-top:10px">No open job matches.</div>';
   }
+  function renderLoading() { hits.innerHTML = '<div class="fm-status" style="margin-top:10px">Searching…</div>'; }
+  function clearHits() { hits.innerHTML = ''; }
+  function renderError(message, text) {
+    hits.innerHTML = '<div class="fm-status" style="margin-top:10px">' + esc(message) +
+      ' <button type="button" class="fm-big" id="fm-retry" data-retry-q="' + esc(text) + '" style="min-height:40px;margin-top:8px">Try again</button></div>';
+  }
+  function runSearch(text) {
+    var mine = ++seq;
+    renderLoading();
+    fetch(root.dataset.searchUrl + '?q=' + encodeURIComponent(text), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (mine !== seq) return;          // a newer search, a clear, or a retry has already superseded this one
+      if (d.ok) renderResults(d.jobs); else renderError(d.error || 'Could not search right now.', text);
+    }).catch(function () {
+      if (mine !== seq) return;
+      renderError('Could not reach the server. Check your connection.', text);
+    });
+  }
   if (q) q.addEventListener('input', function () {
     clearTimeout(timer);
+    seq++;                               // invalidate anything already in flight for the previous text, even before we search again
     var text = q.value.trim();
-    if (text.length < 2) { hits.innerHTML = ''; return; }
-    timer = setTimeout(function () {
-      var mine = ++seq;
-      fetch(root.dataset.searchUrl + '?q=' + encodeURIComponent(text), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
-        if (mine === seq && d.ok) show(d.jobs);
-      }).catch(function () {});
-    }, 250);
+    if (text.length < 2) { clearHits(); return; }
+    renderLoading();                     // drop any stale rows (like a previous job's Clock in button) right away, not just once the new search lands
+    timer = setTimeout(function () { runSearch(text); }, 250);
   });
 })();
 </script>

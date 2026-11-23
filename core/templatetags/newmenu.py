@@ -9,7 +9,7 @@ ITEMS = [
     ("Customer", "person_add", "core.add_contact", "admin:core_contact_add"),
     ("Prospect", "person_search", "core.add_prospect", "admin:core_prospect_add"),
     ("Job", "work", "core.add_job", "admin:core_job_add"),
-    ("Estimate", "request_quote", "core.add_estimate", "estimate_pick_job"),
+    ("Create estimate", "request_quote", "core.add_estimate", "estimate_pick_job"),
     ("Invoice", "receipt_long", "core.add_invoice", "invoice_pick_job"),
     ("Change order", "difference", "core.add_changeorder", "change_orders"),
 ]

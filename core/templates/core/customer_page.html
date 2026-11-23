@@ -95,7 +95,7 @@
     <div class="cp-actions">
       {% if can_edit %}<a class="cp-btn" href="{{ edit_url }}">Edit contact</a>{% endif %}
       {% if can_add_job %}<a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ New job</a>{% endif %}
-      {% if new_estimate_url %}<a class="cp-btn primary" id="cp-new-estimate" href="{{ new_estimate_url }}">+ New estimate</a>{% endif %}
+      {% if new_estimate_url %}<a class="cp-btn primary" id="cp-new-estimate" href="{{ new_estimate_url }}">Create estimate</a>{% endif %}
       {% if can_move and not contact.back_to_prospect_at %}<form method="post" action="{% url 'back_to_prospect' contact.pk %}" style="margin:0" onsubmit="return confirm('Move {{ contact.name|escapejs }} back to the prospect list? They stay on file but leave the main Customers list.');">{% csrf_token %}<button class="cp-btn" type="submit" id="cp-to-prospect">Move back to prospects</button></form>{% endif %}
     </div>
   </div>

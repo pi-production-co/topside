@@ -522,7 +522,7 @@ class EstimateFlowTests(DashboardBase):
         self.limited_user("view_job")
         html = self.client.get(self.overview).content.decode()
         self.assertNotIn(self.edit, html)
-        self.assertNotIn("+ New estimate", html)
+        self.assertNotIn("Create estimate", html)
 
     def test_new_estimate_form_is_prefilled_and_save_stays_on_it(self):
         r = self.client.get(reverse("admin:core_estimate_add") + f"?job={self.j.pk}&version=2")

@@ -28,6 +28,10 @@ def job_overview_page(request, pk):
     sp = info["money"]["split"]
     split_fmt = {k: f"${sp[k] / 100:,.2f}" for k in ("materials", "subs", "labor", "fees")} if sp else {}
     bill_cost = _bill_cost(job) if roles.may_profit(u) else None
+    inspections = inspections_mod.for_job(job) if inspections_mod.may_view(u, job) else []
+    open_inspection = next((i for i in inspections if not i.completed_at), None)
+    timeline = job_status.timeline(job)
+    timeline_preview = job_status.timeline_preview(timeline)
     return render(request, "core/job_overview.html", {
         "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
@@ -52,7 +56,7 @@ def job_overview_page(request, pk):
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,
         "materials_url": reverse("material_page", args=[job.pk]),
         **_task_card(request, job),
-        "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "phase_sum": phases_mod.summary(job), "inspections": inspections_mod.for_job(job) if inspections_mod.may_view(u, job) else [], "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": job_status.overview(job), "timeline": job_status.timeline(job), "can_hold": job_status.may_change(u), "guess": close_forecast.card(job, can_edit), "guess_levels": close_forecast.LEVELS, "guess_next": request.get_full_path(), "hold_reasons": JobHold.Reason.choices,
+        "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "phase_sum": phases_mod.summary(job), "inspections": inspections, "open_inspection": open_inspection, "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": job_status.overview(job), "timeline": timeline, "timeline_preview": timeline_preview, "can_hold": job_status.may_change(u), "guess": close_forecast.card(job, can_edit), "guess_levels": close_forecast.LEVELS, "guess_next": request.get_full_path(), "hold_reasons": JobHold.Reason.choices,
         **_portal_card(request, job),
         "title": job.job_number or "Job",
     })

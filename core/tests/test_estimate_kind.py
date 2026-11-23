@@ -27,10 +27,10 @@ class QuickAddTests(BoardTestBase):
         from django.contrib.auth import get_user_model
         self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "pw"))
 
-    def test_dashboard_has_a_new_estimate_button(self):
+    def test_dashboard_has_a_schedule_estimate_visit_button(self):
         from django.urls import reverse
         r = self.client.get(reverse("dashboard"))
-        self.assertContains(r, "+ New estimate")
+        self.assertContains(r, "Schedule estimate visit")
         self.assertContains(r, "kind=estimate")
 
     def test_estimate_form_opens_at_nine_for_an_hour_with_the_kind_chosen(self):

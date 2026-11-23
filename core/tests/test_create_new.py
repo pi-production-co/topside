@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from ..models import Estimate
+from ..models import Contact, Estimate, Job, Property
 from ..templatetags import newmenu
 from .common import PhotoBase
 
@@ -18,7 +18,7 @@ class CreateNewTests(PhotoBase):
         self.client.force_login(self.boss)
         r = self.client.get(reverse("admin:index"))
         self.assertContains(r, 'id="create-new"')
-        for label in ("Customer", "Prospect", "Job", "Estimate", "Invoice", "Change order"):
+        for label in ("Customer", "Prospect", "Job", "Create estimate", "Invoice", "Change order"):
             self.assertIn(label, [i["label"] for i in newmenu.items_for(self.boss)])
         self.assertContains(r, reverse("estimate_pick_job"))
         self.assertContains(r, reverse("admin:core_contact_add"))
@@ -49,6 +49,64 @@ class CreateNewTests(PhotoBase):
         u = get_user_model().objects.create_user("noadd", "n@x.com", "pw", is_staff=True)
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("estimate_pick_job")).status_code, 403)
+
+    def test_customer_scoped_picker_never_shows_a_same_named_customers_jobs(self):
+        """Two different customers named 'Pat Hayes', each with two sites: scoping by customer id must not mix them up."""
+        self.client.force_login(self.boss)
+        hayes_a = Contact.objects.create(name="Pat Hayes")
+        site_a1 = Property.objects.create(contact=hayes_a, address="12 Oak St")
+        site_a2 = Property.objects.create(contact=hayes_a, address="40 Elm Ct")
+        job_a1 = Job.objects.create(site=site_a1, primary_contact=hayes_a, job_number="A1001", stage=self.s["lead"])
+        job_a2 = Job.objects.create(site=site_a2, primary_contact=hayes_a, job_number="A1002", stage=self.s["lead"])
+
+        hayes_b = Contact.objects.create(name="Pat Hayes")
+        site_b1 = Property.objects.create(contact=hayes_b, address="7 Birch Ln")
+        job_b1 = Job.objects.create(site=site_b1, primary_contact=hayes_b, job_number="B2001", stage=self.s["lead"])
+
+        r = self.client.get(reverse("estimate_pick_job"), {"customer": hayes_a.pk})
+        html = r.content.decode()
+        self.assertIn("A1001", html)
+        self.assertIn("A1002", html)
+        self.assertIn("12 Oak St", html)
+        self.assertIn("40 Elm Ct", html)
+        self.assertNotIn("B2001", html)
+        self.assertNotIn("7 Birch Ln", html)
+
+        # the scope survives a search submission on the same page
+        r2 = self.client.get(reverse("estimate_pick_job"), {"customer": hayes_a.pk, "q": "Elm"})
+        html2 = r2.content.decode()
+        self.assertIn("A1002", html2)
+        self.assertNotIn("A1001", html2)
+        self.assertNotIn("B2001", html2)
+
+        # the global picker (no customer id) still finds jobs across every customer
+        r3 = self.client.get(reverse("estimate_pick_job"), {"q": "Hayes"})
+        html3 = r3.content.decode()
+        self.assertIn("A1001", html3)
+        self.assertIn("B2001", html3)
+
+    def test_customer_scoped_picker_rejects_an_unknown_or_bad_customer_id(self):
+        self.client.force_login(self.boss)
+        hayes_a = Contact.objects.create(name="Pat Hayes")
+        site_a1 = Property.objects.create(contact=hayes_a, address="12 Oak St")
+        Job.objects.create(site=site_a1, primary_contact=hayes_a, job_number="A1001", stage=self.s["lead"])
+
+        for bad_id in (hayes_a.pk + 9999, "not-a-number"):
+            r = self.client.get(reverse("estimate_pick_job"), {"customer": bad_id})
+            html = r.content.decode()
+            self.assertIn("could not be found", html)
+            self.assertNotIn("A1001", html)         # never falls back to the global list
+
+    def test_customer_page_links_to_the_scoped_picker_when_a_customer_has_several_jobs(self):
+        self.client.force_login(self.boss)
+        hayes_a = Contact.objects.create(name="Pat Hayes")
+        site_a1 = Property.objects.create(contact=hayes_a, address="12 Oak St")
+        site_a2 = Property.objects.create(contact=hayes_a, address="40 Elm Ct")
+        Job.objects.create(site=site_a1, primary_contact=hayes_a, job_number="A1001", stage=self.s["lead"])
+        Job.objects.create(site=site_a2, primary_contact=hayes_a, job_number="A1002", stage=self.s["lead"])
+
+        r = self.client.get(reverse("customer_page", args=[hayes_a.pk]))
+        self.assertContains(r, reverse("estimate_pick_job") + f"?customer={hayes_a.pk}")
 
 
 class SidebarScrollTests(PhotoBase):

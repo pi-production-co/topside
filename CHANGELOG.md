@@ -1098,3 +1098,32 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 ## Design note - A read-only Claude connector (MCP) for Topside
 
 No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for staff to ask Claude about jobs, invoices, claims and profit without opening Topside: each person's own token would map to their own login and be checked against that login's real permissions on every call, not a flat admin-picked scope list like the existing read-only API (`core/api.py`). Checked the work Claude account's settings: custom connectors are a real feature there, but adding one is currently disabled, almost certainly a workspace admin setting rather than a plan-tier limit - worth raising with leadership alongside the Microsoft 365/Outlook connector approval already being discussed.
+
+
+## r352 - Booking an estimate visit is no longer called "New estimate"
+
+- **Dashboard's "+ New estimate" button, which actually books an estimator's visit on the schedule, is now "Schedule estimate visit."** Its destination, the estimate visit type, the date prefill and the scheduling permission are all unchanged - label only.
+- **Every button that actually starts the quote workflow now says "Create estimate"**: the Customer page, Job overview, and the global Create new menu (previously "+ New estimate" on the first two, plain "Estimate" in the menu). Job selection, estimate versioning and permissions are unchanged.
+- Code: `core/templates/core/dashboard.html`, `core/templates/core/customer_page.html`, `core/templates/core/job_overview.html`, `core/templatetags/newmenu.py`. No migration. Tests: `core/tests/test_estimate_kind.py`, `core/tests/test_estimates.py`, `core/tests/test_create_new.py`.
+
+
+## r353 - The customer estimate picker can no longer pick up a same-named customer's job
+
+- **A customer with several jobs whose "Create estimate" button sent you to the find-a-job page searched by the customer's name, not by the customer.** A different customer who happened to share that name could have their jobs offered instead.
+- **The picker now carries the customer's id and scopes the job list to that customer on the server**, before any search, count or limit is applied. The scope survives a search submission on the page, shows job number and address so same-customer sites stay distinguishable, and an unknown or bad id shows "That customer could not be found" rather than ever falling back to the global list. The global picker (Create new menu) is unchanged and still searches across every customer; the one-job and no-job shortcuts and the next-estimate-version logic are unchanged.
+- Code: `core/views.py` (`_customer_estimate_url`), `core/invoice_new_views.py` (`estimate_pick_job`), `core/templates/core/estimate_pick_job.html`. No migration. Test: `core/tests/test_create_new.py` (two same-named customers, multiple sites each).
+
+
+## r354 - Field mode's job search can no longer bring back a previous job's Clock in button
+
+- **A slow or out-of-order response to Field mode's "Find a job" search could land after the person had already cleared the box or typed something else, re-showing a stale job's Clock in button.** Every keystroke now invalidates whatever search is still pending or in flight, so only the response matching the text currently in the box is ever drawn; clearing the box, or dropping below the 2-character minimum, removes the rows immediately instead of waiting for a response.
+- **Distinct loading, no-results and error states**, the last with a Try again button that re-runs the same search; the results box is an `aria-live="polite"` status region so screen readers hear the state change. Clock-in rules, permissions and the read-only "View as" page (no search box there) are unchanged.
+- Code: `core/templates/core/field_mode.html`. No migration. Verified by hand: slow/out-of-order responses, a cleared query and a failed request followed by retry (a crew account at phone width, and the desktop read-only view) - no automated test harness for this page's inline JS.
+
+
+## r355 - Job overview: common actions near the status, clearer shortcuts, a shorter Timeline
+
+- **Add a visit, Write today's report and Start an inspection now sit right under "Where this job stands"**, each gated by the same permission the full section already used. If an inspection is already in progress, that spot shows "Open inspection" instead, straight to it, rather than offering to start a second one.
+- **The shortcut row (Days, Estimates, Invoices, Materials, Notes, Time, Subs, Photos, Roof pins) now jumps to that section further down the same page wherever one exists**, instead of always opening the job edit form; a shortcut into a collapsed section (like Invoices, or a card folded into "Add: ...") opens it and scrolls there. Time and Subs have no section of their own on the overview, so those two still open the form, now marked with a small &#8599; so it's clear they leave the page. Existing direct URLs (Photos, Roof pins) are unchanged.
+- **Timeline shows a short preview (the last couple of past entries plus what's coming up) with a "Show full timeline" to expand the rest**, so a job with a long history no longer stretches the cards next to it - the job overview grid no longer stretches any card to match a taller neighbour.
+- Code: `core/job_overview_views.py`, `core/job_status.py` (new `timeline_preview`), `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_job_numbers_merge.py`, `core/tests/test_job_status.py`.

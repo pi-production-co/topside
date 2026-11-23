@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 
 from . import invoice_new as new
 from . import pay_apps
-from .models import Invoice, Job
+from .models import Contact, Invoice, Job
 
 
 def _dollars(cents):
@@ -64,18 +64,34 @@ def invoice_new(request, job_pk):
 
 @never_cache
 def estimate_pick_job(request):
-    """Create new > Estimate: find the job first (an estimate always belongs to a job), then open the estimate form for it."""
+    """Create new > Create estimate: find the job first (an estimate always belongs to a job), then open the estimate form for it.
+    Customer page > Create estimate, for a customer with several jobs, passes customer=<their id> so this only ever offers that
+    customer's own jobs (never falls back to the global list, even if the id turns out to be invalid or gone)."""
     if not request.user.has_perm("core.add_estimate"):
         raise PermissionDenied
     q = (request.GET.get("q") or "").strip()
+    customer_id = (request.GET.get("customer") or "").strip()
+    customer = None
+    customer_error = ""
     jobs = Job.objects.select_related("site", "primary_contact").order_by("-created_at")
+    if customer_id:
+        try:
+            customer = Contact.objects.get(pk=customer_id)
+        except (Contact.DoesNotExist, ValueError, TypeError):
+            customer_error = "That customer could not be found."
+            jobs = Job.objects.none()
+        else:
+            jobs = jobs.filter(primary_contact=customer)
     if q:
         jobs = jobs.filter(Q(job_number__icontains=q) | Q(site__address__icontains=q) | Q(primary_contact__name__icontains=q))
     rows = []
     for j in jobs.annotate(last_version=Max("estimates__version"))[:30]:            # one query for the 30 jobs, not one more for each
         last = j.last_version or 0
-        rows.append({"job": j, "url": reverse("admin:core_estimate_add") + f"?job={j.pk}&version={last + 1}"})
-    ctx = {**admin.site.each_context(request), "title": "Add an estimate", "q": q, "rows": rows, "more": jobs.count() > 30}
+        url = reverse("admin:core_estimate_add") + f"?job={j.pk}&version={last + 1}"
+        rows.append({"job": j, "url": url})
+    title = f"Add an estimate for {customer.name}" if customer else "Add an estimate"
+    ctx = {**admin.site.each_context(request), "title": title, "q": q, "rows": rows, "more": jobs.count() > 30,
+           "customer": customer, "customer_error": customer_error}
     return render(request, "core/estimate_pick_job.html", ctx)
 
 
