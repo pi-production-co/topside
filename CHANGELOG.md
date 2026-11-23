@@ -1071,9 +1071,15 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - Migration 0166 (the date). Code: `core/two_step.py`, `core/middleware.py`; tests in `core/tests/test_two_step_required.py`.
 
 
-## r351 - Fixed a quiet bug in the follow-up emails' "expired" check
+## r349 - Backup restore drills
 
-- **`core/followups.due()` checked expiry against the real clock instead of the `now` it was given.** Harmless in production (the hourly job always uses the real time anyway), but it meant the automatic-follow-up tests (`test_r209.py`) used a fixed sample date and then slowly drifted into "expired" as real time passed the estimate's 30-day validity window - which is exactly what broke CI on this date, unrelated to anything else just shipped. One-line fix: `today = timezone.localtime(now).date()`.
+- **Setup > Backups now has a Restore drill.** One button loads the newest backup into a brand-new scratch database, checks that every kind of record came back in the right number with no broken links between records, and deletes the scratch copy. It takes a few minutes in the background; the page shows each run (passed with the record counts and time, or failed with the reason).
+- **It cannot touch live data.** The drill runs in a separate process whose only database is the scratch file (a setting read only by that process), and its worker refuses to run on anything else. Nobody waits while it runs. This replaces relying on the older "Test restore" button, which loaded the backup into the live database inside a transaction it then undid (still there for a quick look, but the drill is the safer test).
+- **It reminds you.** If no drill has passed in 35 days (or none ever has, or the last one failed): a line on the Backups page, a red number on the Setup hub's Backups card, and a "Backups not proven by a restore drill lately" line in the weekly executive summary.
+- **A command for drills on another computer:** `python manage.py verify_backup <backup zip>` does the same drill for a downloaded backup, for the "Render is gone" test. `docs/BACKUP_DRILL.md` has the monthly routine, the off-server drill, what a drill does not prove (photos in the bucket, an off-site copy, the hosting provider's own backups), and how a real emergency restore goes.
+- Found while building it: two of this week's data migrations ignored which database they were given; they now use the one they are run on.
+- Migration 0167. Code: `core/backup.py`, `core/restore_drill.py`, `core/management/commands/drill_worker.py`; tests in `core/tests/test_restore_drill.py`.
+
 
 ## r350 - Every writing helper now runs on Claude
 
@@ -1084,11 +1090,11 @@ Topside works with QuickBooks **Desktop** (the Web Connector). The separate live
 - Migration 0168 (wording only, on `CallSettings.ai_assist` and `CallSettings.transcribe`; no data changes). Tests: `core/tests/test_claude.py`, and updated fakes in `core/tests/test_r243.py` and `core/tests/test_r247.py`.
 
 
-## r349 - Backup restore drills
+## r351 - Fixed a quiet bug in the follow-up emails' "expired" check
 
-- **Setup > Backups now has a Restore drill.** One button loads the newest backup into a brand-new scratch database, checks that every kind of record came back in the right number with no broken links between records, and deletes the scratch copy. It takes a few minutes in the background; the page shows each run (passed with the record counts and time, or failed with the reason).
-- **It cannot touch live data.** The drill runs in a separate process whose only database is the scratch file (a setting read only by that process), and its worker refuses to run on anything else. Nobody waits while it runs. This replaces relying on the older "Test restore" button, which loaded the backup into the live database inside a transaction it then undid (still there for a quick look, but the drill is the safer test).
-- **It reminds you.** If no drill has passed in 35 days (or none ever has, or the last one failed): a line on the Backups page, a red number on the Setup hub's Backups card, and a "Backups not proven by a restore drill lately" line in the weekly executive summary.
-- **A command for drills on another computer:** `python manage.py verify_backup <backup zip>` does the same drill for a downloaded backup, for the "Render is gone" test. `docs/BACKUP_DRILL.md` has the monthly routine, the off-server drill, what a drill does not prove (photos in the bucket, an off-site copy, the hosting provider's own backups), and how a real emergency restore goes.
-- Found while building it: two of this week's data migrations ignored which database they were given; they now use the one they are run on.
-- Migration 0167. Code: `core/backup.py`, `core/restore_drill.py`, `core/management/commands/drill_worker.py`; tests in `core/tests/test_restore_drill.py`.
+- **`core/followups.due()` checked expiry against the real clock instead of the `now` it was given.** Harmless in production (the hourly job always uses the real time anyway), but it meant the automatic-follow-up tests (`test_r209.py`) used a fixed sample date and then slowly drifted into "expired" as real time passed the estimate's 30-day validity window - which is exactly what broke CI on this date, unrelated to anything else just shipped. One-line fix: `today = timezone.localtime(now).date()`.
+
+
+## Design note - A read-only Claude connector (MCP) for Topside
+
+No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for staff to ask Claude about jobs, invoices, claims and profit without opening Topside: each person's own token would map to their own login and be checked against that login's real permissions on every call, not a flat admin-picked scope list like the existing read-only API (`core/api.py`). Checked the work Claude account's settings: custom connectors are a real feature there, but adding one is currently disabled, almost certainly a workspace admin setting rather than a plan-tier limit - worth raising with leadership alongside the Microsoft 365/Outlook connector approval already being discussed.
