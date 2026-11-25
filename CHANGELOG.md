@@ -1157,3 +1157,9 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **A compact "Production handoff" card now sits under "Where this job stands" for any job with an accepted estimate**, answering the four questions a PM otherwise had to open several pages to piece together: which estimate was accepted (linked, with its version/option), when the next tear-off or install is scheduled ("Not scheduled yet" plus the existing "+ Add a visit" action when there isn't one), whether materials are ordered (reusing the same classification Deliveries and the job's health already use, so "late" or "arrives after the crew" show here too), and who owns the job ("Unassigned" plus an "Assign a PM" link straight to the edit form, when the viewer may change jobs).
 - The card is absent for a job that has never had an estimate accepted - nothing to hand off yet - and stays accurate automatically since it reads the same live estimate, schedule and materials data as the rest of the page rather than caching anything.
 - Code: `core/job_status.py` (new `handoff_summary`), `core/job_overview_views.py`, `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_deliveries.py` (`HandoffTests`).
+
+
+## r360 - Crew leads and laborers now land on Field mode, not an empty dashboard
+
+- **Logging in as a crew lead or laborer now opens Field mode instead of My day** - the giant-button view built for a phone on a roof is their more immediate need; My day (all visits, hours, corrections) is still one tap away from Field mode's existing link. This only changes where a crew-only login lands at `/app/`; My day itself, and every other page that already linked to it, are unchanged.
+- Code: `core/views.py` (`dashboard`'s crew redirect). No migration. Tests: `core/tests/test_dashboard.py`.

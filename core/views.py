@@ -932,7 +932,7 @@ def dashboard(request):
     show["activity"] = show["pipeline"]
     if not any(show.values()) and myday.employee_for(u):
         from django.shortcuts import redirect
-        return redirect("myday")                    # crew members have no company numbers: their day is their home page
+        return redirect("field_mode")                # crew members have no company numbers: Field mode (with a link to My day) is their home page
     d = dash.build_dashboard(
         request.GET.get("range") or dash.default_range(),
         schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], activity=show["activity"],

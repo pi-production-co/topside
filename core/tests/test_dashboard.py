@@ -499,9 +499,9 @@ class MyDayPageTests(MyDayBase):
         self.assertContains(r, 'data-clock="in"')
         self.assertContains(r, reverse("myday"))                      # sidebar entry
 
-    def test_crew_login_lands_on_my_day_not_an_empty_dashboard(self):
+    def test_crew_login_lands_on_field_mode_not_an_empty_dashboard(self):
         r = self.client.get("/app/")
-        self.assertRedirects(r, reverse("myday"))
+        self.assertRedirects(r, reverse("field_mode"))
 
     def test_login_not_linked_to_an_employee_gets_a_friendly_message(self):
         u = get_user_model().objects.create_user("nolink", password="pw", is_staff=True)
