@@ -1178,3 +1178,9 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **The "estimates have had no answer" dashboard alert now opens the dedicated Estimate follow-ups page**, filtered to the same 7+-day window the alert itself counts (`/app/follow-ups/?days=7`), instead of the raw admin list of every sent estimate.
 - **Field mode's clock-out "tap again to confirm" now announces itself through the page's existing toast** (the same `aria-live="polite"` region already used for the geolocation check), instead of only swapping the button's visible text - a screen-reader user previously got no cue that the button armed or that it would silently revert after 5 seconds.
 - Code: `core/views.py` (`dashboard`'s attention urls), `core/templates/core/field_mode.html`. No migration. Tests: `core/tests/test_photos_cloud.py`.
+
+
+## r363 - Double-booking alert now opens on the right week
+
+- **The "double-bookings in the next 2 weeks" dashboard alert now opens the schedule board already on the week the clash falls in**, instead of always defaulting to today's week - which, for a clash up to two weeks out, often meant the board opened with nothing visibly wrong. The schedule board already outlines a double-booked visit in red, flags the lane as "overlapping" and shows a page-level "N double-booking(s)" chip, so landing on the right week was the only piece missing.
+- Code: `core/attention.py` (`double_booked`, `build_attention`'s schedule block). No migration. Tests: `core/tests/test_customers_search.py`.

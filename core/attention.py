@@ -53,7 +53,7 @@ def double_booked(now, horizon):
         for r in lane:
             if furthest and r["starts_at"] < furthest["ends_at"]:
                 day = timezone.localtime(r["starts_at"])
-                out.append((who, furthest["job__primary_contact__name"], r["job__primary_contact__name"], f"{day:%a} {day.month}/{day.day}"))
+                out.append((who, furthest["job__primary_contact__name"], r["job__primary_contact__name"], f"{day:%a} {day.month}/{day.day}", day.date()))
             if furthest is None or r["ends_at"] > furthest["ends_at"]:
                 furthest = r
     return out
@@ -72,8 +72,13 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
         clashes = double_booked(now, now + timedelta(days=LOOKAHEAD_DAYS))
         if clashes:
             n = len(clashes)
+            from . import schedule as sched
+            first_day = min(d for *_, d in clashes)
+            sched_url = urls.get("schedule", "")
+            if sched_url:
+                sched_url += f"{'&' if '?' in sched_url else '?'}start={sched.snap_to_monday(first_day).isoformat()}"
             items.append(_item("double_booked", "bad", n, f"{_plural(n, 'double-booking', 'double-bookings')} in the next {LOOKAHEAD_DAYS // 7} weeks",
-                               urls.get("schedule", ""), [f"{w}: {a} / {b}, {day}" for w, a, b, day in clashes]))
+                               sched_url, [f"{w}: {a} / {b}, {day}" for w, a, b, day, _ in clashes]))
         missed = ScheduleEntry.objects.filter(status__in=ACTIVE_VISIT, ends_at__lt=now, ends_at__gte=now - timedelta(days=MISSED_DAYS))
         n = missed.count()
         if n:

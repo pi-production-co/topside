@@ -599,6 +599,16 @@ class NeedsAttentionTests(DashboardBase):
         b.employees.add(emp)
         self.assertEqual(self.items()["double_booked"]["count"], 2)
 
+    def test_double_booked_link_opens_the_schedule_on_the_clash_week(self):
+        # The alert used to always point at today's board, which could be the wrong week for a clash
+        # up to 14 days out; it now opens the board already snapped to the Monday of the clash.
+        from .. import schedule as sched
+        self.visit(self.hayes, 24, assigned_crew=self.crew)
+        clash = self.visit(self.lee, 26, assigned_crew=self.crew)
+        item = self.items(urls={"schedule": "/app/schedule/"})["double_booked"]
+        expected = sched.snap_to_monday(timezone.localtime(clash.starts_at).date())
+        self.assertEqual(item["url"], f"/app/schedule/?start={expected.isoformat()}")
+
     def test_back_to_back_visits_are_not_double_booked(self):
         self.visit(self.hayes, 24, hours=4, assigned_crew=self.crew)
         self.visit(self.lee, 28, hours=4, assigned_crew=self.crew)
