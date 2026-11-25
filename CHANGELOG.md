@@ -1163,3 +1163,10 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 
 - **Logging in as a crew lead or laborer now opens Field mode instead of My day** - the giant-button view built for a phone on a roof is their more immediate need; My day (all visits, hours, corrections) is still one tap away from Field mode's existing link. This only changes where a crew-only login lands at `/app/`; My day itself, and every other page that already linked to it, are unchanged.
 - Code: `core/views.py` (`dashboard`'s crew redirect). No migration. Tests: `core/tests/test_dashboard.py`.
+
+
+## r361 - Two permission gaps closed in last round's hold follow-ups and Production handoff
+
+- **Posting a hold's follow-up owner now re-checks the same eligible list the form offers**, instead of trusting whatever employee id was posted. The picker already only listed employees who can open a job page (r357's fix), but a hand-edited form or a stale page could still post anyone else's id and have it accepted; it's now silently dropped instead.
+- **The Production handoff card no longer states materials status to a login that can't see materials** (Sales, say): the "Materials: ..." line is now gated by the same permission as the "Open materials" link beside it, instead of always rendering the text while only hiding the link.
+- Code: `core/job_status_views.py` (`hold_set`), `core/job_overview_views.py` (`job_overview_page`), `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_job_status.py`, `core/tests/test_deliveries.py`.

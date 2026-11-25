@@ -32,6 +32,10 @@ def job_overview_page(request, pk):
     open_inspection = next((i for i in inspections if not i.completed_at), None)
     timeline = job_status.timeline(job)
     timeline_preview = job_status.timeline_preview(timeline)
+    handoff = job_status.handoff_summary(job) if (u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate")) else None
+    if handoff and not material_lists.can_view(u, job):
+        # Same gate as the "Open materials" link and the Materials card itself: don't say in words what that link already hides.
+        handoff = {**handoff, "materials_state": None, "materials_text": ""}
     return render(request, "core/job_overview.html", {
         "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
@@ -58,7 +62,7 @@ def job_overview_page(request, pk):
         **_task_card(request, job),
         "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "phase_sum": phases_mod.summary(job), "inspections": inspections, "open_inspection": open_inspection, "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": job_status.overview(job), "timeline": timeline, "timeline_preview": timeline_preview, "can_hold": job_status.may_change(u), "guess": close_forecast.card(job, can_edit), "guess_levels": close_forecast.LEVELS, "guess_next": request.get_full_path(), "hold_reasons": JobHold.Reason.choices,
         "followup_employees": job_status.followup_owner_choices() if job_status.may_change(u) else [],
-        "handoff": job_status.handoff_summary(job) if (u.has_perm("core.view_estimate") or u.has_perm("core.change_estimate")) else None,
+        "handoff": handoff,
         "may_assign_pm": u.has_perm("core.change_job"),
         **_portal_card(request, job),
         "title": job.job_number or "Job",

@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import job_status
-from .models import Employee, Job
+from .models import Job
 
 
 def _back(request, job):
@@ -23,7 +23,8 @@ def hold_set(request, pk):
         raise PermissionDenied
     job = get_object_or_404(Job, pk=pk)
     owner_id = (request.POST.get("follow_up_owner") or "").strip()
-    owner = Employee.objects.filter(pk=owner_id).first() if owner_id.isdigit() else None
+    # Re-check against the same list the form offers: a posted id outside it (hand-edited, stale page) is dropped rather than trusted.
+    owner = next((e for e in job_status.followup_owner_choices() if str(e.pk) == owner_id), None) if owner_id.isdigit() else None
     try:
         job_status.place_hold(job, request.POST.get("reason", ""), request.POST.get("note", ""), job_status.parse_date(request.POST.get("expected_on")), request.user,
                                follow_up_owner=owner, follow_up_on=job_status.parse_date(request.POST.get("follow_up_on")))

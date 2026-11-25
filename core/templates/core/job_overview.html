@@ -123,7 +123,9 @@
       <b style="display:block;margin-bottom:4px">Production handoff</b>
       <div class="sm">Accepted: {% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' handoff.estimate.pk %}">Version {{ handoff.estimate.version }}{% if handoff.estimate.tier != "single" %} &middot; {{ handoff.estimate.get_tier_display }}{% endif %}</a>{% else %}Version {{ handoff.estimate.version }}{% endif %}{% if handoff.estimate.accepted_at %} on {{ handoff.estimate.accepted_at|date:"M j" }}{% endif %}</div>
       <div class="sm">Next work: {% if handoff.work_day %}{{ handoff.work_day|date:"D M j" }}{% else %}<span style="color:var(--bad)">Not scheduled yet</span>{% if add_visit_url %} &middot; <a href="{{ add_visit_url }}">Add a visit</a>{% endif %}{% endif %}</div>
+      {% if handoff.materials_state %}
       <div class="sm">Materials: {% if handoff.materials_state == "issue" or handoff.materials_state == "missing" %}<span style="color:var(--bad)">{{ handoff.materials_text }}</span>{% else %}{{ handoff.materials_text }}{% endif %}{% if materials %} &middot; <a href="{{ materials_url }}">Open materials</a>{% endif %}</div>
+      {% endif %}
       <div class="sm">Owner: {% if handoff.owner %}{{ handoff.owner.name }}{% else %}<span style="color:var(--bad)">Unassigned</span>{% if may_assign_pm %} &middot; <a href="{{ edit_url }}">Assign a PM</a>{% endif %}{% endif %}</div>
     </div>
     {% endif %}

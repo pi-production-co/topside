@@ -211,18 +211,30 @@ class PageTests(StatusBase):
 
     def test_follow_up_owner_and_date_from_the_hold_form(self):
         self.client.force_login(self.office)
+        owner = self.office.employee
         url = reverse("job_hold_set", args=[self.job1.pk])
-        r = self.client.post(url, {"reason": "insurance", "note": "State Farm check", "follow_up_owner": str(self.al.pk),
+        r = self.client.post(url, {"reason": "insurance", "note": "State Farm check", "follow_up_owner": str(owner.pk),
                                     "follow_up_on": (self.today - timedelta(days=1)).isoformat()})
         self.assertEqual(r.status_code, 302)
         hold = JobHold.objects.get()
-        self.assertEqual((hold.follow_up_owner, hold.follow_up_on), (self.al, self.today - timedelta(days=1)))
+        self.assertEqual((hold.follow_up_owner, hold.follow_up_on), (owner, self.today - timedelta(days=1)))
         page = self.client.get(reverse("job_overview", args=[self.job1.pk]))
-        self.assertContains(page, "Follow-up: <b>Al Laborer</b>")
+        self.assertContains(page, f"Follow-up: <b>{owner.name}</b>")
         self.assertContains(page, "overdue")
         self.client.post(reverse("job_hold_clear", args=[self.job1.pk]))
         hold.follow_up_task.refresh_from_db()
         self.assertIsNotNone(hold.follow_up_task.done_at)
+
+    def test_follow_up_owner_outside_the_eligible_list_is_dropped(self):
+        # A hand-edited form or stale page could still post a laborer's id directly: the view re-checks against
+        # the same eligible list the <select> offers, same as r357's picker restriction, rather than trusting it.
+        self.client.force_login(self.office)
+        url = reverse("job_hold_set", args=[self.job1.pk])
+        r = self.client.post(url, {"reason": "insurance", "follow_up_owner": str(self.al.pk), "follow_up_on": self.today.isoformat()})
+        self.assertEqual(r.status_code, 302)
+        hold = JobHold.objects.get()
+        self.assertIsNone(hold.follow_up_owner)
+        self.assertIsNone(hold.follow_up_task)
 
     def test_bad_input_changes_nothing_and_next_is_safe(self):
         self.client.force_login(self.office)

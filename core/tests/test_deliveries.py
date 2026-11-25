@@ -356,10 +356,21 @@ class HandoffTests(DeliveryBase):
         r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
         self.assertContains(r, "Production handoff")
         self.assertContains(r, "Not scheduled yet")
+        self.assertContains(r, "Materials:")                 # office can see materials, same as the page's own Materials card
 
         job_without = self.job2
         r = self.client.get(reverse("job_overview", args=[job_without.pk]))
         self.assertNotContains(r, "Production handoff")
+
+    def test_materials_line_hidden_from_a_login_that_cannot_see_materials(self):
+        # Sales can see the accepted estimate (so the card itself still shows) but has no materials permission,
+        # same as the "Open materials" link it sits next to - the card must not say in words what that link hides.
+        Estimate.objects.create(job=self.job1, version=1, status="accepted", accepted_at=timezone.now())
+        self.client.force_login(self.sales)
+        r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
+        self.assertContains(r, "Production handoff")
+        self.assertNotContains(r, "Materials:")
+        self.assertNotContains(r, "Open materials")
 
 
 class DemoTests(DeliveryBase):
