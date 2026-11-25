@@ -157,7 +157,7 @@
       if (GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
       return GeoPunch.attach(body).then(function (body2) { return send(body2, b); }).then(function (r) { if (r) done(r); });
     }
-    if (!b.classList.contains('armed')) { disarm(); b.classList.add('armed'); b.textContent = 'Tap again to clock out'; setTimeout(disarm, 5000); return; }
+    if (!b.classList.contains('armed')) { disarm(); b.classList.add('armed'); b.textContent = 'Tap again to clock out'; Kit.show('Tap the button again within 5 seconds to clock out.', 'ok'); setTimeout(disarm, 5000); return; }
     if (GeoPunch.on) { b.disabled = true; Kit.show('Checking where you are\u2026', 'ok'); }
     GeoPunch.attach({ action: 'out', break_minutes: +document.getElementById('fm-break').value }).then(function (body2) { return send(body2, b); }).then(function (r) { if (r) done(r); });
   });

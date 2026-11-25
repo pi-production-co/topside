@@ -814,6 +814,9 @@ class FieldClockAndSearchTests(MyDayBase):
         self.assertContains(r, "Clocked in on this job")
         self.assertContains(r, 'id="fm-break"')
         self.assertNotContains(r, f'data-job="{self.job1.pk}" data-visit="{v.pk}"')
+        # Arming the clock-out confirm announces through the page's existing aria-live toast, not just a silent label swap.
+        self.assertContains(r, "Tap the button again within 5 seconds to clock out.")
+        self.assertContains(r, 'id="sb-toast" class="sb-toast" role="status" aria-live="polite"')
 
     def test_view_as_shows_no_clock_buttons(self):
         self.visit()

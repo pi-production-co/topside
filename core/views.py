@@ -959,8 +959,8 @@ def dashboard(request):
             "claims": reverse("claims_tracker"),
             "unassigned": f"{reverse('visit_list')}?unassigned=1", "schedule": sched_url,
             "past_visits": f"{reverse('visit_list')}?{urlencode({'when': 'past', 'status': 'active'})}",
-            "pipeline": reverse("pipeline_board"), "estimates": admin_url("estimate") + "?status__exact=sent",
-            "invoices": reverse("unpaid_invoices"),
+            "pipeline": reverse("pipeline_board"), "estimates": reverse("follow_ups") + f"?days={attention.ESTIMATE_WAIT_DAYS}",
+            "invoices": reverse("unpaid_invoices") + "?show=overdue",
             "time_corrections": reverse("time_corrections"), "open_clock": admin_url("timeentry") + "?clock_out__isempty=1", "approve_hours": admin_url("timeentry") + "?approved_at__isempty=1",
         },
     ) if (any(show.values()) or may_time or roles.may_claims(u)) else []

@@ -1170,3 +1170,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **Posting a hold's follow-up owner now re-checks the same eligible list the form offers**, instead of trusting whatever employee id was posted. The picker already only listed employees who can open a job page (r357's fix), but a hand-edited form or a stale page could still post anyone else's id and have it accepted; it's now silently dropped instead.
 - **The Production handoff card no longer states materials status to a login that can't see materials** (Sales, say): the "Materials: ..." line is now gated by the same permission as the "Open materials" link beside it, instead of always rendering the text while only hiding the link.
 - Code: `core/job_status_views.py` (`hold_set`), `core/job_overview_views.py` (`job_overview_page`), `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_job_status.py`, `core/tests/test_deliveries.py`.
+
+
+## r362 - Three more dashboard/Field mode rough edges fixed
+
+- **The "invoices are past due" dashboard alert now opens the overdue list itself**, not every unpaid invoice (`/app/unpaid/?show=overdue`, a filter the page already supported).
+- **The "estimates have had no answer" dashboard alert now opens the dedicated Estimate follow-ups page**, filtered to the same 7+-day window the alert itself counts (`/app/follow-ups/?days=7`), instead of the raw admin list of every sent estimate.
+- **Field mode's clock-out "tap again to confirm" now announces itself through the page's existing toast** (the same `aria-live="polite"` region already used for the geolocation check), instead of only swapping the button's visible text - a screen-reader user previously got no cue that the button armed or that it would silently revert after 5 seconds.
+- Code: `core/views.py` (`dashboard`'s attention urls), `core/templates/core/field_mode.html`. No migration. Tests: `core/tests/test_photos_cloud.py`.
