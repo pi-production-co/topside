@@ -1184,3 +1184,9 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 
 - **The "double-bookings in the next 2 weeks" dashboard alert now opens the schedule board already on the week the clash falls in**, instead of always defaulting to today's week - which, for a clash up to two weeks out, often meant the board opened with nothing visibly wrong. The schedule board already outlines a double-booked visit in red, flags the lane as "overlapping" and shows a page-level "N double-booking(s)" chip, so landing on the right week was the only piece missing.
 - Code: `core/attention.py` (`double_booked`, `build_attention`'s schedule block). No migration. Tests: `core/tests/test_customers_search.py`.
+
+
+## r364 - Job Overview's "Add a visit" no longer repeats itself
+
+- **The Schedule card's own "+ Add a visit" link is gone** - the quick-actions bar at the top of the page already offers the same action, and the Production handoff card adds its own when a job has no work day scheduled yet; a third identical link at the bottom of the Schedule card said nothing the other two didn't already.
+- Code: `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_deliveries.py`.

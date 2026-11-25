@@ -357,6 +357,9 @@ class HandoffTests(DeliveryBase):
         self.assertContains(r, "Production handoff")
         self.assertContains(r, "Not scheduled yet")
         self.assertContains(r, "Materials:")                 # office can see materials, same as the page's own Materials card
+        # "Add a visit" belongs to the quick-actions bar and this card's own "not scheduled yet" prompt - not
+        # a third copy down in the Schedule card too, which said nothing the other two didn't already.
+        self.assertEqual(r.content.decode().count("Add a visit"), 2)
 
         job_without = self.job2
         r = self.client.get(reverse("job_overview", args=[job_without.pk]))
