@@ -247,11 +247,52 @@ class PropertyInline(TabularInline):
 _request_here = threading.local()
 
 
+JOB_CHANGED_SINCE_OPENED = ("Someone else changed this job after you opened this page (for example its stage, price or dates), so your changes were not saved, "
+                            "to avoid putting their changes back. Open the job again to see it as it is now, then make your change again.")
+
+
 class JobAdminForm(forms.ModelForm):
     new_job_number = forms.CharField(
         label="Change job number", required=False, max_length=20,
         help_text="Owner and admin logins only. Leave empty to keep the current number. A note on the job records the change. The Housecall Pro number stays searchable in the job's Housecall Pro ID. Estimates and invoices that show the job number change with it.",
     )
+    # r366: a fingerprint of the job's values on this form as the page was opened (rendered by core/_job_form_version.html). Saving checks it
+    # against the job as it is now, so a page left open can't quietly put back a stage, price or date someone else changed in the meantime.
+    opened_version = forms.CharField(required=False, widget=forms.HiddenInput)
+    NOT_FINGERPRINTED = ("new_job_number", "opened_version")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial["opened_version"] = self.fingerprint()
+
+    def fingerprint(self):
+        """The current saved values of every job field this form edits. Values only, so a change to something this form doesn't show
+        (a share link, the QuickBooks cost) doesn't count, while a change made any other way (a bulk tool, another page) does."""
+        import hashlib
+        import json
+        from django.core.exceptions import FieldDoesNotExist
+
+        values = {}
+        for name in sorted(self.fields):
+            if name in self.NOT_FINGERPRINTED:
+                continue
+            try:
+                field = self.instance._meta.get_field(name)
+            except FieldDoesNotExist:
+                continue
+            value = field.value_from_object(self.instance)
+            values[name] = sorted(o.pk for o in value) if field.many_to_many else value
+        return hashlib.sha256(json.dumps(values, default=str, sort_keys=True).encode()).hexdigest()[:32]
+
+    def clean(self):
+        cleaned = super().clean()
+        opened = cleaned.get("opened_version")
+        # The instance still holds the saved values here (the posted ones are copied onto it only after clean()). No fingerprint posted
+        # (a new job, or a form built without the page) means there is nothing to compare.
+        if self.instance.pk and opened and opened != self.fingerprint():
+            raise forms.ValidationError(JOB_CHANGED_SINCE_OPENED, code="stale")
+        return cleaned
 
     def clean_new_job_number(self):
         value = (self.cleaned_data.get("new_job_number") or "").strip()
@@ -317,6 +358,7 @@ class ActiveEstimatesFilter(ActiveOnlyFilter):
 @admin.register(m.Job)
 class JobAdmin(ModelAdmin):
     form = JobAdminForm
+    change_form_before_template = "core/_job_form_version.html"     # r366: the hidden "as opened" fingerprint, inside the form
     list_before_template = "core/_job_list_top.html"
     list_display = ("job_number", "name", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job

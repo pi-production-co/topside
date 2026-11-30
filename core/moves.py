@@ -52,6 +52,25 @@ def snapshot(entry):
     }
 
 
+CHANGED_SINCE = "This visit has been changed since (moved, reassigned or its status changed), so that can't be undone automatically. Change it by hand instead."
+
+
+def _after(ids):
+    """{id: snapshot} of these visits as saved right after an action, so undo can tell whether anyone changed them since (r366)."""
+    return {str(e.pk): snapshot(e) for e in ScheduleEntry.objects.filter(pk__in=ids)}
+
+
+def _same(now, then):
+    """True when a visit still looks the way an undo payload recorded it (times compared as moments, not as text)."""
+    try:
+        return (datetime.fromisoformat(then["starts_at"]) == datetime.fromisoformat(now["starts_at"])
+                and datetime.fromisoformat(then["ends_at"]) == datetime.fromisoformat(now["ends_at"])
+                and all(then[k] == now[k] for k in ("assigned_crew", "assigned_subcontractor", "status"))
+                and sorted(then["employees"]) == now["employees"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Who is working an entry, and what it collides with
 # ---------------------------------------------------------------------------
@@ -229,7 +248,7 @@ def apply_move(entry, *, delta_days=0, lane_key=None, from_lane_key=None, mode=P
     summary = f"{verb} {target.get_kind_display()} {target.job.job_number} to {day:%a} {day.month}/{day.day}"
     if lane_changed:
         summary += f" ({_assignment_label(target)})"
-    undo = {**before, "created_id": target.pk if created else None}
+    undo = {**before, "created_id": target.pk if created else None, "after": _after({entry.pk, target.pk})}
     return {"entry": target, "created": created, "warnings": warnings, "summary": summary, "undo": undo}
 
 
@@ -272,6 +291,26 @@ def _restore_one(payload):
         created_ids = list(payload.get("created_ids") or [])
         if payload.get("created_id"):
             created_ids.append(payload["created_id"])
+        # r366: refuse when someone else has moved, reassigned or re-statused the visit (or a copy this action made) since, the way the
+        # pipeline's undo already does, instead of quietly putting back the old snapshot over their change. A payload without "after"
+        # (one made before this check existed) is restored as before.
+        expected = payload.get("after")
+        if expected is not None:
+            if not isinstance(expected, dict):
+                raise MoveError("That change can no longer be undone.")
+            try:
+                ids = [int(k) for k in expected]
+            except (TypeError, ValueError):
+                raise MoveError("That change can no longer be undone.")
+            current = {str(e.pk): e for e in ScheduleEntry.objects.select_for_update().filter(pk__in=ids)}
+            for key, then in expected.items():
+                now = current.get(key)
+                if now is None:
+                    if key == str(entry.pk):
+                        raise MoveError("That change can no longer be undone.")
+                    continue                                   # a copy this action made is already gone: nothing of anyone's to lose
+                if not _same(snapshot(now), then):
+                    raise MoveError(CHANGED_SINCE)
         for cid in created_ids:
             copy = ScheduleEntry.objects.filter(pk=cid, job_id=entry.job_id).first()
             if copy:
@@ -390,6 +429,7 @@ def rain_out(day, entry_ids=None):
                 if after:
                     created.append(after)
             snap["created_ids"] = new_ids
+            snap["after"] = _after([entry.pk, *new_ids])
             batch.append(snap)
     n = len(entries)
     summary = f"Rained out {n} visit{'s' if n != 1 else ''} on {day:%a} {day.month}/{day.day}"
@@ -443,4 +483,4 @@ def set_status(entry, new_status):
     label = dict((n, l) for n, l, _ in [a for v in STATUS_ACTIONS.values() for a in v]).get(new_status, new_status)
     verbs = {S.CONFIRMED: "Confirmed", S.IN_PROGRESS: "Started", S.DONE: "Marked done", S.CANCELLED: "Cancelled", S.PLANNED: "Set to planned"}
     summary = f"{verbs.get(new_status, label)}: {entry.get_kind_display()} {entry.job.job_number}"
-    return {"entry": entry, "warnings": warnings, "summary": summary, "undo": before}
+    return {"entry": entry, "warnings": warnings, "summary": summary, "undo": {**before, "after": _after([entry.pk])}}

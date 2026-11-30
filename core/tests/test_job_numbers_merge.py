@@ -285,6 +285,60 @@ class ChangeJobNumberTests(HcpBase):
         self.assertTrue(old["customers"])
 
 
+class JobFormStalePageTests(HcpBase):
+    """r366: a job edit page left open must not put back a stage, price or date someone else changed after it was opened."""
+
+    def setUp(self):
+        super().setUp()
+        self.contact = Contact.objects.create(name="Pat Hayes")
+        self.site = Property.objects.create(contact=self.contact, address="12 Oak St", city="LR")
+        self.stage = StageDefinition.objects.first()
+        self.job = Job.objects.create(site=self.site, primary_contact=self.contact, stage=self.stage, job_number="29000117")
+        self.url = reverse("admin:core_job_change", args=[self.job.pk]) + "?edit=1"
+
+    def form_class(self):
+        from django.contrib import admin as dj_admin
+        from django.test import RequestFactory
+        request = RequestFactory().get(self.url)
+        request.user = self.boss
+        return dj_admin.site._registry[Job].get_form(request, self.job)
+
+    def opened(self):
+        """The fingerprint the edit page carries, as it was when the page was opened."""
+        return self.form_class()(instance=Job.objects.get(pk=self.job.pk)).initial["opened_version"]
+
+    def stale_error(self, token):
+        form = self.form_class()({"opened_version": token}, instance=Job.objects.get(pk=self.job.pk))
+        form.is_valid()
+        return any("Someone else changed this job" in e for e in form.non_field_errors())
+
+    def test_the_edit_page_carries_the_fingerprint_inside_the_form(self):
+        r = self.client.get(self.url)
+        html = r.content.decode()
+        self.assertIn(f'name="opened_version" value="{self.opened()}"', html)
+        self.assertLess(html.index('id="job_form"'), html.index('name="opened_version"'))
+
+    def test_a_stage_move_made_after_the_page_opened_blocks_the_save(self):
+        from core import pipeline
+        token = self.opened()
+        self.assertFalse(self.stale_error(token))
+        other = StageDefinition.objects.exclude(pk=self.stage.pk).filter(applies_to="both").first()
+        pipeline.move_job(Job.objects.get(pk=self.job.pk), other.pk)              # someone moves the card while the page is open
+        self.assertTrue(self.stale_error(token))
+        self.assertFalse(self.stale_error(self.opened()))                         # opening it again lets them save
+
+    def test_changes_made_any_way_count_but_fields_not_on_the_form_do_not(self):
+        token = self.opened()
+        Job.objects.filter(pk=self.job.pk).update(qbo_cost_cents=12345)           # not on the form: no reason to stop anyone
+        self.assertFalse(self.stale_error(token))
+        Job.objects.filter(pk=self.job.pk).update(contract_total_cents=990000)    # a bulk change that skips updated_at still counts
+        self.assertTrue(self.stale_error(token))
+
+    def test_no_fingerprint_means_no_check(self):
+        Job.objects.filter(pk=self.job.pk).update(contract_total_cents=990000)
+        self.assertFalse(self.stale_error(""))
+
+
 class JobOverviewTests(DashboardBase):
     def setUp(self):
         super().setUp()

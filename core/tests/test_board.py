@@ -408,6 +408,47 @@ class MoveRuleTests(BoardTestBase):
         for payload in ({}, {"id": 99999}, {"id": 1, "starts_at": "nope"}, None):
             with self.assertRaises(moves.MoveError):
                 moves.restore(payload)
+        e = self.visit(MONDAY)
+        undo = self.move(e, delta_days=1)["undo"]
+        for after in (["x"], {"nope": {}}, "text"):
+            with self.assertRaises(moves.MoveError):
+                moves.restore({**undo, "after": after})
+
+    # -- r366: undo never puts back a snapshot over someone else's later change ----------
+    def test_undo_refuses_once_someone_else_moved_the_visit_again(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew)
+        mine = self.move(e, delta_days=3)["undo"]
+        self.move(e, delta_days=1)                                   # a colleague moves it on to the Friday
+        with self.assertRaisesMessage(moves.MoveError, "changed since"):
+            moves.restore(mine)
+        self.assertEqual(self.local(ScheduleEntry.objects.get(pk=e.pk).starts_at).date(), MONDAY + timedelta(days=4))
+
+    def test_undo_refuses_after_a_reassignment_or_status_change_too(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew)
+        mine = self.move(e, delta_days=2)["undo"]
+        moves.set_status(ScheduleEntry.objects.get(pk=e.pk), "confirmed")
+        with self.assertRaises(moves.MoveError):
+            moves.restore(mine)
+        status_undo = moves.set_status(ScheduleEntry.objects.get(pk=e.pk), "in_progress")["undo"]
+        ScheduleEntry.objects.get(pk=e.pk).employees.set([self.a])
+        with self.assertRaises(moves.MoveError):
+            moves.restore(status_undo)
+        self.assertEqual(ScheduleEntry.objects.get(pk=e.pk).status, "in_progress")
+
+    def test_undo_still_works_after_an_unrelated_edit(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew)
+        mine = self.move(e, delta_days=2)["undo"]
+        ScheduleEntry.objects.filter(pk=e.pk).update(notes="Gate code 1234")      # nothing a move changes
+        moves.restore(mine)
+        self.assertEqual(self.local(ScheduleEntry.objects.get(pk=e.pk).starts_at).date(), MONDAY)
+
+    def test_undoing_a_rain_reschedule_keeps_a_copy_someone_has_moved_since(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew, status="rained_out")
+        r = self.move(e, delta_days=1)
+        self.move(r["entry"], delta_days=1)                          # the new visit is moved again
+        with self.assertRaises(moves.MoveError):
+            moves.restore(r["undo"])
+        self.assertTrue(ScheduleEntry.objects.filter(pk=r["entry"].pk).exists())
 
 
 class MoveEndpointTests(BoardTestBase):
@@ -574,6 +615,24 @@ class RainOutTests(BoardTestBase):
         self.assertEqual(v.status, "planned")
         self.assertEqual(timezone.localtime(v.ends_at), at(MONDAY + timedelta(days=2), 15))
         self.assertEqual(simple.status, "planned")
+
+    def test_undoing_a_rain_out_changes_nothing_if_one_visit_was_changed_since(self):
+        a = self.visit(MONDAY, assigned_crew=self.crew)
+        b = self.visit(MONDAY, kind="tearoff")
+        result = moves.rain_out(MONDAY)
+        moves.set_status(ScheduleEntry.objects.get(pk=b.pk), "cancelled")     # the office cancels one of them afterwards
+        with self.assertRaises(moves.MoveError):
+            moves.restore(result["undo"])
+        a.refresh_from_db(); b.refresh_from_db()
+        self.assertEqual((a.status, b.status), ("rained_out", "cancelled"))        # all or nothing: the other one stays rained out too
+
+    def test_undo_endpoint_says_why_it_refused(self):
+        e = self.visit(MONDAY, assigned_crew=self.crew)
+        data = self.client.post(reverse("schedule_move"), json.dumps({"entry": e.pk, "delta_days": 2}), content_type="application/json").json()
+        moves.apply_move(ScheduleEntry.objects.get(pk=e.pk), delta_days=1)
+        r = self.client.post(reverse("schedule_undo"), json.dumps(data["undo"]), content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("changed since", r.json()["error"])
 
     def test_endpoint_dry_run_changes_nothing(self):
         v = self.visit(MONDAY)
