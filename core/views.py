@@ -385,7 +385,8 @@ def pipeline_move(request):
         job = Job.objects.select_related("stage", "site").filter(pk=data.get("job")).first()
         if not job:
             raise moves.MoveError("That job no longer exists. Refresh the page.")
-        result = pl.move_job(job, stage_id, request.user)
+        seen = data.get("from")                         # r367: the stage the board showed the card in (optional)
+        result = pl.move_job(job, stage_id, request.user, from_stage_id=seen if isinstance(seen, int) and not isinstance(seen, bool) else None)
     except (moves.MoveError, pl.PipelineError) as exc:
         return _fail(str(exc))
     admin.site._registry[Job].log_change(

@@ -151,6 +151,23 @@ class PipelineMoveTests(PipelineTestBase):
         j.refresh_from_db()
         self.assertEqual(j.stage, self.s["contracted"])
 
+    # -- r367: two people moving the same card ---------------------------------------
+    def test_a_card_someone_else_just_moved_is_not_moved_again_blind(self):
+        j = self.job("lead")
+        stale = Job.objects.get(pk=j.pk)                                       # the second person's request loaded it first
+        pl.move_job(Job.objects.get(pk=j.pk), self.s["estimate"].pk, self.boss)
+        with self.assertRaisesMessage(pl.PipelineError, "was just moved to Estimate by someone else"):
+            pl.move_job(stale, self.s["lost"].pk)
+        self.assertEqual(Job.objects.get(pk=j.pk).stage, self.s["estimate"])
+        self.assertEqual(JobStageHistory.objects.filter(job=j).count(), 1)     # one move, one history row
+
+    def test_moving_writes_the_job_as_it_is_now(self):
+        j = self.job("lead")
+        Job.objects.filter(pk=j.pk).update(contract_total_cents=555500, heads_up="Dog in yard")   # changed after j was loaded
+        pl.move_job(j, self.s["estimate"].pk)
+        j = Job.objects.get(pk=j.pk)
+        self.assertEqual((j.stage, j.contract_total_cents, j.heads_up), (self.s["estimate"], 555500, "Dog in yard"))
+
     def test_undo_garbage_payloads(self):
         for bad in ({}, {"job": 1}, {"job": 99999, "from_stage": 1, "to_stage": 2, "sold_at": None, "completed_at": None}):
             with self.assertRaises(pl.PipelineError):
@@ -186,6 +203,16 @@ class PipelineViewTests(PipelineTestBase):
         self.assertTrue(self.post("pipeline_undo", d["undo"]).json()["ok"])
         self.j.refresh_from_db()
         self.assertEqual(self.j.stage, self.s["lead"])
+
+    def test_board_refuses_a_move_from_a_stage_the_card_has_already_left(self):
+        Job.objects.filter(pk=self.j.pk).update(stage=self.s["estimate"])      # someone else moved it; this board still shows it in Lead
+        r = self.post("pipeline_move", {"job": self.j.pk, "stage": self.s["contracted"].pk, "from": self.s["lead"].pk})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("by someone else", r.json()["error"])
+        self.assertEqual(Job.objects.get(pk=self.j.pk).stage, self.s["estimate"])
+        ok = self.post("pipeline_move", {"job": self.j.pk, "stage": self.s["contracted"].pk, "from": self.s["estimate"].pk})
+        self.assertTrue(ok.json()["ok"])
+        self.assertContains(self.client.get(reverse("pipeline_board")), "closest('.pb-col')")   # the board sends where it saw the card
 
     def test_bad_requests_and_permissions(self):
         for payload in ({}, {"job": self.j.pk}, {"job": self.j.pk, "stage": "x"}, {"job": self.j.pk, "stage": True},

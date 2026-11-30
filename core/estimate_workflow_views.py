@@ -27,7 +27,11 @@ def estimate_copy(request, pk):
     group = wf.version_group(est)
     nxt = max(e.version for e in Estimate.objects.filter(job=est.job)) + 1
     if request.method == "POST":
-        new = wf.copy_version(est)
+        try:
+            new = wf.copy_version(est)
+        except wf.WorkflowError as exc:
+            messages.error(request, str(exc))
+            return HttpResponseRedirect(reverse("admin:core_estimate_change", args=[est.pk]))
         messages.success(request, f"Copied to version {new.version} as a draft. Change what is different, then send it.")
         return HttpResponseRedirect(reverse("admin:core_estimate_change", args=[new.pk]))
     return render(request, "core/estimate_action.html", {**_ctx(request, est, "Copy as a new version"), "mode": "copy", "next_version": nxt, "options": len(group)})

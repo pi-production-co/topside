@@ -161,12 +161,15 @@ def reps():
 # ---------------------------------------------------------------------------
 # Moving a card
 # ---------------------------------------------------------------------------
-def move_job(job, stage_id, user=None):
+def move_job(job, stage_id, user=None, from_stage_id=None):
     """
     Move `job` into stage `stage_id`. Returns dict(job, summary, warnings, undo).
     Raises PipelineError (nothing changed) if the stage doesn't exist, is the
-    current stage, or doesn't apply to this kind of job.
+    current stage, or doesn't apply to this kind of job, or (r367) if the job is no
+    longer in the stage it was seen in: `from_stage_id` when the board sends it,
+    else the stage `job` was loaded with.
     """
+    expected_stage_id = from_stage_id if from_stage_id is not None else job.stage_id
     stage = StageDefinition.objects.filter(pk=stage_id).first()
     if not stage:
         raise PipelineError("That stage no longer exists. Refresh the page.")
@@ -181,12 +184,21 @@ def move_job(job, stage_id, user=None):
         raise PipelineError(held)
 
     today = timezone.localdate()
-    old_stage = job.stage
-    undo = {"job": job.pk, "to_stage": stage.pk, "from_stage": old_stage.pk,
-            "sold_at": job.sold_at.isoformat() if job.sold_at else None,
-            "completed_at": job.completed_at.isoformat() if job.completed_at else None}
     notes = []
     with transaction.atomic():
+        # r367: two people moving the same card at once both passed the checks above and both saved, leaving two history rows (and one
+        # move silently replacing the other). Holding the job's row and re-reading it means the second one sees the first one's move and stops.
+        # Re-reading also means the save below writes the job as it is now, not as it was when this request loaded it.
+        Job.objects.select_for_update().filter(pk=job.pk).first()
+        job.refresh_from_db()
+        if job.stage_id != expected_stage_id:
+            raise PipelineError(f"{job.job_number} was just moved to {job.stage.label} by someone else. Refresh the page to see where it is now.")
+        if stage.pk == job.stage_id:
+            raise PipelineError("It is already in that stage.")
+        old_stage = job.stage
+        undo = {"job": job.pk, "to_stage": stage.pk, "from_stage": old_stage.pk,
+                "sold_at": job.sold_at.isoformat() if job.sold_at else None,
+                "completed_at": job.completed_at.isoformat() if job.completed_at else None}
         job.stage = stage
         if stage.key == "contracted" and not job.sold_at:
             job.sold_at = today
@@ -221,8 +233,6 @@ def undo_move(payload):
         hist_id = payload.get("history_id")
     except (KeyError, TypeError, Job.DoesNotExist, StageDefinition.DoesNotExist):
         raise PipelineError("That change can no longer be undone.")
-    if job.stage_id != to_stage_id:
-        raise PipelineError("This job has been moved again since, so that can't be undone automatically.")
     from datetime import date
     try:
         sold_d = date.fromisoformat(sold) if sold else None
@@ -230,6 +240,10 @@ def undo_move(payload):
     except (TypeError, ValueError):
         raise PipelineError("That change can no longer be undone.")
     with transaction.atomic():
+        Job.objects.select_for_update().filter(pk=job.pk).first()          # r367: checked and changed under the job's lock, like move_job
+        job.refresh_from_db()
+        if job.stage_id != to_stage_id:
+            raise PipelineError("This job has been moved again since, so that can't be undone automatically.")
         job.stage, job.sold_at, job.completed_at = from_stage, sold_d, done_d
         job.save()
         # The undone move never really happened, so drop its history row rather than log a reversal.

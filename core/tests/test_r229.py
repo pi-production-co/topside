@@ -57,6 +57,41 @@ class InboxTests(DashboardBase):
         with mock.patch.dict("os.environ", {"CRM_IMAP_HOST": "h", "CRM_IMAP_USER": "u", "CRM_IMAP_PASSWORD": "p"}), mock.patch.object(lead_inbox, "_imap", side_effect=OSError("down")):
             self.assertIn("Could not read", lead_inbox.poll()["error"])
 
+    def test_a_reply_two_readers_see_at_once_is_kept_and_announced_once(self):
+        """r367: a second mailbox read that passed the first "already have it?" check before the first read saved the message."""
+        real = lead_inbox.strip_quote
+
+        def first_reader_saves_it_meanwhile(body):
+            LeadEmail.objects.create(prospect=self.p, from_addr="ann@x.com", subject="Re: your roof", body="Thursday works.", message_id="<race>", direction="in")
+            return real(body)
+
+        with mock.patch.object(lead_inbox, "strip_quote", first_reader_saves_it_meanwhile), mock.patch.object(lead_inbox, "_tell_team") as told:
+            self.assertIsNone(lead_inbox.from_message(msg(mid="<race>")))
+        self.assertEqual(LeadEmail.objects.filter(message_id="<race>").count(), 1)
+        told.assert_not_called()
+
+    def test_only_one_page_reads_the_mailbox_at_a_time(self):
+        """r367: pages opened while a read is going on (or that saw the same stale time) don't start another read of the same mail."""
+        st = InboxStatus.current()
+        st.checked_at = timezone.now() - timezone.timedelta(days=1)
+        st.save()
+        reads = []
+
+        def slow_read(now=None):
+            reads.append(now)
+            self.assertIsNone(lead_inbox.poll_if_stale())                  # someone else opens a lead page mid-read
+            return {"found": 0, "error": ""}
+
+        env = {"CRM_IMAP_HOST": "h", "CRM_IMAP_USER": "u", "CRM_IMAP_PASSWORD": "p"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(lead_inbox, "poll", side_effect=slow_read):
+            lead_inbox.poll_if_stale()
+            self.assertEqual(len(reads), 1)
+            stale = InboxStatus.objects.get(pk=st.pk)
+            stale.checked_at = st.checked_at                                 # a page that read the old time just before the claim
+            with mock.patch.object(lead_inbox.InboxStatus, "current", return_value=stale):
+                self.assertIsNone(lead_inbox.poll_if_stale())
+        self.assertEqual(len(reads), 1)
+
     def test_webhook(self):
         with mock.patch.dict("os.environ", {"CRM_INBOUND_SECRET": "s3cret"}):
             url = reverse("inbound_email", args=["s3cret"])

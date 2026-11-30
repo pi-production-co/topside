@@ -4,7 +4,7 @@ said yes on paper, by phone or by email (online acceptance has its own path in e
 
 Pure data layer; the pages are in core/estimate_workflow_views.py.
 """
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 
@@ -26,7 +26,18 @@ def copy_version(estimate):
     """Copies every option of this version (Good/Better/Best or the single one) as new drafts under the next
     version number, with the same lines, prices, costs, notes and tax. Nothing is sent or shared. Returns the
     copy of the estimate that was opened."""
+    try:
+        return _copy_version(estimate)
+    except IntegrityError:
+        # The job lock below makes this rare (it can't lock on SQLite); the unique version/tier rule still stops a clash, so say so plainly.
+        raise WorkflowError("Someone else copied this job's estimate at the same moment. Open the job's estimates to see the new version, then try again if you still need another.")
+
+
+def _copy_version(estimate):
     with transaction.atomic():
+        # r367: two people copying at once both read the same highest version and both tried to make it, so the second got an error page.
+        # Holding the job's row while picking the number makes the second one wait and take the next number instead.
+        Job.objects.select_for_update().filter(pk=estimate.job_id).first()
         nxt = (Estimate.objects.filter(job=estimate.job).aggregate(v=Max("version"))["v"] or 0) + 1
         mine = None
         for old in version_group(estimate):

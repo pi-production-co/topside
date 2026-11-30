@@ -588,6 +588,24 @@ class EstimateWorkflowTests(DashboardBase):
         self.assertEqual((line.quantity, line.unit_price_cents, line.unit_cost_cents, line.price_book_item_id), (10, 15000, 9000, self.item.pk))
         self.assertEqual(self.good.lines.count(), 1)            # the old one is untouched
 
+    def test_copying_at_the_same_moment_as_someone_else_says_so_instead_of_crashing(self):
+        """r367: the second of two simultaneous copies used to hit the version/tier rule and get an error page."""
+        from unittest import mock
+        from core import estimate_workflow as wf
+        real = wf.version_group
+
+        def someone_else_copies_first(est):
+            self.Estimate.objects.create(job=self.j, version=2, tier="good")      # lands between picking the number and saving
+            return real(est)
+
+        with mock.patch.object(wf, "version_group", someone_else_copies_first):
+            r = self.client.post(reverse("estimate_copy", args=[self.good.pk]), follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Someone else copied this job")
+        self.assertEqual(self.Estimate.objects.filter(job=self.j, version=2).count(), 1)     # only theirs; nothing half-made of ours
+        self.client.post(reverse("estimate_copy", args=[self.good.pk]))                       # trying again takes the next number
+        self.assertEqual(sorted(e.tier for e in self.Estimate.objects.filter(job=self.j, version=3)), ["best", "good"])
+
     def test_copy_page_asks_first_and_get_changes_nothing(self):
         r = self.client.get(reverse("estimate_copy", args=[self.good.pk]))
         self.assertContains(r, "version 2")

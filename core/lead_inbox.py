@@ -29,6 +29,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from types import SimpleNamespace
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from . import datefmt as _datefmt
@@ -126,21 +127,28 @@ def ingest(from_addr, subject, body, message_id="", received=None, headers=None,
     if not p:
         return None
     text = strip_quote(body) or (body or "").strip()
-    rec = LeadEmail.objects.create(prospect=p, from_addr=(addr or "")[:254], subject=(subject or "")[:300], body=text[:MAX_BODY], message_id=(message_id or "")[:300],
-                                   received_at=received or now, direction=direction, employee=employee, to_addr=(p.email if out else "")[:254], seen=out)
-    fields = ["updated_at"]
-    if not p.sequence_stopped:
-        p.sequence_stopped = True                              # a person is writing to them / they wrote back: no more automatic emails
-        fields.append("sequence_stopped")
-    if out:
-        if not p.first_contact_at:
-            p.first_contact_at = received or now               # an estimator emailing them counts as the first contact
-            fields.append("first_contact_at")
-    else:
-        if not p.follow_up_on or p.follow_up_on > timezone.localdate(now):
-            p.follow_up_on = timezone.localdate(now)           # puts them on today's call list
-            fields.append("follow_up_on")
-    p.save(update_fields=fields)
+    with transaction.atomic():
+        # r367: two mailbox reads at once (two people opening lead pages, or a page and the hourly job) both passed the check above
+        # for the same new message, so it was stored twice and the team was told twice. Holding the prospect's row while checking again
+        # means the second one waits, then sees the first one's copy.
+        p = Prospect.objects.select_for_update().get(pk=p.pk)
+        if message_id and LeadEmail.objects.filter(message_id=message_id[:300], direction=direction).exists():
+            return None
+        rec = LeadEmail.objects.create(prospect=p, from_addr=(addr or "")[:254], subject=(subject or "")[:300], body=text[:MAX_BODY], message_id=(message_id or "")[:300],
+                                       received_at=received or now, direction=direction, employee=employee, to_addr=(p.email if out else "")[:254], seen=out)
+        fields = ["updated_at"]
+        if not p.sequence_stopped:
+            p.sequence_stopped = True                              # a person is writing to them / they wrote back: no more automatic emails
+            fields.append("sequence_stopped")
+        if out:
+            if not p.first_contact_at:
+                p.first_contact_at = received or now               # an estimator emailing them counts as the first contact
+                fields.append("first_contact_at")
+        else:
+            if not p.follow_up_on or p.follow_up_on > timezone.localdate(now):
+                p.follow_up_on = timezone.localdate(now)           # puts them on today's call list
+                fields.append("follow_up_on")
+        p.save(update_fields=fields)
     if not out:
         _tell_team(p, rec, now)
     return rec
@@ -249,6 +257,10 @@ def poll_if_stale(now=None, max_age=STALE_SECONDS):
     now = now or timezone.now()
     st = InboxStatus.current()
     if st.checked_at and (now - st.checked_at).total_seconds() < max_age:
+        return None
+    # r367: claim this read first. Only the page that moves checked_at on from the value it saw goes on to read the mailbox; anyone else
+    # opening a page meanwhile sees it as just checked, instead of starting a second read of the same mail (poll() sets the real time after).
+    if not InboxStatus.objects.filter(pk=st.pk, checked_at=st.checked_at).update(checked_at=now):
         return None
     return poll(now)
 

@@ -310,7 +310,8 @@
     if (!col) return;
     if (nope) { toast('That stage only applies to ' + col.dataset.applies + ' jobs.', 'error'); return; }
     card.classList.add('pb-pending');
-    Kit.post(cfg.move, { job: +card.dataset.job, stage: +col.dataset.stage }).then(function (res) {
+    var fromCol = card.closest('.pb-col');      // r367: the stage this board shows it in, so a card someone else has moved since is not moved again blind
+    Kit.post(cfg.move, { job: +card.dataset.job, stage: +col.dataset.stage, from: fromCol ? +fromCol.dataset.stage : null }).then(function (res) {
       if (!res.ok) { card.classList.remove('pb-pending'); return toast(res.error || 'That move did not work.', 'error'); }
       refresh().then(function () { toast(res.summary, 'ok', res.warnings, res.undo); });
     }).catch(function () { card.classList.remove('pb-pending'); toast('Could not reach the server. Nothing was changed.', 'error'); });
@@ -373,7 +374,7 @@
       var sel = panel.querySelector('select.pb-move'), stage = +sel.value, job = +panel.dataset.job;
       if (stage === +panel.dataset.stage) return toast('It is already in that stage.', 'error');
       opener = null; closePanel();
-      Kit.post(cfg.move, { job: job, stage: stage }).then(function (res) {
+      Kit.post(cfg.move, { job: job, stage: stage, from: +panel.dataset.stage }).then(function (res) {
         if (!res.ok) return toast(res.error || 'That move did not work.', 'error');
         refresh().then(function () { toast(res.summary, 'ok', res.warnings, res.undo); });
       });
