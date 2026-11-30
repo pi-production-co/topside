@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Estimate, Invoice, InvoiceLine, PayAppLine, SovLine
+from .models import Estimate, Invoice, InvoiceLine, Job, PayAppLine, SovLine
 
 MAX_ITEMS = 80
 
@@ -228,8 +228,16 @@ def description(data):
     return f"Application for Payment No. {data['no']}, work completed through {d:%B} {d.day}, {d.year}{tail}"[:300]
 
 
+def _hold_job(job):
+    """Holds the job's row until the transaction ends, so only one application is made for it at a time (r368)."""
+    Job.objects.select_for_update().filter(pk=job.pk).first()
+
+
 @transaction.atomic
 def create(job, claims, release=False, period_to=None, due=None):
+    # r368: two people making an application on the same job at the same moment both found no draft and both took the same number.
+    # Holding the job first means the second one waits, then sees the first one's draft and is told to send or void it.
+    _hold_job(job)
     if draft_application(job):
         raise PayAppError("There is already a draft application for this job. Send or void it first.")
     data = calculate(job, claims, release, period_to)

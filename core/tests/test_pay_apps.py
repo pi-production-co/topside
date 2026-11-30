@@ -108,6 +108,24 @@ class RuleTests(PayAppBase):
             self.make(tear=(2000, 0))
         self.assertEqual(Invoice.objects.count(), 1)
 
+    def test_two_people_at_the_same_moment_do_not_both_get_number_one(self):
+        """r368: the second waits for the job, then sees the first one's draft instead of making a second No. 1."""
+        from unittest import mock
+        real, theirs = pa._hold_job, []
+
+        def colleague_finishes_first(job):
+            with mock.patch.object(pa, "_hold_job", real):
+                theirs.append(self.make(tear=(1000, 0)))      # their application is saved while this one waits for the job
+            real(job)
+
+        with mock.patch.object(pa, "_hold_job", colleague_finishes_first):
+            with self.assertRaisesMessage(pa.PayAppError, "already a draft"):
+                self.make(tear=(2000, 0))
+        # Theirs was No. 1 and this one was refused. (In this one-connection test theirs ran inside this one's transaction, so the refusal
+        # rolled it back too; with two real connections it would already have been committed.)
+        self.assertEqual([i.application_no for i in theirs], [1])
+        self.assertFalse(Invoice.objects.filter(application_no__gt=1).exists())
+
     def test_a_voided_application_frees_its_number_and_its_work(self):
         one = self.make(tear=(20000, 0))
         Invoice.objects.filter(pk=one.pk).update(status="void")
