@@ -24,6 +24,11 @@ automatically when the `DATABASE_URL` environment variable is set (see `render.y
 `manage.py backup_db --portable` makes a backup that loads into either database
 (`manage.py restore_db FILE`), which is how the data moves from SQLite to Postgres.
 
+**How much each kind of record is used** (r370): `python manage.py usage_counts` prints totals (jobs by type, invoices by kind and
+status, payments, credit memos, purchase orders, claims, and what has been sent to QuickBooks Desktop), all time and for the last 12 months.
+Only counts, never a name, address or amount, so the output is safe to paste into a chat or email; it changes nothing. On the web host:
+Render > the web service > **Shell**, then type the command.
+
 ## Settings (environment variables)
 
 On your own computer none of these are needed. On the web host (Render) they are set in the dashboard under Environment, never in the code and never pasted into chat.

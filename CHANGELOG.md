@@ -1230,3 +1230,10 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **Crew members are now always listed by name** (after the lead, where the lead comes first): on a visit's side panel, the crew day sheet, My day, the schedule board, the calendar feed and the API. These lists had no set order, which on SQLite meant "the order they were added" but on PostgreSQL could change from one look to the next. Found by a second PostgreSQL run.
 - README: how to run the tests on PostgreSQL on your own computer.
 - Code: `.github/workflows/tests.yml`, `core/middleware.py`, `config/settings.py` (`MIDDLEWARE`), `core/testrunner.py`, `core/views.py`, `core/day_sheet.py`, `core/myday.py`, `core/schedule.py`, `core/calendar_feed.py`, `core/api.py`, `README.md`, `docs/SAFETY_NET.md`. No migration. Tests: `core/tests/test_real_locks.py` (new), `core/tests/test_backup_security.py`, `core/tests/test_testrunner.py`, `core/tests/test_pipeline.py`, `core/tests/old_directory.py`.
+
+
+## r370 - A totals-only usage report, to run on the live site
+
+- **New: `manage.py usage_counts`** prints how many of each kind of record there are, all time and in the last 12 months: jobs by type, invoices by kind and status (with tax, pay applications, ones that came from QuickBooks), payments by method (refunds, card fees, Stripe), credit memos, estimates and change orders, material and subcontractor orders by status, insurance claims, and what has been sent to QuickBooks Desktop and how it went. It is for deciding what QuickBooks should take next, from real numbers instead of guesses.
+- **Totals only**: never a name, address, amount, note or any other content of a record, so the output is safe to paste into a chat or an email. It only reads and changes nothing. Run it on the live site from Render > the web service > Shell.
+- Code: `core/usage_counts.py` (new), `core/management/commands/usage_counts.py` (new), `README.md`. No migration. Tests: `core/tests/test_usage_counts.py` (new).
