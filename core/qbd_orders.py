@@ -103,6 +103,8 @@ def blocked(order, since=None, lk=None):
             return "On its way to QuickBooks."
         if push.outcome == QbdPush.Outcome.UNKNOWN:
             return "QuickBooks never confirmed this one. Look for it in QuickBooks first."
+        if push.outcome == QbdPush.Outcome.MANUAL:
+            return "Entered by hand in QuickBooks."
     if order.status not in SENDABLE:
         return "Not placed yet."
     if order.source_ref:
@@ -249,6 +251,8 @@ def status_text(order):
         return "On its way to QuickBooks."
     if push.outcome == QbdPush.Outcome.REFUSED:
         return f"QuickBooks did not make it: {push.error}"
+    if push.outcome == QbdPush.Outcome.MANUAL:
+        return "Entered by hand in QuickBooks (marked on the Purchase orders page)."
     return "QuickBooks never confirmed this one. Look in QuickBooks before sending again."
 
 

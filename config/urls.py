@@ -113,6 +113,7 @@ urlpatterns = [
     path("app/quickbooks-desktop/items/", admin.site.admin_view(qbd_views.items_page), name="qbd_items"),
     path("app/quickbooks-desktop/payouts/", admin.site.admin_view(qbd_views.payouts_page), name="qbd_payouts"),
     path("app/quickbooks-desktop/settings/", admin.site.admin_view(qbd_views.settings_page), name="qbd_settings"),
+    path("app/quickbooks-desktop/by-hand/", admin.site.admin_view(qbd_views.by_hand), name="qbd_by_hand"),     # r371: mark / undo "entered by hand" (POST only)
     path("app/quickbooks-desktop/Topside.qwc", admin.site.admin_view(qbd_views.qwc_download), name="qbd_qwc"),
     path("app/bank/", admin.site.admin_view(bank_views.bank_home), name="bank_home"),
     path("app/bank/review/", admin.site.admin_view(bank_views.bank_review), name="bank_review"),

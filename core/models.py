@@ -1309,6 +1309,7 @@ class QbdLink(Timestamped):
     read_only = models.BooleanField(default=True, help_text="Tells QuickBooks itself to refuse any change from this link. Leave on until the matching is checked.")
     company_file = models.CharField(max_length=300, blank=True, help_text="Full path of the company file as the Web Connector computer sees it. Blank means whichever file is open.")
     writes_allowed = models.BooleanField(default=False, help_text="Topside refuses to queue anything that changes QuickBooks unless this is on (and Read-only is off).")
+    start_on = models.DateField("Start date", null=True, blank=True, help_text="Topside sends what happened on or after this day (invoices sent, payments received, payouts arrived, orders placed, work orders made). Older history is left to the books. Empty means the pages only look back 14 days. r371, core/qbd_start.py.")
     refresh_hours = models.PositiveSmallIntegerField(default=6, help_text="Pull QuickBooks' lists again on its own after this many hours. 0 = only when asked.")
     invoice_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     deposit_item = models.ForeignKey("QbdRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -1455,6 +1456,7 @@ class QbdPush(Timestamped):
         POSTED = "posted", "In QuickBooks"
         REFUSED = "refused", "Not made"
         UNKNOWN = "unknown", "Check QuickBooks"
+        MANUAL = "manual", "Entered by hand"        # r371: someone typed it into QuickBooks themselves; never sent (core/qbd_start.py)
 
     invoice = models.OneToOneField("Invoice", on_delete=models.CASCADE, related_name="qbd_push")
     job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="pushes")
@@ -1659,7 +1661,7 @@ class StripePayout(Timestamped):
     arrived_on = models.DateField()
     amount_cents = models.BigIntegerField(help_text="What Stripe sent to the bank.")
     lines = models.JSONField(default=list)
-    outcome = models.CharField(max_length=8, blank=True, db_index=True, help_text="Blank until queued. Then the same words as QbdPush: waiting, posted, refused, unknown.")
+    outcome = models.CharField(max_length=8, blank=True, db_index=True, help_text="Blank until queued. Then the same words as QbdPush: waiting, posted, refused, unknown, or manual (entered by hand, r371).")
     job = models.ForeignKey(QbdJob, null=True, blank=True, on_delete=models.SET_NULL, related_name="payouts")
     txn_id = models.CharField(max_length=40, blank=True)
     error = models.CharField(max_length=500, blank=True)

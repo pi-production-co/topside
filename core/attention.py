@@ -59,7 +59,7 @@ def double_booked(now, horizon):
     return out
 
 
-def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, materials=False, people=False, urls=None, now=None):
+def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=True, corrections=False, claims=False, tasks=False, materials=False, people=False, quickbooks=False, urls=None, now=None):
     """`d` is the Dashboard already built for this page (so nothing is counted twice)."""
     now = now or timezone.now()
     urls = urls or {}
@@ -178,6 +178,12 @@ def build_attention(d, *, schedule=True, pipeline=True, money=True, time_clock=T
             n = len(late)
             who = sorted({w or "Nobody yet" for w in late})
             items.append(_item("tasks_overdue", "bad", n, f"{_plural(n, 'task is', 'tasks are')} overdue", urls.get("tasks", ""), who))
+
+    if quickbooks:                                   # r371: nothing meant for QuickBooks may sit unseen (core/qbd_start.py)
+        from . import qbd_start
+        n, url, parts = qbd_start.alert(now=now)
+        if n:
+            items.append(_item("qbd_waiting", "warn", n, f"{_plural(n, 'thing has', 'things have')} waited more than {qbd_start.ALERT_DAYS} days to go to QuickBooks", url, parts))
 
     items.sort(key=lambda i: 0 if i["level"] == "bad" else 1)
     return items

@@ -17,6 +17,14 @@
   <h1>QuickBooks items and accounts</h1>
   <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; These are QuickBooks' own items and accounts, read from the lists it sent. Picking them here sends nothing. They tell Topside where invoices and payments will go once sending is turned on, using QuickBooks' exact records so nothing depends on a spelling.</p>
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" class="card" id="qs-start">{% csrf_token %}<input type="hidden" name="action" value="start">
+    <div class="row"><label for="f-start_on">Start date</label>
+      <input type="date" name="start_on" id="f-start_on" value="{{ start_on|date:'Y-m-d' }}"{% if not manage %} disabled{% endif %}>
+      <span class="muted">Topside sends what happened on or after this day: invoices sent, payments received, Stripe payouts, orders placed, work orders made. Everything since then stays on its page until it is in QuickBooks or marked "entered by hand"; anything older is left to the books.
+      {% if not start_on %}<b>Not set:</b> the pages only look back a couple of weeks.{% endif %}
+      {% if suggested_start %}The first thing Topside put into QuickBooks was on {{ suggested_start|date:"M j, Y" }}.{% endif %}</span></div>
+    {% if manage %}<button type="submit" id="qs-start-save">Save the start date</button>{% endif %}
+  </form>
   {% if not has_lists %}<div class="card"><b>QuickBooks has not sent its items and accounts yet.</b> Run the read-only check on the QuickBooks link page and let the Web Connector finish, then come back.</div>
   {% else %}
   <div class="card" id="qs-status">{% if missing %}Still to choose: <b>{{ missing|join:", " }}</b>.{% else %}<b>Everything needed is chosen.</b>{% endif %}</div>

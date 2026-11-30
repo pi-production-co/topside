@@ -45,6 +45,8 @@ def blocked(invoice, since=None, lk=None):
             return "On its way to QuickBooks."
         if push.outcome == QbdPush.Outcome.UNKNOWN:
             return "QuickBooks never confirmed this one. Look for it in QuickBooks first."
+        if push.outcome == QbdPush.Outcome.MANUAL:
+            return "Entered by hand in QuickBooks."
     if invoice.status != Invoice.Status.SENT:
         return "Not sent to the customer yet." if invoice.status == Invoice.Status.DRAFT else "Voided."
     if invoice.kind not in KINDS:

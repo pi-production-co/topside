@@ -1,0 +1,14 @@
+{# r371: everything of one kind that belongs in QuickBooks and is not there yet, one row each, with "entered by hand"; then the ones marked that way, with undo. #}
+{# Needs: kind, title, rows, total, done, manage, since. #}
+<div class="card qbd-waiting" id="qw-{{ kind }}"><b>{{ title }}</b>
+  <span class="muted">{{ total }} since {{ since|date:"M j, Y" }}{% if total > rows|length %} (first {{ rows|length }} shown){% endif %}: everything here belongs in QuickBooks and is not there yet. If someone already typed one into QuickBooks, mark it so it is never sent.</span>
+  {% if rows %}<table style="width:100%;margin-top:6px;border-collapse:collapse">
+    {% for r in rows %}<tr><td>{{ r.label }} <span class="muted">{{ r.day|date:"M j" }}</span></td><td>{{ r.why }}</td>
+      <td>{% if manage %}<form method="post" action="{% url 'qbd_by_hand' %}">{% csrf_token %}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+        <label class="muted"><input type="checkbox" name="confirm" value="1" aria-label="I looked in QuickBooks: {{ r.label }} is there"> I looked in QuickBooks: it is there</label> <button type="submit">Entered by hand</button></form>{% endif %}</td></tr>{% endfor %}
+  </table>{% else %}<span class="muted"> Nothing waiting.</span>{% endif %}
+  {% if done %}<details style="margin-top:8px"><summary>Marked as entered by hand ({{ done|length }})</summary>
+    <table style="width:100%;margin-top:6px;border-collapse:collapse">{% for d in done %}<tr><td>{{ d.label }}</td><td class="muted">{{ d.who }}, {{ d.when|date:"M j" }}</td>
+      <td>{% if manage %}<form method="post" action="{% url 'qbd_by_hand' %}">{% csrf_token %}<input type="hidden" name="action" value="undo"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
+        <button type="submit">Put back to waiting</button></form>{% endif %}</td></tr>{% endfor %}</table></details>{% endif %}
+</div>

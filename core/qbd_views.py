@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils.html import escape as escape_html
 from django.views.decorators.csrf import csrf_exempt
 
-from . import qbd, qbd_invoices, qbd_match, qbd_settings
+from . import qbd, qbd_invoices, qbd_match, qbd_settings, qbd_start
 from .models import QbdJob, QbdRecord
 
 
@@ -84,9 +84,7 @@ def link_page(request):
 
 def invoices_page(request):
     """Send deposit and final invoices to QuickBooks. Everyone who can see the link page may look; the owner sends."""
-    from datetime import date, timedelta
 
-    from django.utils import timezone
 
     from . import qbd_invoices
     from .models import Invoice, QbdPush
@@ -96,10 +94,7 @@ def invoices_page(request):
     manage = u.has_perm("core.change_qbdlink")
 
     def since_from(raw):
-        try:
-            return date.fromisoformat((raw or "").strip())
-        except ValueError:
-            return timezone.localdate() - timedelta(days=14)
+        return qbd_start.page_since(raw, None, qbd_start.FALLBACK_DAYS)        # r371: the saved start date, else the old 14 days
 
     if request.method == "POST":
         if not manage:
@@ -133,10 +128,12 @@ def invoices_page(request):
     lk = qbd.link()
     ready, waiting_reason = [], {}
     recent = []
-    for n, inv in enumerate(Invoice.objects.exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:400]):
+    for inv in Invoice.objects.exclude(status=Invoice.Status.VOID).select_related("job", "job__primary_contact").prefetch_related("lines").order_by("-pk")[:8]:
         why = qbd_invoices.blocked(inv, since, lk) if inv.kind in qbd_invoices.KINDS else f"{inv.get_kind_display()} invoices are not sent yet."
-        if n < 8:
-            recent.append({"number": qbd.invoices_number(inv), "job": inv.job.job_number, "status": inv.get_status_display(), "kind": inv.get_kind_display(), "why": why or "Ready: tick it above."})
+        recent.append({"number": qbd.invoices_number(inv), "job": inv.job.job_number, "status": inv.get_status_display(), "kind": inv.get_kind_display(), "why": why or "Ready: tick it above."})
+    waiting = _waiting("invoice", since, lk)
+    for inv in qbd_start.kind("invoice").due(since).prefetch_related("lines")[:400]:
+        why = qbd_invoices.blocked(inv, since, lk) if inv.kind in qbd_invoices.KINDS else f"{inv.get_kind_display()} invoices are not sent yet."
         if inv.kind not in qbd_invoices.KINDS:
             continue
         if not why:
@@ -145,14 +142,13 @@ def invoices_page(request):
             waiting_reason[why] = waiting_reason.get(why, 0) + 1
     pushes = list(QbdPush.objects.select_related("invoice", "invoice__job").order_by("-id")[:30])
     return render(request, "core/qbd_invoices.html", {**admin.site.each_context(request), "title": "Send invoices to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
-                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND})
+                                                    "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_invoices.MAX_PER_SEND,
+                                                    **waiting, **qbd_start.page_note(since, lk)})
 
 
 def payments_page(request):
     """Send customer payments to QuickBooks as Receive Payments. Everyone who can see the link page may look; the owner sends."""
-    from datetime import date, timedelta
 
-    from django.utils import timezone
 
     from . import qbd_payments
     from .models import Payment, QbdPaymentPush
@@ -162,10 +158,7 @@ def payments_page(request):
     manage = u.has_perm("core.change_qbdlink")
 
     def since_from(raw):
-        try:
-            return date.fromisoformat((raw or "").strip())
-        except ValueError:
-            return timezone.localdate() - timedelta(days=14)
+        return qbd_start.page_since(raw, None, qbd_start.FALLBACK_DAYS)        # r371: the saved start date, else the old 14 days
 
     if request.method == "POST":
         if not manage:
@@ -197,11 +190,13 @@ def payments_page(request):
     since = since_from(request.GET.get("since"))
     lk = qbd.link()
     ready, waiting_reason, recent = [], {}, []
-    for n, pay in enumerate(Payment.objects.select_related("invoice", "invoice__job", "invoice__job__primary_contact").order_by("-pk")[:400]):
+    for pay in Payment.objects.select_related("invoice", "invoice__job", "invoice__job__primary_contact").order_by("-pk")[:8]:
+        why = qbd_payments.blocked(pay, since, lk)
+        recent.append({"payment": pay, "number": qbd.invoices_number(pay.invoice), "amount": f"{pay.amount_cents / 100:,.2f}", "why": why or "Ready: tick it above."})
+    waiting = _waiting("payment", since, lk)
+    for pay in qbd_start.kind("payment").due(since)[:400]:
         why = qbd_payments.blocked(pay, since, lk)
         row = {"payment": pay, "number": qbd.invoices_number(pay.invoice), "amount": f"{pay.amount_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(pay.invoice.job)}
-        if n < 8:
-            recent.append({**row, "why": why or "Ready: tick it above."})
         if not why:
             ready.append(row)
         elif why not in ("Received before the start date.", "Already in QuickBooks.", "On its way to QuickBooks."):
@@ -211,14 +206,12 @@ def payments_page(request):
         q.number, q.amount = qbd.invoices_number(q.payment.invoice), f"{q.payment.amount_cents / 100:,.2f}"
     return render(request, "core/qbd_payments.html", {**admin.site.each_context(request), "title": "Send payments to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
                                                     "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_payments.MAX_PER_SEND,
-                                                    "undeposited": lk.undeposited_account})
+                                                    "undeposited": lk.undeposited_account, **waiting, **qbd_start.page_note(since, lk)})
 
 
 def payouts_page(request):
     """Send each Stripe payout to QuickBooks as one bank deposit. Everyone who can see the link page may look; the owner refreshes and sends."""
-    from datetime import date, timedelta
 
-    from django.utils import timezone
 
     from . import qbd_payouts, stripe_pay
     from .models import StripePayout
@@ -228,10 +221,7 @@ def payouts_page(request):
     manage = u.has_perm("core.change_qbdlink")
 
     def since_from(raw):
-        try:
-            return date.fromisoformat((raw or "").strip())
-        except ValueError:
-            return timezone.localdate() - timedelta(days=30)
+        return qbd_start.page_since(raw, None, 30)                              # r371: the saved start date, else the old 30 days
 
     if request.method == "POST":
         if not manage:
@@ -272,8 +262,41 @@ def payouts_page(request):
         pays, fee, _w = qbd_payouts.analyse(po) if not why else ([], 0, "")
         rows.append({"payout": po, "why": why, "amount": f"{po.amount_cents / 100:,.2f}", "fee": f"{sum(ln['fee'] for ln in po.lines) / 100:,.2f}", "count": len(po.lines), "ready": not why})
         ready += 0 if why else 1
+    waiting = _waiting("payout", since, lk)
     return render(request, "core/qbd_payouts.html", {**admin.site.each_context(request), "title": "Send Stripe payouts to QuickBooks", "manage": manage, "since": since, "rows": rows, "ready": ready,
+                                                   **waiting, **qbd_start.page_note(since, lk),
                                                    "writes_open": qbd.writes_open(lk), "max": qbd_payouts.MAX_PER_SEND, "bank": lk.bank_account, "fee_account": lk.fee_account, "stripe_mode": stripe_pay.mode()})
+
+
+def _waiting(key, since, lk):
+    """The per-item "waiting for QuickBooks" list and the "entered by hand" list for one kind (r371), for the page's template."""
+    rows, total = qbd_start.waiting_rows(key, since, lk)
+    return {"waiting_rows": rows, "waiting_total": total, "by_hand": qbd_start.by_hand_rows(key)}
+
+
+def by_hand(request):
+    """POST only (r371): mark something as already entered by hand in QuickBooks, or undo that, then go back to its page. Owners only."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    u = request.user
+    if not u.has_perm("core.change_qbdlink"):
+        raise PermissionDenied
+    key = request.POST.get("kind", "")
+    try:
+        k = qbd_start.kind(key)
+        rid = int(request.POST.get("id") or 0)
+        if request.POST.get("action") == "undo":
+            label = qbd_start.undo_by_hand(key, rid, u)
+            messages.success(request, f"{label} is waiting to go to QuickBooks again.")
+        else:
+            label = qbd_start.mark_by_hand(key, rid, u, checked=bool(request.POST.get("confirm")))
+            messages.success(request, f"{label} is marked as entered by hand in QuickBooks. It will not be sent.")
+        back = reverse(k.page)
+    except (ValidationError, ValueError) as e:
+        messages.error(request, " ".join(getattr(e, "messages", None) or ["That request was not understood."]))
+        back = reverse(qbd_start.KINDS[key].page) if key in qbd_start.KINDS else reverse("qbd_link")
+    since = (request.POST.get("since") or "").strip()
+    return HttpResponseRedirect(back + (f"?since={since}" if since[:4].isdigit() and len(since) == 10 else ""))
 
 
 def settings_page(request):
@@ -286,13 +309,20 @@ def settings_page(request):
         if not manage:
             raise PermissionDenied
         try:
+            if request.POST.get("action") == "start":           # r371: its own small form, so saving it never touches the item and account choices
+                if qbd_start.save_start(u, request.POST.get("start_on")):
+                    messages.success(request, "Start date saved.")
+                else:
+                    messages.info(request, "Nothing changed.")
+                return HttpResponseRedirect(reverse("qbd_settings") + "#qs-start")
             n = qbd_settings.save(u, request.POST)
             messages.success(request, f"Saved ({n} change{'s' if n != 1 else ''}).") if n else messages.info(request, "Nothing changed.")
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
         return HttpResponseRedirect(reverse("qbd_settings"))
     return render(request, "core/qbd_settings.html", {**admin.site.each_context(request), "title": "QuickBooks items and accounts", "manage": manage, "fields": qbd_settings.options(),
-                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists(), "job_label": qbd.link().job_label})
+                                                     "missing": qbd_settings.missing(), "has_lists": QbdRecord.objects.filter(kind__in=("item", "account")).exists(), "job_label": qbd.link().job_label,
+                                                     "start_on": qbd_start.start_on(), "suggested_start": qbd_start.suggested_start()})
 
 
 def match_page(request):
@@ -347,9 +377,7 @@ def match_page(request):
 
 def orders_page(request):
     """Send Material orders to QuickBooks as purchase orders. Everyone who can see the link page may look; the owner sends."""
-    from datetime import date, timedelta
 
-    from django.utils import timezone
 
     from . import qbd_invoices, qbd_order_updates, qbd_orders, qbd_sub_order_updates, qbd_sub_orders
     from .models import MaterialOrder, QbdOrderPush, QbdOrderUpdate, QbdSubOrderPush, SubWorkOrder
@@ -359,10 +387,7 @@ def orders_page(request):
     manage = u.has_perm("core.change_qbdlink")
 
     def since_from(raw):
-        try:
-            return date.fromisoformat((raw or "").strip())
-        except ValueError:
-            return timezone.localdate() - timedelta(days=14)
+        return qbd_start.page_since(raw, None, qbd_start.FALLBACK_DAYS)        # r371: the saved start date, else the old 14 days
 
     def label(order):
         return order.po_number or f"order {order.pk}"
@@ -450,10 +475,13 @@ def orders_page(request):
     lk = qbd.link()
     ready, waiting_reason, recent = [], {}, []
     quiet = ("Placed before the start date.", "Not placed yet.", "Already in QuickBooks.", "On its way to QuickBooks.")
-    for n, order in enumerate(MaterialOrder.objects.select_related("job", "job__primary_contact", "supplier").prefetch_related("lines").order_by("-pk")[:60]):
+    for order in MaterialOrder.objects.select_related("job", "job__primary_contact", "supplier").prefetch_related("lines").order_by("-pk")[:10]:
         why = qbd_orders.blocked(order, since, lk)
-        if n < 10:
-            recent.append({"number": label(order), "supplier": order.supplier.name, "job": order.job.job_number, "status": order.get_status_display(), "why": why or "Ready to send."})
+        recent.append({"number": label(order), "supplier": order.supplier.name, "job": order.job.job_number, "status": order.get_status_display(), "why": why or "Ready to send."})
+    waiting = _waiting("order", since, lk)
+    sub_waiting_rows = _waiting("sub", since, lk)
+    for order in qbd_start.kind("order").due(since).prefetch_related("lines")[:400]:
+        why = qbd_orders.blocked(order, since, lk)
         if not why:
             priced = qbd_orders.priced_total_cents(order)
             ready.append({"order": order, "number": label(order), "lines": len(order.lines.all()), "priced": priced, "priced_text": f"{priced / 100:,.2f}",
@@ -474,7 +502,7 @@ def orders_page(request):
                         "item_type": type_label(known[ln["item"]].detail) if ln.get("item") in known else ""} for ln in p.line_info()]
     # subcontractor work orders (r336): the same lists, for the labor POs
     sub_ready, sub_waiting, sub_quiet = [], {}, ("Made before the start date.", "Not accepted yet.", "Already in QuickBooks.", "On its way to QuickBooks.")
-    for wo in SubWorkOrder.objects.select_related("job", "subcontractor").order_by("-pk")[:60]:
+    for wo in qbd_start.kind("sub").due(since)[:400]:
         why = qbd_sub_orders.blocked(wo, since, lk)
         if not why:
             sub_ready.append({"wo": wo, "number": wo.po_number or "assigned when sent", "amount": f"{qbd_sub_orders.total_cents(wo) / 100:,.2f}",
@@ -489,7 +517,8 @@ def orders_page(request):
         p.update_why = qbd_sub_order_updates.blocked(p.work_order, lk) if p.changed else ""
     return render(request, "core/qbd_orders.html", {
         "sub_ready": sub_ready[:100], "sub_ready_total": len(sub_ready), "sub_skipped": sorted(sub_waiting.items(), key=lambda kv: -kv[1]), "sub_pushes": sub_pushes,
-        "sub_item": lk.po_sub_item,
+        "sub_item": lk.po_sub_item, **waiting, "sub_waiting_rows": sub_waiting_rows["waiting_rows"], "sub_waiting_total": sub_waiting_rows["waiting_total"],
+        "sub_by_hand": sub_waiting_rows["by_hand"], **qbd_start.page_note(since, lk),
         **admin.site.each_context(request), "title": "Send purchase orders to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
         "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_orders.MAX_PER_SEND,
         "has_items": QbdRecord.objects.filter(kind="item").exists(), "auto_on": lk.auto_send_orders, "units_on": lk.send_units})

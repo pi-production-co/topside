@@ -953,6 +953,7 @@ def dashboard(request):
     needs = attention.build_attention(
         d, schedule=show["schedule"], pipeline=show["pipeline"], money=show["money"], time_clock=may_time, corrections=u.has_perm("core.change_timeentry"), claims=roles.may_claims(u),
         tasks=tasks_mod.may_see_all(u), materials=deliveries_mod.may_see(u), people=show["pipeline"] and _may(u, "job"),
+        quickbooks=u.has_perm("core.change_qbdlink"),          # r371: owners: things waiting to go to QuickBooks
         urls={
             "job_people": reverse("job_people"),
             "deliveries": reverse("deliveries"), "materials_worklist": reverse("deliveries") + "#dl-need", "gantt": reverse("gantt"),

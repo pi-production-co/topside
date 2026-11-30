@@ -20,6 +20,7 @@
   {% if not writes_open %}<div class="card" id="qp-off" style="border-color:var(--bad)"><b>Changes to QuickBooks are switched off.</b> An owner has to turn on "Allow changes to QuickBooks" (and untick Read-only) on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> before anything can be sent. Do this only while the Web Connector is pointed at the <b>test copy</b>.</div>{% endif %}
   <form method="get" class="card"><label for="since"><b>Only payments received on or after</b></label> <input type="date" id="since" name="since" value="{{ since|date:'Y-m-d' }}"> <button type="submit">Show</button>
     <span class="muted">Keeps older history from being sent.</span></form>
+  {% include "core/_qbd_since_note.html" %}
   <form method="post" class="card" id="qp-ready">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
     <b>{{ ready_total }}</b> payment{{ ready_total|pluralize }} ready{% if ready_total > ready|length %} (first {{ ready|length }} shown){% endif %}. Up to {{ max }} at a time.
     {% if ready %}<table style="width:100%;margin-top:8px;border-collapse:collapse"><tr><th></th><th align="left">Invoice</th><th align="left">Paid by</th><th align="left">QuickBooks customer:job</th><th align="right">Amount</th></tr>
@@ -27,6 +28,7 @@
     {% if manage and writes_open %}<p><button type="submit" id="qp-send">Send the ticked payments</button> <span class="muted">Nothing is ticked for you.</span></p>{% endif %}{% endif %}
   </form>
   {% if skipped %}<div class="card" id="qp-skipped"><b>Not ready, and why</b><ul class="muted">{% for why, n in skipped %}<li>{{ n }}: {{ why }}</li>{% endfor %}</ul></div>{% endif %}
+  {% include "core/_qbd_waiting.html" with kind="payment" title="Payments waiting for QuickBooks" rows=waiting_rows total=waiting_total done=by_hand %}
   <div class="card" id="qp-recent"><b>Your newest payments and what is holding each one</b>
     <table style="width:100%;border-collapse:collapse;margin-top:6px">{% for r in recent %}<tr><td>{{ r.number }}</td><td class="muted">${{ r.amount }} &middot; {{ r.payment.get_method_display }} &middot; {{ r.payment.received_at|date:"M j" }}</td><td>{{ r.why }}</td></tr>{% empty %}<tr><td class="muted">No payments yet.</td></tr>{% endfor %}</table></div>
   <div class="card" id="qp-pushes"><b>Recently sent</b>

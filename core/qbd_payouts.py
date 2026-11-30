@@ -97,6 +97,9 @@ def analyse(payout):
             push = pay.qbd_push
         except QbdPaymentPush.DoesNotExist:
             push = None
+        if push is not None and push.outcome == QbdPush.Outcome.MANUAL:      # r371: QuickBooks has it, but Topside has no id to put in the deposit
+            return [], 0, (f"The payment on invoice {qbd.invoices_number(pay.invoice)} was entered by hand in QuickBooks, so Topside cannot build this deposit. "
+                           "Enter the deposit by hand too, then mark it as entered by hand.")
         if push is None or push.outcome != QbdPush.Outcome.POSTED or not push.txn_id:
             return [], 0, f"The payment on invoice {pay.invoice_id} is not in QuickBooks yet. Send it first."
         if _in_another_deposit(ln["pi"], payout):
@@ -116,6 +119,8 @@ def blocked(payout, since=None, lk=None):
         return "On its way to QuickBooks."
     if payout.outcome == QbdPush.Outcome.UNKNOWN:
         return "QuickBooks never confirmed this one. Look for it in QuickBooks first."
+    if payout.outcome == QbdPush.Outcome.MANUAL:
+        return "Entered by hand in QuickBooks."
     if since and payout.arrived_on < since:
         return "Arrived before the start date."
     if lk.bank_account_id is None:

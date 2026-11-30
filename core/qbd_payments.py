@@ -44,6 +44,8 @@ def blocked(payment, since=None, lk=None):
             return "On its way to QuickBooks."
         if push.outcome == QbdPush.Outcome.UNKNOWN:
             return "QuickBooks never confirmed this one. Look for it in QuickBooks first."
+        if push.outcome == QbdPush.Outcome.MANUAL:
+            return "Entered by hand in QuickBooks."
     if payment.provider == "quickbooks":
         return "This payment came from QuickBooks."
     if payment.amount_cents <= 0:

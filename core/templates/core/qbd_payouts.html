@@ -19,6 +19,7 @@
   {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if not writes_open %}<div class="card" id="qp-off" style="border-color:var(--bad)"><b>Changes to QuickBooks are switched off.</b> An owner has to turn on "Allow changes to QuickBooks" (and untick Read-only) on the <a href="{% url 'qbd_link' %}">QuickBooks link page</a> before anything can be sent. Do this only while the Web Connector is pointed at the <b>test copy</b>.</div>{% endif %}
   <form method="get" class="card"><label for="since"><b>Payouts that arrived on or after</b></label> <input type="date" id="since" name="since" value="{{ since|date:'Y-m-d' }}"> <button type="submit">Show</button></form>
+  {% include "core/_qbd_since_note.html" %}
   <form method="post" class="card" id="qo-list">{% csrf_token %}<input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}">
     {% if manage %}<button type="submit" name="action" value="refresh">Ask Stripe for payouts since {{ since|date:"M j" }}</button> {% endif %}<b>{{ ready }}</b> payout{{ ready|pluralize }} ready. Up to {{ max }} at a time.
     {% if rows %}<table style="width:100%;margin-top:8px;border-collapse:collapse"><tr><th></th><th align="left">Payout</th><th align="left">Arrived</th><th align="right">Payments</th><th align="right">Fee</th><th align="right">To the bank</th><th align="left">Status</th></tr>
@@ -29,5 +30,6 @@
     {% else %}<p class="muted">No payouts yet. Press "Ask Stripe for payouts".</p>{% endif %}
   </form>
   {% for r in rows %}{% if r.payout.outcome == "unknown" or r.payout.outcome == "refused" %}<form method="post" id="qo-reset-{{ r.payout.pk }}">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="payout" value="{{ r.payout.pk }}"><input type="hidden" name="since" value="{{ since|date:'Y-m-d' }}"></form>{% endif %}{% endfor %}
+  {% include "core/_qbd_waiting.html" with kind="payout" title="Stripe payouts waiting for QuickBooks" rows=waiting_rows total=waiting_total done=by_hand %}
 </div>
 {% endblock %}
