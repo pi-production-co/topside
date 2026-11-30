@@ -498,6 +498,8 @@ class MyDayPageTests(MyDayBase):
         self.assertContains(r, "Bring the long ladder")
         self.assertContains(r, 'data-clock="in"')
         self.assertContains(r, reverse("myday"))                      # sidebar entry
+        # Arming "Mark done"'s double-tap confirm announces through the toast, not just a silent label swap
+        self.assertContains(r, "Tap the button again within 5 seconds to finish this visit.")
 
     def test_crew_login_lands_on_field_mode_not_an_empty_dashboard(self):
         r = self.client.get("/app/")

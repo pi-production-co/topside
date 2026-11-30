@@ -1190,3 +1190,10 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 
 - **The Schedule card's own "+ Add a visit" link is gone** - the quick-actions bar at the top of the page already offers the same action, and the Production handoff card adds its own when a job has no work day scheduled yet; a third identical link at the bottom of the Schedule card said nothing the other two didn't already.
 - Code: `core/templates/core/job_overview.html`. No migration. Tests: `core/tests/test_deliveries.py`.
+
+
+## r365 - Every double-tap confirm now announces itself, and DEBUG fails closed
+
+- **Every "tap/click again to confirm" button now announces through the page's toast, not just a silent label swap** - the same gap r362 closed for Field mode's clock-out button existed in eight more places: My day's "Mark done", the schedule board's and visit panel's "cancel visit", the visit list's "cancel" and "rain out", photo and video delete, denying a time correction, and removing a saved view. A screen-reader user previously got no cue that any of these armed, or that they'd silently revert after a few seconds.
+- **`DJANGO_DEBUG` now fails the app closed, not open, on a real deploy.** If `RENDER_EXTERNAL_HOSTNAME` is set (Render sets this itself) but `DJANGO_DEBUG` was never set on top of it, the app now refuses to start instead of quietly defaulting to `DEBUG=True` and shipping verbose error pages. Mirrors the existing `SECRET_KEY` guard right below it. Nothing changes for local development, where neither variable is set.
+- Code: `core/templates/core/my_day.html`, `core/templates/core/schedule_board.html`, `core/templates/core/_visit_panel.html`, `core/templates/core/visit_list.html`, `core/templates/core/photos.html`, `core/templates/core/time_corrections.html`, `core/templates/core/_saved_filters.html`, `config/settings.py`. No migration. Tests: `core/tests/test_dashboard.py`, `core/tests/test_board.py`, `core/tests/test_schedule_day.py`, `core/tests/test_visits.py`, `core/tests/test_r267.py`, `core/tests/test_claims_corrections.py`, `core/tests/test_settings.py` (new).

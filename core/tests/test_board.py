@@ -188,6 +188,9 @@ class ViewTests(BoardTestBase):
         response = self.client.get(reverse("schedule_board") + "?start=2026-10-05")
         self.assertContains(response, "Install")
         self.assertContains(response, "12 Oak St")
+        # Arming a destructive confirm (cancel a visit, remove a saved view) announces through the toast
+        self.assertContains(response, "Click the button again to cancel this visit.")
+        self.assertContains(response, "within 3 seconds to remove")      # the saved-filters "Remove?" confirm
 
     def test_add_form_prefills_dates_and_lane_assignment(self):
         url = reverse("admin:core_scheduleentry_add") + f"?day=2026-10-06&assigned_crew={self.crew.pk}"

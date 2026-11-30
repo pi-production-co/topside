@@ -192,6 +192,9 @@ class VisitListStatusButtonTests(VisitListBase):
         self.assertContains(r, 'data-status="confirmed"')
         self.assertContains(r, 'data-danger="1"')
         self.assertContains(r, reverse("schedule_status"))
+        # Arming the cancel and rain-out double-tap confirms announces through the toast
+        self.assertContains(r, "Click the button again within 5 seconds to cancel this visit.")
+        self.assertContains(r, "Click the button again within 6 seconds to confirm the rain-out.")
         viewer = get_user_model().objects.create_user("v", "v@example.com", "pw", is_staff=True)
         viewer.user_permissions.add(Permission.objects.get(codename="view_scheduleentry"))
         self.client.force_login(viewer)

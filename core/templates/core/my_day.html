@@ -331,7 +331,8 @@
     }
     if (b.dataset.status) {
       if (b.dataset.confirm === '1' && !b.classList.contains('armed')) {      // finishing a visit: ask once
-        disarm(); b.dataset.label = b.textContent; b.classList.add('armed'); b.textContent = 'Tap again to finish'; setTimeout(disarm, 5000); return;
+        disarm(); b.dataset.label = b.textContent; b.classList.add('armed'); b.textContent = 'Tap again to finish';
+        Kit.show('Tap the button again within 5 seconds to finish this visit.', 'ok'); setTimeout(disarm, 5000); return;
       }
       var card = b.closest('[data-visit]');
       return send(root.dataset.visitUrl, { visit: +card.dataset.visit, status: b.dataset.status }, b).then(function (r) { if (r) swap().then(function () { Kit.show(r.summary, 'ok'); }); });

@@ -126,6 +126,7 @@
       if (el.dataset.danger === '1' && !el.classList.contains('armed')) {            // destructive: ask once, inline
         panel.querySelectorAll('.armed').forEach(function (b) { b.classList.remove('armed'); b.textContent = b.dataset.label; });
         el.dataset.label = el.textContent; el.classList.add('armed'); el.textContent = 'Really cancel? Click again';
+        Kit.show('Click the button again to cancel this visit.', 'ok');
         return;
       }
       var id = +panel.dataset.entry;

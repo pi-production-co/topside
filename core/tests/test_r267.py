@@ -80,3 +80,8 @@ class DocTests(DashboardBase):
 
     def test_photos_page_has_drop_hook(self):
         self.assertContains(self.client.get(reverse("job_photos", args=[self.j.pk])), "drag and drop (r267)")
+
+    def test_photo_and_video_delete_confirms_announce_through_the_toast(self):
+        r = self.client.get(reverse("job_photos", args=[self.j.pk]))
+        self.assertContains(r, "Tap the button again within 4 seconds to delete this photo.")
+        self.assertContains(r, "Tap the button again within 4 seconds to delete this video.")

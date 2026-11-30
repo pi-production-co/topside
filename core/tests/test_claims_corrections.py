@@ -170,6 +170,7 @@ class CorrectionPageTests(CorrectionBase):
         html = self.client.get(reverse("time_corrections")).content.decode()
         self.assertIn("Al Laborer", html)
         self.assertIn("Forgot to clock out", html)
+        self.assertIn("Click the button again within 4 seconds to deny this request.", html)   # the "Deny" double-tap confirm announces through the toast
         r = self.post("time_correction_decide", {"id": c.pk, "decision": "approve"}).json()
         self.assertTrue(r["ok"])
         self.assertFalse(self.post("time_correction_decide", {"id": c.pk, "decision": "approve"}).json()["ok"])

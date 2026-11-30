@@ -194,6 +194,7 @@
       var v = res.visits[0] || {};
       btn.dataset.label = btn.textContent; btn.classList.add('armed');
       btn.textContent = v.split ? 'Rain out only ' + btn.dataset.rainLabel + '? Click again' : 'Rain out ' + btn.dataset.rainLabel + '? Click again';
+      Kit.show('Click the button again within 6 seconds to confirm the rain-out.', 'ok');
       setTimeout(disarm, 6000);
     }).catch(function () { btn.disabled = false; Kit.show('Could not reach the server. Nothing was changed.', 'error'); });
   }
@@ -252,6 +253,7 @@
     if (act) {
       if (act.dataset.danger === '1' && !act.classList.contains('armed')) {       // destructive: ask once, inline
         disarm(); act.dataset.label = act.textContent; act.classList.add('armed'); act.textContent = 'Really cancel? Click again';
+        Kit.show('Click the button again within 5 seconds to cancel this visit.', 'ok');
         setTimeout(disarm, 5000); return;
       }
       return setStatus(act);

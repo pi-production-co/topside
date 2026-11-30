@@ -25,6 +25,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 # On your own computer none of the DJANGO_* settings below are needed. On the web host they are set in its dashboard.
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+if "DJANGO_DEBUG" not in os.environ and os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    # This looks like a real deploy (Render sets this itself) but nobody told us whether it's safe to run with
+    # verbose debug pages. Fail loudly instead of quietly defaulting to DEBUG=True, same as the SECRET_KEY check below.
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured("Set DJANGO_DEBUG=0 on the server (DEBUG defaults on, which is only safe on your own computer).")
 # A demo copy of the app (fictional data only). Set CRM_DEMO=1 on the separate demo service; see README "Demo copy".
 DEMO_MODE = os.environ.get("CRM_DEMO", "") == "1"
 # The slimmer menu (MENU_PROPOSAL.md). Off until CRM_MENU=slim is set on the host, so the team sees no change until you choose.

@@ -293,7 +293,7 @@
     else if (x === 'mark') openAn(p);
     else if (x === 'reset') { post(url('annotate', p.id), (function () { var f = new FormData(); f.append('reset', '1'); return f; })()).then(function (r) { if (r.ok) { replace(r.photo); shownRefresh(r.photo); paintLb(); render(); Kit.show('Markup removed.', 'ok'); } else Kit.show(r.error, 'error'); }); }
     else if (x === 'del') {
-      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; clearTimeout(delArm); delArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; Kit.show('Tap the button again within 4 seconds to delete this photo.', 'ok'); clearTimeout(delArm); delArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
       post(url('delete', p.id), new FormData()).then(function (r) {
         if (!r.ok) return Kit.show(r.error || 'Could not delete.', 'error');
         photos = photos.filter(function (q) { return q.id !== p.id; }); render();
@@ -488,7 +488,7 @@
     if (pl) { var v = videoById(pl.dataset.vplay); if (!v) return; $('vp-video').src = v.url; $('ph-vp').classList.add('open'); $('vp-video').play().catch(function () {}); }
     if (del) {
       var b = del, id = b.dataset.vdel;
-      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; clearTimeout(vArm); vArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; Kit.show('Tap the button again within 4 seconds to delete this video.', 'ok'); clearTimeout(vArm); vArm = setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Delete'; }, 4000); return; }
       post(cfg.urls.deleteVideo.replace('/0/', '/' + id + '/'), new FormData()).then(function (r) {
         if (!r.ok) return Kit.show(r.error || 'Could not delete.', 'error');
         videos = videos.filter(function (x) { return String(x.id) !== String(id); }); renderVideos(); Kit.show('Video deleted.', 'ok');

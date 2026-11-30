@@ -60,7 +60,7 @@
         if (f.can_delete) {
           var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.title = 'Remove this saved view'; x.setAttribute('aria-label', 'Remove ' + f.name);
           x.addEventListener('click', function () {
-            if (!x.classList.contains('armed')) { x.classList.add('armed'); x.textContent = 'Remove?'; setTimeout(function () { x.classList.remove('armed'); x.textContent = '×'; }, 3000); return; }
+            if (!x.classList.contains('armed')) { x.classList.add('armed'); x.textContent = 'Remove?'; say('Click the × again within 3 seconds to remove "' + f.name + '".'); setTimeout(function () { x.classList.remove('armed'); x.textContent = '×'; }, 3000); return; }
             call({ action: 'delete', id: f.id }).then(function (res) { if (!res.ok) return say(res.error, true); items = res.filters; draw(); say(res.summary); });
           });
           c.appendChild(x);

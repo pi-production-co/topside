@@ -24,6 +24,8 @@ class ByTheHourTests(BoardTestBase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Estimate appointment")
         self.assertContains(r, "Sam Sales")
+        # Arming the visit panel's destructive "cancel" confirm announces through the toast
+        self.assertContains(r, "Click the button again to cancel this visit.")
 
     def test_empty_day_says_so(self):
         self.assertContains(self.client.get(self.url()), "Nothing scheduled this day")

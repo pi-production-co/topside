@@ -90,7 +90,8 @@
     var b = e.target.closest('[data-decide]'); if (!b) return;
     var card = b.closest('.tc-card'), note = card.querySelector('input').value;
     if (b.dataset.decide === 'deny' && !b.classList.contains('armed')) {            // denying: ask once
-      b.classList.add('armed'); b.textContent = 'Really deny?'; setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Deny'; }, 4000); return;
+      b.classList.add('armed'); b.textContent = 'Really deny?'; Kit.show('Click the button again within 4 seconds to deny this request.', 'ok');
+      setTimeout(function () { b.classList.remove('armed'); b.textContent = 'Deny'; }, 4000); return;
     }
     card.classList.add('busy');
     Kit.post(root.dataset.url, { id: +card.dataset.id, decision: b.dataset.decide, note: note }).then(function (res) {
