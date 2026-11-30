@@ -28,6 +28,14 @@ class WorkerCopies(SimpleTestCase):
             with mock.patch.object(testrunner, "connections", {"default": Fake(name)}):
                 self.assertEqual(testrunner.worker_copies(), [])
 
+    def test_postgres_worker_copies_are_named_after_the_test_database(self):
+        """r369: on PostgreSQL the worker copies are databases, re-made each --keepdb --parallel run."""
+        pg = mock.Mock(vendor="postgresql")
+        pg.creation._get_test_db_name.return_value = "test_topside"
+        lite = mock.Mock(vendor="sqlite")
+        with mock.patch.object(testrunner, "connections", {"default": pg, "other": lite}):
+            self.assertEqual(testrunner.postgres_worker_databases(3), {"default": ["test_topside_1", "test_topside_2", "test_topside_3"]})
+
     def test_the_project_uses_this_runner(self):
         from django.conf import settings
         self.assertEqual(settings.TEST_RUNNER, "core.testrunner.Runner")

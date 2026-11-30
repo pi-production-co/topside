@@ -135,7 +135,7 @@ def build_directory(q="", sort="recent", open_only=False, upcoming_only=False, p
     toks = tokens_of(q)
     now = timezone.now()
 
-    contacts = list(Contact.objects.values("id", "name", "phone", "email", "hcp_id", "created_at"))
+    contacts = list(Contact.objects.values("id", "name", "phone", "email", "hcp_id", "created_at").order_by("id"))   # r369: id order, like core/directory.py (PostgreSQL has no default order)
     props = {}
     for p in Property.objects.values("id", "contact_id", "address", "city", "zip_code"):
         props.setdefault(p["contact_id"], []).append(p)

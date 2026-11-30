@@ -1,7 +1,7 @@
 # The safety net: tests before the live site changes (r343)
 
 ## What it is
-Every push to `main` now starts a **Tests** run on GitHub (`.github/workflows/tests.yml`). It installs Topside on a clean computer, runs the Django checks, makes sure no database change was forgotten (`makemigrations --check`), and then runs the whole test suite (about 3,600 tests, a few minutes). A green tick on the commit means all of it passed. A red cross means something broke, with the failing test shown in the run's log.
+Every push to `main` now starts a **Tests** run on GitHub (`.github/workflows/tests.yml`). It installs Topside on a clean computer, runs the Django checks, makes sure no database change was forgotten (`makemigrations --check`), and then runs the whole test suite (about 3,600 tests, a few minutes), twice side by side: on PostgreSQL, like the live site, and on SQLite, like a copy on your own computer (r369). Both must pass. A green tick on the commit means all of it passed. A red cross means something broke, with the failing test shown in the run's log.
 
 By itself this only *warns*. Render still deploys every push as before, so the next step makes Render wait for the green tick.
 

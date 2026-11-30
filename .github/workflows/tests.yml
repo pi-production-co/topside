@@ -1,6 +1,10 @@
 # Runs Topside's whole test suite on GitHub every time something is pushed to main (or a pull request is opened),
 # so a mistake shows up as a red mark before it reaches the live site. Nothing here touches the live site or its data:
 # the tests build their own throwaway database. See docs/SAFETY_NET.md for how to make Render wait for this check.
+#
+# r369: the suite runs twice, side by side: on PostgreSQL 16 (what the live site on Render uses) and on SQLite (what a copy on your own
+# computer uses). Some things only show up on one of them: PostgreSQL honours the row locks that stop two people clashing (core/tests/test_real_locks.py)
+# and refuses text SQLite lets through; SQLite has its own backup-file checks. Both must pass.
 name: Tests
 
 on:
@@ -14,8 +18,33 @@ concurrency:
 
 jobs:
   test:
+    name: test (${{ matrix.database }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false              # let both finish, so a failure shows which database it is about
+      matrix:
+        include:
+          - database: postgres
+            database_url: postgres://topside:topside@localhost:5432/topside      # a throwaway database inside this run only
+          - database: sqlite
+            database_url: ""                                                       # unset: Topside uses SQLite
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: topside
+          POSTGRES_PASSWORD: topside
+          POSTGRES_DB: topside
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U topside"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.database_url }}
     steps:
       - uses: actions/checkout@v5
 
@@ -37,4 +66,4 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
 
       - name: Tests
-        run: python manage.py test --parallel 4
+        run: python manage.py test --parallel 4 --noinput

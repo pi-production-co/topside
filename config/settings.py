@@ -72,6 +72,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.DropNulCharacters",           # r369: a %00 in a ?parameter crashed pages on PostgreSQL
     *(["whitenoise.middleware.WhiteNoiseMiddleware"] if (not DEBUG and importlib.util.find_spec("whitenoise")) else []),
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

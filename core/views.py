@@ -430,7 +430,7 @@ def schedule_entry_detail(request, pk):
     people = [p.name for p in entry.employees.all()]
     crew_members = []
     if crew and not people:
-        crew_members = [m.name for m in crew.members.all()]
+        crew_members = [m.name for m in sorted(crew.members.all(), key=lambda m: m.name.lower())]   # r369: a fixed order (PostgreSQL has none)
         if crew.lead_id and crew.lead.name not in crew_members:
             crew_members.insert(0, crew.lead.name)
     address = ", ".join(x for x in [site.address, site.city, f"{site.state} {site.zip_code}".strip()] if x)

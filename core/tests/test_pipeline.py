@@ -1,5 +1,6 @@
 """Tests: pipeline."""
 # ruff: noqa
+import os
 from .common import (
     BoardTestBase,
     Job,
@@ -50,13 +51,14 @@ class PipelineBuildTests(PipelineTestBase):
         self.assertEqual(b.job_count, 1)
 
     def test_rep_and_search_filters(self):
-        self.job("lead", name="Hayes", address="1 Elm", sales_rep=self.rep)
-        self.job("lead", name="Rivera", address="2 Cedar")
+        a = self.job("lead", name="Hayes", address="1 Elm", sales_rep=self.rep)
+        b = self.job("lead", name="Rivera", address="2 Cedar")
+        shared = os.path.commonprefix([a.job_number, b.job_number])     # "J00..." on a new database; ids keep climbing on PostgreSQL (r369)
         self.assertEqual(pl.build_pipeline(rep=str(self.rep.pk)).job_count, 1)
         self.assertEqual(pl.build_pipeline(rep="none").job_count, 1)
         self.assertEqual(pl.build_pipeline(q="rivera").job_count, 1)
         self.assertEqual(pl.build_pipeline(q="cedar").job_count, 1)
-        self.assertEqual(pl.build_pipeline(q="J00").job_count, 2)
+        self.assertEqual(pl.build_pipeline(q=shared).job_count, 2)
         self.assertEqual(pl.build_pipeline(q="zzz").job_count, 0)
 
     def test_days_in_stage_uses_latest_entry_and_flags_stale(self):

@@ -109,7 +109,7 @@ def _invoice(i):
 
 
 def _visit(v):
-    who = [p.name for p in v.employees.all()] or ([m.name for m in v.assigned_crew.members.all()] if v.assigned_crew_id else [])
+    who = [p.name for p in v.employees.all()] or ([m.name for m in sorted(v.assigned_crew.members.all(), key=lambda m: m.name.lower())] if v.assigned_crew_id else [])
     return {"id": v.pk, "job_id": v.job_id, "job_number": v.job.job_number, "kind": v.kind, "status": v.status, "starts_at": _iso(v.starts_at), "ends_at": _iso(v.ends_at),
             "customer": v.job.primary_contact.name, "address": v.job.site.address, "crew": v.assigned_crew.name if v.assigned_crew_id else None,
             "subcontractor": v.assigned_subcontractor.company if v.assigned_subcontractor_id else None, "people": who,

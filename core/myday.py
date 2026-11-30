@@ -169,7 +169,7 @@ def visits_for(emp, lo, hi):
 def _teammates(emp, entry, named):
     people = list(named)
     if not people and entry.assigned_crew:
-        people = list(entry.assigned_crew.members.all())
+        people = sorted(entry.assigned_crew.members.all(), key=lambda m: m.name.lower())
         if entry.assigned_crew.lead:
             people.append(entry.assigned_crew.lead)
     seen, names = set(), []

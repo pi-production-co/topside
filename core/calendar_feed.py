@@ -102,7 +102,7 @@ def _who(e):
         return e.assigned_subcontractor.company
     c = e.assigned_crew
     if c:
-        names = ([c.lead.name] if c.lead_id else []) + [m.name for m in c.members.all() if m.pk != c.lead_id]
+        names = ([c.lead.name] if c.lead_id else []) + [m.name for m in sorted(c.members.all(), key=lambda m: m.name.lower()) if m.pk != c.lead_id]
         return f"{c.name}: " + ", ".join(names) if names else c.name
     return ""
 

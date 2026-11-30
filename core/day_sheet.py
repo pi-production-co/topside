@@ -20,7 +20,7 @@ def _people(entry):
     crew = entry.assigned_crew
     if not crew:
         return []
-    people = list(crew.members.all())
+    people = sorted(crew.members.all(), key=lambda m: m.name.lower())      # r369: by name, the same on every database
     if crew.lead and crew.lead.pk not in {p.pk for p in people}:
         people.insert(0, crew.lead)
     return people

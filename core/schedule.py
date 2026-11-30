@@ -267,7 +267,7 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE, only=None) -> Bo
             return people
         crew = entry.assigned_crew
         if crew:
-            members = list(crew.members.all())
+            members = sorted(crew.members.all(), key=lambda m: m.name.lower())   # r369: by name, the same on every database
             if crew.lead_id and crew.lead not in members:
                 members.append(crew.lead)
             return members

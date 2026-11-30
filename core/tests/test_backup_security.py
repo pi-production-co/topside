@@ -580,6 +580,31 @@ class AutoBackupTests(TransactionTestCase):
             self.assertEqual(bk.list_backups(), [])
 
 
+class NulCharacterTests(PipelineTestBase):
+    """r369: a %00 in the address crashed pages on PostgreSQL (the live database) and was only ever noticed once the tests ran on it."""
+
+    def test_nul_characters_are_dropped_from_the_address_parameters(self):
+        from django.test import RequestFactory
+        from .. import middleware
+        seen = {}
+
+        def page(request):
+            seen.update({k: request.GET.getlist(k) for k in request.GET})
+            return None
+
+        middleware.DropNulCharacters(page)(RequestFactory().get("/app/claims/?carrier=State%00Farm&q=%00&q=ok&a%00b=1"))
+        self.assertEqual(seen, {"carrier": ["StateFarm"], "q": ["", "ok"], "ab": ["1"]})
+        untouched = RequestFactory().get("/app/claims/?carrier=State+Farm")
+        middleware.DropNulCharacters(lambda r: None)(untouched)
+        self.assertEqual(untouched.GET.get("carrier"), "State Farm")
+
+    def test_search_and_filter_pages_answer_normally(self):
+        self.client.force_login(self.boss)
+        for name in ("claims_tracker", "pipeline_board", "schedule_board", "admin:core_job_changelist", "admin:core_contact_changelist"):
+            r = self.client.get(reverse(name) + "?q=%00&show=%00&carrier=%00&type=%00&rep=%00")
+            self.assertIn(r.status_code, (200, 302), name)
+
+
 class ForcedPasswordChangeTests(PipelineTestBase):
     def setUp(self):
         super().setUp()

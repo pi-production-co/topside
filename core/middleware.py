@@ -21,6 +21,27 @@ def require(user, on=True):
         flag.save(update_fields=["must_change_password"])
 
 
+class DropNulCharacters:
+    """r369: removes NUL characters (%00) from the address's ?parameters before any page sees them.
+
+    PostgreSQL (the live database) refuses any query containing one, so a link like /app/claims/?carrier=%00 crashed the page with a server
+    error, while SQLite (local copies) quietly accepted it. Every filter and search box reads these parameters, and none needs a NUL, so they
+    are dropped once here rather than in every page. Form posts are already checked by Django's form fields."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if any("\x00" in key or any("\x00" in v for v in values) for key, values in request.GET.lists()):
+            clean = request.GET.copy()
+            clean.clear()
+            for key, values in request.GET.lists():
+                clean.setlist(key.replace("\x00", ""), [v.replace("\x00", "") for v in values])
+            clean._mutable = False
+            request.GET = clean
+        return self.get_response(request)
+
+
 class RequirePasswordChange:
     def __init__(self, get_response):
         self.get_response = get_response
