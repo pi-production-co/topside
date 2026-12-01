@@ -650,7 +650,7 @@ class MapLocationsTests(PipelineTestBase):
         with mock.patch("core.map_locations.threading.Thread") as t:
             self.client.post(reverse("map_locations"))
         t.return_value.start.assert_called_once()
-        self.ml._state["running"] = False
+        self.ml._update(running=False)
         data = self.client.get(reverse("map_locations_status")).json()
         self.assertEqual((data["total"], data["missing"]), (3, 2))
         u = get_user_model().objects.create_user("lim2", password="pw", is_staff=True)

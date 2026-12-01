@@ -1322,14 +1322,14 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - No migration and no new rules. Code: `core/static/core/design.css` (new), `config/settings.py` (`UNFOLD["STYLES"]`), `core/templates/core/_warm_theme.html`. Tests: `core/tests/test_dashboard_look.py`.
 
 
-## r380 - A calmer sidebar (on the design/polish branch)
+## r380 - A calmer sidebar
 
 - **The sidebar is on the design system**: group names are quiet small capitals instead of bold headings; icons are thinner and in the muted color; hovering is a soft warm wash instead of a color change; the current page is a soft tint in the brand color; and **Create new** is a quiet button with a brand-colored plus instead of a full-width colored bar. Its menu has a soft shadow. The right edge is a hairline.
 - Works the same with the full menu and the slim one (`CRM_MENU=slim`, what the live site uses), in light and dark, and keyboard focus shows clearly.
 - Only styling: no menu entries, permissions or links changed. Code: `core/static/core/design.css` (the sidebar section). Tests: `core/tests/test_dashboard_look.py`.
 
 
-## r381 - Record lists and edit forms on the design system (on the design/polish branch)
+## r381 - Record lists and edit forms on the design system
 
 - **Record lists** (Jobs, Customers, Invoices and every other list): the table is a warm card; column names are quiet small capitals on a soft band; rows are separated by hairlines, highlight softly under the pointer, and **stay on one line**, so the list is even and easy to scan (a wide list scrolls sideways inside its card); the search box is a quiet field.
 - **Edit forms**: each section is a quiet card with a small-caps name over a hairline instead of a grey bar; fields have warm hairline borders and a brand-colored focus ring; help text is in the muted color; the form's own tabs (General, Schedule entries, Estimates ...) are the same underline as the section tabs on the job, customer and dashboard pages; and the save bar is a frosted warm strip.
@@ -1337,9 +1337,21 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - Only styling: no columns, fields, filters, permissions or saving changed. Code: `core/static/core/design.css` (the lists and forms sections). Tests: `core/tests/test_dashboard_look.py`.
 
 
-## r382 - The shared tab strip and the first five custom pages on the design system (on the design/polish branch)
+## r382 - The shared tab strip and the first five custom pages on the design system
 
 - **The tab strip that 44 pages share** (Pipeline / All jobs / Stuck and waiting ..., shown with the slim menu) is the same quiet underline as the section tabs elsewhere, marked in the brand color's deep shade.
 - **Pipeline, Schedule, My day, Who owes you (unpaid invoices) and Estimate follow-ups** now take their colors from the design system: warm surfaces and lines instead of cool grays, the brand color's deep shade for main buttons and the schedule's "today" column, the same red and amber for warnings, in light and dark. Their titles and buttons match the rest of the app. My day keeps its large buttons (they are big on purpose, for phones and gloves).
 - Done without rewriting the pages: each page already named its colors the same way (`--line`, `--muted`, `--text`, `--bg`, `--accent` ...), so the design system points those names at its own. Job-type and visit-kind colors (retail green, install blue ...) are data and are unchanged.
 - Only styling. Code: `core/static/core/design.css` (the tab strip and batch 1 sections). Tests: `core/tests/test_dashboard_look.py`.
+
+
+## r383 - The live server runs two workers, and render.yaml matches the plan you pay for
+
+- **Two web workers instead of one** (`--workers 2 --threads 4`): up to 8 page loads at once instead of 4. More importantly, one slow job (a big import, a long report, a QuickBooks sync) no longer makes everyone else wait. Fits easily in the 2 GB the web service now has.
+- **render.yaml now says 1 CPU / 2 GB** (`plan: 1c-2gb`), the size the service was raised to in the Render dashboard. Before, it still said the old 0.5 CPU / 512 MB, which a Blueprint sync could have set back.
+- **Made safe for two workers.** A worker is a separate process, so anything kept in one worker's memory is invisible to the other:
+  - **The automatic daily backup** is claimed with a small file in the backups folder, so two workers never make it at the same moment. A claim left by a worker stopped mid-backup expires after 3 hours.
+  - **Setup > Map locations** keeps its progress in a small shared file. The progress page is right whichever worker answers, and Start on the other worker no longer begins a second run.
+  - The writing helper's per-person question limit and the hourly error-email limit are still counted per worker. At worst a person gets twice the question limit, or one error is emailed twice; both are harmless.
+- The database plan in render.yaml is unchanged (0.1 CPU / 256 MB). If it was upgraded in the dashboard too, render.yaml should be updated to match.
+- No migration. Code: `render.yaml`, `core/backup.py`, `core/map_locations.py`, `core/assistant.py` (comment). Tests: `core/tests/test_two_workers.py` (new); `test_reminders_places.py` updated.

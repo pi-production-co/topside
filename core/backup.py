@@ -609,6 +609,34 @@ import threading
 
 _auto_lock = threading.Lock()
 AUTO_EVERY_HOURS = 24
+AUTO_CLAIM = ".auto-backup-running"
+AUTO_CLAIM_STALE = timedelta(hours=3)                 # a claim left by a worker that was stopped mid-backup
+
+
+def _claim_auto(now):
+    """r383: the live site runs two web workers (separate processes), and each could start the daily backup at the same moment.
+    The first to create this file in the backups folder makes it; the other sees it and does nothing. -> True when claimed."""
+    import os
+    path = backup_dir() / AUTO_CLAIM
+    for _try in range(2):
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return True
+        except FileExistsError:
+            try:
+                if datetime.now() - datetime.fromtimestamp(path.stat().st_mtime) < AUTO_CLAIM_STALE:
+                    return False
+                path.unlink()
+            except OSError:
+                return False
+    return False
+
+
+def _release_auto():
+    try:
+        (backup_dir() / AUTO_CLAIM).unlink()
+    except OSError:
+        pass
 
 
 def auto_backup_enabled():
@@ -627,7 +655,10 @@ def auto_backup_if_due(now=None, background=True):
     if last and now - last["when"] < timedelta(hours=AUTO_EVERY_HOURS):
         return False
     if not _auto_lock.acquire(blocking=False):
-        return False                                  # one is already running
+        return False                                  # one is already running in this worker
+    if not _claim_auto(now):
+        _auto_lock.release()
+        return False                                  # ... or in the other one
 
     def work():
         try:
@@ -637,6 +668,7 @@ def auto_backup_if_due(now=None, background=True):
         finally:
             from django.db import connections
             connections.close_all()
+            _release_auto()
             _auto_lock.release()
 
     if background:

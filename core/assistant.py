@@ -132,7 +132,7 @@ def page_list_text(pages):
 
 
 # ---- limits -----------------------------------------------------------------------------------------------------------------------------------
-_hits = {}                      # (user id, window) -> times of recent questions; only times, never the questions. Per process, which is enough for one web worker (the Django cache here is a dummy one)
+_hits = {}                      # (user id, window) -> times of recent questions; only times, never the questions. Per process: with the live site's two web workers a person can get up to twice the limit, which is fine for a guard against runaway use (the Django cache here is a dummy one)
 _lock = threading.Lock()
 
 

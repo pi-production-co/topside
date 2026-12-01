@@ -3,10 +3,11 @@ services:
   - type: web
     name: roofing-crm
     runtime: python
-    plan: 0.5c-512mb
+    plan: 1c-2gb                # 1 CPU, 2 GB (r383). Keep this the same as the instance type in the Render dashboard, or a Blueprint sync changes it back.
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     preDeployCommand: python manage.py migrate --noinput
-    startCommand: gunicorn config.wsgi:application --workers 1 --threads 4 --timeout 180 --bind 0.0.0.0:$PORT
+    # Two workers, 4 threads each: up to 8 page loads at once, and one slow report or import no longer holds everyone up. Each worker uses roughly 150-300 MB.
+    startCommand: gunicorn config.wsgi:application --workers 2 --threads 4 --timeout 180 --bind 0.0.0.0:$PORT
     disk:                       # photos, logos and backups live here so they survive restarts and updates
       name: crm-data
       mountPath: /var/data
