@@ -46,3 +46,22 @@ class SharedLook(SimpleTestCase):
     def test_the_three_pages_share_one_stylesheet(self):
         for name in ("core/job_overview.html", "core/customer_page.html", "core/dashboard.html"):
             self.assertIn('{% include "core/_warm_theme.html" %}', get_template(name).template.source, name)
+
+
+class DesignSystem(DashboardBase):
+    """r379: one stylesheet for the whole app, loaded on every page, with the type and tokens the pages build on."""
+    def test_loaded_on_every_page_before_the_small_fixes(self):
+        self.client.force_login(self.boss)
+        for url in (reverse("dashboard"), reverse("admin:core_job_changelist")):
+            html = self.client.get(url).content.decode()
+            self.assertIn("core/design.css", html, url)
+            self.assertLess(html.index("core/design.css"), html.index("core/admin_fixes.css"), url)
+
+    def test_tokens_type_and_the_brand_color(self):
+        import pathlib
+        css = (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+        for token in ("--ds-surface", "--ds-text", "--ds-muted", "--ds-primary", "--ds-fs-base", "--ds-r-lg", "--ds-4"):
+            self.assertIn(token + ":", css)
+        self.assertIn('"cv11", "ss01"', css)                                  # Inter's softer alternates, everywhere
+        self.assertIn("var(--color-primary-700", css)                          # main buttons follow the company's brand color
+        self.assertIn(".dark {", css)

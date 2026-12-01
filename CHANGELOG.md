@@ -1312,3 +1312,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **The section tabs follow the theme.** They are an underline on the page (the current tab in the brand color) instead of a dark bar in both themes.
 - **A more streamlined look on the job page, customer page and dashboard:** the title, name or greeting sits directly on the page instead of in a box; cards are white-warm with hairline borders; the summary has quiet labels and no dividers; Needs attention rows are separated by hairlines, each tagged with a small colored dot and the word Blocker or Check; buttons are quieter, with the main one in the brand color; the dashboard's period switch and result tiles are lighter.
 - No migration and no new rules. Code: `config/settings.py` (`UNFOLD["COLORS"]["base"]`), `templates/unfold/helpers/header.html`, `core/static/core/admin_fixes.css`, `core/templates/core/_warm_theme.html`, and the three page templates.
+
+
+## r379 - One design system for the whole app, and refined type
+
+- **A design system that loads on every page** (`core/static/core/design.css`): the colors (built on the warm grays and the company's brand color), a type scale, a 4px spacing grid, corner and shadow sizes, and the shared pieces: buttons, cards, section tabs, the summary strip, status flags, Blocker/Check tags and the Needs attention list. New and reworked pages use these (`--ds-*` tokens and `.ds-*` classes) instead of defining their own; the job page, customer page and dashboard already do. The other pages move over in batches, most-used first.
+- **Refined typography everywhere**: Inter (already part of the app, nothing downloaded) with its softer alternates switched on (a single-storey "a" and open digits), smoother rendering, tighter page titles, and numbers that line up in every table, total and count.
+- The three redesigned pages now take their look from the design system; `core/_warm_theme.html` only points each page's older color names at it.
+- No migration and no new rules. Code: `core/static/core/design.css` (new), `config/settings.py` (`UNFOLD["STYLES"]`), `core/templates/core/_warm_theme.html`. Tests: `core/tests/test_dashboard_look.py`.

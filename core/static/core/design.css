@@ -1,0 +1,153 @@
+/*
+ * Topside design system (r379). Loaded on every page (config/settings.py UNFOLD["STYLES"]).
+ *
+ * One set of rules for the whole app: colors, type, spacing, corners, shadows, and the shared pieces (buttons, cards, section tabs, the
+ * summary strip, tags and the Needs attention list). New and reworked pages use the --ds-* tokens and the .ds-* classes here instead of
+ * defining their own. The job page (.jo), customer page (.cp) and dashboard (.db) already do; other pages move over in batches.
+ *
+ * Colors build on the app's own palettes: the warm grays (Unfold's base palette, r378) and the company's brand color (core/branding.py),
+ * whose deep shade is used for main buttons, links and focus. Red is kept for blockers and always comes with a word.
+ */
+
+/* ---- tokens ------------------------------------------------------------------------------------------------------------------ */
+:root {
+  /* color */
+  --ds-page: var(--color-base-50, #faf8f5);
+  --ds-surface: #fffefc;
+  --ds-surface-2: var(--color-base-100, #f4f1ec);
+  --ds-line: var(--color-base-200, #e7e2da);
+  --ds-line-strong: var(--color-base-300, #d9d2c6);
+  --ds-text: var(--color-base-900, #1c1917);
+  --ds-muted: var(--color-base-500, #6b6359);
+  --ds-primary: var(--color-primary-700, #1d4ed8);
+  --ds-primary-hover: var(--color-primary-800, #1e3a8a);
+  --ds-link: var(--color-primary-700, #1d4ed8);
+  --ds-tint: color-mix(in srgb, var(--color-primary-700, #1d4ed8) 9%, transparent);
+  --ds-good: #047857;
+  --ds-warn: #92400e;  --ds-warn-bg: #fdf3dc;
+  --ds-bad: #b91c1c;   --ds-bad-bg: #fdecea;
+  --ds-focus: var(--color-primary-700, #1d4ed8);
+  --ds-shadow: 0 1px 2px rgba(41, 37, 36, .05);
+  --ds-shadow-lift: 0 1px 2px rgba(41, 37, 36, .06), 0 4px 12px rgba(41, 37, 36, .05);
+
+  /* type: one family (Inter, bundled with the app), four sizes in everyday use, two weights for emphasis */
+  --ds-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ds-fs-xs: .75rem;      /* 12px  labels, tags, captions */
+  --ds-fs-sm: .8125rem;    /* 13px  secondary text */
+  --ds-fs-base: .875rem;   /* 14px  body (the app's base) */
+  --ds-fs-md: 1rem;        /* 16px  row titles, emphasis */
+  --ds-fs-lg: 1.25rem;     /* 20px  card titles */
+  --ds-fs-xl: 2rem;        /* 32px  page titles */
+  --ds-lh: 1.5;
+  --ds-lh-tight: 1.15;
+  --ds-w-medium: 500;
+  --ds-w-strong: 600;
+  --ds-w-title: 700;
+
+  /* space: a 4px grid */
+  --ds-1: 4px; --ds-2: 8px; --ds-3: 12px; --ds-4: 16px; --ds-5: 20px; --ds-6: 24px; --ds-8: 32px; --ds-12: 48px;
+
+  /* corners */
+  --ds-r-sm: 6px; --ds-r: 8px; --ds-r-lg: 12px; --ds-r-pill: 999px;
+}
+.dark {
+  --ds-page: var(--color-base-900, #1c1917);
+  --ds-surface: var(--color-base-800, #292524);
+  --ds-surface-2: var(--color-base-900, #1c1917);
+  --ds-line: rgba(255, 255, 255, .08);
+  --ds-line-strong: rgba(255, 255, 255, .16);
+  --ds-text: var(--color-base-100, #f5f5f4);
+  --ds-muted: var(--color-base-400, #a8a29e);
+  --ds-primary: var(--color-primary-600, #2563eb);
+  --ds-primary-hover: var(--color-primary-700, #1d4ed8);
+  --ds-link: var(--color-primary-300, #93c5fd);
+  --ds-tint: color-mix(in srgb, var(--color-primary-400, #60a5fa) 16%, transparent);
+  --ds-good: #6ee7b7;
+  --ds-warn: #fcd34d;  --ds-warn-bg: rgba(252, 211, 77, .10);
+  --ds-bad: #fca5a5;   --ds-bad-bg: rgba(248, 113, 113, .12);
+  --ds-focus: #fbbf24;
+  --ds-shadow: none;
+  --ds-shadow-lift: 0 4px 16px rgba(0, 0, 0, .35);
+}
+
+/* ---- typography, everywhere ----------------------------------------------------------------------------------------------------- */
+/* Inter's own alternates: a single-storey a and open digits read softer and more refined than the defaults, at no cost in legibility. */
+body { font-feature-settings: "cv11", "ss01", "calt"; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
+/* numbers that line up: money, counts and every table cell */
+.ds-num, td, th, .tabular-nums, input[type="number"] { font-variant-numeric: tabular-nums; }
+
+.ds-title { margin: 0; font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.02em; color: var(--ds-text); overflow-wrap: anywhere; }
+.ds-subtitle { margin: var(--ds-2) 0 0; font-size: var(--ds-fs-base); color: var(--ds-muted); }
+.ds-label { font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .08em; color: var(--ds-muted); }
+.ds-muted { color: var(--ds-muted); }
+@media (max-width: 600px) { .ds-title { font-size: 1.6rem; } }
+
+/* ---- the shared pieces --------------------------------------------------------------------------------------------------------- */
+/* Each rule names the .ds-* class (for any page) and the same piece on the three pages built first (job .jo, customer .cp, dashboard .db). */
+
+/* cards */
+.ds-card, .jo .jo-card, .cp .cp-card, .db .db-card, .db .db-tile {
+  border: 1px solid var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-surface); box-shadow: var(--ds-shadow); }
+.ds-card { padding: var(--ds-4) var(--ds-5); }
+
+/* buttons: quiet by default; the main one in the brand color's deep shade */
+.ds-btn, .jo .jo-btn, .cp .cp-btn, .db .db-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-2); min-height: 40px; padding: var(--ds-2) var(--ds-4);
+  border-radius: var(--ds-r); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text) !important;
+  font: inherit; font-size: var(--ds-fs-base); font-weight: var(--ds-w-strong); text-decoration: none !important; cursor: pointer; box-shadow: var(--ds-shadow);
+  transition: background-color .15s, border-color .15s, color .15s; }
+.ds-btn:hover, .jo .jo-btn:hover, .cp .cp-btn:hover, .db .db-btn:hover { border-color: var(--ds-muted); background: var(--ds-surface); }
+.ds-btn.primary, .jo .jo-btn.primary, .cp .cp-btn.primary, .db .db-btn.primary { background: var(--ds-primary); border-color: var(--ds-primary); color: #fff !important; }
+.ds-btn.primary:hover, .jo .jo-btn.primary:hover, .cp .cp-btn.primary:hover, .db .db-btn.primary:hover { background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); }
+
+/* focus you can see, in both themes */
+.ds-page :focus-visible, .jo :focus-visible, .cp :focus-visible, .db :focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; border-radius: var(--ds-r-sm); }
+
+/* the summary strip under a title */
+.ds-sum, .jo-sum, .cp-sum, .db-sum { border: 1px solid var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-surface); padding: 14px var(--ds-5) var(--ds-4); margin-bottom: var(--ds-2); box-shadow: var(--ds-shadow); }
+.ds-sum h2, .jo-sum h2, .cp-sum h2, .db-sum h2 { margin: 0 0 var(--ds-3); font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .08em; color: var(--ds-muted); }
+.ds-sum-grid, .jo-sum-grid, .cp-sum-grid, .db-sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; margin: 0; }
+.ds-sum-grid > div, .jo-sum-grid > div, .cp-sum-grid > div, .db-sum-grid > div { min-width: 0; border: 0; padding: 0; }
+.ds-sum-grid dt, .jo-sum-grid dt, .cp-sum-grid dt, .db-sum-grid dt { color: var(--ds-muted); font-size: var(--ds-fs-sm); font-weight: var(--ds-w-medium); margin-bottom: 2px; }
+.ds-sum-grid dd, .jo-sum-grid dd, .cp-sum-grid dd, .db-sum-grid dd { margin: 0; overflow-wrap: anywhere; line-height: var(--ds-lh); font-size: var(--ds-fs-base); }
+
+/* small status flags */
+.ds-flag, .jo-flag, .cp-flag, .db-flag { display: inline-block; font-weight: var(--ds-w-strong); font-size: var(--ds-fs-sm); padding: 1px var(--ds-2); border-radius: var(--ds-r-sm); border: 0; background: var(--ds-surface-2); color: var(--ds-muted); }
+.ds-flag.warn, .jo-flag.warn, .cp-flag.warn, .db-flag.warn { color: var(--ds-warn); background: var(--ds-warn-bg); }
+.ds-flag.bad, .jo-flag.bad, .cp-flag.bad, .db-flag.bad { color: var(--ds-bad); background: var(--ds-bad-bg); }
+
+/* section tabs: an underline on the page that follows the theme */
+.ds-tabs, .jo-tabs, .cp-tabs, .db-tabs { display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; margin: var(--ds-1) 0 18px; padding: 0; border-radius: 0; background: transparent;
+  border-bottom: 1px solid var(--ds-line); -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ds-tabs::-webkit-scrollbar, .jo-tabs::-webkit-scrollbar, .cp-tabs::-webkit-scrollbar, .db-tabs::-webkit-scrollbar { display: none; }
+.ds-tabs a, .jo .jo-tabs a, .cp .cp-tabs a, .db .db-tabs a { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: var(--ds-2) var(--ds-3); margin-bottom: -1px;
+  border-radius: 0; color: var(--ds-muted); font-weight: var(--ds-w-medium); font-size: var(--ds-fs-base); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; background: transparent; }
+.ds-tabs a small, .jo .jo-tabs a small, .cp .cp-tabs a small, .db .db-tabs a small { color: inherit; opacity: .75; font-weight: var(--ds-w-medium); font-variant-numeric: tabular-nums; }
+.ds-tabs a:hover, .jo .jo-tabs a:hover, .cp .cp-tabs a:hover, .db .db-tabs a:hover { color: var(--ds-text); background: transparent; text-decoration: none; }
+.ds-tabs a.on, .jo .jo-tabs a.on, .cp .cp-tabs a.on, .db .db-tabs a.on { color: var(--ds-text); font-weight: var(--ds-w-strong); border-bottom-color: var(--ds-primary); background: transparent; }
+.ds-tabs a:focus-visible, .jo .jo-tabs a:focus-visible, .cp .cp-tabs a:focus-visible, .db .db-tabs a:focus-visible { outline-offset: -2px; }
+
+/* Needs attention: hairline rows, a small colored dot with the word, one button each */
+.ds-count, .jo-count, .cp-count, .db-count { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: var(--ds-r-sm); background: var(--ds-bad-bg); color: var(--ds-bad); text-align: center; letter-spacing: 0; margin-left: 6px; font-weight: var(--ds-w-title); }
+.ds-att-list, .jo-att-list, .cp-att-list, .db-att-list { list-style: none; margin: 0; padding: 0; }
+.ds-att-item, .jo-att-item, .cp-att-item, .db-att-item { display: flex; flex-wrap: wrap; gap: 6px var(--ds-4); align-items: center; justify-content: space-between; padding: 14px 0;
+  border-top: 1px solid var(--ds-line); border-left: 0; margin-left: 0; }
+.ds-att-item:first-child, .jo-att-item:first-child, .cp-att-item:first-child, .db-att-item:first-child { border-top: 0; padding-top: 6px; }
+.ds-att-text, .jo-att-text, .cp-att-text, .db-att-text { flex: 1 1 260px; min-width: 0; }
+.ds-att-label, .jo-att-label, .cp-att-label, .db-att-label { margin: 0; font-size: .98rem; line-height: 1.45; }
+.ds-att-label b, .jo-att-label b, .cp-att-label b, .db-att-label b { font-weight: var(--ds-w-strong); }
+.ds-att-meta, .jo-att-meta, .cp-att-meta, .db-att-meta { color: var(--ds-muted); font-weight: var(--ds-w-medium); }
+.ds-att-ctx, .jo-att-ctx, .cp-att-ctx, .db-att-ctx { margin: 3px 0 0; color: var(--ds-muted); font-size: .9rem; line-height: var(--ds-lh); }
+.ds-att-links, .jo-att-links, .cp-att-links, .db-att-links { list-style: none; margin: 3px 0 0; padding: 0; font-size: .9rem; }
+.ds-tag, .jo-tag, .cp-tag, .db-tag { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; padding: 0; border: 0 !important; background: none !important;
+  font-size: .7rem; font-weight: var(--ds-w-title); text-transform: uppercase; letter-spacing: .07em; vertical-align: 1px; }
+.ds-tag::before, .jo-tag::before, .cp-tag::before, .db-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ds-tag.bad, .jo-tag.bad, .cp-tag.bad, .db-tag.bad { color: var(--ds-bad); }
+.ds-tag.warn, .jo-tag.warn, .cp-tag.warn, .db-tag.warn { color: var(--ds-warn); }
+.ds-allclear, .jo-allclear, .cp-allclear, .db-allclear { margin: 0; color: var(--ds-good); font-weight: var(--ds-w-strong); }
+
+@media (max-width: 600px) {
+  .ds-sum, .jo-sum, .cp-sum, .db-sum { padding: var(--ds-3) 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .ds-btn, .jo .jo-btn, .cp .cp-btn, .db .db-btn { transition: none; } }
