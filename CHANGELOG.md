@@ -1355,3 +1355,10 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
   - The writing helper's per-person question limit and the hourly error-email limit are still counted per worker. At worst a person gets twice the question limit, or one error is emailed twice; both are harmless.
 - The database plan in render.yaml is unchanged (0.1 CPU / 256 MB). If it was upgraded in the dashboard too, render.yaml should be updated to match.
 - No migration. Code: `render.yaml`, `core/backup.py`, `core/map_locations.py`, `core/assistant.py` (comment). Tests: `core/tests/test_two_workers.py` (new); `test_reminders_places.py` updated.
+
+
+## r384 - render.yaml lists the database at its real size
+
+- **The database is listed as 0.5 CPU / 1 GB** (`plan: 0.5c-1gb`), the size it was raised to in the Render dashboard. Before, render.yaml still said 0.1 CPU / 256 MB, which a Blueprint sync could have set back. Both plans in render.yaml now match the dashboard.
+- Also on main since r383: the r380–r382 design work (pull request #1). Its merge fixed a customer-search test that could fail when a job number, built from the database id, happened to contain the digits it searched for.
+- No migration. Code: `render.yaml`. Tests: `core/tests/test_customers_search.py` (in the merge).

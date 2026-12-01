@@ -89,5 +89,5 @@ services:
 
 databases:
   - name: roofing-crm-db
-    plan: 0.1c-256mb
+    plan: 0.5c-1gb              # 0.5 CPU, 1 GB. Keep this the same as the database's instance type in the Render dashboard.
     postgresMajorVersion: "16"
