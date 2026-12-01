@@ -151,3 +151,138 @@ h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
   .ds-sum, .jo-sum, .cp-sum, .db-sum { padding: var(--ds-3) 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .ds-btn, .jo .jo-btn, .cp .cp-btn, .db .db-btn { transition: none; } }
+
+/* ---- the sidebar (r380) -------------------------------------------------------------------------------------------------------- */
+/* Calmer and lighter: quiet small-caps group names, thin icons in the muted color, the current page as a soft tint in the brand color,
+   and Create new as a quiet button with a brand-colored plus. The markup is templates/unfold/helpers/app_list.html; the ids win over
+   Unfold's utility classes, so nothing there has to change. */
+#nav-sidebar-inner { border-right: 1px solid var(--ds-line); }
+#nav-sidebar-apps { padding-bottom: var(--ds-4); }
+#nav-sidebar-apps > div { margin-bottom: var(--ds-1); }
+#nav-sidebar-apps h2 {
+  margin: var(--ds-3) var(--ds-3) 2px; padding: var(--ds-1) var(--ds-3); font-size: .7rem; font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .09em;
+  color: var(--ds-muted); border-radius: var(--ds-r-sm); }
+#nav-sidebar-apps h2:hover { color: var(--ds-text); }
+#nav-sidebar-apps h2 .material-symbols-outlined { font-size: 16px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
+#nav-sidebar-apps hr { border-color: var(--ds-line); margin: var(--ds-2) var(--ds-6); }
+#nav-sidebar-apps ol { padding-left: var(--ds-4); padding-right: var(--ds-4); gap: 1px; }
+#nav-sidebar-apps ol a {
+  height: 34px; margin: 0; padding: 0 var(--ds-3); border-radius: var(--ds-r); font-size: var(--ds-fs-base); font-weight: var(--ds-w-medium);
+  color: var(--color-font-default-light, var(--ds-text)); transition: background-color .12s, color .12s; }
+#nav-sidebar-apps ol a .material-symbols-outlined {
+  font-size: 18px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20, 'FILL' 0; transition: color .12s; }
+#nav-sidebar-apps ol a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+#nav-sidebar-apps ol a:hover .material-symbols-outlined { color: var(--ds-text); }
+#nav-sidebar-apps ol a.active { background: var(--ds-tint); color: var(--ds-primary); font-weight: var(--ds-w-strong); }
+#nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 400, 'opsz' 20, 'FILL' 0; }
+.dark #nav-sidebar-apps ol a { color: var(--color-font-default-dark, var(--ds-text)); }
+.dark #nav-sidebar-apps ol a:hover { background: rgba(255, 255, 255, .05); color: var(--ds-text); }
+.dark #nav-sidebar-apps ol a.active { color: var(--ds-link); }
+.dark #nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-link); }
+#nav-sidebar-apps a:focus-visible, #create-new button:focus-visible, #create-new a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+#create-new { margin: var(--ds-1) var(--ds-4) var(--ds-2); }
+#create-new > button {
+  height: 36px; padding: 0 var(--ds-3); border-radius: var(--ds-r); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text);
+  font-size: var(--ds-fs-base); font-weight: var(--ds-w-strong); box-shadow: var(--ds-shadow); transition: border-color .12s; }
+#create-new > button:hover { background: var(--ds-surface); border-color: var(--ds-muted); }
+#create-new > button .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 500, 'opsz' 20; }
+.dark #create-new > button .material-symbols-outlined { color: var(--ds-link); }
+#create-new ul { margin-top: var(--ds-1); padding: var(--ds-1); border: 1px solid var(--ds-line); border-radius: var(--ds-r); background: var(--ds-surface); box-shadow: var(--ds-shadow-lift); }
+#create-new ul a { height: 34px; padding: 0 var(--ds-2); border-radius: var(--ds-r-sm); font-weight: var(--ds-w-medium); }
+#create-new ul a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+#create-new ul a .material-symbols-outlined { color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
+@media (prefers-reduced-motion: reduce) { #nav-sidebar-apps ol a, #nav-sidebar-apps ol a .material-symbols-outlined, #create-new > button { transition: none; } }
+
+/* ---- record lists (r381) ------------------------------------------------------------------------------------------------------- */
+/* Unfold's list pages (#changelist, table.result-list): a warm card with hairline rows, quiet small-caps column names, a soft hover on
+   the row under the pointer, and the search box and filter button as quiet fields. Nothing about which columns show or how they sort. */
+#changelist div:has(> table.result-list) { background: var(--ds-surface); border-color: var(--ds-line); border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); }
+table.result-list thead th {
+  padding-top: 11px; padding-bottom: 11px; font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ds-muted); background: var(--ds-surface-2); white-space: nowrap; }
+table.result-list thead th a { color: inherit; }
+table.result-list thead th a:hover { color: var(--ds-text); }
+table.result-list tbody td { border-top-color: var(--ds-line) !important; padding-top: 9px; padding-bottom: 9px; vertical-align: middle; color: var(--ds-text); white-space: nowrap; }
+/* one line per row: even rows are easier to scan; a wide table scrolls sideways inside its card (it already did for the widest ones) */
+table.result-list tbody tr { transition: background-color .1s; }
+table.result-list tbody tr:hover > td { background: color-mix(in srgb, var(--ds-surface-2) 70%, transparent); }
+table.result-list tbody tr.selected > td { background: var(--ds-tint); }
+table.result-list td a, table.result-list th a { font-weight: var(--ds-w-medium); }
+table.result-list tbody th a { color: var(--ds-link); }
+#changelist div:has(> #searchbar) { background: var(--ds-surface); border-color: var(--ds-line-strong); border-radius: var(--ds-r); box-shadow: none; }
+#changelist #searchbar { background: transparent; }
+#changelist div:has(> table.result-list) ~ div, #changelist .paginator { color: var(--ds-muted); }
+
+/* ---- edit forms (r381) --------------------------------------------------------------------------------------------------------- */
+/* Sections as quiet labelled cards, fields with warm hairline borders and a brand-colored focus ring, help text in the muted color, the
+   form's own tabs as the same underline as the section tabs elsewhere (and able to scroll sideways when there are many), and the save bar
+   as a frosted warm strip. Field order, labels and saving are unchanged. */
+#content fieldset.module { background: var(--ds-surface); border-color: var(--ds-line); border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); }
+#content fieldset.module > h2 {
+  height: auto; margin: 0 0 var(--ds-3); padding: var(--ds-3) var(--ds-4) var(--ds-2); background: transparent; border-radius: 0; border-bottom: 1px solid var(--ds-line);
+  font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .08em; color: var(--ds-muted); }
+#content .form-row > div > label, #content .form-row label.required, #content .form-row label { color: var(--ds-text); font-weight: var(--ds-w-strong); }
+#content form input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="hidden"]),
+#content form select, #content form textarea {
+  background-color: var(--ds-surface); border-color: var(--ds-line-strong); border-radius: var(--ds-r); box-shadow: none; color: var(--ds-text); font-weight: 400; }
+#content form input:not([type="checkbox"]):not([type="radio"]):focus, #content form select:focus, #content form textarea:focus {
+  outline: 2px solid var(--ds-focus); outline-offset: -1px; border-color: transparent; }
+#content form input[readonly], #content form .readonly { color: var(--ds-text); }
+#content .form-row .help, #content .form-row [class*="help"], #content .form-row .text-font-subtle-light { color: var(--ds-muted); }
+#content .form-row { border-color: var(--ds-line) !important; }
+
+/* the form's own tabs (General, Schedule entries, Estimates ...): an underline, scrolling sideways instead of pushing the page wider */
+#tabs-wrapper > .flex-row { min-width: 0; max-width: 100%; }
+#tabs-wrapper nav { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; background: transparent; padding: 0; gap: 2px; border-radius: 0; border-bottom: 1px solid var(--ds-line); }
+#tabs-wrapper nav::-webkit-scrollbar { display: none; }
+#tabs-wrapper nav > a { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding: 10px 12px !important; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; color: var(--ds-muted); font-weight: var(--ds-w-medium); }
+#tabs-wrapper nav > a:hover { color: var(--ds-text); }
+#tabs-wrapper nav > a.active { color: var(--ds-text); font-weight: var(--ds-w-strong); border-bottom-color: var(--ds-primary); }
+
+/* the save bar */
+#submit-row .backdrop-blur-xs { background: color-mix(in srgb, var(--ds-page) 85%, transparent); }
+#submit-row > div { border-top-color: var(--ds-line); }
+
+/* ---- the shared tab strip (r382) ------------------------------------------------------------------------------------------------ */
+/* core/templates/core/_tab_strip.html, on 44 pages: the same underline as the section tabs above. Its own small style block comes later in
+   the page, so these few properties are marked important. */
+nav.ts { border-bottom-color: var(--ds-line) !important; gap: 2px !important; scrollbar-width: none; }
+nav.ts::-webkit-scrollbar { display: none; }
+nav.ts a { color: var(--ds-muted) !important; font-weight: var(--ds-w-medium) !important; padding: 8px 12px !important; border-bottom-width: 2px !important; font-size: var(--ds-fs-base); }
+nav.ts a:hover { color: var(--ds-text) !important; }
+nav.ts a.on { color: var(--ds-text) !important; font-weight: var(--ds-w-strong) !important; border-bottom-color: var(--ds-primary) !important; }
+nav.ts a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+/* ---- custom pages on the design system, batch 1 (r382) -------------------------------------------------------------------------- */
+/* Pipeline (.pb), Schedule (.sb), My day (.md), Who owes you (.up) and Estimate follow-ups (.fu). Each page names its colors the same way
+   (--line, --muted, --text, --bg, --accent ...); these rules point those names at the design system, so the page's own rules follow it
+   without being rewritten. "html" in front outranks each page's own definitions, light and dark. Job-type and visit-kind colors
+   (--t-*, --k-*) are data, not decoration, and stay as they are. */
+html :is(.pb, .sb, .md, .up) {
+  --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text);
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --col: var(--ds-surface-2); --weekend: var(--ds-surface-2);
+  --accent: var(--ds-link, var(--color-primary-700)); --accent-soft: var(--ds-tint); --today: var(--ds-tint); --today-line: var(--ds-primary, var(--color-primary-700));
+  --good: var(--ds-good); --warn: var(--ds-warn); --warn-bg: var(--ds-warn-bg); --bad: var(--ds-bad); --danger: var(--ds-bad); }
+html.dark :is(.pb, .sb, .md, .up) {
+  --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text);
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --col: var(--ds-surface-2); --weekend: var(--ds-surface-2);
+  --accent: var(--ds-link, var(--color-primary-300)); --accent-soft: var(--ds-tint); --today: var(--ds-tint); --today-line: var(--ds-link, var(--color-primary-300));
+  --good: var(--ds-good); --warn: var(--ds-warn); --warn-bg: var(--ds-warn-bg); --bad: var(--ds-bad); --danger: var(--ds-bad); }
+html .fu, html.dark .fu { --fu-line: var(--ds-line); --fu-muted: var(--ds-muted); --fu-bg: var(--ds-surface); --fu-text: var(--ds-text); --fu-accent: var(--ds-primary, var(--color-primary-700)); }
+
+/* page titles: the same size and weight everywhere */
+html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.02em; }
+@media (max-width: 600px) { html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: 1.6rem; } }
+
+/* buttons: the design system's quiet button, keeping each page's size (My day's are large on purpose, for gloves and phones) */
+.pb .pb-btn, .sb .sb-btn, .md .md-btn, .up .up-btn {
+  border-color: var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text); border-radius: var(--ds-r); font-weight: var(--ds-w-strong); box-shadow: var(--ds-shadow); }
+.pb .pb-btn:hover, .sb .sb-btn:hover, .md .md-btn:hover, .up .up-btn:hover { border-color: var(--ds-muted); background: var(--ds-surface); }
+.pb .pb-btn.primary, .sb .sb-btn.primary, .md .md-btn.primary, .up .up-btn.primary { background: var(--ds-primary); border-color: var(--ds-primary); color: #fff !important; }
+.pb .pb-btn.primary:hover, .sb .sb-btn.primary:hover, .md .md-btn.primary:hover, .up .up-btn.primary:hover { background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); }
+.md .md-btn { border-radius: var(--ds-r-lg); }
+.fu .fu-days a { border-color: var(--ds-line-strong); }
+.fu .fu-days a.on { background: var(--ds-primary); border-color: var(--ds-primary); }
+:is(.pb, .sb, .md, .up, .fu) :focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
