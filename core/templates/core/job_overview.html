@@ -56,10 +56,6 @@
   .jo summary { cursor:pointer; color:var(--accent); font-weight:650; font-size:.9rem; min-height:32px; display:flex; align-items:center; }
   .jo-thumbs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
   .jo-thumbs img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
-  .jo-bar { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 16px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--bg-soft); }
-  .jo-bar a { padding:6px 12px; border-radius:8px; text-decoration:none; font-size:.88rem; font-weight:650; color:var(--text); }
-  .jo-bar a:hover { background:var(--bg); outline:1px solid var(--line); }
-  .jo-bar a small { color:var(--muted); font-weight:600; }
   .jo-pin { color:var(--warn); }
   @media (max-width:600px) { .jo-actions { margin-left:0; width:100%; } .jo-btn { flex:1; justify-content:center; } }
   .jo-st { margin-bottom:14px; } .jo-st h2 { margin:0 0 8px; }
@@ -76,87 +72,182 @@
   .jo-tl li.today { font-weight:700; } .jo-tl li.late { color:var(--bad); } .jo-tl .sub { color:var(--muted); font-size:.82rem; }
   .jo-tl .k { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.05em; margin-right:6px; }
 </style>
+<style>
+  /* r374: warmer work surfaces, slate navigation, deep blue actions. Only this page; the names match the tokens the cards below already use. */
+  .jo { --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --text:#1c1917; --muted:#57534e; --accent:#1d4ed8; --primary:#1d4ed8; --primary-hover:#1e3a8a;
+        --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --bad:#b91c1c; --bad-bg:#fee2e2; --focus:#1d4ed8;
+        --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
+        background:var(--page); border-radius:16px; padding:16px; max-width:1180px; }
+  .dark .jo { --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --text:#f1f5f9; --muted:#cbd5e1; --accent:#93c5fd; --primary:#2563eb; --primary-hover:#1d4ed8;
+        --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --bad:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24;
+        --nav:#020617; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24; }
+  .jo :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+  .jo .jo-btn { border-radius:8px; }
+  .jo .jo-btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .jo .jo-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
+  .jo .jo-btn:not(.primary):hover { border-color:var(--muted); }
+  .jo .sm { color:var(--muted); }
+  .jo-top { align-items:flex-start; background:var(--bg); padding:16px 20px; gap:12px 20px; }
+  .jo-title { min-width:0; flex:1 1 360px; }
+  .jo-top h1 { font-size:1.85rem; line-height:1.2; letter-spacing:-.01em; overflow-wrap:anywhere; }
+  .jo-idline { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0 0; }
+  .jo-num { font-weight:750; font-variant-numeric:tabular-nums; color:var(--muted); margin-right:4px; }
+  .jo-badge { border-color:var(--line); background:var(--bg-soft); color:var(--text); }
+  .jo-badge.stage { border-color:var(--primary); color:var(--accent); background:transparent; }
+  .jo-sub { margin:8px 0 0; }
+  .jo-heads { color:var(--warn); background:var(--warn-bg); border-color:var(--warn); }
+  .jo-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
+  .jo-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .jo-sum-est { text-transform:none; letter-spacing:0; font-weight:600; margin-left:8px; }
+  .jo-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
+  .jo-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
+  .jo-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
+  .jo-sum-grid dd { margin:2px 0 0; font-size:1rem; overflow-wrap:anywhere; }
+  .jo-flag { display:inline-block; font-weight:700; font-size:.88rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .jo-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
+  .jo-late { color:var(--bad); font-weight:700; font-size:.9rem; }
+  .jo-flag.bad { color:var(--bad); border-color:var(--bad); background:var(--bad-bg); }
+  .jo-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav); -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#64748b transparent; }
+  .jo-tabs::-webkit-scrollbar { height:6px; } .jo-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; } .jo-tabs::-webkit-scrollbar-track { background:transparent; }
+  .jo-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text); font-weight:650; font-size:.92rem; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
+  .jo-tabs a small { color:inherit; opacity:.8; font-weight:600; }
+  .jo-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); }
+  .jo-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
+  .jo-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
+  .jo-main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start; margin-bottom:14px; scroll-margin-top:12px; }
+  .jo-col { min-width:0; display:flex; flex-direction:column; gap:14px; }
+  .jo-col > .jo-card, .jo-col > .jo-st { margin:0; }
+  .jo-side { min-width:0; }
+  @media (max-width:900px) { .jo-main { grid-template-columns:minmax(0,1fr); } }
+  .jo-card { background:var(--bg); }
+  .jo-card h2 { color:var(--muted); }
+  .jo-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--bad); color:var(--bg); text-align:center; letter-spacing:0; margin-left:4px; }
+  .jo-att-list { list-style:none; margin:0; padding:0; }
+  .jo-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px; border-top:1px solid var(--line); border-left:4px solid var(--warn); margin-left:-4px; }
+  .jo-att-item:first-child { border-top:0; }
+  .jo-att-item.bad { border-left-color:var(--bad); }
+  .jo-att-text { flex:1 1 260px; min-width:0; }
+  .jo-att-label { margin:0; font-size:1rem; }
+  .jo-att-meta { color:var(--muted); font-weight:600; }
+  .jo-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
+  .jo-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
+  .jo-att-links li { padding:1px 0; }
+  .jo-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
+  .jo-tag.bad { background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad); }
+  .jo-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
+  .jo-allclear { margin:0; color:var(--good); font-weight:650; }
+  .jo-hold { margin-top:6px; scroll-margin-top:12px; }
+  .jo-roofview { display:block; padding:14px; margin:0; }
+  .jo-rv-pic { width:100%; max-width:none; }
+  .jo-rv-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-align:center; padding:18px 12px; border:1px dashed var(--line); border-radius:10px; background:var(--bg-soft); }
+  .jo-rv-empty p { margin:0; } .jo-rv-icon { font-size:1.6rem; color:var(--muted); line-height:1; }
+  .jo-rv-txt { margin-top:10px; } .jo-rv-txt p { margin:4px 0 0; } .jo-rv-txt p:last-child { margin-top:10px; }
+  @media (max-width:900px) { .jo-rv-pic { max-width:360px; } }
+  @media (max-width:600px) { .jo { padding:10px; border-radius:0; } .jo-top { padding:12px 14px; } .jo-top h1 { font-size:1.5rem; } .jo-sum { padding:12px 14px; } }
+  .jo-grid .jo-card { scroll-margin-top:12px; }
+</style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
 <div class="jo">
-  <div class="jo-top">
-    <h1>{{ job.job_number }}</h1>
-    <span class="jo-badge">{{ job.stage.label }}</span>
-    <span class="jo-badge type">{{ job.get_job_type_display }}</span>{% if job.no_materials %}<span class="jo-badge" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}
+  <header class="jo-top">
+    <div class="jo-title">
+      <h1>{% if job.name %}{{ job.name }}{% else %}{{ job.job_number|default:"Job" }}{% endif %}</h1>
+      <p class="jo-idline">{% if job.name and job.job_number %}<span class="jo-num" title="Job number">{{ job.job_number }}</span>{% endif %}<span class="jo-badge stage">{{ job.stage.label }}</span><span class="jo-badge type">{{ job.get_job_type_display }}</span>{% if job.no_materials %}<span class="jo-badge type" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}</p>
+      <p class="jo-sub"><a href="{{ customer_url }}"><b>{{ job.primary_contact.name }}</b></a>{% if address %} &middot; {{ address_link }}{% endif %}</p>
+    </div>
     <div class="jo-actions">
       <a class="jo-btn" href="{{ list_url }}">All jobs</a>
       {% if history_url %}<a class="jo-btn" href="{{ history_url }}" id="jo-history">History</a>{% endif %}
       {% if can_edit %}<a class="jo-btn primary" href="{{ edit_url }}">Edit</a>{% endif %}
     </div>
-  </div>
-  <p class="jo-sub"><a href="{{ customer_url }}"><b>{{ job.primary_contact.name }}</b></a>{% if address %} &middot; {{ address_link }}{% endif %}{% if job.name %} &middot; <span class="sm">{{ job.name }}</span>{% endif %}</p>
-  {% if job.heads_up %}<div class="jo-heads">&#9888; {{ job.heads_up }}</div>{% endif %}
-  {% if roofview %}<section class="jo-card jo-roofview" id="jo-roofview"><a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%">{{ p.number }}</span>{% endfor %}</a>
-    <div class="jo-rv-txt"><b>{% if roofview.open %}{{ roofview.open }} open pin{{ roofview.open|pluralize }} on the roof{% else %}The roof{% endif %}</b><p>{{ address }}</p><p><a href="{{ roof_url }}" style="color:var(--accent,#7c3aed)">Open roof pins</a>{% if not roofview.has_plan %} to start marking spots.{% endif %}</p></div></section>{% endif %}
-  {% if guess.show %}<section class="jo-card" id="jo-guess">
-    <h2>Chance this sells</h2>
-    {% if guess.can_guess %}<p style="margin:0">{% with gjob=job gnext=guess_next %}{% include "core/_guess_form.html" %}{% endwith %}</p>
-      <p class="sm" style="margin:6px 0 0">Your honest guess. Topside keeps your first guess and later compares it with what happens.</p>
-    {% else %}<p style="margin:0">{% if guess.first %}First guess: <b>{{ guess.first }}%</b>. This job was {% if guess.state == "sold" %}sold{% else %}lost{% endif %}.{% endif %}</p>{% endif %}
-  </section>{% endif %}
-  <section class="jo-card jo-st" id="jo-status">
-    <h2>Where this job stands</h2>
-    <p style="margin:0"><span class="jo-state {{ status.health.state }}">{% if status.health.state == "ok" %}On track{% elif status.health.state == "waiting" %}Waiting{% elif status.health.state == "late" %}Needs attention{% elif status.health.state == "stalled" %}Stuck{% else %}Closed{% endif %}</span>
-      <span class="sm">&nbsp;{{ status.days_in_stage }} day{{ status.days_in_stage|pluralize }} in {{ job.stage.label }}</span></p>
-    {% if status.health.reasons %}<ul class="jo-why">{% for r in status.health.reasons %}<li{% if status.health.state != "waiting" %} class="bad"{% endif %}>{{ r }}</li>{% endfor %}</ul>{% endif %}
-    <div class="jo-prog">
-      {% if status.stage_pos %}<div>Stage <b>{{ status.stage_pos }}</b> of <b>{{ status.stage_count }}</b><div class="jo-meter" role="img" aria-label="Stage {{ status.stage_pos }} of {{ status.stage_count }}"><i style="width:{% widthratio status.stage_pos status.stage_count 100 %}%"></i></div></div>{% endif %}
-      <div>{% if status.tasks.total %}Tasks <b>{{ status.tasks.done }}</b> of <b>{{ status.tasks.total }}</b> done ({{ status.tasks.pct }}%)<div class="jo-meter" role="img" aria-label="{{ status.tasks.pct }} percent of tasks done"><i style="width:{{ status.tasks.pct }}%"></i></div>{% else %}<span class="sm">No tasks on this job yet, so no task progress.</span>{% endif %}</div>
-    </div>
-    {% if add_visit_url or daily.can_manage or open_inspection or can_inspect %}
-    <div class="jo-quick" aria-label="Common actions" id="jo-status-actions">
-      {% if add_visit_url %}<a class="jo-btn" href="{{ add_visit_url }}" id="jo-status-add-visit">+ Add a visit</a>{% endif %}
-      {% if daily.can_manage %}<a class="jo-btn" href="{% url 'daily_report' job.pk %}" id="jo-status-daily">Write today's report</a>{% endif %}
-      {% if open_inspection %}<a class="jo-btn" href="{% url 'inspection_page' open_inspection.pk %}" id="jo-status-inspection">Open inspection <span class="sm">in progress</span></a>
-      {% elif can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}">{% csrf_token %}<button type="submit" class="jo-btn" id="jo-status-start-inspection">Start an inspection</button></form>{% endif %}
-    </div>
-    {% endif %}
-    {% if handoff %}
-    <div class="jo-handoff" id="jo-handoff" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px">
-      <b style="display:block;margin-bottom:4px">Production handoff</b>
-      <div class="sm">Accepted: {% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' handoff.estimate.pk %}">Version {{ handoff.estimate.version }}{% if handoff.estimate.tier != "single" %} &middot; {{ handoff.estimate.get_tier_display }}{% endif %}</a>{% else %}Version {{ handoff.estimate.version }}{% endif %}{% if handoff.estimate.accepted_at %} on {{ handoff.estimate.accepted_at|date:"M j" }}{% endif %}</div>
-      <div class="sm">Next work: {% if handoff.work_day %}{{ handoff.work_day|date:"D M j" }}{% else %}<span style="color:var(--bad)">Not scheduled yet</span>{% if add_visit_url %} &middot; <a href="{{ add_visit_url }}">Add a visit</a>{% endif %}{% endif %}</div>
-      {% if handoff.materials_state %}
-      <div class="sm">Materials: {% if handoff.materials_state == "issue" or handoff.materials_state == "missing" %}<span style="color:var(--bad)">{{ handoff.materials_text }}</span>{% else %}{{ handoff.materials_text }}{% endif %}{% if materials %} &middot; <a href="{{ materials_url }}">Open materials</a>{% endif %}</div>
-      {% endif %}
-      <div class="sm">Owner: {% if handoff.owner %}{{ handoff.owner.name }}{% else %}<span style="color:var(--bad)">Unassigned</span>{% if may_assign_pm %} &middot; <a href="{{ edit_url }}">Assign a PM</a>{% endif %}{% endif %}</div>
-    </div>
-    {% endif %}
-    {% if status.hold %}
-      <p style="margin:6px 0"><b>{{ status.hold.text }}</b>{% if status.hold.expected_on %} &middot; expected {{ status.hold.expected_on|date:"M j" }}{% endif %} &middot; {{ status.hold.days }} day{{ status.hold.days|pluralize }} so far</p>
-      <p style="margin:0 0 6px" class="sm">
-        {% if status.hold.follow_up_owner %}Follow-up: <b>{{ status.hold.follow_up_owner.name }}</b>{% if status.hold.follow_up_on %}{% if status.hold.follow_up_late %}<span style="color:var(--bad)"> &middot; overdue, was due {{ status.hold.follow_up_on|date:"M j" }}</span>{% else %} &middot; by {{ status.hold.follow_up_on|date:"M j" }}{% endif %}{% else %}<span style="color:var(--bad)"> &middot; no follow-up date set</span>{% endif %}
-        {% else %}<span style="color:var(--bad)">No follow-up owner assigned</span>{% endif %}
-      </p>
-      {% if can_hold %}<form method="post" action="{% url 'job_hold_clear' job.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="jo-btn primary" id="jo-hold-clear">It cleared: no longer waiting</button></form>
-        <details style="margin-top:8px"><summary>Change what it is waiting on</summary>{% include "core/_hold_form.html" %}</details>{% endif %}
-    {% elif can_hold %}
-      <details><summary>Mark as waiting on something</summary>{% include "core/_hold_form.html" %}</details>
-    {% endif %}
-    {% if status.past_holds %}<details style="margin-top:8px"><summary class="sm">Earlier holds ({{ status.past_holds|length }})</summary><ul class="plain">{% for h in status.past_holds %}<li class="sm">{{ h.text }} &middot; {{ h.started|date:"M j" }} to {{ h.cleared|date:"M j" }} ({{ h.days }} day{{ h.days|pluralize }})</li>{% endfor %}</ul></details>{% endif %}
+  </header>
+  {% if job.heads_up %}<div class="jo-heads"><span aria-hidden="true">&#9888;</span> <b>Heads up:</b> {{ job.heads_up }}</div>{% endif %}
+
+  <section class="jo-sum" id="jo-summary" aria-labelledby="jo-sum-h">
+    <h2 id="jo-sum-h">{% if summary.handoff %}Production handoff{% else %}Production{% endif %}{% if summary.handoff %} <span class="jo-sum-est">Accepted: {% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' summary.handoff.estimate.pk %}">Version {{ summary.handoff.estimate.version }}{% if summary.handoff.estimate.tier != "single" %} &middot; {{ summary.handoff.estimate.get_tier_display }}{% endif %}</a>{% else %}Version {{ summary.handoff.estimate.version }}{% endif %}{% if summary.handoff.estimate.accepted_at %} on {{ summary.handoff.estimate.accepted_at|date:"M j" }}{% endif %}</span>{% endif %}</h2>
+    <dl class="jo-sum-grid">
+      <div id="jo-sum-owner"><dt>Project manager</dt><dd>{% if summary.owner %}<b>{{ summary.owner.name }}</b>{% else %}<span class="jo-flag warn">Unassigned</span>{% endif %}</dd></div>
+      {% if summary.follow_up %}<div id="jo-sum-followup"><dt>Follow-up owner</dt><dd>{% if summary.follow_up.owner %}<b>{{ summary.follow_up.owner.name }}</b>{% if summary.follow_up.on %}<br>{% if summary.follow_up.late %}<span class="jo-late">Overdue: was due {{ summary.follow_up.on|date:"M j" }}</span>{% else %}<span class="sm">by {{ summary.follow_up.on|date:"M j" }}</span>{% endif %}{% endif %}{% else %}<span class="jo-flag warn">Unassigned</span>{% endif %}</dd></div>{% endif %}
+      <div id="jo-sum-visit"><dt>{% if summary.visit_is_work %}Next work visit{% else %}Next visit{% endif %}</dt><dd>{% if summary.visit %}<a href="{% url 'admin:core_scheduleentry_change' summary.visit.pk %}"><b>{{ summary.visit.starts_at|localtime|date:"D M j" }}</b></a> <span class="sm">{{ summary.visit.get_kind_display }}, {{ summary.visit.starts_at|localtime|time:"g:i A" }}</span>{% else %}<span class="jo-flag{% if summary.handoff %} warn{% endif %}">No visit scheduled</span>{% endif %}</dd></div>
+      {% if summary.materials %}<div id="jo-sum-materials"><dt>Materials</dt><dd>{% with st=summary.materials.state %}{% if st == "issue" %}<span class="jo-flag bad">Not ready</span> <a href="#jo-attention">See Needs attention</a>{% elif st == "missing" %}<span class="jo-flag bad">Not ordered</span> <span class="sm">and work is coming</span>{% elif st == "none" %}<span class="jo-flag">Not ordered yet</span>{% elif st == "ordered" %}<b>Ordered</b>{% elif st == "delivered" %}<b>Delivered</b>{% else %}<b>Not needed</b>{% endif %}{% endwith %}</dd></div>{% endif %}
+    </dl>
   </section>
 
-
-  <div class="jo-bar" aria-label="More about this job">
+  <nav class="jo-tabs" id="jo-tabs" aria-label="Job sections">
+    <a href="#jo-overview" class="on" aria-current="page" data-tab="overview">Overview</a>
     <a href="{{ edit_url }}">Details</a>
     <a href="#jo-schedule">Days <small>{{ info.counts.visits }}</small></a>
     {% if can_see_money %}<a href="#jo-estimates">Estimates <small>{{ info.counts.estimates }}</small></a>
     <a href="#jo-invoices">Invoices <small>{{ info.counts.invoices }}</small></a>{% endif %}
     <a href="{% if mat_orders or materials.total or not job.no_materials %}#jo-materials{% else %}{{ tab.material_orders }}{% endif %}">Materials <small>{{ info.counts.material_orders }}</small></a>
-    <a href="{{ tab.time_entries }}" title="Opens the job form" aria-label="Time, opens the job form">Time <small>{{ info.counts.time_entries }}</small> &#8599;</a>
-    <a href="{{ tab.sub_work_orders }}" title="Opens the job form" aria-label="Subs, opens the job form">Subs <small>{{ info.counts.sub_work_orders }}</small> &#8599;</a>
+    <a href="{{ tab.time_entries }}" title="Opens the job form" aria-label="Time, opens the job form">Time <small>{{ info.counts.time_entries }}</small> <span aria-hidden="true">&#8599;</span></a>
+    <a href="{{ tab.sub_work_orders }}" title="Opens the job form" aria-label="Subs, opens the job form">Subs <small>{{ info.counts.sub_work_orders }}</small> <span aria-hidden="true">&#8599;</span></a>
     <a href="{{ photos_url }}">Photos <small>{{ info.photo_count }}</small></a>
     <a href="{{ roof_url }}" id="jo-roof">Roof pins <small>{% if roof.open %}{{ roof.open }} open{% else %}{{ roof.plans }}{% endif %}</small></a>
     <a href="#jo-notes">Notes <small>{{ info.counts.notes }}</small></a>
-  </div>
+  </nav>
 
+  <div class="jo-main" id="jo-overview">
+    <div class="jo-col">
+      <section class="jo-card jo-att" id="jo-attention" aria-labelledby="jo-att-h">
+        <h2 id="jo-att-h">Needs attention{% if attention %} <span class="jo-count">{{ attention|length }}</span>{% endif %}</h2>
+        {% if attention %}<ul class="jo-att-list">{% for a in attention %}
+          <li class="jo-att-item {{ a.tone }}" id="jo-att-{{ a.key }}">
+            <div class="jo-att-text">
+              <p class="jo-att-label"><span class="jo-tag {{ a.tone }}">{% if a.tone == "bad" %}Blocker{% else %}Check{% endif %}</span> <b>{{ a.label }}</b>{% if a.meta %} <span class="jo-att-meta">&middot; {{ a.meta }}</span>{% endif %}</p>
+              {% if a.context %}<p class="jo-att-ctx">{% for c in a.context %}{{ c }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+              {% if a.links %}<ul class="jo-att-links">{% for l in a.links %}<li>{% if l.url %}<a href="{{ l.url }}">{{ l.text }}</a>{% else %}{{ l.text }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+            </div>
+            {% if a.action %}<a class="jo-btn{% if forloop.first %} primary{% endif %}" href="{{ a.action.url }}">{{ a.action.text }}</a>{% endif %}
+          </li>{% endfor %}</ul>
+        {% else %}<p class="jo-allclear" id="jo-att-clear">{% if status.health.state == "closed" %}This job is closed.{% else %}Nothing needs attention right now.{% endif %}</p>{% endif %}
+      </section>
+      {% if guess.show %}<section class="jo-card" id="jo-guess">
+        <h2>Chance this sells</h2>
+        {% if guess.can_guess %}<p style="margin:0">{% with gjob=job gnext=guess_next %}{% include "core/_guess_form.html" %}{% endwith %}</p>
+          <p class="sm" style="margin:6px 0 0">Your honest guess. Topside keeps your first guess and later compares it with what happens.</p>
+        {% else %}<p style="margin:0">{% if guess.first %}First guess: <b>{{ guess.first }}%</b>. This job was {% if guess.state == "sold" %}sold{% else %}lost{% endif %}.{% endif %}</p>{% endif %}
+      </section>{% endif %}
+      <section class="jo-card jo-st" id="jo-status">
+        <h2>Where this job stands</h2>
+        <p style="margin:0"><span class="jo-state {{ status.health.state }}">{% if status.health.state == "ok" %}On track{% elif status.health.state == "waiting" %}Waiting{% elif status.health.state == "late" %}Needs attention{% elif status.health.state == "stalled" %}Stuck{% else %}Closed{% endif %}</span>
+          <span class="sm">&nbsp;{{ status.days_in_stage }} day{{ status.days_in_stage|pluralize }} in {{ job.stage.label }}</span></p>
+        <div class="jo-prog">
+          {% if status.stage_pos %}<div>Stage <b>{{ status.stage_pos }}</b> of <b>{{ status.stage_count }}</b><div class="jo-meter" role="img" aria-label="Stage {{ status.stage_pos }} of {{ status.stage_count }}"><i style="width:{% widthratio status.stage_pos status.stage_count 100 %}%"></i></div></div>{% endif %}
+          <div>{% if status.tasks.total %}Tasks <b>{{ status.tasks.done }}</b> of <b>{{ status.tasks.total }}</b> done ({{ status.tasks.pct }}%)<div class="jo-meter" role="img" aria-label="{{ status.tasks.pct }} percent of tasks done"><i style="width:{{ status.tasks.pct }}%"></i></div>{% else %}<span class="sm">No tasks on this job yet, so no task progress.</span>{% endif %}</div>
+        </div>
+        {% if add_visit_url or daily.can_manage or open_inspection or can_inspect %}
+        <div class="jo-quick" aria-label="Common actions" id="jo-status-actions">
+          {% if add_visit_url %}<a class="jo-btn" href="{{ add_visit_url }}" id="jo-status-add-visit">+ Add a visit</a>{% endif %}
+          {% if daily.can_manage %}<a class="jo-btn" href="{% url 'daily_report' job.pk %}" id="jo-status-daily">Write today's report</a>{% endif %}
+          {% if open_inspection %}<a class="jo-btn" href="{% url 'inspection_page' open_inspection.pk %}" id="jo-status-inspection">Open inspection <span class="sm">in progress</span></a>
+          {% elif can_inspect %}<form method="post" action="{% url 'inspection_start' job.pk %}">{% csrf_token %}<button type="submit" class="jo-btn" id="jo-status-start-inspection">Start an inspection</button></form>{% endif %}
+        </div>
+        {% endif %}
+        <div id="jo-hold" class="jo-hold">
+        {% if status.hold %}
+          {% if can_hold %}<p class="sm" style="margin:6px 0">Waiting status (what it is waiting on is under Needs attention):</p><form method="post" action="{% url 'job_hold_clear' job.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="jo-btn primary" id="jo-hold-clear">It cleared: no longer waiting</button></form>
+            <details style="margin-top:8px"><summary>Change what it is waiting on</summary>{% include "core/_hold_form.html" %}</details>{% endif %}
+        {% elif can_hold %}
+          <details><summary>Mark as waiting on something</summary>{% include "core/_hold_form.html" %}</details>
+        {% endif %}
+        </div>
+        {% if status.past_holds %}<details style="margin-top:8px"><summary class="sm">Earlier holds ({{ status.past_holds|length }})</summary><ul class="plain">{% for h in status.past_holds %}<li class="sm">{{ h.text }} &middot; {{ h.started|date:"M j" }} to {{ h.cleared|date:"M j" }} ({{ h.days }} day{{ h.days|pluralize }})</li>{% endfor %}</ul></details>{% endif %}
+      </section>
+    </div>
+
+    <aside class="jo-side" aria-label="The roof">
+      {% if roof_panel %}<section class="jo-card jo-roofview" id="{% if roofview %}jo-roofview{% else %}jo-roof-panel{% endif %}">
+        <h2>Roof</h2>
+        {% if roofview %}<a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof at {{ address|default:'this job' }}" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%" aria-hidden="true">{{ p.number }}</span>{% endfor %}</a>
+        {% else %}<div class="jo-rv-empty" id="jo-roof-empty"><span aria-hidden="true" class="jo-rv-icon">&#8962;</span><p>No roof picture yet.</p><p class="sm">Add a satellite view or upload a drawing on the roof pins page.</p></div>{% endif %}
+        <div class="jo-rv-txt">{% if roofview.open %}<p><b>{{ roofview.open }} open pin{{ roofview.open|pluralize }} on the roof</b></p>{% endif %}{% if address %}<p class="sm">{{ address }}</p>{% endif %}
+          <p><a class="jo-btn" href="{{ roof_url }}">Open roof pins</a></p></div>
+      </section>{% endif %}
+    </aside>
+  </div>
   <div class="jo-grid">
     <section class="jo-card">
       <h2>Customer and place</h2>
@@ -448,6 +539,20 @@
     node = node.parentElement;
   }
   if (changed) el.scrollIntoView();
+})();
+</script>
+<script>
+(function () {
+  // r374: the section tabs. Overview is this page; a tab that jumps to a section on it is marked as the place you are, so it reads as where you are.
+  var nav = document.getElementById('jo-tabs');
+  if (!nav) return;
+  var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+  function mark() {
+    var h = location.hash, hit = links.filter(function (a) { return a.getAttribute('href') === h; })[0] || links[0];
+    links.forEach(function (a) { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', a === links[0] ? 'page' : 'location'); else a.removeAttribute('aria-current'); });
+  }
+  window.addEventListener('hashchange', mark);
+  mark();
 })();
 </script>
 {% endblock %}

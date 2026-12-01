@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, intake_carry, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, roles, tasks
+from . import job_page, roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, intake_carry, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, roles, tasks
 from .models import Job, JobHold, Task
 from .views import _availability_card
 
@@ -36,16 +36,26 @@ def job_overview_page(request, pk):
     if handoff and not material_lists.can_view(u, job):
         # Same gate as the "Open materials" link and the Materials card itself: don't say in words what that link already hides.
         handoff = {**handoff, "materials_state": None, "materials_text": ""}
+    status = job_status.overview(job)
+    edit_url = reverse("admin:core_job_change", args=[job.pk]) + "?edit=1"
+    add_visit_url = reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else ""
+    mat_orders = deliveries.job_orders(job) if deliveries.may_see(u) else []
+    orders = mat_orders if deliveries.may_see(u) else (deliveries.job_orders(job) if job_page.may_see_materials(u, job) else [])
+    task_card = _task_card(request, job)
+    summary = job_page.summary(job, u, status=status, handoff=handoff, upcoming=info["upcoming"], edit_url=edit_url)
+    attention = job_page.attention(job, u, status=status, handoff=handoff, orders=orders, tasks_on=task_card["tasks_on"],
+                                   urls={"edit": edit_url, "add_visit": add_visit_url, "materials": reverse("material_page", args=[job.pk]), "timeline": reverse("job_timeline", args=[job.pk])})
     return render(request, "core/job_overview.html", {
+        "summary": summary, "attention": attention, "roof_panel": roof_pins.can_view(u, job),
         "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
-        "edit_url": reverse("admin:core_job_change", args=[job.pk]) + "?edit=1",
+        "edit_url": edit_url,
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]), "roof_url": reverse("roof_pins", args=[job.pk]), "roof": roof_pins.counts(job), "roofview": roof_pins.overview(job, u),
         "customer_url": reverse("customer_page", args=[job.primary_contact_id]),
         "avail": _availability_card(u, job=job),
-        "add_visit_url": reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else "",
+        "add_visit_url": add_visit_url,
         "new_estimate_url": reverse("admin:core_estimate_add") + f"?job={job.pk}&version={info['next_estimate_version']}" if u.has_perm("core.add_estimate") else "",
         "new_invoice_url": reverse("invoice_new", args=[job.pk]) if u.has_perm("core.add_invoice") else "",
         "progress_ready": pay_apps.is_set_up(job),
@@ -59,13 +69,13 @@ def job_overview_page(request, pk):
         "checklist_rows": checklists.summaries(job), "checklist_templates": checklists.templates_for_picker() if checklists.can_add(u, job) else [],
         "materials": material_lists.summary(job) if material_lists.can_view(u, job) else None,
         "materials_url": reverse("material_page", args=[job.pk]),
-        **_task_card(request, job),
-        "mat_orders": deliveries.job_orders(job) if deliveries.may_see(u) else [], "phase_sum": phases_mod.summary(job), "inspections": inspections, "open_inspection": open_inspection, "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": job_status.overview(job), "timeline": timeline, "timeline_preview": timeline_preview, "can_hold": job_status.may_change(u), "guess": close_forecast.card(job, can_edit), "guess_levels": close_forecast.LEVELS, "guess_next": request.get_full_path(), "hold_reasons": JobHold.Reason.choices,
+        **task_card,
+        "mat_orders": mat_orders, "phase_sum": phases_mod.summary(job), "inspections": inspections, "open_inspection": open_inspection, "can_inspect": inspections_mod.may_edit(u, job), "change_orders": co_mod.for_job(job) if co_mod.may_view(u) else [], "can_co": co_mod.may_edit(u), "co_added": co_mod.approved_total(job), "phase_edit": phases_mod.may_edit(u), "status": status, "timeline": timeline, "timeline_preview": timeline_preview, "can_hold": job_status.may_change(u), "guess": close_forecast.card(job, can_edit), "guess_levels": close_forecast.LEVELS, "guess_next": request.get_full_path(), "hold_reasons": JobHold.Reason.choices,
         "followup_employees": job_status.followup_owner_choices() if job_status.may_change(u) else [],
         "handoff": handoff,
         "may_assign_pm": u.has_perm("core.change_job"),
         **_portal_card(request, job),
-        "title": job.job_number or "Job",
+        "title": job.name or job.job_number or "Job",
     })
 
 

@@ -290,28 +290,38 @@ def handoff_summary(job, today=None):
     est = job.estimates.filter(status=Estimate.Status.ACCEPTED).order_by("-accepted_at", "-version", "-pk").first()
     if not est:
         return None
-    start = timezone.make_aware(timezone.datetime.combine(today, timezone.datetime.min.time()))
-    visit = (ScheduleEntry.objects.filter(job=job, kind__in=deliveries.WORK_KINDS, ends_at__gte=start)
-             .exclude(status__in=deliveries.DEAD_VISIT).order_by("starts_at").first())
+    visit = next_work(job, today)
     work_day = timezone.localtime(visit.starts_at).date() if visit else None
-    orders = deliveries.job_orders(job, today)
-    open_orders = [r for r in orders if r["info"]["state"] != "delivered"]
-    if job.no_materials:
-        materials_state, materials_text = "not_needed", "No materials needed for this job."
-    elif open_orders:
-        bad_flags = [f for r in open_orders for f in r["info"]["flags"]]
-        materials_state = "issue" if any(r["info"]["bad"] for r in open_orders) else "ordered"
-        materials_text = "; ".join(bad_flags) if bad_flags else "Ordered."
-    elif orders:
-        materials_state, materials_text = "delivered", "Delivered."
-    elif work_day and (work_day - today).days <= deliveries.NEED_ORDER_DAYS:
-        materials_state, materials_text = "missing", "Work is coming and nothing has been ordered yet."
-    else:
-        materials_state, materials_text = "none", "Not ordered yet."
+    materials_state, materials_text = materials_readiness(job, work_day, today)
     return {
         "estimate": est, "visit": visit, "work_day": work_day, "owner": job.project_manager,
         "materials_state": materials_state, "materials_text": materials_text,
     }
+
+
+def next_work(job, today=None):
+    """The next tear-off or install visit that is not over, done or called off (the handoff's "next work"), or None."""
+    today = today or timezone.localdate()
+    start = timezone.make_aware(timezone.datetime.combine(today, timezone.datetime.min.time()))
+    return (ScheduleEntry.objects.filter(job=job, kind__in=deliveries.WORK_KINDS, ends_at__gte=start)
+            .exclude(status__in=deliveries.DEAD_VISIT).order_by("starts_at").first())
+
+
+def materials_readiness(job, work_day, today=None, orders=None):
+    """(state, text) for the handoff's Materials line. state: not_needed | issue | ordered | delivered | missing | none."""
+    today = today or timezone.localdate()
+    orders = deliveries.job_orders(job, today) if orders is None else orders
+    open_orders = [r for r in orders if r["info"]["state"] != "delivered"]
+    if job.no_materials:
+        return "not_needed", "No materials needed for this job."
+    if open_orders:
+        bad_flags = [f for r in open_orders for f in r["info"]["flags"]]
+        return ("issue" if any(r["info"]["bad"] for r in open_orders) else "ordered"), ("; ".join(bad_flags) if bad_flags else "Ordered.")
+    if orders:
+        return "delivered", "Delivered."
+    if work_day and (work_day - today).days <= deliveries.NEED_ORDER_DAYS:
+        return "missing", "Work is coming and nothing has been ordered yet."
+    return "none", "Not ordered yet."
 
 
 def waiting_jobs(today=None):

@@ -355,9 +355,9 @@ class HandoffTests(DeliveryBase):
         self.client.force_login(self.office)
         r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
         self.assertContains(r, "Production handoff")
-        self.assertContains(r, "Not scheduled yet")
-        self.assertContains(r, "Materials:")                 # office can see materials, same as the page's own Materials card
-        # "Add a visit" belongs to the quick-actions bar and this card's own "not scheduled yet" prompt - not
+        self.assertContains(r, "No visit scheduled")          # r374: the production summary under the title
+        self.assertContains(r, 'id="jo-sum-materials"')       # office can see materials, same as the page's own Materials card
+        # "Add a visit" belongs to the quick-actions bar and the "No work scheduled" item under Needs attention (r374) - not
         # a third copy down in the Schedule card too, which said nothing the other two didn't already.
         self.assertEqual(r.content.decode().count("Add a visit"), 2)
 
@@ -372,7 +372,7 @@ class HandoffTests(DeliveryBase):
         self.client.force_login(self.sales)
         r = self.client.get(reverse("job_overview", args=[self.job1.pk]))
         self.assertContains(r, "Production handoff")
-        self.assertNotContains(r, "Materials:")
+        self.assertNotContains(r, 'id="jo-sum-materials"')
         self.assertNotContains(r, "Open materials")
 
 

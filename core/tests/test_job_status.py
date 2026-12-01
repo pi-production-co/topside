@@ -204,7 +204,8 @@ class PageTests(StatusBase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(JobHold.objects.get().note, "State Farm check")
         page = self.client.get(reverse("job_overview", args=[self.job1.pk]))
-        self.assertContains(page, "Waiting on insurance: State Farm check")
+        self.assertContains(page, "<b>Waiting on insurance</b>")          # r374: said once, under Needs attention, with the note
+        self.assertContains(page, "State Farm check")
         self.assertContains(page, "jo-hold-clear")
         self.client.post(reverse("job_hold_clear", args=[self.job1.pk]))
         self.assertIsNotNone(JobHold.objects.get().cleared_at)
@@ -219,7 +220,8 @@ class PageTests(StatusBase):
         hold = JobHold.objects.get()
         self.assertEqual((hold.follow_up_owner, hold.follow_up_on), (owner, self.today - timedelta(days=1)))
         page = self.client.get(reverse("job_overview", args=[self.job1.pk]))
-        self.assertContains(page, f"Follow-up: <b>{owner.name}</b>")
+        self.assertContains(page, f'<div id="jo-sum-followup"><dt>Follow-up owner</dt><dd><b>{owner.name}</b>')     # r374: the production summary
+        self.assertContains(page, f"Follow-up: {owner.name}, overdue")                                                 # and the hold under Needs attention
         self.assertContains(page, "overdue")
         self.client.post(reverse("job_hold_clear", args=[self.job1.pk]))
         hold.follow_up_task.refresh_from_db()
