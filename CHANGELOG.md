@@ -1320,3 +1320,15 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **Refined typography everywhere**: Inter (already part of the app, nothing downloaded) with its softer alternates switched on (a single-storey "a" and open digits), smoother rendering, tighter page titles, and numbers that line up in every table, total and count.
 - The three redesigned pages now take their look from the design system; `core/_warm_theme.html` only points each page's older color names at it.
 - No migration and no new rules. Code: `core/static/core/design.css` (new), `config/settings.py` (`UNFOLD["STYLES"]`), `core/templates/core/_warm_theme.html`. Tests: `core/tests/test_dashboard_look.py`.
+
+
+## r383 - The live server runs two workers, and render.yaml matches the plan you pay for
+
+- **Two web workers instead of one** (`--workers 2 --threads 4`): up to 8 page loads at once instead of 4. More importantly, one slow job (a big import, a long report, a QuickBooks sync) no longer makes everyone else wait. Fits easily in the 2 GB the web service now has.
+- **render.yaml now says 1 CPU / 2 GB** (`plan: 1c-2gb`), the size the service was raised to in the Render dashboard. Before, it still said the old 0.5 CPU / 512 MB, which a Blueprint sync could have set back.
+- **Made safe for two workers.** A worker is a separate process, so anything kept in one worker's memory is invisible to the other:
+  - **The automatic daily backup** is claimed with a small file in the backups folder, so two workers never make it at the same moment. A claim left by a worker stopped mid-backup expires after 3 hours.
+  - **Setup > Map locations** keeps its progress in a small shared file. The progress page is right whichever worker answers, and Start on the other worker no longer begins a second run.
+  - The writing helper's per-person question limit and the hourly error-email limit are still counted per worker. At worst a person gets twice the question limit, or one error is emailed twice; both are harmless.
+- The database plan in render.yaml is unchanged (0.1 CPU / 256 MB). If it was upgraded in the dashboard too, render.yaml should be updated to match.
+- No migration. Code: `render.yaml`, `core/backup.py`, `core/map_locations.py`, `core/assistant.py` (comment). Tests: `core/tests/test_two_workers.py` (new); `test_reminders_places.py` updated.
