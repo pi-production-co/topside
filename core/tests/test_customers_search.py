@@ -382,7 +382,9 @@ class DirectoryTests(PipelineTestBase):
     def test_phone_matches_whatever_the_formatting(self):
         for q in ("5015550142", "501-555-0142", "555 0142", "(501) 555"):
             self.assertEqual(self.names(q=q), ["Pat Hayes"], q)
-        self.assertEqual(self.names(q="99"), [])          # too short to count as a phone fragment, and nothing else has it
+        taken = " ".join(Job.objects.values_list("job_number", flat=True))       # job numbers are J + the database id, which differs from run to run
+        two = next(d for d in ("99", "88", "77", "66", "33") if d not in taken)
+        self.assertEqual(self.names(q=two), [])           # too short to count as a phone fragment, and nothing else has it
 
     def test_all_words_must_match_somewhere_on_the_customer(self):
         self.assertEqual(self.names(q="hayes elm"), ["Pat Hayes"])
