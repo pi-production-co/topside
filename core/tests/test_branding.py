@@ -226,7 +226,7 @@ class BrandSettingsTests(PipelineTestBase):
     def test_custom_pages_use_the_brand_color_not_a_hardcoded_one(self):
         import pathlib
         folder = pathlib.Path(__file__).parent.parent / "templates" / "core"
-        for name in ("customer_page.html", "job_overview.html", "_tree_styles.html", "pipeline_board.html", "schedule_board.html", "_board_toast.html"):
+        for name in ("customer_page.html", "job_overview.html", "_warm_theme.html", "dashboard.html", "_tree_styles.html", "pipeline_board.html", "schedule_board.html", "_board_toast.html"):
             text = (folder / name).read_text()
             self.assertIn("var(--color-primary-", text, name)
             for line in text.splitlines():

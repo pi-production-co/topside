@@ -72,21 +72,12 @@
   .jo-tl li.today { font-weight:700; } .jo-tl li.late { color:var(--bad); } .jo-tl .sub { color:var(--muted); font-size:.82rem; }
   .jo-tl .k { color:var(--muted); font-size:.74rem; text-transform:uppercase; letter-spacing:.05em; margin-right:6px; }
 </style>
+{% include "core/_warm_theme.html" %}
 <style>
-  /* r374: warmer work surfaces, slate navigation, deep blue actions. Only this page; the names match the tokens the cards below already use. */
-  .jo { --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --text:#1c1917; --muted:#57534e; --accent:var(--color-primary-700,#1d4ed8); --primary:var(--color-primary-700,#1d4ed8); --primary-hover:var(--color-primary-800,#1e3a8a);
-        --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --bad:#b91c1c; --bad-bg:#fee2e2; --focus:var(--color-primary-700,#1d4ed8);
-        --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
-        background:var(--page); border-radius:16px; padding:16px; max-width:1180px; }
-  .dark .jo { --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --text:#f1f5f9; --muted:#cbd5e1; --accent:var(--color-primary-300,#93c5fd); --primary:var(--color-primary-600,#2563eb); --primary-hover:var(--color-primary-700,#1d4ed8);
-        --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --bad:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24;
-        --nav:#020617; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24; }
-  .jo :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+  /* r374: what is the job page's own; the shared look (tokens, tabs, summary, Needs attention) is in core/_warm_theme.html (r376). */
+  .jo { max-width:1180px; }
   .jo .jo-btn { border-radius:8px; }
-  .jo .jo-btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
-  .jo .jo-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
   .jo .jo-btn:not(.primary):hover { border-color:var(--muted); }
-  .jo .sm { color:var(--muted); }
   .jo-top { align-items:flex-start; background:var(--bg); padding:16px 20px; gap:12px 20px; }
   .jo-title { min-width:0; flex:1 1 360px; }
   .jo-top h1 { font-size:1.85rem; line-height:1.2; letter-spacing:-.01em; overflow-wrap:anywhere; }
@@ -96,24 +87,8 @@
   .jo-badge.stage { border-color:var(--primary); color:var(--accent); background:transparent; }
   .jo-sub { margin:8px 0 0; }
   .jo-heads { color:var(--warn); background:var(--warn-bg); border-color:var(--warn); }
-  .jo-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
-  .jo-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   .jo-sum-est { text-transform:none; letter-spacing:0; font-weight:600; margin-left:8px; }
-  .jo-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
-  .jo-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
-  .jo-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
-  .jo-sum-grid dd { margin:2px 0 0; font-size:1rem; overflow-wrap:anywhere; }
-  .jo-flag { display:inline-block; font-weight:700; font-size:.88rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
-  .jo-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
   .jo-late { color:var(--bad); font-weight:700; font-size:.9rem; }
-  .jo-flag.bad { color:var(--bad); border-color:var(--bad); background:var(--bad-bg); }
-  .jo-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav); -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#64748b transparent; }
-  .jo-tabs::-webkit-scrollbar { height:6px; } .jo-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; } .jo-tabs::-webkit-scrollbar-track { background:transparent; }
-  .jo-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text); font-weight:650; font-size:.92rem; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
-  .jo-tabs a small { color:inherit; opacity:.8; font-weight:600; }
-  .jo-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); }
-  .jo-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
-  .jo-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
   .jo-main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start; margin-bottom:14px; scroll-margin-top:12px; }
   .jo-col { min-width:0; display:flex; flex-direction:column; gap:14px; }
   .jo-col > .jo-card, .jo-col > .jo-st { margin:0; }
@@ -121,21 +96,7 @@
   @media (max-width:900px) { .jo-main { grid-template-columns:minmax(0,1fr); } }
   .jo-card { background:var(--bg); }
   .jo-card h2 { color:var(--muted); }
-  .jo-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--bad); color:var(--bg); text-align:center; letter-spacing:0; margin-left:4px; }
-  .jo-att-list { list-style:none; margin:0; padding:0; }
-  .jo-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px; border-top:1px solid var(--line); border-left:4px solid var(--warn); margin-left:-4px; }
-  .jo-att-item:first-child { border-top:0; }
-  .jo-att-item.bad { border-left-color:var(--bad); }
-  .jo-att-text { flex:1 1 260px; min-width:0; }
-  .jo-att-label { margin:0; font-size:1rem; }
-  .jo-att-meta { color:var(--muted); font-weight:600; }
-  .jo-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
-  .jo-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
   .jo-att-links li { padding:1px 0; }
-  .jo-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
-  .jo-tag.bad { background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad); }
-  .jo-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
-  .jo-allclear { margin:0; color:var(--good); font-weight:650; }
   .jo-hold { margin-top:6px; scroll-margin-top:12px; }
   .jo-roofview { display:block; padding:14px; margin:0; }
   .jo-rv-pic { width:100%; max-width:none; }
@@ -143,7 +104,7 @@
   .jo-rv-empty p { margin:0; } .jo-rv-icon { font-size:1.6rem; color:var(--muted); line-height:1; }
   .jo-rv-txt { margin-top:10px; } .jo-rv-txt p { margin:4px 0 0; } .jo-rv-txt p:last-child { margin-top:10px; }
   @media (max-width:900px) { .jo-rv-pic { max-width:360px; } }
-  @media (max-width:600px) { .jo { padding:10px; border-radius:0; } .jo-top { padding:12px 14px; } .jo-top h1 { font-size:1.5rem; } .jo-sum { padding:12px 14px; } }
+  @media (max-width:600px) { .jo-top { padding:12px 14px; } .jo-top h1 { font-size:1.5rem; } }
   .jo-grid .jo-card { scroll-margin-top:12px; }
 </style>
 {% endblock %}

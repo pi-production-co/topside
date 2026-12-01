@@ -1,0 +1,66 @@
+<style>
+  /* r376: the look the job page (r374), customer page (r375) and dashboard share: warm off-white surfaces, slate section tabs, the brand color (a deep shade) for
+     main buttons and links, red kept for blockers. One copy here; each page includes it after its own styles and keeps only what is its own.
+     Page roots: .jo (job), .cp (customer), .db (dashboard). The token names match the ones each page's cards already use. */
+  .jo, .cp, .db {
+    --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --line-strong:#d6cdbf; --text:#1c1917; --muted:#57534e;
+    --accent:var(--color-primary-700,#1d4ed8); --primary:var(--color-primary-700,#1d4ed8); --primary-hover:var(--color-primary-800,#1e3a8a);
+    --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --bad:#b91c1c; --danger:#b91c1c; --bad-bg:#fee2e2; --focus:var(--color-primary-700,#1d4ed8);
+    --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
+    background:var(--page); border-radius:16px; padding:16px; }
+  .dark .jo, .dark .cp, .dark .db {
+    --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --line-strong:#475569; --text:#f1f5f9; --muted:#cbd5e1;
+    --accent:var(--color-primary-300,#93c5fd); --primary:var(--color-primary-600,#2563eb); --primary-hover:var(--color-primary-700,#1d4ed8);
+    --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --bad:#fca5a5; --danger:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24; --nav:#020617; }
+  .jo :focus-visible, .cp :focus-visible, .db :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+  .jo .sm, .cp .sm, .db .sm { color:var(--muted); }
+
+  /* buttons: the brand color, deep */
+  .jo .jo-btn.primary, .cp .cp-btn.primary, .db .db-btn.primary { background:var(--primary); border-color:var(--primary); color:#fff !important; }
+  .jo .jo-btn.primary:hover, .cp .cp-btn.primary:hover, .db .db-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
+
+  /* the summary strip under the title */
+  .jo-sum, .cp-sum, .db-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
+  .jo-sum h2, .cp-sum h2, .db-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .jo-sum-grid, .cp-sum-grid, .db-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
+  .jo-sum-grid > div, .cp-sum-grid > div, .db-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
+  .jo-sum-grid dt, .cp-sum-grid dt, .db-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
+  .jo-sum-grid dd, .cp-sum-grid dd, .db-sum-grid dd { margin:2px 0 0; overflow-wrap:anywhere; line-height:1.45; }
+  .jo-flag, .cp-flag, .db-flag { display:inline-block; font-weight:700; font-size:.86rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); }
+  .jo-flag.warn, .cp-flag.warn, .db-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
+  .jo-flag.bad, .cp-flag.bad, .db-flag.bad { color:var(--bad); border-color:var(--bad); background:var(--bad-bg); }
+
+  /* the section tabs: slate */
+  .jo-tabs, .cp-tabs, .db-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav);
+    -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#64748b transparent; }
+  .jo-tabs::-webkit-scrollbar, .cp-tabs::-webkit-scrollbar, .db-tabs::-webkit-scrollbar { height:6px; }
+  .jo-tabs::-webkit-scrollbar-thumb, .cp-tabs::-webkit-scrollbar-thumb, .db-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; }
+  .jo .jo-tabs a, .cp .cp-tabs a, .db .db-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text);
+    font-weight:650; font-size:.92rem; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
+  .jo .jo-tabs a small, .cp .cp-tabs a small, .db .db-tabs a small { color:inherit; opacity:.8; font-weight:600; }
+  .jo .jo-tabs a:hover, .cp .cp-tabs a:hover, .db .db-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); text-decoration:none; }
+  .jo .jo-tabs a.on, .cp .cp-tabs a.on, .db .db-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
+  .jo .jo-tabs a:focus-visible, .cp .cp-tabs a:focus-visible, .db .db-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
+
+  /* Needs attention */
+  .jo-count, .cp-count, .db-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--bad); color:var(--bg); text-align:center; letter-spacing:0; margin-left:4px; }
+  .jo-att-list, .cp-att-list, .db-att-list { list-style:none; margin:0; padding:0; }
+  .jo-att-item, .cp-att-item, .db-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px;
+    border-top:1px solid var(--line); border-left:4px solid var(--warn); }
+  .jo-att-item:first-child, .cp-att-item:first-child, .db-att-item:first-child { border-top:0; }
+  .jo-att-item.bad, .cp-att-item.bad, .db-att-item.bad { border-left-color:var(--bad); }
+  .jo-att-text, .cp-att-text, .db-att-text { flex:1 1 260px; min-width:0; }
+  .jo-att-label, .cp-att-label, .db-att-label { margin:0; font-size:1rem; }
+  .jo-att-meta, .cp-att-meta, .db-att-meta { color:var(--muted); font-weight:600; }
+  .jo-att-ctx, .cp-att-ctx, .db-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
+  .jo-att-links, .cp-att-links, .db-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
+  .jo-tag, .cp-tag, .db-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
+  .jo-tag.bad, .cp-tag.bad, .db-tag.bad { background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad); }
+  .jo-tag.warn, .cp-tag.warn, .db-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
+  .jo-allclear, .cp-allclear, .db-allclear { margin:0; color:var(--good); font-weight:650; }
+
+  @media (max-width:600px) {
+    .jo, .cp, .db { padding:10px; border-radius:0; }
+    .jo-sum, .cp-sum, .db-sum { padding:12px 14px; }
+  }
+</style>

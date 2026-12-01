@@ -676,7 +676,7 @@ class NeedsAttentionTests(DashboardBase):
         self.invoice(self.hayes, 100000, due=timezone.localdate() - timedelta(days=3))
         import re
         html = self.client.get(reverse("dashboard")).content.decode()
-        hrefs = re.findall(r'<a class="row [a-z]+" href="([^"]+)"', html)
+        hrefs = re.findall(r'<a class="db-btn" href="([^"]+)" aria-label="Open: ', html)          # r376: each item's Open button
         self.assertGreaterEqual(len(hrefs), 6)
         for h in hrefs:
             self.assertEqual(self.client.get(h).status_code, 200, h)

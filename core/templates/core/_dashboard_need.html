@@ -1,0 +1,7 @@
+<li class="db-att-item {{ i.level }}" data-need="{{ i.key }}">
+        <div class="db-att-text">
+          <p class="db-att-label"><span class="db-tag {{ i.level }}">{% if i.level == "bad" %}Blocker{% else %}Check{% endif %}</span> <b><span class="db-n" title="{{ i.count }}">{% if i.count > 99 %}99+{% else %}{{ i.count }}{% endif %}</span> {{ i.text }}</b></p>
+          {% if i.names %}<p class="db-att-ctx">{{ i.names }}</p>{% endif %}
+        </div>
+        {% if i.url %}<a class="db-btn" href="{{ i.url }}" aria-label="Open: {% if i.count > 99 %}99+{% else %}{{ i.count }}{% endif %} {{ i.text }}">Open</a>{% endif %}
+      </li>

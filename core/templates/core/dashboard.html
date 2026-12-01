@@ -98,14 +98,38 @@
     .db-hist .nums { display: none; }
   }
 </style>
+{% include "core/_warm_theme.html" %}
+<style>
+  /* r376: the dashboard's own part of the shared look (core/_warm_theme.html). */
+  .db { max-width:1180px; }
+  .db-hero { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:12px; align-items:center; }
+  .db-hero-text { min-width:0; flex:1 1 320px; }
+  .db-hello { font-size:1.85rem; letter-spacing:-.01em; }
+  .db-quick { flex:1 1 100%; margin:0; }
+  .db-btn { min-height:40px; padding:8px 16px; font-size:.92rem; font-weight:700; }
+  .db-btn:hover { border-color:var(--muted); }
+  .db-range { background:var(--bg-soft); }
+  .db-range a { min-height:36px; display:inline-flex; align-items:center; white-space:nowrap; }
+  @media (max-width:600px) { .db-range a { padding:6px 10px; } }
+  .db-range a.on { background:var(--primary); color:#fff; }
+  .db-h { scroll-margin-top:12px; color:var(--muted); }
+  .db-card h3 { color:var(--text); }
+  .db-att { margin-bottom:6px; scroll-margin-top:12px; }
+  .db-att > h2 { margin:0 0 4px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .db-att .db-n { font-variant-numeric:tabular-nums; }
+  .db-att details.db-more { border-top:1px solid var(--line); }
+  .db-att details.db-more summary { cursor:pointer; padding:10px 0; color:var(--accent); font-weight:650; font-size:.9rem; min-height:40px; display:flex; align-items:center; }
+  .db-sum-grid dd a { text-decoration:none; }
+  @media (max-width:600px) { .db-hero { padding:12px 14px; } .db-hello { font-size:1.5rem; } }
+</style>
 {% endblock %}
 
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
 <div class="db" id="db-root">
-  <div class="db-hero">
-    <div>
+  <header class="db-hero">
+    <div class="db-hero-text">
       <h1 class="db-hello" id="db-hello">{{ hello }}</h1>
       <div class="db-date">{{ date_line }} &middot; {{ company }}</div>
     </div>
@@ -114,7 +138,15 @@
       {% for key, label in ranges %}<a href="?range={{ key }}"{% if d.range_key == key %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
     </nav>
     {% endif %}
-  </div>
+    {% if myday_url or can_add_customer or can_add_job or can_add_estimate_visit %}
+    <div class="db-quick">
+      {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
+      {% if can_add_customer %}<a class="db-btn{% if not myday_url %} primary{% endif %}" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
+      {% if can_add_job %}<a class="db-btn{% if not myday_url and not can_add_customer %} primary{% endif %}" href="{{ add_job_url }}">+ New job</a>{% endif %}
+      {% if can_add_estimate_visit %}<a class="db-btn" href="{{ add_estimate_visit_url }}" title="Book an estimator's visit to a customer">Schedule estimate visit</a>{% endif %}
+    </div>
+    {% endif %}
+  </header>
 
   {% if backup_warning %}
   <div class="db-card" id="db-backup-warning" style="border-color:var(--warn,#b45309);margin-bottom:12px">
@@ -156,31 +188,44 @@
   </script>
   {% endif %}
 
-  <div class="db-quick">
-    {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
-    {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}
-    {% if can_add_job %}<a class="db-btn{% if not can_add_customer %} primary{% endif %}" href="{{ add_job_url }}">+ New job</a>{% endif %}
-    {% if can_add_estimate_visit %}<a class="db-btn" href="{{ add_estimate_visit_url }}" title="Book an estimator's visit to a customer">Schedule estimate visit</a>{% endif %}
-    {% if can_schedule %}<a class="db-btn" href="{{ links.schedule }}">Schedule</a><a class="db-btn" href="{{ links.visits }}">Visit list</a>{% endif %}
-    {% if can_pipeline %}<a class="db-btn" href="{{ links.pipeline }}">Pipeline</a>{% endif %}
-    {% if can_customers %}<a class="db-btn" href="{{ links.customers }}">Customers</a>{% endif %}
-    <a class="db-btn" href="{{ links.apps }}">All records</a>
-  </div>
+  {% if d.schedule or d.receivables or d.pipeline or clocked_in is not None %}
+  <section class="db-sum" id="db-summary" aria-labelledby="db-sum-h">
+    <h2 id="db-sum-h">Today at a glance</h2>
+    <dl class="db-sum-grid">
+      {% if d.schedule %}<div id="db-sum-visits"><dt>Visits</dt><dd><a href="{{ links.schedule }}" id="db-today-count"><b>{{ d.schedule.today_count }}</b> today</a><br><a class="sm" href="{{ links.week }}" id="db-week-count">{{ d.schedule.week_count }} in the next 7 days</a></dd></div>
+      <div id="db-sum-crews"><dt>Crews assigned</dt><dd>{% if d.schedule.unassigned_count %}<a class="db-flag warn" href="{{ links.unassigned }}" id="db-unassigned">{{ d.schedule.unassigned_count }} with nobody</a><br><span class="sm">in the next 2 weeks</span>{% else %}<b>Everyone assigned</b><br><span class="sm">next 2 weeks</span>{% endif %}</dd></div>{% endif %}
+      {% if d.pipeline %}<div id="db-sum-jobs"><dt>Open jobs</dt><dd><a href="{{ links.pipeline }}"><b>{{ d.pipeline.open_jobs }}</b></a> <span class="sm">{{ d.pipeline.open_value_cents|dollars }} in play</span>{% if d.pipeline.stale_count %}<br><span class="db-flag warn">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</span>{% endif %}</dd></div>{% endif %}
+      {% if d.receivables %}<div id="db-sum-money"><dt>Overdue</dt><dd>{% if d.receivables.overdue_cents %}<a href="{{ d.owed_urls.overdue }}"><b>{{ d.receivables.overdue_cents|dollars }}</b></a> <span class="db-flag bad">{{ d.receivables.overdue_count }} past due</span>{% else %}<b>Nothing overdue</b>{% endif %}<br><span class="sm">{{ d.receivables.owed_cents|dollars }} owed in all</span></dd></div>{% endif %}
+      {% if clocked_in is not None %}<div id="db-sum-clock"><dt>On the clock</dt><dd><a href="#db-clocked"><b>{{ clocked_in|length }}</b> {% if clocked_in|length == 1 %}person{% else %}people{% endif %}</a></dd></div>{% endif %}
+    </dl>
+  </section>
+  {% endif %}
+
+  <nav class="db-tabs" id="db-tabs" aria-label="Dashboard sections and pages">
+    <a href="#db-root" class="on" aria-current="page" data-tab="overview">Overview</a>
+    {% if d.schedule or d.pipeline %}<a href="#db-now">{% if d.schedule %}Right now{% else %}Pipeline{% endif %}</a>{% endif %}
+    {% if d.stats %}<a href="#db-results">Results</a>{% endif %}
+    {% if d.receivables %}<a href="#db-money">Money</a>{% endif %}
+    {% if show.activity %}<a href="#db-activity-h">Activity</a>{% endif %}
+    {% if can_schedule %}<a href="{{ links.schedule }}">Schedule <span aria-hidden="true">&#8599;</span></a><a href="{{ links.visits }}">Visit list <span aria-hidden="true">&#8599;</span></a>{% endif %}
+    {% if can_pipeline %}<a href="{{ links.pipeline }}">Pipeline <span aria-hidden="true">&#8599;</span></a>{% endif %}
+    {% if can_customers %}<a href="{{ links.customers }}">Customers <span aria-hidden="true">&#8599;</span></a>{% endif %}
+    <a href="{{ links.apps }}">All records <span aria-hidden="true">&#8599;</span></a>
+  </nav>
 
   {% if needs_checked %}
-  <section class="db-need" id="db-need" aria-label="Needs attention">
-    <h2>Needs attention{% if needs %} <span style="color:var(--muted);font-weight:500">&middot; {{ needs|length }} thing{{ needs|length|pluralize }}</span>{% endif %}</h2>
-    {% for i in needs|slice:":3" %}
-    <a class="row {{ i.level }}" href="{{ i.url }}" data-need="{{ i.key }}"><span class="n" title="{{ i.count }}">{% if i.count > 99 %}99+{% else %}{{ i.count }}{% endif %}</span><span>{{ i.text }}</span><span class="go">Fix &rarr;</span>{% if i.names %}<span class="names">{{ i.names }}</span>{% endif %}</a>
-    {% empty %}<div class="ok">&#10003; All clear. Nothing needs you right now.</div>{% endfor %}
+  <section class="db-card db-att" id="db-need" aria-labelledby="db-need-h">
+    <h2 id="db-need-h">Needs attention{% if needs %} <span class="db-count">{{ needs|length }}</span>{% endif %}</h2>
+    {% if needs %}<ul class="db-att-list">
+    {% for i in needs|slice:":3" %}{% include "core/_dashboard_need.html" %}{% endfor %}
+    </ul>
     {% if needs|length > 3 %}
     <details class="db-more">
       <summary>Show all ({{ needs|length }})</summary>
-      {% for i in needs|slice:"3:" %}
-      <a class="row {{ i.level }}" href="{{ i.url }}" data-need="{{ i.key }}"><span class="n" title="{{ i.count }}">{% if i.count > 99 %}99+{% else %}{{ i.count }}{% endif %}</span><span>{{ i.text }}</span><span class="go">Fix &rarr;</span>{% if i.names %}<span class="names">{{ i.names }}</span>{% endif %}</a>
-      {% endfor %}
+      <ul class="db-att-list">{% for i in needs|slice:"3:" %}{% include "core/_dashboard_need.html" %}{% endfor %}</ul>
     </details>
     {% endif %}
+    {% else %}<p class="db-allclear">&#10003; All clear. Nothing needs you right now.</p>{% endif %}
   </section>
   {% endif %}
 
@@ -189,7 +234,7 @@
   {% endif %}
 
   {% if d.stats %}
-  <div class="db-h">Results <small>{{ d.label }}, compared with {{ d.prev_label }}</small></div>
+  <div class="db-h" id="db-results">Results <small>{{ d.label }}, compared with {{ d.prev_label }}</small></div>
   <div class="db-tiles" id="db-stats">
     {% for s in d.stats %}
     <div class="db-tile{% if s.url %} link{% endif %}" data-stat="{{ s.key }}">
@@ -209,7 +254,7 @@
   {% endif %}
 
   {% if d.schedule %}
-  <div class="db-h">Right now</div>
+  <div class="db-h" id="db-now">Right now</div>
   <div class="db-grid">
     <div class="db-card" id="db-today">
       <h3>Today&rsquo;s visits</h3>
@@ -221,11 +266,6 @@
       </div>
       {% empty %}<div class="db-empty">Nothing scheduled today.</div>{% endfor %}
       {% if d.schedule.more_today %}<div class="db-empty"><a href="{{ links.schedule }}">+ {{ d.schedule.more_today }} more on the schedule</a></div>{% endif %}
-      <div class="db-facts">
-        <a href="{{ links.schedule }}" id="db-today-count"><b>{{ d.schedule.today_count }}</b> today</a>
-        <a href="{{ links.week }}" id="db-week-count"><b>{{ d.schedule.week_count }}</b> in the next 7 days</a>
-        {% if d.schedule.unassigned_count %}<a class="warn" href="{{ links.unassigned }}" id="db-unassigned">{{ d.schedule.unassigned_count }} visit{{ d.schedule.unassigned_count|pluralize }} in the next 2 weeks with nobody assigned &rarr;</a>{% else %}<span>Every upcoming visit has someone assigned.</span>{% endif %}
-      </div>
     </div>
 
     {% if d.weather %}
@@ -258,7 +298,7 @@
     {% endif %}
   </div>
   {% elif d.pipeline %}
-  <div class="db-h">Pipeline</div>
+  <div class="db-h" id="db-now">Pipeline</div>
   <div class="db-grid">
     <div class="db-card" id="db-pipeline">
       <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
@@ -283,7 +323,7 @@
   {% endif %}
 
   {% if d.receivables %}
-  <div class="db-h">Money</div>
+  <div class="db-h" id="db-money">Money</div>
   <div class="db-tiles" id="db-owed">
     <div class="db-tile link{% if d.receivables.owed_cents %} warn{% endif %}"><a class="db-stretch" href="{{ d.owed_urls.owed }}" aria-label="Open who owes you"></a><div class="lbl">Owed to you</div><div class="val">{{ d.receivables.owed_cents|dollars }}</div><div class="sub">{{ d.receivables.owed_count }} sent invoice{{ d.receivables.owed_count|pluralize }} unpaid</div></div>
     <div class="db-tile link{% if d.receivables.overdue_cents %} bad{% endif %}"><a class="db-stretch" href="{{ d.owed_urls.overdue }}" aria-label="Open overdue invoices"></a><div class="lbl">Overdue</div><div class="val">{{ d.receivables.overdue_cents|dollars }}</div><div class="sub">{{ d.receivables.overdue_count }} past due date{% if d.receivables.owed_count %} &middot; <a href="{{ links.unpaid }}">who owes you</a>{% endif %}</div></div>
@@ -325,7 +365,7 @@
   {% endif %}
 
   {% if show.activity %}
-  <div class="db-h">Recent activity</div>
+  <div class="db-h" id="db-activity-h">Recent activity</div>
   <div class="db-card" id="db-activity">
     {% for a in d.activity %}
     <div class="db-act"><span class="k">{{ a.kind }}</span><span class="tx">{% if a.url %}<a href="{{ a.url }}">{{ a.job }}</a> {% endif %}<b>{{ a.who }}</b> &middot; {{ a.text }}<div class="w">{{ a.when }}</div></span></div>
@@ -333,4 +373,15 @@
   </div>
   {% endif %}
 </div>
+<script>
+(function () {
+  // r376: Overview is this page; a tab that jumps to a section is marked while you are there (same as the job and customer pages).
+  var links = Array.prototype.slice.call(document.querySelectorAll('#db-tabs a[href^="#"]'));
+  function mark() {
+    var hit = links.filter(function (a) { return a.getAttribute('href') === location.hash; })[0] || links[0];
+    links.forEach(function (a) { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', a === links[0] ? 'page' : 'location'); else a.removeAttribute('aria-current'); });
+  }
+  if (links.length) { window.addEventListener('hashchange', mark); mark(); }
+})();
+</script>
 {% endblock %}

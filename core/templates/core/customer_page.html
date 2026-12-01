@@ -75,62 +75,20 @@
   .cp-more { font-size: .8rem; color: var(--muted); margin: 4px 0 0; }
   .cp-warn { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin-bottom: 16px; }
 </style>
+{% include "core/_warm_theme.html" %}
 <style>
-  /* r375: the job page's look (r374) on the customer page: warm off-white surfaces, slate tabs, deep blue actions. Only this page; the names match the tokens the cards below already use. */
-  .cp { --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --line-strong:#d6cdbf; --text:#1c1917; --muted:#57534e; --accent:var(--color-primary-700,#1d4ed8); --primary:var(--color-primary-700,#1d4ed8); --primary-hover:var(--color-primary-800,#1e3a8a);
-        --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --danger:#b91c1c; --bad-bg:#fee2e2; --focus:var(--color-primary-700,#1d4ed8);
-        --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
-        background:var(--page); border-radius:16px; padding:16px; }
-  .dark .cp { --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --line-strong:#475569; --text:#f1f5f9; --muted:#cbd5e1; --accent:var(--color-primary-300,#93c5fd); --primary:var(--color-primary-600,#2563eb); --primary-hover:var(--color-primary-700,#1d4ed8);
-        --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --danger:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24;
-        --nav:#020617; }
-  .cp :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
-  .cp .sm { color:var(--muted); font-size:.86rem; }
+  /* r375: what is the customer page's own; the shared look (tokens, tabs, summary, Needs attention) is in core/_warm_theme.html (r376). */
   .cp-btn { min-height:40px; padding:8px 16px; font-size:.92rem; font-weight:700; }
-  .cp-btn.primary { background:var(--primary); border-color:var(--primary); }
-  .cp-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
   .cp-head { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:12px; }
   .cp-title { min-width:0; flex:1 1 360px; }
   .cp-head h1 { font-size:1.85rem; line-height:1.2; font-weight:750; letter-spacing:-.01em; overflow-wrap:anywhere; margin-bottom:6px; }
   .cp-meta { color:var(--muted); }
   .cp-warn { color:var(--text); background:var(--warn-bg); border-color:var(--warn); }
-  .cp-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
-  .cp-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  .cp-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
-  .cp-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
-  .cp-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
-  .cp-sum-grid dd { margin:2px 0 0; overflow-wrap:anywhere; line-height:1.45; }
-  .cp-flag { display:inline-block; font-weight:700; font-size:.86rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); }
-  .cp-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
-  .cp-flag.bad { color:var(--danger); border-color:var(--danger); background:var(--bad-bg); }
-  .cp-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav); -webkit-overflow-scrolling:touch;
-             scrollbar-width:thin; scrollbar-color:#64748b transparent; }
-  .cp-tabs::-webkit-scrollbar { height:6px; } .cp-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; } .cp-tabs::-webkit-scrollbar-track { background:transparent; }
-  .cp .cp-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text); font-weight:650; font-size:.92rem;
-                   text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
-  .cp .cp-tabs a small { color:inherit; opacity:.8; font-weight:600; }
-  .cp .cp-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); text-decoration:none; }
-  .cp .cp-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
-  .cp .cp-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
   .cp-grid { gap:14px; scroll-margin-top:12px; }
   .cp-card { margin-bottom:14px; }
   .cp-card > h2 { background:transparent; }
-  .cp-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--danger); color:var(--bg); text-align:center; letter-spacing:0; margin-left:6px; }
   .cp-att > h2 { justify-content:flex-start; }
-  .cp-att-list { list-style:none; margin:0; padding:0; }
-  .cp-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px; border-top:1px solid var(--line); border-left:4px solid var(--warn); }
-  .cp-att-item:first-child { border-top:0; }
-  .cp-att-item.bad { border-left-color:var(--danger); }
-  .cp-att-text { flex:1 1 260px; min-width:0; }
-  .cp-att-label { margin:0; font-size:1rem; }
-  .cp-att-meta { color:var(--muted); font-weight:600; }
-  .cp-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
-  .cp-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
-  .cp-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
-  .cp-tag.bad { background:var(--bad-bg); color:var(--danger); border:1px solid var(--danger); }
-  .cp-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
-  .cp-allclear { margin:0; color:var(--good); font-weight:650; }
-  @media (max-width:600px) { .cp { padding:10px; border-radius:0; } .cp-head { padding:12px 14px; } .cp-head h1 { font-size:1.5rem; } .cp-sum { padding:12px 14px; } }
+  @media (max-width:600px) { .cp-head { padding:12px 14px; } .cp-head h1 { font-size:1.5rem; } }
 </style>
 {% endblock %}
 
