@@ -55,7 +55,7 @@ def build_customer(contact):
     props = list(contact.properties.all().order_by("pk"))
     jobs = list(
         Job.objects.filter(primary_contact=contact)
-        .select_related("site", "stage", "sales_rep")
+        .select_related("site", "stage", "sales_rep", "project_manager")
         .order_by("-created_at")
     )
     job_ids = [j.pk for j in jobs]

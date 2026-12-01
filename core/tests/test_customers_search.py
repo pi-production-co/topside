@@ -175,8 +175,8 @@ class CustomerPageTests(PipelineTestBase):
         self.invoice(self.j, 600000, paid=250000)
         self.invoice(self.j, 999999, status="void")
         html = self.client.get(reverse("customer_page", args=[self.contact.pk])).content.decode()
-        self.assertEqual(html.count('href="#jobs-card"'), 2)           # Jobs and Sold
-        self.assertEqual(html.count('href="#invoices-card"'), 3)       # Invoiced, Collected, Balance due
+        self.assertEqual(html.count('href="#jobs-card"'), 1)           # r375: the Jobs tab (the money tiles became the summary)
+        self.assertEqual(html.count('href="#invoices-card"'), 2)       # the Invoices tab, and "See invoices" on the balance under Needs attention
         self.assertIn('id="jobs-card"', html)
         self.assertIn('id="invoices-card"', html)
         rows = cu.build_customer(self.contact)["invoice_rows"]

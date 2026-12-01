@@ -699,7 +699,10 @@ def customer_page(request, pk):
     for row in data["invoice_rows"]:
         row["total_fmt"], row["paid_fmt"], row["balance_fmt"] = cu.money(row["total"]), cu.money(row["paid"]), cu.money(row["balance"])
         row["print_url"] = reverse("invoice_print", args=[row["inv"].pk])
+    from . import customer_glance
     context = {
+        "glance": customer_glance.summary(data, request.user),
+        "attention": customer_glance.attention(data, request.user, can_see_invoices=_may_invoices(request.user)),
         "can_see_invoices": _may_invoices(request.user),
         "closed_keys": sorted(cu.CLOSED_STAGE_KEYS),
         **admin.site.each_context(request),

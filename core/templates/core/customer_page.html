@@ -75,14 +75,71 @@
   .cp-more { font-size: .8rem; color: var(--muted); margin: 4px 0 0; }
   .cp-warn { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); border: 1px solid var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin-bottom: 16px; }
 </style>
+<style>
+  /* r375: the job page's look (r374) on the customer page: warm off-white surfaces, slate tabs, deep blue actions. Only this page; the names match the tokens the cards below already use. */
+  .cp { --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --line-strong:#d6cdbf; --text:#1c1917; --muted:#57534e; --accent:var(--color-primary-700,#1d4ed8); --primary:var(--color-primary-700,#1d4ed8); --primary-hover:var(--color-primary-800,#1e3a8a);
+        --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --danger:#b91c1c; --bad-bg:#fee2e2; --focus:var(--color-primary-700,#1d4ed8);
+        --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
+        background:var(--page); border-radius:16px; padding:16px; }
+  .dark .cp { --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --line-strong:#475569; --text:#f1f5f9; --muted:#cbd5e1; --accent:var(--color-primary-300,#93c5fd); --primary:var(--color-primary-600,#2563eb); --primary-hover:var(--color-primary-700,#1d4ed8);
+        --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --danger:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24;
+        --nav:#020617; }
+  .cp :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+  .cp .sm { color:var(--muted); font-size:.86rem; }
+  .cp-btn { min-height:40px; padding:8px 16px; font-size:.92rem; font-weight:700; }
+  .cp-btn.primary { background:var(--primary); border-color:var(--primary); }
+  .cp-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
+  .cp-head { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:12px; }
+  .cp-title { min-width:0; flex:1 1 360px; }
+  .cp-head h1 { font-size:1.85rem; line-height:1.2; font-weight:750; letter-spacing:-.01em; overflow-wrap:anywhere; margin-bottom:6px; }
+  .cp-meta { color:var(--muted); }
+  .cp-warn { color:var(--text); background:var(--warn-bg); border-color:var(--warn); }
+  .cp-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
+  .cp-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .cp-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
+  .cp-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
+  .cp-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
+  .cp-sum-grid dd { margin:2px 0 0; overflow-wrap:anywhere; line-height:1.45; }
+  .cp-flag { display:inline-block; font-weight:700; font-size:.86rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); }
+  .cp-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
+  .cp-flag.bad { color:var(--danger); border-color:var(--danger); background:var(--bad-bg); }
+  .cp-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav); -webkit-overflow-scrolling:touch;
+             scrollbar-width:thin; scrollbar-color:#64748b transparent; }
+  .cp-tabs::-webkit-scrollbar { height:6px; } .cp-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; } .cp-tabs::-webkit-scrollbar-track { background:transparent; }
+  .cp .cp-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text); font-weight:650; font-size:.92rem;
+                   text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
+  .cp .cp-tabs a small { color:inherit; opacity:.8; font-weight:600; }
+  .cp .cp-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); text-decoration:none; }
+  .cp .cp-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
+  .cp .cp-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
+  .cp-grid { gap:14px; scroll-margin-top:12px; }
+  .cp-card { margin-bottom:14px; }
+  .cp-card > h2 { background:transparent; }
+  .cp-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--danger); color:var(--bg); text-align:center; letter-spacing:0; margin-left:6px; }
+  .cp-att > h2 { justify-content:flex-start; }
+  .cp-att-list { list-style:none; margin:0; padding:0; }
+  .cp-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px; border-top:1px solid var(--line); border-left:4px solid var(--warn); }
+  .cp-att-item:first-child { border-top:0; }
+  .cp-att-item.bad { border-left-color:var(--danger); }
+  .cp-att-text { flex:1 1 260px; min-width:0; }
+  .cp-att-label { margin:0; font-size:1rem; }
+  .cp-att-meta { color:var(--muted); font-weight:600; }
+  .cp-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
+  .cp-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
+  .cp-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
+  .cp-tag.bad { background:var(--bad-bg); color:var(--danger); border:1px solid var(--danger); }
+  .cp-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
+  .cp-allclear { margin:0; color:var(--good); font-weight:650; }
+  @media (max-width:600px) { .cp { padding:10px; border-radius:0; } .cp-head { padding:12px 14px; } .cp-head h1 { font-size:1.5rem; } .cp-sum { padding:12px 14px; } }
+</style>
 {% endblock %}
 
 {% block breadcrumbs %}{% endblock %}
 
 {% block content %}
 <div class="cp" id="cp-root" data-csrf="{{ csrf_token }}">
-  <div class="cp-head">
-    <div>
+  <header class="cp-head">
+    <div class="cp-title">
       <h1>{{ contact.name }}</h1>{% if contact.contact_person %}<div class="cp-meta" id="cp-person"><span>Contact: <b>{{ contact.contact_person }}</b></span></div>{% endif %}
       <div class="cp-meta">
         {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}
@@ -94,31 +151,79 @@
     </div>
     <div class="cp-actions">
       {% if can_edit %}<a class="cp-btn" href="{{ edit_url }}">Edit contact</a>{% endif %}
+      {% if new_estimate_url %}<a class="cp-btn" id="cp-new-estimate" href="{{ new_estimate_url }}">Create estimate</a>{% endif %}
       {% if can_add_job %}<a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ New job</a>{% endif %}
-      {% if new_estimate_url %}<a class="cp-btn primary" id="cp-new-estimate" href="{{ new_estimate_url }}">Create estimate</a>{% endif %}
       {% if can_move and not contact.back_to_prospect_at %}<form method="post" action="{% url 'back_to_prospect' contact.pk %}" style="margin:0" onsubmit="return confirm('Move {{ contact.name|escapejs }} back to the prospect list? They stay on file but leave the main Customers list.');">{% csrf_token %}<button class="cp-btn" type="submit" id="cp-to-prospect">Move back to prospects</button></form>{% endif %}
     </div>
-  </div>
+  </header>
   {% if contact.back_to_prospect_at %}<div class="cp-warn" id="cp-moved-back">Not a customer right now: moved back to the prospect list on {{ contact.back_to_prospect_at|date:"M j, Y" }}.
     {% if prospect %}<a href="{% url 'admin:core_prospect_change' prospect.pk %}">Open the prospect</a>{% endif %}
     {% if can_edit %}<form method="post" action="{% url 'customer_again' contact.pk %}" style="display:inline;margin-left:8px">{% csrf_token %}<button class="cp-btn" type="submit">They said yes: make a customer again</button></form>{% endif %}</div>{% endif %}
 
-  {% if tiles.balance > 0 %}<div class="cp-warn"><b>${{ tiles_fmt.balance }}</b> is outstanding across this customer's invoices.</div>{% endif %}
+  <section class="cp-sum" id="cp-summary" aria-labelledby="cp-sum-h">
+    <h2 id="cp-sum-h">At a glance</h2>
+    <dl class="cp-sum-grid">
+      <div id="cp-sum-jobs"><dt>Open jobs</dt><dd>{% if glance.open_jobs %}<b>{{ glance.open_jobs|length }}</b> <span class="sm">of {{ tiles.jobs }}</span>{% for j in glance.open_jobs|slice:":3" %}<br><a href="{% url 'job_overview' j.pk %}">{{ j.name|default:j.job_number }}</a> <span class="sm">{{ j.stage.label }}</span>{% endfor %}{% if glance.open_jobs|length > 3 %}<br><a class="sm" href="#jobs-card">and {{ glance.open_jobs|length|add:"-3" }} more</a>{% endif %}{% else %}<span class="cp-flag">None open</span> <span class="sm">{{ tiles.jobs }} in all</span>{% endif %}</dd></div>
+      <div id="cp-sum-people"><dt>Works with</dt><dd>{% for name, role in glance.people %}<b>{{ name }}</b> <span class="sm">{{ role }}</span>{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="cp-flag{% if glance.open_jobs %} warn{% endif %}">Nobody assigned</span>{% endfor %}</dd></div>
+      <div id="cp-sum-visit"><dt>Next visit</dt><dd>{% if glance.visit %}<b>{{ glance.visit.starts_at|localtime|date:"D M j" }}</b> <span class="sm">{{ glance.visit.get_kind_display }}, {{ glance.visit.starts_at|localtime|time:"g:i A" }}</span><br><span class="sm">{{ glance.visit.job.job_number }}</span>{% else %}<span class="cp-flag">No visit scheduled</span>{% endif %}</dd></div>
+      <div id="cp-sum-money"><dt>Balance due</dt><dd>{% if glance.balance > 0 %}<b>${{ tiles_fmt.balance }}</b>{% if glance.overdue %} <span class="cp-flag bad">{{ glance.overdue }} overdue</span>{% endif %}{% else %}<b>$0.00</b>{% endif %}<br><span class="sm">Sold ${{ tiles_fmt.sold }} &middot; collected ${{ tiles_fmt.collected }}</span></dd></div>
+      <div id="cp-sum-contact"><dt>Last contact</dt><dd>{% if glance.last_contact %}<b>{{ glance.last_contact.sent_at|localtime|date:"M j" }}</b> <span class="sm">{{ glance.last_contact.get_channel_display|lower }}, {{ glance.last_contact.get_direction_display|lower }}</span>{% else %}<span class="cp-flag">Nothing logged</span>{% endif %}</dd></div>
+    </dl>
+  </section>
 
-  <div class="cp-tiles">
-    <a class="cp-tile link" href="#jobs-card"><small>Jobs</small><b>{{ tiles.jobs }}</b> <span class="cp-chip">{{ tiles.open }} open</span></a>
-    <a class="cp-tile link" href="#jobs-card"><small>Sold</small><b>${{ tiles_fmt.sold }}</b></a>
-    {% if can_see_invoices %}<a class="cp-tile link" href="#invoices-card"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></a>
-    <a class="cp-tile good link" href="#invoices-card"><small>Collected</small><b>${{ tiles_fmt.collected }}</b></a>
-    <a class="cp-tile{% if tiles.balance > 0 %} bad{% endif %} link" href="#invoices-card"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></a>
-    {% else %}<div class="cp-tile"><small>Invoiced</small><b>${{ tiles_fmt.invoiced }}</b></div>
-    <div class="cp-tile good"><small>Collected</small><b>${{ tiles_fmt.collected }}</b></div>
-    <div class="cp-tile{% if tiles.balance > 0 %} bad{% endif %}"><small>Balance due</small><b>${{ tiles_fmt.balance }}</b></div>{% endif %}
-  </div>
+  <nav class="cp-tabs" id="cp-tabs" aria-label="Customer sections">
+    <a href="#cp-overview" class="on" aria-current="page">Overview</a>
+    {% if can_edit %}<a href="{{ edit_url }}">Details</a>{% endif %}
+    <a href="#jobs-card">Jobs <small>{{ jobs|length }}</small></a>
+    <a href="#properties-card">Properties <small>{{ properties|length }}</small></a>
+    {% if can_see_invoices %}<a href="#invoices-card">Invoices <small>{{ invoice_rows|length }}</small></a>{% endif %}
+    <a href="#schedule-card">Schedule <small>{{ upcoming|length }}</small></a>
+    <a href="#notes-card">Notes <small>{{ notes|length }}</small></a>
+    <a href="#messages-card">Messages <small>{{ comms|length }}</small></a>
+  </nav>
 
-  <div class="cp-grid">
+  <div class="cp-grid" id="cp-overview">
     <div>
-      <section class="cp-card">
+      <section class="cp-card cp-att" id="cp-attention" aria-labelledby="cp-att-h">
+        <h2 id="cp-att-h">Needs attention{% if attention %} <span class="cp-count">{{ attention|length }}</span>{% endif %}</h2>
+        <div class="body">
+        {% if attention %}<ul class="cp-att-list">{% for a in attention %}
+          <li class="cp-att-item {{ a.tone }}" id="cp-att-{{ a.key }}">
+            <div class="cp-att-text">
+              <p class="cp-att-label"><span class="cp-tag {{ a.tone }}">{% if a.tone == "bad" %}Blocker{% else %}Check{% endif %}</span> <b>{{ a.label }}</b>{% if a.meta %} <span class="cp-att-meta">&middot; {{ a.meta }}</span>{% endif %}</p>
+              {% if a.context %}<p class="cp-att-ctx">{% for c in a.context %}{{ c }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+              {% if a.links %}<ul class="cp-att-links">{% for l in a.links %}<li>{% if l.url %}<a href="{{ l.url }}">{{ l.text }}</a>{% else %}{{ l.text }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+            </div>
+            {% if a.action %}<a class="cp-btn{% if forloop.first %} primary{% endif %}" href="{{ a.action.url }}">{{ a.action.text }}</a>{% endif %}
+          </li>{% endfor %}</ul>
+        {% else %}<p class="cp-allclear" id="cp-att-clear">Nothing needs attention right now.</p>{% endif %}
+        </div>
+      </section>
+
+      <section class="cp-card" id="jobs-card">
+        <h2>Jobs <span>{{ jobs|length }}</span></h2>
+        <div class="body" style="padding:4px 8px">
+          {% if jobs %}
+          <div class="cp-filter" data-limit="10">
+          {% if jobs|length > 10 %}<div class="cp-tools" style="padding:8px"><input type="search" placeholder="Search jobs by number, address, stage or rep" aria-label="Search jobs"><label><input type="checkbox" class="cp-open"> Open jobs only</label><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ jobs|length }}</button></div>{% endif %}
+          <table>
+            <thead><tr><th>Job</th><th>Property</th><th>Stage</th><th>Rep</th><th class="num">Value</th></tr></thead>
+            <tbody>{% for j in jobs %}
+              <tr class="cp-row" data-open="{% if j.stage.key not in closed_keys %}1{% endif %}" data-text="{{ j.job_number|lower }} {{ j.site.address|lower }} {{ j.stage.label|lower }} {{ j.sales_rep.name|default:''|lower }} {{ j.get_job_type_display|lower }}">
+                <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span>{% if j.heads_up %}<br><span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</td>
+                <td>{% if j.site.address|maps_href %}<a href="{{ j.site.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.site.address }}</a>{% else %}{{ j.site.address }}{% endif %}</td>
+                <td>{{ j.stage.label }}</td>
+                <td>{{ j.sales_rep.name|default:"" }}</td>
+                <td class="num">{% if j.contract_total_cents %}${{ j.money }}{% endif %}</td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+          </div>
+          {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.{% if can_add_job %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ Add a job</a></div>{% endif %}</div>{% endif %}
+        </div>
+      </section>
+
+      <section class="cp-card" id="properties-card">
         <h2>Properties <span>{{ properties|length }}</span></h2>
         <div class="cp-filter{% if properties|length > 6 %} compact{% endif %}" data-limit="8" data-many="{% if properties|length > 6 %}1{% endif %}">
         {% if properties|length > 6 %}<div class="cp-tools"><input type="search" placeholder="Search addresses or job numbers" aria-label="Search addresses"><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ properties|length }}</button></div>{% endif %}
@@ -155,29 +260,6 @@
         </div>
       </section>
 
-      <section class="cp-card" id="jobs-card">
-        <h2>Jobs <span>{{ jobs|length }}</span></h2>
-        <div class="body" style="padding:4px 8px">
-          {% if jobs %}
-          <div class="cp-filter" data-limit="10">
-          {% if jobs|length > 10 %}<div class="cp-tools" style="padding:8px"><input type="search" placeholder="Search jobs by number, address, stage or rep" aria-label="Search jobs"><label><input type="checkbox" class="cp-open"> Open jobs only</label><span class="count"></span><button type="button" class="cp-btn cp-all">Show all {{ jobs|length }}</button></div>{% endif %}
-          <table>
-            <thead><tr><th>Job</th><th>Property</th><th>Stage</th><th>Rep</th><th class="num">Value</th></tr></thead>
-            <tbody>{% for j in jobs %}
-              <tr class="cp-row" data-open="{% if j.stage.key not in closed_keys %}1{% endif %}" data-text="{{ j.job_number|lower }} {{ j.site.address|lower }} {{ j.stage.label|lower }} {{ j.sales_rep.name|default:''|lower }} {{ j.get_job_type_display|lower }}">
-                <td><a href="{% url 'admin:core_job_change' j.pk %}"><b>{{ j.job_number }}</b></a><br><span class="cp-typ {{ j.job_type }}">{{ j.get_job_type_display }}</span>{% if j.heads_up %}<br><span style="color:#b45309;font-weight:650">&#9888; {{ j.heads_up }}</span>{% endif %}</td>
-                <td>{% if j.site.address|maps_href %}<a href="{{ j.site.address|maps_href }}" target="_blank" rel="noopener" title="Open in Maps">{{ j.site.address }}</a>{% else %}{{ j.site.address }}{% endif %}</td>
-                <td>{{ j.stage.label }}</td>
-                <td>{{ j.sales_rep.name|default:"" }}</td>
-                <td class="num">{% if j.contract_total_cents %}${{ j.money }}{% endif %}</td>
-              </tr>{% endfor %}
-            </tbody>
-          </table>
-          </div>
-          {% else %}<div class="cp-empty" style="padding:10px 8px">No jobs yet.{% if can_add_job %}<div style="margin-top:10px"><a class="cp-btn primary" href="{{ add_job_url }}?primary_contact={{ contact.pk }}">+ Add a job</a></div>{% endif %}</div>{% endif %}
-        </div>
-      </section>
-
       {% if can_see_invoices %}
       <section class="cp-card" id="invoices-card">
         <h2>Invoices <span>{{ invoice_rows|length }}</span></h2>
@@ -206,7 +288,7 @@
     </div>
 
     <div>
-      <section class="cp-card">
+      <section class="cp-card" id="schedule-card">
         <h2>Schedule</h2>
         <div class="body">
           {% include "core/_availability.html" %}
@@ -228,7 +310,7 @@
       {% endif %}
 
       <div id="cp-live">
-      <section class="cp-card">
+      <section class="cp-card" id="notes-card">
         <h2>Notes</h2>
         <div class="body">
           <ul class="plain">{% for n in notes %}
@@ -237,7 +319,7 @@
         </div>
       </section>
 
-      <section class="cp-card">
+      <section class="cp-card" id="messages-card">
         <h2>Messages &amp; calls</h2>
         <div class="body">
           <ul class="plain">{% for m in comms %}
@@ -287,6 +369,15 @@
     all.addEventListener('click', function () { expanded = !expanded; apply(); });
     apply();
   });
+  (function () {
+    // r375: Overview is this page; a tab that jumps to a section is marked while you are there (same as the job page).
+    var links = Array.prototype.slice.call(document.querySelectorAll('#cp-tabs a[href^="#"]'));
+    function mark() {
+      var hit = links.filter(function (a) { return a.getAttribute('href') === location.hash; })[0] || links[0];
+      links.forEach(function (a) { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', a === links[0] ? 'page' : 'location'); else a.removeAttribute('aria-current'); });
+    }
+    if (links.length) { window.addEventListener('hashchange', mark); mark(); }
+  })();
   var copy = document.getElementById('cp-copy-signup');
   if (copy) copy.addEventListener('click', function (ev) {
     if (!(navigator.clipboard && navigator.clipboard.writeText)) return;      // no clipboard: the link just opens the page
