@@ -80,3 +80,26 @@ class Sidebar(DashboardBase):
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn('id="nav-sidebar-apps"', html)
         self.assertIn('id="create-new"', html)
+
+
+class ListsAndForms(DashboardBase):
+    """r381: record lists and edit forms on the design system, and the edit form's tab row no longer pushes the page wider."""
+    def css(self):
+        import pathlib
+        return (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+
+    def test_the_rules_are_in_the_design_system(self):
+        css = self.css()
+        for rule in ("table.result-list thead th {", "table.result-list tbody tr:hover > td", "#content fieldset.module > h2 {",
+                     "#tabs-wrapper nav { min-width: 0; max-width: 100%; overflow-x: auto;", "#tabs-wrapper nav > a.active {", "#submit-row .backdrop-blur-xs {"):
+            self.assertIn(rule, css)
+
+    def test_the_markup_they_style_is_still_there(self):
+        self.client.force_login(self.boss)
+        listing = self.client.get(reverse("admin:core_job_changelist")).content.decode()
+        self.assertIn('result-list', listing)
+        self.assertIn('id="changelist"', listing)
+        self.assertIn('id="searchbar"', listing)
+        form = self.client.get(reverse("admin:core_job_change", args=[self.job("lead").pk]) + "?edit=1").content.decode()
+        for part in ('id="tabs-wrapper"', 'id="submit-row"', 'fieldset class="module'):
+            self.assertIn(part, form)

@@ -193,3 +193,54 @@ h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
 #create-new ul a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
 #create-new ul a .material-symbols-outlined { color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
 @media (prefers-reduced-motion: reduce) { #nav-sidebar-apps ol a, #nav-sidebar-apps ol a .material-symbols-outlined, #create-new > button { transition: none; } }
+
+/* ---- record lists (r381) ------------------------------------------------------------------------------------------------------- */
+/* Unfold's list pages (#changelist, table.result-list): a warm card with hairline rows, quiet small-caps column names, a soft hover on
+   the row under the pointer, and the search box and filter button as quiet fields. Nothing about which columns show or how they sort. */
+#changelist div:has(> table.result-list) { background: var(--ds-surface); border-color: var(--ds-line); border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); }
+table.result-list thead th {
+  padding-top: 11px; padding-bottom: 11px; font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ds-muted); background: var(--ds-surface-2); white-space: nowrap; }
+table.result-list thead th a { color: inherit; }
+table.result-list thead th a:hover { color: var(--ds-text); }
+table.result-list tbody td { border-top-color: var(--ds-line) !important; padding-top: 9px; padding-bottom: 9px; vertical-align: middle; color: var(--ds-text); white-space: nowrap; }
+/* one line per row: even rows are easier to scan; a wide table scrolls sideways inside its card (it already did for the widest ones) */
+table.result-list tbody tr { transition: background-color .1s; }
+table.result-list tbody tr:hover > td { background: color-mix(in srgb, var(--ds-surface-2) 70%, transparent); }
+table.result-list tbody tr.selected > td { background: var(--ds-tint); }
+table.result-list td a, table.result-list th a { font-weight: var(--ds-w-medium); }
+table.result-list tbody th a { color: var(--ds-link); }
+#changelist div:has(> #searchbar) { background: var(--ds-surface); border-color: var(--ds-line-strong); border-radius: var(--ds-r); box-shadow: none; }
+#changelist #searchbar { background: transparent; }
+#changelist div:has(> table.result-list) ~ div, #changelist .paginator { color: var(--ds-muted); }
+
+/* ---- edit forms (r381) --------------------------------------------------------------------------------------------------------- */
+/* Sections as quiet labelled cards, fields with warm hairline borders and a brand-colored focus ring, help text in the muted color, the
+   form's own tabs as the same underline as the section tabs elsewhere (and able to scroll sideways when there are many), and the save bar
+   as a frosted warm strip. Field order, labels and saving are unchanged. */
+#content fieldset.module { background: var(--ds-surface); border-color: var(--ds-line); border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); }
+#content fieldset.module > h2 {
+  height: auto; margin: 0 0 var(--ds-3); padding: var(--ds-3) var(--ds-4) var(--ds-2); background: transparent; border-radius: 0; border-bottom: 1px solid var(--ds-line);
+  font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .08em; color: var(--ds-muted); }
+#content .form-row > div > label, #content .form-row label.required, #content .form-row label { color: var(--ds-text); font-weight: var(--ds-w-strong); }
+#content form input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="hidden"]),
+#content form select, #content form textarea {
+  background-color: var(--ds-surface); border-color: var(--ds-line-strong); border-radius: var(--ds-r); box-shadow: none; color: var(--ds-text); font-weight: 400; }
+#content form input:not([type="checkbox"]):not([type="radio"]):focus, #content form select:focus, #content form textarea:focus {
+  outline: 2px solid var(--ds-focus); outline-offset: -1px; border-color: transparent; }
+#content form input[readonly], #content form .readonly { color: var(--ds-text); }
+#content .form-row .help, #content .form-row [class*="help"], #content .form-row .text-font-subtle-light { color: var(--ds-muted); }
+#content .form-row { border-color: var(--ds-line) !important; }
+
+/* the form's own tabs (General, Schedule entries, Estimates ...): an underline, scrolling sideways instead of pushing the page wider */
+#tabs-wrapper > .flex-row { min-width: 0; max-width: 100%; }
+#tabs-wrapper nav { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; background: transparent; padding: 0; gap: 2px; border-radius: 0; border-bottom: 1px solid var(--ds-line); }
+#tabs-wrapper nav::-webkit-scrollbar { display: none; }
+#tabs-wrapper nav > a { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding: 10px 12px !important; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; color: var(--ds-muted); font-weight: var(--ds-w-medium); }
+#tabs-wrapper nav > a:hover { color: var(--ds-text); }
+#tabs-wrapper nav > a.active { color: var(--ds-text); font-weight: var(--ds-w-strong); border-bottom-color: var(--ds-primary); }
+
+/* the save bar */
+#submit-row .backdrop-blur-xs { background: color-mix(in srgb, var(--ds-page) 85%, transparent); }
+#submit-row > div { border-top-color: var(--ds-line); }

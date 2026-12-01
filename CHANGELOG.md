@@ -1327,3 +1327,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **The sidebar is on the design system**: group names are quiet small capitals instead of bold headings; icons are thinner and in the muted color; hovering is a soft warm wash instead of a color change; the current page is a soft tint in the brand color; and **Create new** is a quiet button with a brand-colored plus instead of a full-width colored bar. Its menu has a soft shadow. The right edge is a hairline.
 - Works the same with the full menu and the slim one (`CRM_MENU=slim`, what the live site uses), in light and dark, and keyboard focus shows clearly.
 - Only styling: no menu entries, permissions or links changed. Code: `core/static/core/design.css` (the sidebar section). Tests: `core/tests/test_dashboard_look.py`.
+
+
+## r381 - Record lists and edit forms on the design system (on the design/polish branch)
+
+- **Record lists** (Jobs, Customers, Invoices and every other list): the table is a warm card; column names are quiet small capitals on a soft band; rows are separated by hairlines, highlight softly under the pointer, and **stay on one line**, so the list is even and easy to scan (a wide list scrolls sideways inside its card); the search box is a quiet field.
+- **Edit forms**: each section is a quiet card with a small-caps name over a hairline instead of a grey bar; fields have warm hairline borders and a brand-colored focus ring; help text is in the muted color; the form's own tabs (General, Schedule entries, Estimates ...) are the same underline as the section tabs on the job, customer and dashboard pages; and the save bar is a frosted warm strip.
+- **Fixed: the edit form's tab row pushed the page wider than the window** (by about 14px on the job form at desktop width), so the whole page scrolled sideways. The tab row now scrolls on its own when there are more tabs than fit.
+- Only styling: no columns, fields, filters, permissions or saving changed. Code: `core/static/core/design.css` (the lists and forms sections). Tests: `core/tests/test_dashboard_look.py`.
