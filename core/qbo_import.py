@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from .models import Contact, Estimate, EstimateLine, Invoice, InvoiceLine, Job, MaterialOrder, MaterialOrderLine, Payment, Supplier
 
+IMPORTED_PAYMENT_REF = "Imported from QuickBooks (date and method unknown)"      # also how QuickBooks Desktop sending knows these are already there (core/qbd_payments.py)
 MAX_ROWS = 200_000
 
 ALIASES = {
@@ -573,7 +574,7 @@ def apply(plan, include_customer_matches=False, record_payments=True):
             if record_payments and r["open"] is not None and not existing.payments.exists() and r["total"] - r["open"] > 0:
                 Payment.objects.create(invoice=existing, method=Payment.Method.CHECK, amount_cents=r["total"] - r["open"],
                                        received_at=date.fromisoformat(r["date"]) if r["date"] else timezone.localdate(),
-                                       reference="Imported from QuickBooks (date and method unknown)")
+                                       reference=IMPORTED_PAYMENT_REF)
                 made["payments"] += 1
             continue
         due = date.fromisoformat(r["due"]) if r["due"] else None
@@ -588,7 +589,7 @@ def apply(plan, include_customer_matches=False, record_payments=True):
             paid = r["total"] - r["open"]
             if paid > 0:
                 Payment.objects.create(invoice=inv, method=Payment.Method.CHECK, amount_cents=paid, received_at=when or timezone.localdate(),
-                                       reference="Imported from QuickBooks (date and method unknown)")
+                                       reference=IMPORTED_PAYMENT_REF)
                 made["payments"] += 1
     return dict(made)
 

@@ -210,7 +210,8 @@ def _query_body(kind, pk, iterator_id=""):
 
 def invoices_number(invoice):
     from . import invoices
-    return invoices.number(invoice)
+    ref = (invoice.source_ref or "").strip()
+    return invoices.number(invoice) + (f" (QuickBooks #{ref})" if ref and not ref.startswith("HCP-") else "")       # r373: an invoice from QuickBooks is found there by that number
 
 
 def clear_waiting(user=None):
@@ -397,7 +398,7 @@ def _fail(job, msg):
     if job.kind == "invoice_add":
         from . import qbd_invoices
         qbd_invoices.record_failure(job, msg, was_sent)
-    elif job.kind == "payment_add":
+    elif job.kind in ("payment_add", "invoice_find"):
         from . import qbd_payments
         qbd_payments.record_failure(job, msg, was_sent)
     elif job.kind == "deposit_add":
@@ -464,9 +465,12 @@ def _handle_write(job, root):
     if rs is None:
         raise QbdError("QuickBooks sent back something other than an answer to the change.")
     code = rs.get("statusCode", "")
-    if code != "0":
+    if code != "0" and not (job.kind == "invoice_find" and code == "1"):          # 1 = "nothing matched", an answer for a look-up (it says so in words)
         raise QbdError(f"QuickBooks said {code}: {rs.get('statusMessage', '')}")
-    if job.kind == "invoice_add":
+    if job.kind == "invoice_find":
+        from . import qbd_payments
+        qbd_payments.record_found(job, rs)
+    elif job.kind == "invoice_add":
         from . import qbd_invoices
         qbd_invoices.record_answer(job, rs)
     elif job.kind == "payment_add":

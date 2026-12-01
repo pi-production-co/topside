@@ -45,7 +45,7 @@ That is exactly what happened to two of the three Stripe card payments on the li
 
 - Topside still sends nothing automatically, except material orders when the existing "send as soon as placed" switch is on (still only orders placed today).
 - Invoices that came from QuickBooks are still never sent (they are already there).
-- A payment on an invoice that came from QuickBooks still cannot be sent: QuickBooks needs its own id for the invoice, which report-file imports do not bring. Fixing that (the Web Connector looks the invoice up by its number first) is a separate step after this one.
+- A payment on an invoice that came from QuickBooks still cannot be sent: QuickBooks needs its own id for the invoice, which report-file imports do not bring. (Built in r373: the Web Connector looks the invoice up by its number first.)
 - Refunds, card-fee payments, taxed and progress invoices stay as they are (r370's counts show none in use).
 
 ## 4. How it is built

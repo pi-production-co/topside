@@ -196,14 +196,15 @@ def payments_page(request):
     waiting = _waiting("payment", since, lk)
     for pay in qbd_start.kind("payment").due(since)[:400]:
         why = qbd_payments.blocked(pay, since, lk)
-        row = {"payment": pay, "number": qbd.invoices_number(pay.invoice), "amount": f"{pay.amount_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(pay.invoice.job)}
+        row = {"payment": pay, "number": qbd.invoices_number(pay.invoice), "amount": f"{pay.amount_cents / 100:,.2f}", "customer": qbd_invoices.matched_record(pay.invoice.job),
+               "lookup": not qbd_payments.sent_invoice_id(pay)}
         if not why:
             ready.append(row)
         elif why not in ("Received before the start date.", "Already in QuickBooks.", "On its way to QuickBooks."):
             waiting_reason[why] = waiting_reason.get(why, 0) + 1
-    pushes = list(QbdPaymentPush.objects.select_related("payment", "payment__invoice").order_by("-id")[:30])
+    pushes = list(QbdPaymentPush.objects.select_related("payment", "payment__invoice", "job").order_by("-id")[:30])
     for q in pushes:
-        q.number, q.amount = qbd.invoices_number(q.payment.invoice), f"{q.payment.amount_cents / 100:,.2f}"
+        q.number, q.amount, q.note = qbd.invoices_number(q.payment.invoice), f"{q.payment.amount_cents / 100:,.2f}", qbd_payments.note(q)
     return render(request, "core/qbd_payments.html", {**admin.site.each_context(request), "title": "Send payments to QuickBooks", "manage": manage, "since": since, "ready": ready[:100], "ready_total": len(ready),
                                                     "skipped": sorted(waiting_reason.items(), key=lambda kv: -kv[1]), "recent": recent, "pushes": pushes, "writes_open": qbd.writes_open(lk), "max": qbd_payments.MAX_PER_SEND,
                                                     "undeposited": lk.undeposited_account, **waiting, **qbd_start.page_note(since, lk)})

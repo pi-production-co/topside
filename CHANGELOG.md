@@ -1255,3 +1255,14 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **"Office" is a new kind of time** next to Shop / yard, Travel and Training. It has its own column on Payroll hours and in its spreadsheet download. Everything else that works on time entries (approving hours, time corrections, the "forgot to clock out" alert) covers office time unchanged.
 - The person's login must be linked to their employee record, as for crew.
 - Migration 0171 (`Employee.uses_time_clock`, the Office activity). Code: `core/models.py`, `core/myday.py` (`office_clock`), `core/views.py` (`dashboard`), `core/payroll_hours.py`, `core/templates/core/dashboard.html`, `core/templates/core/payroll_hours.html`. Tests: `core/tests/test_office_clock.py` (new).
+
+
+## r373 - Payments on invoices that came from QuickBooks can be sent there
+
+- **A payment on an invoice brought in from QuickBooks is now ready to send** on QuickBooks > Payments (it used to stop at "The invoice is not in QuickBooks yet"). The import never brought QuickBooks' own id for those invoices, so Topside **asks QuickBooks for the invoice by its number first**, then sends the payment on it. Both steps run on the Web Connector's next visit, one after the other; nothing changes in QuickBooks until the second.
+- **Nothing is sent, and the reason is shown, when** QuickBooks has no invoice with that number or more than one; the invoice is for a different customer (a job under the matched customer, or the customer above the matched job, is fine); it is **paid already**, or has less left to pay than this payment; or it **already carries a payment of exactly this amount** (most likely this one, typed in by hand: mark it "entered by hand"). The look-up is repeated every time, so the balance it checks is always fresh. A refused look-up can be sent again.
+- The payment uses the invoice's own customer and receivable account as QuickBooks has them. Its memo names the QuickBooks invoice number.
+- **These invoices show their QuickBooks number** on the QuickBooks pages ("INV-0042 (QuickBooks #1234)"). While the look-up is under way, the payment's line says "Looking up invoice 1234 in QuickBooks first."
+- **Payments the QuickBooks invoice import made itself are recognised as already in QuickBooks.** They are never offered for sending and are not counted by the dashboard's "waiting to go to QuickBooks" alert.
+- Housecall Pro invoices are unchanged: they are not in QuickBooks under their number.
+- No migration. Code: `core/qbd_payments.py`, `core/qbd.py`, `core/qbd_start.py`, `core/qbd_views.py`, `core/qbo_import.py`, `core/templates/core/qbd_payments.html`. Tests: `core/tests/test_qbd_invoice_lookup.py` (new).

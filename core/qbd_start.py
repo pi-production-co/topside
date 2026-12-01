@@ -118,7 +118,8 @@ def _invoice_due(since):
 
 
 def _payment_due(since):
-    return (Payment.objects.exclude(provider="quickbooks").filter(received_at__gte=since).exclude(qbd_push__outcome__in=SETTLED)
+    from .qbd_payments import IMPORTED_REF
+    return (Payment.objects.exclude(provider="quickbooks").exclude(reference=IMPORTED_REF).filter(received_at__gte=since).exclude(qbd_push__outcome__in=SETTLED)
             .select_related("invoice", "invoice__job", "invoice__job__primary_contact").order_by("-pk"))
 
 
