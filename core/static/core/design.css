@@ -244,3 +244,45 @@ table.result-list tbody th a { color: var(--ds-link); }
 /* the save bar */
 #submit-row .backdrop-blur-xs { background: color-mix(in srgb, var(--ds-page) 85%, transparent); }
 #submit-row > div { border-top-color: var(--ds-line); }
+
+/* ---- the shared tab strip (r382) ------------------------------------------------------------------------------------------------ */
+/* core/templates/core/_tab_strip.html, on 44 pages: the same underline as the section tabs above. Its own small style block comes later in
+   the page, so these few properties are marked important. */
+nav.ts { border-bottom-color: var(--ds-line) !important; gap: 2px !important; scrollbar-width: none; }
+nav.ts::-webkit-scrollbar { display: none; }
+nav.ts a { color: var(--ds-muted) !important; font-weight: var(--ds-w-medium) !important; padding: 8px 12px !important; border-bottom-width: 2px !important; font-size: var(--ds-fs-base); }
+nav.ts a:hover { color: var(--ds-text) !important; }
+nav.ts a.on { color: var(--ds-text) !important; font-weight: var(--ds-w-strong) !important; border-bottom-color: var(--ds-primary) !important; }
+nav.ts a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+/* ---- custom pages on the design system, batch 1 (r382) -------------------------------------------------------------------------- */
+/* Pipeline (.pb), Schedule (.sb), My day (.md), Who owes you (.up) and Estimate follow-ups (.fu). Each page names its colors the same way
+   (--line, --muted, --text, --bg, --accent ...); these rules point those names at the design system, so the page's own rules follow it
+   without being rewritten. "html" in front outranks each page's own definitions, light and dark. Job-type and visit-kind colors
+   (--t-*, --k-*) are data, not decoration, and stay as they are. */
+html :is(.pb, .sb, .md, .up) {
+  --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text);
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --col: var(--ds-surface-2); --weekend: var(--ds-surface-2);
+  --accent: var(--ds-link, var(--color-primary-700)); --accent-soft: var(--ds-tint); --today: var(--ds-tint); --today-line: var(--ds-primary, var(--color-primary-700));
+  --good: var(--ds-good); --warn: var(--ds-warn); --warn-bg: var(--ds-warn-bg); --bad: var(--ds-bad); --danger: var(--ds-bad); }
+html.dark :is(.pb, .sb, .md, .up) {
+  --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text);
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --col: var(--ds-surface-2); --weekend: var(--ds-surface-2);
+  --accent: var(--ds-link, var(--color-primary-300)); --accent-soft: var(--ds-tint); --today: var(--ds-tint); --today-line: var(--ds-link, var(--color-primary-300));
+  --good: var(--ds-good); --warn: var(--ds-warn); --warn-bg: var(--ds-warn-bg); --bad: var(--ds-bad); --danger: var(--ds-bad); }
+html .fu, html.dark .fu { --fu-line: var(--ds-line); --fu-muted: var(--ds-muted); --fu-bg: var(--ds-surface); --fu-text: var(--ds-text); --fu-accent: var(--ds-primary, var(--color-primary-700)); }
+
+/* page titles: the same size and weight everywhere */
+html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.02em; }
+@media (max-width: 600px) { html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: 1.6rem; } }
+
+/* buttons: the design system's quiet button, keeping each page's size (My day's are large on purpose, for gloves and phones) */
+.pb .pb-btn, .sb .sb-btn, .md .md-btn, .up .up-btn {
+  border-color: var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text); border-radius: var(--ds-r); font-weight: var(--ds-w-strong); box-shadow: var(--ds-shadow); }
+.pb .pb-btn:hover, .sb .sb-btn:hover, .md .md-btn:hover, .up .up-btn:hover { border-color: var(--ds-muted); background: var(--ds-surface); }
+.pb .pb-btn.primary, .sb .sb-btn.primary, .md .md-btn.primary, .up .up-btn.primary { background: var(--ds-primary); border-color: var(--ds-primary); color: #fff !important; }
+.pb .pb-btn.primary:hover, .sb .sb-btn.primary:hover, .md .md-btn.primary:hover, .up .up-btn.primary:hover { background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); }
+.md .md-btn { border-radius: var(--ds-r-lg); }
+.fu .fu-days a { border-color: var(--ds-line-strong); }
+.fu .fu-days a.on { background: var(--ds-primary); border-color: var(--ds-primary); }
+:is(.pb, .sb, .md, .up, .fu) :focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }

@@ -103,3 +103,22 @@ class ListsAndForms(DashboardBase):
         form = self.client.get(reverse("admin:core_job_change", args=[self.job("lead").pk]) + "?edit=1").content.decode()
         for part in ('id="tabs-wrapper"', 'id="submit-row"', 'fieldset class="module'):
             self.assertIn(part, form)
+
+
+class CustomPagesBatch1(DashboardBase):
+    """r382: the shared tab strip and the first five custom pages on the design system, without rewriting the pages."""
+    PAGES = (("pipeline_board", "pb"), ("schedule_board", "sb"), ("myday", "md"), ("unpaid_invoices", "up"), ("follow_ups", "fu"))
+
+    def test_each_page_still_has_the_root_the_design_system_points_at(self):
+        self.client.force_login(self.boss)
+        for name, root in self.PAGES:
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn(f'class="{root}', html, name)
+
+    def test_their_colors_and_the_tab_strip_follow_the_design_system(self):
+        import pathlib
+        css = (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+        self.assertIn("html :is(.pb, .sb, .md, .up) {", css)
+        self.assertIn("html.dark :is(.pb, .sb, .md, .up) {", css)
+        self.assertIn("nav.ts a.on { color: var(--ds-text) !important;", css)
+        self.assertNotIn("--t-retail", css.split("custom pages on the design system, batch 1")[1])          # job-type colors are data: left alone

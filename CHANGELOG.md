@@ -1335,3 +1335,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **Edit forms**: each section is a quiet card with a small-caps name over a hairline instead of a grey bar; fields have warm hairline borders and a brand-colored focus ring; help text is in the muted color; the form's own tabs (General, Schedule entries, Estimates ...) are the same underline as the section tabs on the job, customer and dashboard pages; and the save bar is a frosted warm strip.
 - **Fixed: the edit form's tab row pushed the page wider than the window** (by about 14px on the job form at desktop width), so the whole page scrolled sideways. The tab row now scrolls on its own when there are more tabs than fit.
 - Only styling: no columns, fields, filters, permissions or saving changed. Code: `core/static/core/design.css` (the lists and forms sections). Tests: `core/tests/test_dashboard_look.py`.
+
+
+## r382 - The shared tab strip and the first five custom pages on the design system (on the design/polish branch)
+
+- **The tab strip that 44 pages share** (Pipeline / All jobs / Stuck and waiting ..., shown with the slim menu) is the same quiet underline as the section tabs elsewhere, marked in the brand color's deep shade.
+- **Pipeline, Schedule, My day, Who owes you (unpaid invoices) and Estimate follow-ups** now take their colors from the design system: warm surfaces and lines instead of cool grays, the brand color's deep shade for main buttons and the schedule's "today" column, the same red and amber for warnings, in light and dark. Their titles and buttons match the rest of the app. My day keeps its large buttons (they are big on purpose, for phones and gloves).
+- Done without rewriting the pages: each page already named its colors the same way (`--line`, `--muted`, `--text`, `--bg`, `--accent` ...), so the design system points those names at its own. Job-type and visit-kind colors (retail green, install blue ...) are data and are unchanged.
+- Only styling. Code: `core/static/core/design.css` (the tab strip and batch 1 sections). Tests: `core/tests/test_dashboard_look.py`.
