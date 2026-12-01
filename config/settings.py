@@ -301,7 +301,16 @@ UNFOLD = {
     "ENVIRONMENT": "core.branding.environment_badge",   # a DEMO badge on the demo copy only
     "SITE_URL": None,                                   # no "Return to site" link: this app has no public website
     "LOGIN": {"image": "core.branding.login_image"},
-    "COLORS": {"primary": "core.branding.primary_palette"},
+    "COLORS": {
+        "primary": "core.branding.primary_palette",
+        # r378: warm grays instead of the stock cool ones, for the sidebar, the top bar and every page (light: warm off-white; dark: warm charcoal).
+        # Same lightness steps as Unfold's own, so text contrast is unchanged; only the hue (warm) and a touch of color differ.
+        "base": {
+            "50": "oklch(98.4% .004 75)", "100": "oklch(96.5% .006 75)", "200": "oklch(92.7% .009 75)", "300": "oklch(87.2% .012 72)",
+            "400": "oklch(70.7% .016 68)", "500": "oklch(55.1% .018 65)", "600": "oklch(44.6% .017 62)", "700": "oklch(37.3% .015 60)",
+            "800": "oklch(27.8% .012 60)", "900": "oklch(21% .01 60)", "950": "oklch(13% .007 60)",
+        },
+    },
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
     "COMMAND": {"search_callback": "core.search.command_results"},
     "STYLES": [lambda request: static("core/admin_fixes.css")],        # small layout fixes (core/static/core/admin_fixes.css)

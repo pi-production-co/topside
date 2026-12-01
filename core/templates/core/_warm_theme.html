@@ -1,66 +1,74 @@
 <style>
-  /* r376: the look the job page (r374), customer page (r375) and dashboard share: warm off-white surfaces, slate section tabs, the brand color (a deep shade) for
-     main buttons and links, red kept for blockers. One copy here; each page includes it after its own styles and keeps only what is its own.
+  /* The look the job page (r374), customer page (r375) and dashboard (r376) share. r378: quieter and tied to the app's own warm grays (Unfold's
+     base palette, set in config/settings.py), so these pages, the sidebar and the top bar are one surface: titles sit on the page, cards are
+     white-warm with hairline borders, the tabs are an underline that follows the theme, and red stays for blockers (always with the word).
      Page roots: .jo (job), .cp (customer), .db (dashboard). The token names match the ones each page's cards already use. */
   .jo, .cp, .db {
-    --page:#f6f3ee; --bg:#fffdf9; --bg-soft:#f3efe8; --line:#e4ddd2; --line-strong:#d6cdbf; --text:#1c1917; --muted:#57534e;
+    --page:transparent; --bg:#fffefc; --bg-soft:var(--color-base-100,#f4f1ec); --line:var(--color-base-200,#e7e2da); --line-strong:var(--color-base-300,#d9d2c6);
+    --text:var(--color-base-900,#1c1917); --muted:var(--color-base-500,#6b6359);
     --accent:var(--color-primary-700,#1d4ed8); --primary:var(--color-primary-700,#1d4ed8); --primary-hover:var(--color-primary-800,#1e3a8a);
-    --good:#047857; --warn:#92400e; --warn-bg:#fef3c7; --bad:#b91c1c; --danger:#b91c1c; --bad-bg:#fee2e2; --focus:var(--color-primary-700,#1d4ed8);
-    --nav:#1e293b; --nav-text:#cbd5e1; --nav-on:#ffffff; --nav-mark:#93c5fd; --nav-focus:#fbbf24;
-    background:var(--page); border-radius:16px; padding:16px; }
+    --good:#047857; --warn:#92400e; --warn-bg:#fdf3dc; --bad:#b91c1c; --danger:#b91c1c; --bad-bg:#fdecea; --focus:var(--color-primary-700,#1d4ed8);
+    --shadow:0 1px 2px rgba(41,37,36,.05);
+    background:transparent; border-radius:0; padding:0; }
   .dark .jo, .dark .cp, .dark .db {
-    --page:#0f172a; --bg:#1e293b; --bg-soft:#273449; --line:#334155; --line-strong:#475569; --text:#f1f5f9; --muted:#cbd5e1;
+    --bg:var(--color-base-800,#292524); --bg-soft:var(--color-base-900,#1c1917); --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+    --text:var(--color-base-100,#f5f5f4); --muted:var(--color-base-400,#a8a29e);
     --accent:var(--color-primary-300,#93c5fd); --primary:var(--color-primary-600,#2563eb); --primary-hover:var(--color-primary-700,#1d4ed8);
-    --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.12); --bad:#fca5a5; --danger:#fca5a5; --bad-bg:rgba(248,113,113,.14); --focus:#fbbf24; --nav:#020617; }
-  .jo :focus-visible, .cp :focus-visible, .db :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+    --good:#6ee7b7; --warn:#fcd34d; --warn-bg:rgba(252,211,77,.10); --bad:#fca5a5; --danger:#fca5a5; --bad-bg:rgba(248,113,113,.12); --focus:#fbbf24;
+    --shadow:none; }
+  .jo :focus-visible, .cp :focus-visible, .db :focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:6px; }
   .jo .sm, .cp .sm, .db .sm { color:var(--muted); }
 
-  /* buttons: the brand color, deep */
+  /* cards: white-warm, hairline border, the faintest lift in light mode */
+  .jo .jo-card, .cp .cp-card, .db .db-card, .db .db-tile { border-color:var(--line); box-shadow:var(--shadow); }
+
+  /* buttons: quiet by default; the main one in the brand color's deep shade */
+  .jo .jo-btn, .cp .cp-btn, .db .db-btn { border-radius:8px; border:1px solid var(--line-strong); background:var(--bg); color:var(--text) !important; font-weight:600; box-shadow:var(--shadow); }
+  .jo .jo-btn:hover, .cp .cp-btn:hover, .db .db-btn:hover { border-color:var(--muted); background:var(--bg); text-decoration:none !important; }
   .jo .jo-btn.primary, .cp .cp-btn.primary, .db .db-btn.primary { background:var(--primary); border-color:var(--primary); color:#fff !important; }
   .jo .jo-btn.primary:hover, .cp .cp-btn.primary:hover, .db .db-btn.primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
 
-  /* the summary strip under the title */
-  .jo-sum, .cp-sum, .db-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:12px 20px 14px; margin-bottom:12px; }
-  .jo-sum h2, .cp-sum h2, .db-sum h2 { margin:0 0 10px; font-size:.8rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  .jo-sum-grid, .cp-sum-grid, .db-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 24px; margin:0; }
-  .jo-sum-grid > div, .cp-sum-grid > div, .db-sum-grid > div { min-width:0; border-left:3px solid var(--line); padding-left:12px; }
-  .jo-sum-grid dt, .cp-sum-grid dt, .db-sum-grid dt { color:var(--muted); font-size:.82rem; font-weight:650; }
-  .jo-sum-grid dd, .cp-sum-grid dd, .db-sum-grid dd { margin:2px 0 0; overflow-wrap:anywhere; line-height:1.45; }
-  .jo-flag, .cp-flag, .db-flag { display:inline-block; font-weight:700; font-size:.86rem; padding:1px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); }
-  .jo-flag.warn, .cp-flag.warn, .db-flag.warn { color:var(--warn); border-color:var(--warn); background:var(--warn-bg); }
-  .jo-flag.bad, .cp-flag.bad, .db-flag.bad { color:var(--bad); border-color:var(--bad); background:var(--bad-bg); }
+  /* the summary strip under the title: one card, quiet labels, no rules between */
+  .jo-sum, .cp-sum, .db-sum { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 20px 16px; margin-bottom:8px; box-shadow:var(--shadow); }
+  .jo-sum h2, .cp-sum h2, .db-sum h2 { margin:0 0 12px; font-size:.74rem; font-weight:650; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .jo-sum-grid, .cp-sum-grid, .db-sum-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px 28px; margin:0; }
+  .jo-sum-grid > div, .cp-sum-grid > div, .db-sum-grid > div { min-width:0; border:0; padding:0; }
+  .jo-sum-grid dt, .cp-sum-grid dt, .db-sum-grid dt { color:var(--muted); font-size:.8rem; font-weight:500; margin-bottom:2px; }
+  .jo-sum-grid dd, .cp-sum-grid dd, .db-sum-grid dd { margin:0; overflow-wrap:anywhere; line-height:1.5; }
+  .jo-flag, .cp-flag, .db-flag { display:inline-block; font-weight:600; font-size:.82rem; padding:1px 8px; border-radius:6px; border:0; background:var(--bg-soft); color:var(--muted); }
+  .jo-flag.warn, .cp-flag.warn, .db-flag.warn { color:var(--warn); background:var(--warn-bg); }
+  .jo-flag.bad, .cp-flag.bad, .db-flag.bad { color:var(--bad); background:var(--bad-bg); }
 
-  /* the section tabs: slate */
-  .jo-tabs, .cp-tabs, .db-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:0 0 14px; padding:4px; border-radius:12px; background:var(--nav);
-    -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#64748b transparent; }
-  .jo-tabs::-webkit-scrollbar, .cp-tabs::-webkit-scrollbar, .db-tabs::-webkit-scrollbar { height:6px; }
-  .jo-tabs::-webkit-scrollbar-thumb, .cp-tabs::-webkit-scrollbar-thumb, .db-tabs::-webkit-scrollbar-thumb { background:#64748b; border-radius:6px; }
-  .jo .jo-tabs a, .cp .cp-tabs a, .db .db-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 14px; border-radius:8px; color:var(--nav-text);
-    font-weight:650; font-size:.92rem; text-decoration:none; white-space:nowrap; border-bottom:3px solid transparent; }
-  .jo .jo-tabs a small, .cp .cp-tabs a small, .db .db-tabs a small { color:inherit; opacity:.8; font-weight:600; }
-  .jo .jo-tabs a:hover, .cp .cp-tabs a:hover, .db .db-tabs a:hover { color:var(--nav-on); background:rgba(255,255,255,.08); text-decoration:none; }
-  .jo .jo-tabs a.on, .cp .cp-tabs a.on, .db .db-tabs a.on { color:var(--nav-on); background:rgba(255,255,255,.12); border-bottom-color:var(--nav-mark); }
-  .jo .jo-tabs a:focus-visible, .cp .cp-tabs a:focus-visible, .db .db-tabs a:focus-visible { outline-color:var(--nav-focus); outline-offset:-3px; }
+  /* the section tabs: an underline on the page, following the theme */
+  .jo-tabs, .cp-tabs, .db-tabs { display:flex; gap:2px; overflow-x:auto; overflow-y:hidden; margin:4px 0 18px; padding:0; border-radius:0; background:transparent;
+    border-bottom:1px solid var(--line); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .jo-tabs::-webkit-scrollbar, .cp-tabs::-webkit-scrollbar, .db-tabs::-webkit-scrollbar { display:none; }
+  .jo .jo-tabs a, .cp .cp-tabs a, .db .db-tabs a { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:8px 12px; margin-bottom:-1px; border-radius:0;
+    color:var(--muted); font-weight:550; font-size:.92rem; text-decoration:none; white-space:nowrap; border-bottom:2px solid transparent; background:transparent; }
+  .jo .jo-tabs a small, .cp .cp-tabs a small, .db .db-tabs a small { color:inherit; opacity:.75; font-weight:500; font-variant-numeric:tabular-nums; }
+  .jo .jo-tabs a:hover, .cp .cp-tabs a:hover, .db .db-tabs a:hover { color:var(--text); background:transparent; text-decoration:none; }
+  .jo .jo-tabs a.on, .cp .cp-tabs a.on, .db .db-tabs a.on { color:var(--text); font-weight:650; border-bottom-color:var(--primary); background:transparent; }
+  .jo .jo-tabs a:focus-visible, .cp .cp-tabs a:focus-visible, .db .db-tabs a:focus-visible { outline-offset:-2px; }
 
-  /* Needs attention */
-  .jo-count, .cp-count, .db-count { display:inline-block; min-width:1.5em; padding:0 6px; border-radius:999px; background:var(--bad); color:var(--bg); text-align:center; letter-spacing:0; margin-left:4px; }
+  /* Needs attention: hairline rows, a small colored dot with the word, one button each */
+  .jo-count, .cp-count, .db-count { display:inline-block; min-width:1.6em; padding:0 6px; border-radius:6px; background:var(--bad-bg); color:var(--bad); text-align:center; letter-spacing:0; margin-left:6px; font-weight:700; }
   .jo-att-list, .cp-att-list, .db-att-list { list-style:none; margin:0; padding:0; }
-  .jo-att-item, .cp-att-item, .db-att-item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:12px 0 12px 14px;
-    border-top:1px solid var(--line); border-left:4px solid var(--warn); }
-  .jo-att-item:first-child, .cp-att-item:first-child, .db-att-item:first-child { border-top:0; }
-  .jo-att-item.bad, .cp-att-item.bad, .db-att-item.bad { border-left-color:var(--bad); }
+  .jo-att-item, .cp-att-item, .db-att-item { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; justify-content:space-between; padding:14px 0; border-top:1px solid var(--line); border-left:0; margin-left:0; }
+  .jo-att-item:first-child, .cp-att-item:first-child, .db-att-item:first-child { border-top:0; padding-top:6px; }
   .jo-att-text, .cp-att-text, .db-att-text { flex:1 1 260px; min-width:0; }
-  .jo-att-label, .cp-att-label, .db-att-label { margin:0; font-size:1rem; }
-  .jo-att-meta, .cp-att-meta, .db-att-meta { color:var(--muted); font-weight:600; }
-  .jo-att-ctx, .cp-att-ctx, .db-att-ctx { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
-  .jo-att-links, .cp-att-links, .db-att-links { list-style:none; margin:4px 0 0; padding:0; font-size:.92rem; }
-  .jo-tag, .cp-tag, .db-tag { display:inline-block; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:1px 8px; border-radius:6px; vertical-align:1px; }
-  .jo-tag.bad, .cp-tag.bad, .db-tag.bad { background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad); }
-  .jo-tag.warn, .cp-tag.warn, .db-tag.warn { background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); }
-  .jo-allclear, .cp-allclear, .db-allclear { margin:0; color:var(--good); font-weight:650; }
+  .jo-att-label, .cp-att-label, .db-att-label { margin:0; font-size:.98rem; line-height:1.45; }
+  .jo-att-label b, .cp-att-label b, .db-att-label b { font-weight:600; }
+  .jo-att-meta, .cp-att-meta, .db-att-meta { color:var(--muted); font-weight:500; }
+  .jo-att-ctx, .cp-att-ctx, .db-att-ctx { margin:3px 0 0; color:var(--muted); font-size:.9rem; line-height:1.5; }
+  .jo-att-links, .cp-att-links, .db-att-links { list-style:none; margin:3px 0 0; padding:0; font-size:.9rem; }
+  .jo-tag, .cp-tag, .db-tag { display:inline-flex; align-items:center; gap:6px; margin-right:6px; padding:0; border:0 !important; background:none !important; font-size:.7rem; font-weight:700;
+    text-transform:uppercase; letter-spacing:.07em; vertical-align:1px; }
+  .jo-tag::before, .cp-tag::before, .db-tag::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .jo-tag.bad, .cp-tag.bad, .db-tag.bad { color:var(--bad); }
+  .jo-tag.warn, .cp-tag.warn, .db-tag.warn { color:var(--warn); }
+  .jo-allclear, .cp-allclear, .db-allclear { margin:0; color:var(--good); font-weight:600; }
 
   @media (max-width:600px) {
-    .jo, .cp, .db { padding:10px; border-radius:0; }
     .jo-sum, .cp-sum, .db-sum { padding:12px 14px; }
   }
 </style>

@@ -1304,3 +1304,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - Values like "High value", "hot" or "med" are read as High, Medium or Low. Anything worded another way (for example "Big job") is kept as a line in the notes instead of being lost.
 - A list with a Company column and separate First and Last name columns keeps the company as the name and the person as the contact person.
 - Migration 0172 (Prospect `contact_person`, `contact_title`, `customer_type`, `deal_value`, `priority`). Code: `core/models.py`, `core/lead_import.py`, `core/lead_import_views.py`, `core/lead_sequence.py`, `core/admin.py`, `core/templates/core/lead_import.html`, `core/templates/core/call_queue.html`. Tests: `core/tests/test_lead_import_business.py` (new).
+
+
+## r378 - A warmer, quieter look across the app
+
+- **The sidebar, the top bar and its search box are warm now**, matching the job page, customer page and dashboard. It is one setting: the app's grays (Unfold's base palette, `config/settings.py`) are warm instead of cool, at the same lightness steps, so text contrast is unchanged. Every page picks it up; dark mode becomes a warm charcoal with cards a step lighter than the page.
+- **The section tabs follow the theme.** They are an underline on the page (the current tab in the brand color) instead of a dark bar in both themes.
+- **A more streamlined look on the job page, customer page and dashboard:** the title, name or greeting sits directly on the page instead of in a box; cards are white-warm with hairline borders; the summary has quiet labels and no dividers; Needs attention rows are separated by hairlines, each tagged with a small colored dot and the word Blocker or Check; buttons are quieter, with the main one in the brand color; the dashboard's period switch and result tiles are lighter.
+- No migration and no new rules. Code: `config/settings.py` (`UNFOLD["COLORS"]["base"]`), `templates/unfold/helpers/header.html`, `core/static/core/admin_fixes.css`, `core/templates/core/_warm_theme.html`, and the three page templates.

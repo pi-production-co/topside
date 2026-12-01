@@ -79,16 +79,16 @@
 <style>
   /* r375: what is the customer page's own; the shared look (tokens, tabs, summary, Needs attention) is in core/_warm_theme.html (r376). */
   .cp-btn { min-height:40px; padding:8px 16px; font-size:.92rem; font-weight:700; }
-  .cp-head { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:12px; }
+  .cp-head { background:transparent; border:0; padding:4px 0 14px; margin-bottom:6px; }     /* r378: the name sits on the page */
   .cp-title { min-width:0; flex:1 1 360px; }
-  .cp-head h1 { font-size:1.85rem; line-height:1.2; font-weight:750; letter-spacing:-.01em; overflow-wrap:anywhere; margin-bottom:6px; }
+  .cp-head h1 { font-size:2rem; line-height:1.15; font-weight:700; letter-spacing:-.02em; overflow-wrap:anywhere; margin-bottom:8px; }
   .cp-meta { color:var(--muted); }
   .cp-warn { color:var(--text); background:var(--warn-bg); border-color:var(--warn); }
   .cp-grid { gap:14px; scroll-margin-top:12px; }
   .cp-card { margin-bottom:14px; }
   .cp-card > h2 { background:transparent; }
   .cp-att > h2 { justify-content:flex-start; }
-  @media (max-width:600px) { .cp-head { padding:12px 14px; } .cp-head h1 { font-size:1.5rem; } }
+  @media (max-width:600px) { .cp-head h1 { font-size:1.6rem; } }
 </style>
 {% endblock %}
 
