@@ -1247,3 +1247,11 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **A Stripe payout that holds a hand-entered payment is held for hand entry** ("Enter the deposit by hand too, then mark it"), since Topside has no QuickBooks id for that payment to put in the deposit.
 - **Dashboard (owners): "N things have waited more than 3 days to go to QuickBooks"**, linking to the page with the most and naming what (for example "2 payments"). It counts both things ready to send and things held for a reason a person must fix, and only shows while "Allow changes to QuickBooks" is on.
 - Design: `docs/DESIGN_QBD_START_DATE.md`. Migration 0170 (`QbdLink.start_on`, and "Entered by hand" as a QuickBooks outcome). Code: `core/qbd_start.py` (new), `core/qbd_views.py`, `core/qbd_invoices.py`, `core/qbd_payments.py`, `core/qbd_payouts.py`, `core/qbd_orders.py`, `core/qbd_sub_orders.py`, `core/attention.py`, `core/views.py`, `config/urls.py`, `core/templates/core/_qbd_waiting.html` and `_qbd_since_note.html` (new), the five QuickBooks page templates and `qbd_settings.html`. Tests: `core/tests/test_qbd_start.py` (new).
+
+
+## r372 - Hourly office staff can clock in from the dashboard
+
+- **New "Uses the time clock" tick on each employee** (Employees, on the person's page). Ticked people get a **Clock in / Clock out** card at the top of their dashboard. Clocking in needs no job: it is recorded as **Office** time. Clocking out takes a second tap (announced to screen readers), like Field mode. Crew keep the clock on My day and Field mode as before, ticked or not.
+- **"Office" is a new kind of time** next to Shop / yard, Travel and Training. It has its own column on Payroll hours and in its spreadsheet download. Everything else that works on time entries (approving hours, time corrections, the "forgot to clock out" alert) covers office time unchanged.
+- The person's login must be linked to their employee record, as for crew.
+- Migration 0171 (`Employee.uses_time_clock`, the Office activity). Code: `core/models.py`, `core/myday.py` (`office_clock`), `core/views.py` (`dashboard`), `core/payroll_hours.py`, `core/templates/core/dashboard.html`, `core/templates/core/payroll_hours.html`. Tests: `core/tests/test_office_clock.py` (new).

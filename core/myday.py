@@ -257,7 +257,7 @@ def _elapsed(entry, now):
     return max((now - entry.clock_in).total_seconds(), 0)
 
 
-OTHER_ACTIVITIES = ("shop", "travel", "training")
+OTHER_ACTIVITIES = ("shop", "travel", "training", "office")
 
 
 def clock_in(emp, job_id, visit_id=None, now=None, activity="job", geo=None):
@@ -289,6 +289,15 @@ def clock_in(emp, job_id, visit_id=None, now=None, activity="job", geo=None):
         moves.set_status(visit, "in_progress")
         started = True
     return {"entry": entry, "visit": visit, "started_visit": started, "summary": f"Clocked in at {_clock_label(now)} on {entry.where}."}
+
+
+def office_clock(emp):
+    """r372: the dashboard's Clock in / Clock out card for hourly office staff (Employee.uses_time_clock), or None when it should not show.
+    -> {"open": the open entry or None, "since": "8:02 AM", "where": "Office"}"""
+    if emp is None or not emp.uses_time_clock:
+        return None
+    entry = open_entry(emp)
+    return {"open": entry, "since": _clock_label(entry.clock_in) if entry else "", "where": entry.where if entry else ""}
 
 
 def clock_out(emp, break_minutes=0, now=None, geo=None):

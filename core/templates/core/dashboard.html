@@ -122,6 +122,40 @@
   </div>
   {% endif %}
 
+  {% if office_clock %}
+  <div class="db-card" id="db-clock" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" data-url="{{ clock_url }}" data-csrf="{{ csrf_token }}">
+    {% if office_clock.open %}
+      <span><b>Clocked in</b> since {{ office_clock.since }} ({{ office_clock.where }})</span>
+      <button type="button" class="db-btn primary" data-clock="out">Clock out</button>
+    {% else %}
+      <span>You are not clocked in.</span>
+      <button type="button" class="db-btn primary" data-clock="in">Clock in</button>
+    {% endif %}
+    <span class="sr-only" id="db-clock-say" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></span>
+  </div>
+  <script>
+  (function () {
+    var box = document.getElementById('db-clock'); if (!box) return;
+    var say = document.getElementById('db-clock-say'), armed = null, timer = null;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-clock]'); if (!b) return;
+      if (b.dataset.clock === 'out' && armed !== b) {             // clocking out takes a second tap, like Field mode
+        armed = b; b.dataset.label = b.textContent; b.textContent = 'Tap again to clock out';
+        say.textContent = 'Tap Clock out again within 5 seconds to clock out.';
+        clearTimeout(timer); timer = setTimeout(function () { b.textContent = b.dataset.label; armed = null; say.textContent = 'Clock out cancelled.'; }, 5000);
+        return;
+      }
+      clearTimeout(timer); b.disabled = true;
+      var body = b.dataset.clock === 'out' ? { action: 'out', break_minutes: 0 } : { action: 'in', activity: 'office' };
+      fetch(box.dataset.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': box.dataset.csrf }, body: JSON.stringify(body), credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) { if (res.ok) { window.location.reload(); } else { b.disabled = false; say.textContent = res.error || 'That did not work.'; alert(res.error || 'That did not work.'); } })
+        .catch(function () { b.disabled = false; alert('Could not reach the server. Nothing was changed.'); });
+    });
+  })();
+  </script>
+  {% endif %}
+
   <div class="db-quick">
     {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
     {% if can_add_customer %}<a class="db-btn primary" href="{{ add_customer_url }}">+ New customer</a>{% endif %}

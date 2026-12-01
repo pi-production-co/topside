@@ -14,7 +14,7 @@ from django.utils import timezone
 from .models import TimeEntry
 
 OVERTIME_AFTER = Decimal(40)
-KINDS = ("job", "shop", "travel", "training")
+KINDS = ("job", "shop", "travel", "training", "office")
 
 
 def week_start(day=None, text=None):
@@ -75,7 +75,7 @@ def to_csv(report):
     out = io.StringIO()
     w = csv.writer(out)
     days = [(report["monday"] + timedelta(days=i)).strftime("%a %m/%d") for i in range(7)]
-    w.writerow(["Employee", *days, "Job hours", "Shop / yard", "Travel", "Training", "Total hours", "Overtime (over 40)", "Unapproved entries", "Still clocked in"])
+    w.writerow(["Employee", *days, "Job hours", "Shop / yard", "Travel", "Training", "Office", "Total hours", "Overtime (over 40)", "Unapproved entries", "Still clocked in"])
     for r in report["rows"]:
         w.writerow([r["name"], *[_h(d) for d in r["days"]], *[_h(r["kinds"][k]) for k in KINDS], _h(r["total"]), _h(r["overtime"]), r["unapproved"], r["open"]])
     t = report["totals"]

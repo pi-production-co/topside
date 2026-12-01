@@ -1000,6 +1000,8 @@ def dashboard(request):
         "clocked_in": _clocked_with_links(u),
         "needs": needs, "needs_checked": checked,
         "myday_url": reverse("myday") if myday.employee_for(u) else "",
+        "office_clock": myday.office_clock(myday.employee_for(u)),      # r372: hourly office staff clock in here
+        "clock_url": reverse("myday_clock"),
     }
     return render(request, "core/dashboard.html", context)
 

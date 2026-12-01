@@ -186,6 +186,8 @@ class Employee(Timestamped):
     photo = models.FileField("Picture", upload_to="people/%Y/%m/", blank=True, validators=[people_photos.validate_photo], help_text="Optional. Any JPG, PNG or WebP; it is cut to a small square. Shown in the top corner when this person is signed in, and in the Employees list.")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
     task_email = models.BooleanField("Email me my task list", default=True, help_text="A morning email with this person's overdue and due-today tasks, when task reminders are on (Setup > Branding). Uses the email above, or their login's email.")
+    uses_time_clock = models.BooleanField("Uses the time clock", default=False, help_text="Tick for hourly office staff: they get Clock in / Clock out on the dashboard (as Office time). "
+                                          "Crew always have the clock on My day and Field mode, ticked or not.")
     task_text = models.BooleanField("Text me my task list", default=False, help_text="A short morning text to the phone number above. Tick it only for someone who asked for it; they can reply STOP at any time. Needs a Twilio number.")
 
     def __str__(self):
@@ -2133,6 +2135,7 @@ class TimeEntry(Timestamped):
         SHOP = "shop", "Shop / yard"
         TRAVEL = "travel", "Travel"
         TRAINING = "training", "Training / meeting"
+        OFFICE = "office", "Office"            # r372: hourly office staff clocking in from the dashboard
 
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="time_entries")
     job = models.ForeignKey(Job, null=True, blank=True, on_delete=models.CASCADE, related_name="time_entries", help_text="Leave empty for shop, travel or training time.")
