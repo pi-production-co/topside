@@ -7,6 +7,9 @@ Importing leads: a spreadsheet (CSV), pasted rows, or a Google Sheet or Doc, int
   plan(...)             decide what would happen to every row, without saving anything
   commit(...)           save the new ones as Prospects, tagged with a batch so the import can be undone
 
+Business lists (r377): a business column (Company, Business name, Opportunity...) is the Name and the person is the Contact person, as on customers;
+Title, Type, Value and Priority have their own fields. A Rep column is matched to a salesperson by name, first name or initials (JJ).
+
 Rules: a row needs a name and a phone or an email. People already on the Prospects list, already customers, or repeated in the file are skipped,
 never duplicated. Imported people are NOT put on the automatic new-lead emails unless asked, and never get texts (texts need their own consent).
 Pure data layer (no HTML) so it can be unit-tested. Reading a Google link is the only thing that goes out to the internet, and only to Google.
@@ -27,23 +30,30 @@ from .models import Contact, Employee, Prospect, SequenceSend
 MAX_BYTES = 2_000_000
 MAX_ROWS = 5000
 FIELDS = [
-    ("name", "Name"), ("first_name", "First name"), ("last_name", "Last name"), ("phone", "Phone"), ("email", "Email"), ("address", "Address"),
-    ("city", "City"), ("state", "State"), ("zip_code", "Zip"), ("source", "Source"), ("interest", "Looking for"), ("notes", "Notes"),
-    ("assigned_to", "Assigned to"), ("follow_up_on", "Follow up on"),
+    ("name", "Business name (or the person's name)"), ("contact_person", "Contact person"), ("first_name", "Contact first name"), ("last_name", "Contact last name"),
+    ("contact_title", "Title"), ("phone", "Phone"), ("email", "Email"), ("address", "Address"),
+    ("city", "City"), ("state", "State"), ("zip_code", "Zip"), ("customer_type", "Type"), ("deal_value", "Value"), ("priority", "Priority"),
+    ("source", "Source"), ("interest", "Looking for"), ("notes", "Notes"), ("assigned_to", "Rep (assigned to)"), ("follow_up_on", "Follow up on"),
 ]
 FIELD_KEYS = [k for k, _ in FIELDS]
 ALIASES = {
-    "name": ["name", "full name", "fullname", "customer", "customer name", "lead", "lead name", "contact", "contact name", "homeowner", "prospect", "business name", "company"],
+    "name": ["name", "full name", "fullname", "customer", "customer name", "lead", "lead name", "homeowner", "prospect",
+             "business", "business name", "company", "company name", "opportunity", "organization", "organisation", "account", "account name"],
+    "contact_person": ["contact", "contact name", "contact person", "point of contact", "poc", "attention", "attn"],
+    "contact_title": ["title", "job title", "position", "role", "contact title"],
     "first_name": ["first name", "firstname", "first", "given name"],
     "last_name": ["last name", "lastname", "last", "surname", "family name"],
     "phone": ["phone", "phone number", "mobile", "mobile phone", "cell", "cell phone", "telephone", "tel", "primary phone", "contact number"],
     "email": ["email", "e-mail", "email address", "e mail"],
-    "address": ["address", "street", "street address", "property address", "site address", "address 1", "address line 1"],
+    "address": ["address", "addressee", "street", "street address", "property address", "site address", "job address", "location", "address 1", "address line 1"],
     "city": ["city", "town"],
     "state": ["state", "st", "province"],
     "zip_code": ["zip", "zip code", "zipcode", "postal", "postal code", "postcode"],
     "source": ["source", "lead source", "referral", "referred by", "how did you hear", "channel"],
-    "interest": ["interest", "need", "looking for", "service", "type", "job type", "project type", "request"],
+    "interest": ["interest", "need", "looking for", "service", "job type", "project type", "request"],
+    "customer_type": ["type", "customer type", "client type", "account type", "lead type", "company type", "category"],
+    "deal_value": ["value", "deal value", "lead value", "job value", "estimated value", "size", "job size"],
+    "priority": ["priority", "urgency", "rank", "temperature"],
     "notes": ["notes", "note", "comments", "comment", "details", "message", "description", "remarks"],
     "assigned_to": ["assigned", "assigned to", "rep", "sales rep", "estimator", "salesperson"],
     "follow_up_on": ["follow up", "follow-up", "follow up date", "follow-up date", "followup", "call back", "callback date", "next contact"],
@@ -54,6 +64,8 @@ STATES = {"alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "c
           "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH", "oklahoma": "OK",
           "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT",
           "vermont": "VT", "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY", "district of columbia": "DC"}
+BUSINESS = {"business", "business name", "company", "company name", "opportunity", "organization", "organisation", "account", "account name"}
+LEVELS = (("high", ("high", "hot", "urgent", "top")), ("medium", ("medium", "med", "mid", "warm", "normal")), ("low", ("low", "cold")))
 GOOGLE = re.compile(r"^https://docs\.google\.com/(spreadsheets|document)/d/([A-Za-z0-9_-]{20,})", re.I)
 GID = re.compile(r"[#&?]gid=(\d{1,12})")
 ALLOWED_HOST = re.compile(r"(^|\.)(google\.com|googleusercontent\.com)$")
@@ -181,8 +193,8 @@ def guess_mapping(headers):
                 break
     if "name" in used and ("first_name" in used or "last_name" in used):
         for i, f in list(out.items()):
-            if f == "name":
-                del out[i]                                    # first + last columns are clearer than a vague "name"
+            if f == "name" and keys[i] not in BUSINESS:
+                del out[i]                                    # first + last columns are clearer than a vague "name"; a business column stays the Name
     return out
 
 
@@ -198,6 +210,32 @@ def clean_interest(value):
         if any(w in v for w in words):
             return key
     return ""
+
+
+def clean_level(value):
+    """'High value', 'HOT', 'med' -> high / medium / low; '' when it says none of those."""
+    words = set(re.findall(r"[a-z]+", (value or "").lower()))
+    for key, names in LEVELS:
+        if words & set(names):
+            return key
+    return ""
+
+
+def staff_lookup(staff):
+    """{lower-case name, unique first name or unique initials: employee} so a Rep column of 'Joel Jones', 'Joel' or 'JJ' finds the same person."""
+    out, first, initials = {}, {}, {}
+    for e in staff:
+        words = e.name.lower().split()
+        if not words:
+            continue
+        out[" ".join(words)] = e
+        first.setdefault(words[0], []).append(e)
+        initials.setdefault("".join(w[0] for w in words), []).append(e)
+    for table in (first, initials):
+        for k, es in table.items():
+            if len(es) == 1:
+                out.setdefault(k, es[0])
+    return out
 
 
 def clean_state(value):
@@ -223,8 +261,14 @@ def _row_dict(row, mapping):
         if field in FIELD_KEYS and i < len(row):
             d[field] = row[i]
     first, last = d.pop("first_name", "").strip(), d.pop("last_name", "").strip()
-    if first or last:
-        d["name"] = (first + " " + last).strip()
+    person = (first + " " + last).strip()
+    if person:
+        if (d.get("name") or "").strip():                  # a business with a named person: the person is who to ask for
+            d["contact_person"] = (d.get("contact_person") or "").strip() or person
+        else:
+            d["name"] = person
+    if not (d.get("name") or "").strip() and (d.get("contact_person") or "").strip():
+        d["name"], d["contact_person"] = d["contact_person"], ""       # only a person: they are the lead
     return d
 
 
@@ -250,7 +294,7 @@ def plan(rows, mapping, assign_all=None, source_all="", follow_up=None):
     """Every row's fate, saving nothing. -> list of {'n','data','status','reason'}; status is new, prospect, customer, repeat or invalid."""
     phones, emails = _existing()
     seen_p, seen_e = set(), set()
-    staff = {e.name.lower(): e for e in Employee.objects.filter(active=True)}
+    staff = staff_lookup(Employee.objects.filter(active=True))
     out = []
     for n, row in enumerate(rows, start=2):                       # row 1 is the headers
         d = _row_dict(row, mapping)
@@ -260,11 +304,20 @@ def plan(rows, mapping, assign_all=None, source_all="", follow_up=None):
         bad_email = bool(email) and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email)
         if bad_email:
             email = ""
+        extra = []                                                 # a Value or Priority the list words its own way is kept in the notes, not lost
+        for key, label in (("deal_value", "Value"), ("priority", "Priority")):
+            raw = " ".join((d.get(key) or "").split())
+            if raw and not clean_level(raw):
+                extra.append(f"{label}: {raw}")
+        notes = "\n".join([x for x in [(d.get("notes") or "").strip()] if x] + extra)
+        rep = " ".join((d.get("assigned_to") or "").lower().split())
         item = {"n": n, "status": "new", "reason": "", "data": {
-            "name": name[:200], "phone": phone_raw[:40] if phone else "", "email": email[:254], "address": (d.get("address") or "").strip()[:200],
+            "name": name[:200], "contact_person": " ".join((d.get("contact_person") or "").split())[:200], "contact_title": " ".join((d.get("contact_title") or "").split())[:100],
+            "customer_type": " ".join((d.get("customer_type") or "").split())[:60], "deal_value": clean_level(d.get("deal_value")), "priority": clean_level(d.get("priority")),
+            "phone": phone_raw[:40] if phone else "", "email": email[:254], "address": (d.get("address") or "").strip()[:200],
             "city": (d.get("city") or "").strip()[:100], "state": clean_state(d.get("state")), "zip_code": (d.get("zip_code") or "").strip()[:10],
-            "source": ((d.get("source") or "").strip() or source_all)[:100], "interest": clean_interest(d.get("interest")), "notes": (d.get("notes") or "").strip()[:2000],
-            "assigned_to": (assign_all.pk if assign_all else (staff[d["assigned_to"].strip().lower()].pk if (d.get("assigned_to") or "").strip().lower() in staff else None)),
+            "source": ((d.get("source") or "").strip() or source_all)[:100], "interest": clean_interest(d.get("interest")), "notes": notes[:2000],
+            "assigned_to": assign_all.pk if assign_all else (staff[rep].pk if rep in staff else None),
             "follow_up_on": clean_date(d.get("follow_up_on")) or follow_up}}
         out.append(item)
         if not name:
@@ -306,7 +359,8 @@ def commit(items, label, emails_on=False, now=None):
         for i in new:
             d = i["data"]
             Prospect.objects.create(
-                name=d["name"], phone=d["phone"], email=d["email"], address=d["address"], city=d["city"], state=d["state"], zip_code=d["zip_code"],
+                name=d["name"], contact_person=d.get("contact_person", ""), contact_title=d.get("contact_title", ""), customer_type=d.get("customer_type", ""),
+                deal_value=d.get("deal_value", ""), priority=d.get("priority", ""), phone=d["phone"], email=d["email"], address=d["address"], city=d["city"], state=d["state"], zip_code=d["zip_code"],
                 source=d["source"] or "Import", interest=d["interest"], assigned_to_id=d["assigned_to"], follow_up_on=d["follow_up_on"],
                 notes=tag + (("\n" + d["notes"]) if d["notes"] else ""), sequence_stopped=not emails_on)
     return {"batch": batch, "created": len(new), "skipped": len(items) - len(new)}

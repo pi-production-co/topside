@@ -53,7 +53,7 @@ def import_page(request):
     follow = li.clean_date(request.POST.get("follow_up") or "") if request.POST.get("follow_up") else timezone.localdate()
     if step == "preview" and not request.POST.get("mapped"):
         follow = timezone.localdate()
-    has_name = "name" in mapping.values() or "first_name" in mapping.values() or "last_name" in mapping.values()
+    has_name = bool({"name", "contact_person", "first_name", "last_name"} & set(mapping.values()))
     has_contact = "phone" in mapping.values() or "email" in mapping.values()
     items = li.plan(rows, mapping, assign, source_all, follow)
     counts = li.summary(items)

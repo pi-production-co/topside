@@ -649,9 +649,9 @@ class ContactAdmin(ModelAdmin):
 @admin.register(m.Prospect)
 class ProspectAdmin(ModelAdmin):
     """A lighter record than a customer: someone who might become one. Vet them, then convert."""
-    list_display = ("name", "call_link", "score_mark", "status", "assigned_to", "follow_up_on", "source", "vetted_mark")
-    list_filter = ("status", "assigned_to", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.StalledFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
-    search_fields = ("name", "phone", "email", "address", "source", "notes")
+    list_display = ("name", "contact_person", "call_link", "score_mark", "status", "priority", "assigned_to", "follow_up_on", "source", "vetted_mark")
+    list_filter = ("status", "assigned_to", "priority", "deal_value", "customer_type", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.StalledFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
+    search_fields = ("name", "contact_person", "phone", "email", "address", "source", "customer_type", "notes")
     list_before_template = "core/_prospect_list_top.html"
     actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
     autocomplete_fields = ("assigned_to",)
@@ -659,7 +659,7 @@ class ProspectAdmin(ModelAdmin):
     actions_detail = ["convert_to_customer"]
     change_form_before_template = "core/_prospect_log_call.html"
     fieldsets = (
-        (None, {"fields": ("name", "phone", "email", "source", "interest")}),
+        (None, {"fields": ("name", ("contact_person", "contact_title"), "phone", "email", "source", "interest", ("customer_type", "deal_value", "priority"))}),
         ("Property", {"fields": ("address", ("city", "state", "zip_code"))}),
         ("Following up", {"fields": ("status", "assigned_to", "follow_up_on", "notes", "email_opt_out", "sequence_stopped")}),
         ("Vetting", {

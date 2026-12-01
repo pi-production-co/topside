@@ -35,11 +35,12 @@
   {% if current %}{% with p=current.prospect %}
   <div class="cq-card" id="cq-current">
     <p class="cq-name"><a href="{% url 'admin:core_prospect_change' p.pk %}">{{ p.name }}</a></p>
+    {% if p.contact_person %}<p class="why" id="cq-ask-for">Ask for <b>{{ p.contact_person }}</b>{% if p.contact_title %}, {{ p.contact_title }}{% endif %}</p>{% endif %}
     <div class="cq-phone">{{ p.phone }}</div>
     <span class="cq-why">{{ current.reason }}</span>
     <span class="cq-grade {{ current.score.grade }}" id="cq-score" title="Lead score out of 100">{{ current.score.label }} {{ current.score.points }}</span>
     <details class="why"><summary>Why this score</summary><ul>{% for text, pts in current.score.reasons %}<li>{{ text }} ({% if pts > 0 %}+{% endif %}{{ pts }})</li>{% empty %}<li>Nothing known yet beyond the starting 40.</li>{% endfor %}</ul></details>
-    <div class="why">{% if p.source %}Source: {{ p.source }}. {% endif %}{% if p.get_interest_display %}Looking for: {{ p.get_interest_display }}. {% endif %}{% if p.city %}{{ p.city }}. {% endif %}{% if p.assigned_to %}Assigned to {{ p.assigned_to.name }}.{% else %}Not assigned.{% endif %}</div>
+    <div class="why">{% if p.source %}Source: {{ p.source }}. {% endif %}{% if p.get_interest_display %}Looking for: {{ p.get_interest_display }}. {% endif %}{% if p.customer_type %}Type: {{ p.customer_type }}. {% endif %}{% if p.priority %}Priority: {{ p.get_priority_display }}. {% endif %}{% if p.deal_value %}Value: {{ p.get_deal_value_display }}. {% endif %}{% if p.city %}{{ p.city }}. {% endif %}{% if p.assigned_to %}Assigned to {{ p.assigned_to.name }}.{% else %}Not assigned.{% endif %}</div>
     {% if p.notes %}<div class="cq-notes">{{ p.notes|truncatechars:900 }}</div>{% endif %}
     {% if go %}<div id="cq-countdown" class="cq-card" style="border-color:var(--accent);margin:8px 0">Calling <b>{{ p.name }}</b> in <b id="cq-count">5</b> seconds. <button type="button" class="btn" id="cq-cancel">Cancel</button></div>{% endif %}
     <div style="margin:10px 0">

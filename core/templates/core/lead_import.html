@@ -42,11 +42,11 @@
     <table><tr><th>Your column</th><th>Example</th><th>Goes into</th></tr>
     {% for c in columns %}<tr><td>{{ c.header }}</td><td class="why">{{ c.sample|truncatechars:40 }}</td>
       <td><select name="map_{{ c.i }}"><option value="">(skip)</option>{% for k, lbl in fields %}<option value="{{ k }}"{% if k == c.field %} selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td></tr>{% endfor %}</table>
-    {% if not has_name or not has_contact %}<p style="color:#b45309">Pick a column for the name (or first and last name) and one for the phone or email, then press Update preview.</p>{% endif %}
+    {% if not has_name or not has_contact %}<p style="color:#b45309">Pick a column for the business or person's name (or first and last name) and one for the phone or email, then press Update preview.</p>{% endif %}
 
     <h2 style="margin-top:14px">What will happen</h2>
     <p><span class="pill"><b>{{ counts.new }}</b> new</span><span class="pill">{{ counts.prospect }} already prospects</span><span class="pill">{{ counts.customer }} already customers</span><span class="pill">{{ counts.repeat }} repeated in file</span><span class="pill">{{ counts.invalid }} can't use</span></p>
-    {% if sample %}<table><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th>Looking for</th></tr>{% for i in sample %}<tr><td>{{ i.data.name }}</td><td>{{ i.data.phone }}</td><td>{{ i.data.email }}</td><td>{{ i.data.address }}</td><td>{{ i.data.interest }}</td></tr>{% endfor %}</table>
+    {% if sample %}<table><tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Address</th><th>Type</th><th>Priority</th></tr>{% for i in sample %}<tr><td>{{ i.data.name }}</td><td>{{ i.data.contact_person }}{% if i.data.contact_title %} <span class="why">{{ i.data.contact_title }}</span>{% endif %}</td><td>{{ i.data.phone }}</td><td>{{ i.data.email }}</td><td>{{ i.data.address }}</td><td>{{ i.data.customer_type }}</td><td>{{ i.data.priority }}</td></tr>{% endfor %}</table>
     <p class="why">First {{ sample|length }} of the new people.</p>{% endif %}
     {% if shown %}<details><summary>Rows that will be skipped ({{ shown|length }}{% if counts.prospect|add:counts.customer|add:counts.repeat|add:counts.invalid > 50 %}, first 50{% endif %})</summary>
       <table>{% for i in shown %}<tr><td>Row {{ i.n }}</td><td>{{ i.data.name }}</td><td>{{ i.data.phone }} {{ i.data.email }}</td><td>{{ i.reason }}</td></tr>{% endfor %}</table></details>{% endif %}

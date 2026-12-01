@@ -511,7 +511,17 @@ class Prospect(Timestamped):
         NOT_A_FIT = "not_a_fit", "Not a fit"
         CONVERTED = "converted", "Became a customer"
 
-    name = models.CharField(max_length=200)
+    class Level(models.TextChoices):                                 # r377: Value and Priority, as sales lists rate a lead
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+
+    name = models.CharField(max_length=200, help_text="For a business, the business name (for example A Lot by Marriott), with the person you deal with in Contact person. Otherwise the person's name.")
+    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: who you deal with. Emails to this lead say Hi and this person's first name.")
+    contact_title = models.CharField("Title", max_length=100, blank=True, help_text="The contact person's job title, for example Estimating Coordinator.")
+    customer_type = models.CharField("Type", max_length=60, blank=True, help_text="What kind of customer, as your lists call it: Direct customer, General contractor, Property manager...")
+    deal_value = models.CharField("Value", max_length=6, blank=True, choices=Level.choices, help_text="How much work this lead could be worth.")
+    priority = models.CharField(max_length=6, blank=True, choices=Level.choices, help_text="How soon to work this lead.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     address = models.CharField(max_length=200, blank=True)
@@ -545,6 +555,10 @@ class Prospect(Timestamped):
     def __str__(self):
         return self.name
 
+    def greeting_name(self):
+        """The first name for 'Hi ...': the contact person for a business, otherwise the lead's own first name (same rule as customers)."""
+        return ((self.contact_person or self.name or "").split(" ")[0]) or "there"
+
     @property
     def vetted(self):
         return self.contact_verified and self.address_verified and self.decision_maker
@@ -573,7 +587,7 @@ class Prospect(Timestamped):
                 contact = Contact.objects.filter(email__iexact=self.email).first()
             created = contact is None
             if created:
-                contact = Contact.objects.create(name=self.name, phone=self.phone, email=self.email, source=self.source)
+                contact = Contact.objects.create(name=self.name, contact_person=self.contact_person, phone=self.phone, email=self.email, source=self.source)
             if self.address and not contact.properties.filter(address__iexact=self.address).exists():
                 Property.objects.create(contact=contact, address=self.address, city=self.city, state=self.state, zip_code=self.zip_code)
             self.converted_contact, self.converted_at, self.status = contact, timezone.now(), self.Status.CONVERTED

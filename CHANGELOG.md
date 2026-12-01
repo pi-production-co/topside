@@ -1293,3 +1293,14 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - The today and next-7-days counts and the "nobody assigned" link moved from under Today's visits up into Today at a glance (said once).
 - **One shared stylesheet** (`core/_warm_theme.html`) now holds the look the job page, customer page and dashboard share: the warm surfaces, the brand color's deep shade for main buttons and links, the slate tabs, the summary strip and the Needs attention list. Each page keeps only its own layout.
 - No migration and no new rules. Code: `core/templates/core/_warm_theme.html` (new), `core/templates/core/_dashboard_need.html` (new), `core/templates/core/dashboard.html`, `core/templates/core/job_overview.html`, `core/templates/core/customer_page.html`. Tests: `core/tests/test_dashboard_look.py` (new); `test_customers_search.py` and `test_branding.py` updated.
+
+
+## r377 - Prospects carry a business and the person to ask for, and lead lists import the way sales keeps them
+
+- **Prospects now work like customers for businesses.** Name is the business (for example A Lot by Marriott), and the new **Contact person** and **Title** say who you deal with. Emails to the lead say Hi and the contact person's first name. The contact person carries over when the prospect becomes a customer.
+- **Three new fields to rate a lead: Type** (as your list words it: Direct customer, General contractor...), **Value** and **Priority** (High, Medium or Low). The Prospects list can filter by all three and shows Priority and the contact person. The call queue card says "Ask for Ben Temple, Estimating Coordinator", plus the type, priority and value.
+- **Import leads recognises a business list laid out like Joel's.** Opportunity, Company or Business name go into the business name; Contact into Contact person; Title, Type, Value and Priority into their own fields; Addressee into Address; Rep into the person it is assigned to. Type used to be read as "Looking for"; it is now the customer type.
+- **A Rep column finds the salesperson** by full name, first name or initials ("JJ"), as long as only one active person fits.
+- Values like "High value", "hot" or "med" are read as High, Medium or Low. Anything worded another way (for example "Big job") is kept as a line in the notes instead of being lost.
+- A list with a Company column and separate First and Last name columns keeps the company as the name and the person as the contact person.
+- Migration 0172 (Prospect `contact_person`, `contact_title`, `customer_type`, `deal_value`, `priority`). Code: `core/models.py`, `core/lead_import.py`, `core/lead_import_views.py`, `core/lead_sequence.py`, `core/admin.py`, `core/templates/core/lead_import.html`, `core/templates/core/call_queue.html`. Tests: `core/tests/test_lead_import_business.py` (new).

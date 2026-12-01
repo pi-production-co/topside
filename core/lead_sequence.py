@@ -113,7 +113,7 @@ def save(enabled, rows, today=None):
 # Who, and what
 # --------------------------------------------------------------------------
 def merge(text, prospect, brand):
-    first = (prospect.name or "").split(" ")[0] or "there"
+    first = prospect.greeting_name()
     return text.replace("{first_name}", first).replace("{company}", brand.company_name or "our company").replace("{phone}", brand.company_phone or "our office")
 
 
