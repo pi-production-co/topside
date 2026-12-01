@@ -65,3 +65,18 @@ class DesignSystem(DashboardBase):
         self.assertIn('"cv11", "ss01"', css)                                  # Inter's softer alternates, everywhere
         self.assertIn("var(--color-primary-700", css)                          # main buttons follow the company's brand color
         self.assertIn(".dark {", css)
+
+
+class Sidebar(DashboardBase):
+    """r380: the sidebar on the design system: quiet group names, thin muted icons, the current page as a soft tint, a quiet Create new."""
+    def test_the_sidebar_rules_are_in_the_design_system(self):
+        import pathlib
+        css = (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+        for rule in ("#nav-sidebar-apps h2 {", "#nav-sidebar-apps ol a.active {", "#create-new > button {", "'wght' 300"):
+            self.assertIn(rule, css)
+
+    def test_the_markup_it_styles_is_still_there(self):
+        self.client.force_login(self.boss)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn('id="nav-sidebar-apps"', html)
+        self.assertIn('id="create-new"', html)

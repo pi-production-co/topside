@@ -151,3 +151,45 @@ h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
   .ds-sum, .jo-sum, .cp-sum, .db-sum { padding: var(--ds-3) 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .ds-btn, .jo .jo-btn, .cp .cp-btn, .db .db-btn { transition: none; } }
+
+/* ---- the sidebar (r380) -------------------------------------------------------------------------------------------------------- */
+/* Calmer and lighter: quiet small-caps group names, thin icons in the muted color, the current page as a soft tint in the brand color,
+   and Create new as a quiet button with a brand-colored plus. The markup is templates/unfold/helpers/app_list.html; the ids win over
+   Unfold's utility classes, so nothing there has to change. */
+#nav-sidebar-inner { border-right: 1px solid var(--ds-line); }
+#nav-sidebar-apps { padding-bottom: var(--ds-4); }
+#nav-sidebar-apps > div { margin-bottom: var(--ds-1); }
+#nav-sidebar-apps h2 {
+  margin: var(--ds-3) var(--ds-3) 2px; padding: var(--ds-1) var(--ds-3); font-size: .7rem; font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .09em;
+  color: var(--ds-muted); border-radius: var(--ds-r-sm); }
+#nav-sidebar-apps h2:hover { color: var(--ds-text); }
+#nav-sidebar-apps h2 .material-symbols-outlined { font-size: 16px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
+#nav-sidebar-apps hr { border-color: var(--ds-line); margin: var(--ds-2) var(--ds-6); }
+#nav-sidebar-apps ol { padding-left: var(--ds-4); padding-right: var(--ds-4); gap: 1px; }
+#nav-sidebar-apps ol a {
+  height: 34px; margin: 0; padding: 0 var(--ds-3); border-radius: var(--ds-r); font-size: var(--ds-fs-base); font-weight: var(--ds-w-medium);
+  color: var(--color-font-default-light, var(--ds-text)); transition: background-color .12s, color .12s; }
+#nav-sidebar-apps ol a .material-symbols-outlined {
+  font-size: 18px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20, 'FILL' 0; transition: color .12s; }
+#nav-sidebar-apps ol a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+#nav-sidebar-apps ol a:hover .material-symbols-outlined { color: var(--ds-text); }
+#nav-sidebar-apps ol a.active { background: var(--ds-tint); color: var(--ds-primary); font-weight: var(--ds-w-strong); }
+#nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 400, 'opsz' 20, 'FILL' 0; }
+.dark #nav-sidebar-apps ol a { color: var(--color-font-default-dark, var(--ds-text)); }
+.dark #nav-sidebar-apps ol a:hover { background: rgba(255, 255, 255, .05); color: var(--ds-text); }
+.dark #nav-sidebar-apps ol a.active { color: var(--ds-link); }
+.dark #nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-link); }
+#nav-sidebar-apps a:focus-visible, #create-new button:focus-visible, #create-new a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+#create-new { margin: var(--ds-1) var(--ds-4) var(--ds-2); }
+#create-new > button {
+  height: 36px; padding: 0 var(--ds-3); border-radius: var(--ds-r); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text);
+  font-size: var(--ds-fs-base); font-weight: var(--ds-w-strong); box-shadow: var(--ds-shadow); transition: border-color .12s; }
+#create-new > button:hover { background: var(--ds-surface); border-color: var(--ds-muted); }
+#create-new > button .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 500, 'opsz' 20; }
+.dark #create-new > button .material-symbols-outlined { color: var(--ds-link); }
+#create-new ul { margin-top: var(--ds-1); padding: var(--ds-1); border: 1px solid var(--ds-line); border-radius: var(--ds-r); background: var(--ds-surface); box-shadow: var(--ds-shadow-lift); }
+#create-new ul a { height: 34px; padding: 0 var(--ds-2); border-radius: var(--ds-r-sm); font-weight: var(--ds-w-medium); }
+#create-new ul a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
+#create-new ul a .material-symbols-outlined { color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
+@media (prefers-reduced-motion: reduce) { #nav-sidebar-apps ol a, #nav-sidebar-apps ol a .material-symbols-outlined, #create-new > button { transition: none; } }

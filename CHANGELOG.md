@@ -1320,3 +1320,10 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **Refined typography everywhere**: Inter (already part of the app, nothing downloaded) with its softer alternates switched on (a single-storey "a" and open digits), smoother rendering, tighter page titles, and numbers that line up in every table, total and count.
 - The three redesigned pages now take their look from the design system; `core/_warm_theme.html` only points each page's older color names at it.
 - No migration and no new rules. Code: `core/static/core/design.css` (new), `config/settings.py` (`UNFOLD["STYLES"]`), `core/templates/core/_warm_theme.html`. Tests: `core/tests/test_dashboard_look.py`.
+
+
+## r380 - A calmer sidebar (on the design/polish branch)
+
+- **The sidebar is on the design system**: group names are quiet small capitals instead of bold headings; icons are thinner and in the muted color; hovering is a soft warm wash instead of a color change; the current page is a soft tint in the brand color; and **Create new** is a quiet button with a brand-colored plus instead of a full-width colored bar. Its menu has a soft shadow. The right edge is a hairline.
+- Works the same with the full menu and the slim one (`CRM_MENU=slim`, what the live site uses), in light and dark, and keyboard focus shows clearly.
+- Only styling: no menu entries, permissions or links changed. Code: `core/static/core/design.css` (the sidebar section). Tests: `core/tests/test_dashboard_look.py`.
