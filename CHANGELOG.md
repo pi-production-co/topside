@@ -1419,3 +1419,15 @@ The job page and customer page in the approved v2 look, to match the dashboard (
   - **1 week / 2 weeks** and **People / Crews** are now in one **Options** menu. Its button shows the current choice, for example "1 week · People".
   - The how-to line under the colors is easier to see, and it only mentions what you are allowed to do (booking, dragging).
 - No migration. Code: `config/settings.py`, `core/roles.py` (`can_add_visit`), `core/hubs.py`, `core/views.py`, `core/templates/core/schedule_board.html`. Tests: `core/tests/test_scheduling_menu.py` (new); `test_sidebar.py` and `test_r195.py` updated for the new group name.
+
+
+## r389 - Topside 2.0, step 4: the forms
+
+- **Every record edit form** (contacts, visits, crews, employees and the rest) in the approved look:
+  - **A page title**, like every other page: the kind of record above it (a link back to its list), then "Add contact" on a new record or the record's own name on an existing one. Pop-up windows and the forms drawn as paper documents (estimates, invoices, orders, contracts) keep their own heading.
+  - **Each section is a white card** with a plain title in sentence case, like the job page's cards. Solid hairlines between fields instead of dashes.
+  - **The pickers match**: the search boxes for choosing a job or a customer, the two-list "Available / Chosen" picker, and the inline tables (Work items, Payments ...).
+  - **Save** is in the brand color; the other buttons stay quiet.
+- **About 80 custom pages with forms** (settings, imports and clean-up tools, QuickBooks, accounting, leads, marketing, two-step sign-in ...) now take their colors from the design system, in both themes. Their main buttons use the brand color instead of the old hard-coded blue or purple, and their page titles match the rest of the app.
+- Checkboxes and radio buttons are in the brand color on every form.
+- Nothing about what a form asks for, or how it saves, has changed. No migration. Code: `templates/admin/change_form.html` (new), `core/static/core/design.css`, `core/templates/core/order_new.html` (a class name), the marketing pages, `text_thread.html`, `_invoice_list_top.html`, `_job_invoice_add.html`. Tests: `core/tests/test_v2_forms.py` (new; it also fails if a new form page names its own colors without joining the bridge).

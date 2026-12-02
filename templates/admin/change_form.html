@@ -1,0 +1,17 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+  v2 (r389): every record edit form gets a page title, like the rest of the app: the kind of record above (a link back to its list), then
+  "Add contact" on a new record or the record's own name on an existing one. Everything else is Unfold's own form (this file extends it).
+  Not shown in pop-up windows, nor on the forms drawn as paper documents (estimates, invoices, orders, contracts), which carry their own heading.
+{% endcomment %}
+{% load admin_urls %}
+
+{% block form_before %}
+  {% if not is_popup and not adminform.model_admin.change_form_template %}
+  <header class="ds-form-head" id="ds-form-head">
+    <p class="ds-form-kind">{% if has_view_permission %}<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>{% else %}{{ opts.verbose_name_plural|capfirst }}{% endif %}</p>
+    <h1>{% if add or not subtitle %}{{ title }}{% else %}{{ subtitle }}{% endif %}</h1>
+  </header>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

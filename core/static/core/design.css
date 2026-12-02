@@ -324,3 +324,106 @@ html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: var(--ds-fs-xl); line-height: 
 .up .up-empty { border-radius: var(--ds-r-lg); }
 :is(.pb, .sb, .up) :is(.pb-chip, .sb-chip) { border-color: var(--ds-line-strong); }
 @media (prefers-reduced-motion: reduce) { .pb .pb-card { transition: none; } }
+
+/* ---- v2 (r389): record edit forms in the Topside 2.0 look ------------------------------------------------------------------------ */
+/* Every Unfold add / edit form (contacts, visits, jobs, crews ...). A page title (templates/admin/change_form.html), each section as a white
+   card with a sentence-case title like the job page's cards, solid hairlines between fields instead of dashes, and the pickers (search
+   boxes, the two-list "Available / Chosen" picker) and the inline tables (Work items ...) on the same tokens. Fields, labels and saving
+   are unchanged. */
+.ds-form-head { padding: 6px 0 18px; }
+.ds-form-kind { margin: 0 0 6px; font-size: var(--ds-fs-sm); font-weight: var(--ds-w-medium); color: var(--ds-muted); }
+.ds-form-kind a { color: inherit; text-decoration: none; }
+.ds-form-kind a:hover { color: var(--ds-text); text-decoration: underline; }
+.ds-form-head h1 { margin: 0; font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.025em; color: var(--ds-text); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .ds-form-head h1 { font-size: 1.6rem; } }
+
+#content form fieldset.module { border: 0; padding: 0; background: transparent; box-shadow: none; }       /* the card is Unfold's own .form-rows */
+#content form fieldset.module .form-rows { border-color: var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-surface); box-shadow: var(--ds-shadow); }
+#content form fieldset.module > h2, #content .inline-related > fieldset > h2 {
+  height: auto; margin: 0 0 10px; padding: 0 2px; background: transparent; border: 0; border-radius: 0;
+  font-size: 1rem; font-weight: var(--ds-w-title); text-transform: none; letter-spacing: -.01em; color: var(--ds-text); }
+#content form .field-line { border-bottom-style: solid; border-color: var(--ds-line); }
+#content form .field-line label { font-weight: var(--ds-w-medium); }
+#content form input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):not([type="hidden"]),
+#content form select:not([multiple]) { min-height: 40px; }
+#content form textarea { border-radius: var(--ds-r); }
+
+/* search pickers (choose a job, a customer ...) */
+#content .select2-container--admin-autocomplete .select2-selection {
+  min-height: 40px; border-color: var(--ds-line-strong); border-radius: var(--ds-r); background: var(--ds-surface); box-shadow: none; }
+#content .select2-container--admin-autocomplete.select2-container--focus .select2-selection,
+#content .select2-container--admin-autocomplete.select2-container--open .select2-selection { outline: 2px solid var(--ds-focus); outline-offset: -1px; border-color: transparent; }
+.select2-container--admin-autocomplete .select2-dropdown { border-color: var(--ds-line-strong); border-radius: var(--ds-r); box-shadow: var(--ds-shadow-lift); overflow: hidden; }
+.select2-container--admin-autocomplete .select2-results__option--highlighted[aria-selected] { background: var(--ds-primary); color: #fff; }
+
+/* the two-list picker (Employees on a visit ...) */
+#content .selector .selector-available, #content .selector .selector-chosen { border-color: var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-surface); overflow: hidden; }
+#content .selector .selector-available-title, #content .selector .selector-chosen-title { background: var(--ds-surface-2); border-color: var(--ds-line); color: var(--ds-text); }
+#content .selector select[multiple] { border-color: var(--ds-line); background: var(--ds-surface); }
+#content .selector .selector-chooseall, #content .selector .selector-clearall { color: var(--ds-link); }
+
+/* inline tables (Work items, Payments ...) */
+#content .tabular .formset-wrapper { border-color: var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-surface); box-shadow: var(--ds-shadow); }
+#content .tabular table thead th { padding-top: 10px; padding-bottom: 10px; background: var(--ds-surface-2); border-color: var(--ds-line);
+  font-size: var(--ds-fs-xs); font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .06em; color: var(--ds-muted); }
+#content .tabular table td { border-color: var(--ds-line); }
+
+/* the save bar: Save in the brand color, the others quiet */
+#submit-row button[name="_save"] { background: var(--ds-primary); border-color: var(--ds-primary); color: #fff; border-radius: var(--ds-r); }
+#submit-row button[name="_save"]:hover { background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); }
+#submit-row button:not([name="_save"]), #submit-row a { border-radius: var(--ds-r); }
+
+
+/* ---- v2 (r389): the custom form pages on the design system ---------------------------------------------------------------------- */
+/* About 80 pages with forms (settings, imports, clean-up tools, QuickBooks, accounting, leads, marketing ...) each name their colors on
+   their own wrapper (.cm, .hi, .cl ...), in the r382 way. These rules point those names at the design system's tokens, so the page's own
+   rules follow it in both themes: the cool grays, white cards, and the brand color's deep shade for main buttons (the old hard-coded
+   blue and purple are gone). "html" / "html.dark" in front outranks each page's own light and dark values. Generated from the pages'
+   style blocks; to add a page, put its wrapper in the group with the same color names. Fields themselves follow the edit-form rules above. */
+html :is(.cm), html.dark :is(.cm) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.af, .ak, .au, .be, .cf, .cs, .ei, .la, .ld, .li, .ls, .lt, .mk, .re, .sn, .sp, .tt), html.dark :is(.af, .ak, .au, .be, .cf, .cs, .ei, .la, .ld, .li, .ls, .lt, .mk, .re, .sn, .sp, .tt) {
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.bk), html.dark :is(.bk) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --l: var(--ds-line); --line: var(--ds-line); --m: var(--ds-muted); --muted: var(--ds-muted); --t: var(--ds-text); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.bn, .hf, .mi), html.dark :is(.bn, .hf, .mi) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --ok: var(--ds-good); --t: var(--ds-text); }
+html :is(.cq, .rp), html.dark :is(.cq, .rp) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.cl), html.dark :is(.cl) {
+  --acc: var(--ds-primary); --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --l: var(--ds-line); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --m: var(--ds-muted); --muted: var(--ds-muted); --ok: var(--ds-good); --t: var(--ds-text); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.ca, .fq, .hn), html.dark :is(.ca, .fq, .hn) {
+  --acc: var(--ds-primary); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --t: var(--ds-text); }
+html :is(.dr, .rf), html.dark :is(.dr, .rf) {
+  --bg: var(--ds-surface); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.dl), html.dark :is(.dl) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --l: var(--ds-line); --m: var(--ds-muted); --soft: var(--ds-surface-2); --t: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.ea), html.dark :is(.ea) {
+  --ea-accent: var(--ds-primary); --ea-bg: var(--ds-surface); --ea-line: var(--ds-line); --ea-muted: var(--ds-muted); --ea-text: var(--ds-text); }
+html :is(.fb, .gs), html.dark :is(.fb, .gs) {
+  --acc: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.hi, .nn, .rj), html.dark :is(.hi, .nn, .rj) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.jn), html.dark :is(.jn) {
+  --acc: var(--ds-primary); --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --l: var(--ds-line); --line: var(--ds-line); --m: var(--ds-muted); --muted: var(--ds-muted); --ok: var(--ds-good); --t: var(--ds-text); --text: var(--ds-text); }
+html :is(.mt), html.dark :is(.mt) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.oc), html.dark :is(.oc) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --line: var(--ds-line); --muted: var(--ds-muted); --soft: var(--ds-surface-2); --text: var(--ds-text); }
+html :is(.order-new), html.dark :is(.order-new) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.pc), html.dark :is(.pc) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --t: var(--ds-text); }
+html :is(.rb), html.dark :is(.rb) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --soft: var(--ds-surface-2); --text: var(--ds-text); }
+html :is(.tk), html.dark :is(.tk) {
+  --tk-accent: var(--ds-primary); --tk-bad: var(--ds-bad); --tk-bg: var(--ds-surface); --tk-line: var(--ds-line); --tk-muted: var(--ds-muted); --tk-text: var(--ds-text); }
+html :is(.ts), html.dark :is(.ts) {
+  --ts-accent: var(--ds-primary); --ts-bg: var(--ds-surface); --ts-line: var(--ds-line); --ts-muted: var(--ds-muted); --ts-text: var(--ds-text); }
+html :is(.ww), html.dark :is(.ww) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+/* their page titles: the same size and weight as everywhere else */
+html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > h1, html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > header h1 { font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.02em; }
+@media (max-width: 600px) { html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > h1, html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > header h1 { font-size: 1.6rem; } }
+/* checkboxes and radio buttons in the brand color, on every form */
+#content input[type="checkbox"], #content input[type="radio"] { accent-color: var(--ds-primary); }
