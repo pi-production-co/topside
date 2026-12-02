@@ -1431,3 +1431,15 @@ The job page and customer page in the approved v2 look, to match the dashboard (
 - **About 80 custom pages with forms** (settings, imports and clean-up tools, QuickBooks, accounting, leads, marketing, two-step sign-in ...) now take their colors from the design system, in both themes. Their main buttons use the brand color instead of the old hard-coded blue or purple, and their page titles match the rest of the app.
 - Checkboxes and radio buttons are in the brand color on every form.
 - Nothing about what a form asks for, or how it saves, has changed. No migration. Code: `templates/admin/change_form.html` (new), `core/static/core/design.css`, `core/templates/core/order_new.html` (a class name), the marketing pages, `text_thread.html`, `_invoice_list_top.html`, `_job_invoice_add.html`. Tests: `core/tests/test_v2_forms.py` (new; it also fails if a new form page names its own colors without joining the bridge).
+
+
+## r390 - Save and Delete go back to where you were
+
+- **After saving a record, you go back to the page you opened it from**, not to that record's list. For example, editing a visit from a job page and pressing Save returns to that job page. Before, it went to the list of all visits ("Records").
+  - The form remembers that page while you work: through a form with a mistake in it, through "Save and continue editing" and "Save and add another", and through the Delete page.
+  - **Delete** goes back to that page too, unless it was a page of the record just deleted.
+  - **Booked from a "pick a job" page** (Customer page > Schedule a visit for a customer with several jobs): Save goes to the visit's job.
+  - **When there is no page to go back to** (a bookmark, a new tab, or the last page was another site), it is the list, as before.
+- **Records with their own rule keep it:** a job and an estimate go to the job's page, a contact to its customer page, a visit booked from the Schedule board back to the board, and Branding stays on its own form.
+- Only pages of this app are ever followed, never another site, the form itself or the sign-in page.
+- No migration. Code: `core/return_to.py` (new), `core/admin.py` (the shared base for every record screen), `templates/admin/change_form.html`, `templates/admin/submit_line.html`, `core/templatetags/return_to_tags.py` (new). Tests: `core/tests/test_return_to.py` (new).

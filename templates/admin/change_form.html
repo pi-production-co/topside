@@ -15,3 +15,9 @@
   {% endif %}
   {{ block.super }}
 {% endblock %}
+
+{% block form_top %}
+  {# r390: the page this form was opened from, so Save and Delete go back there (core/return_to.py) #}
+  {% if return_to %}<input type="hidden" name="_return_to" value="{{ return_to }}">{% endif %}
+  {{ block.super }}
+{% endblock %}
