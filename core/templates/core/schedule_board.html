@@ -163,6 +163,20 @@
   .sb-pick-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
   .sb-pick-go { position: sticky; bottom: -12px; background: var(--bg); padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--line); }
   @media (max-width: 700px) { .sb-pick-pop { position: fixed; left: 12px; right: 12px; top: 90px; width: auto; max-height: 75vh; } }
+
+  /* r388: a simpler toolbar. "+ Add visit" up front; the range and the lanes in one "Options" menu; the how-to line easier to see. */
+  .sb-btn.add { font-weight: 650; }
+  .sb-opts-pop { width: min(280px, 92vw); }
+  .sb-opts-pop fieldset { border: 0; margin: 0 0 12px; padding: 0; }
+  .sb-opts-pop fieldset:last-child { margin-bottom: 0; }
+  .sb-opts-pop legend { padding: 0; margin-bottom: 6px; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .sb-opts-pop .sb-seg { display: flex; }
+  .sb-opts-pop .sb-seg a { flex: 1 1 0; justify-content: center; min-height: 36px; }
+  .sb-opts-pop p { margin: 6px 0 0; font-size: .78rem; color: var(--muted); }
+  .sb-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px;
+             background: var(--bg-soft); border: 1px solid var(--line); font-size: .85rem; color: var(--text); }
+  .sb-hint span::before { content: "\2022"; margin-right: 6px; color: var(--muted); }
+  @media (max-width: 700px) { .sb-controls { margin-left: 0; } .sb-btn.add { order: -1; } }
   .sb-chip.filt { border-color: var(--today-line); }
 </style>
 {% endblock %}
@@ -179,6 +193,7 @@
   <div class="sb-top">
     <h1 class="sb-title">{{ title_range }}</h1>
     <div class="sb-controls">
+      {% if can_add %}<a class="sb-btn primary add" id="sb-add" href="{{ add_url }}?{{ board_qs }}" title="Book a visit for any job">+ Add visit</a>{% endif %}
       <a class="sb-btn" href="{{ nav.prev }}" title="Previous">&#8249; Prev</a>
       <a class="sb-btn" href="{{ nav.today }}">Today</a>
       <a class="sb-btn" href="{{ nav.next }}" title="Next">Next &#8250;</a>
@@ -197,10 +212,24 @@
         <a href="{% url 'schedule_day' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="One day, hour by hour">Day by hour</a>
         <a href="{% url 'schedule_week_hours' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="A whole week, hour by hour, for one person or crew">Week by hour</a>
       </span>
-      <span class="sb-seg" role="group" aria-label="Range">
-        <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}">1 week</a>
-        <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}">2 weeks</a>
-      </span>
+      <details class="sb-pick" id="sb-opts">
+        <summary class="sb-btn" title="How many weeks, and one lane per person or per crew">&#9881; {% if days_choice == 14 %}2 weeks{% else %}1 week{% endif %} &middot; {% if mode == 'people' %}People{% else %}Crews{% endif %} &#9662;</summary>
+        <div class="sb-pick-pop sb-opts-pop">
+          <fieldset><legend>How much to show</legend>
+            <span class="sb-seg" role="group" aria-label="Range">
+              <a href="{{ nav.week1 }}" class="{% if days_choice == 7 %}on{% endif %}"{% if days_choice == 7 %} aria-current="true"{% endif %}>1 week</a>
+              <a href="{{ nav.week2 }}" class="{% if days_choice == 14 %}on{% endif %}"{% if days_choice == 14 %} aria-current="true"{% endif %}>2 weeks</a>
+            </span>
+          </fieldset>
+          <fieldset><legend>One lane per</legend>
+            <span class="sb-seg" role="group" aria-label="Lanes">
+              <a href="{{ nav.people }}" class="{% if mode == 'people' %}on{% endif %}"{% if mode == 'people' %} aria-current="true"{% endif %}>Person</a>
+              <a href="{{ nav.crews }}" class="{% if mode == 'crews' %}on{% endif %}"{% if mode == 'crews' %} aria-current="true"{% endif %}>Crew</a>
+            </span>
+            <p>{% if mode == 'people' %}A crew's visits show in each member's lane.{% else %}Visits booked for named people show under Individuals.{% endif %}</p>
+          </fieldset>
+        </div>
+      </details>
       <details class="sb-pick" id="sb-pick">
         <summary class="sb-btn" title="Choose which {% if mode == 'people' %}people{% else %}crews{% endif %} to show">&#128101; Show: {% if picker.filtered %}{{ picker.picked }} of {{ picker.total }}{% else %}everyone{% endif %}</summary>
         <form class="sb-pick-pop" method="get" action="" id="sb-pick-form">
@@ -217,10 +246,6 @@
           <div class="sb-pick-go"><button type="submit" class="sb-btn primary">Show these</button></div>
         </form>
       </details>
-      <span class="sb-seg" role="group" aria-label="Lanes">
-        <a href="{{ nav.people }}" class="{% if mode == 'people' %}on{% endif %}" title="One lane per person; crew visits appear in every member's lane">People</a>
-        <a href="{{ nav.crews }}" class="{% if mode == 'crews' %}on{% endif %}" title="One lane per crew">Crews</a>
-      </span>
     </div>
   </div>
 
@@ -236,8 +261,8 @@
   <div class="sb-legend">
     {% for key, label in kinds %}<span><i style="background: var(--k-{{ key }})"></i>{{ label }}</span>{% endfor %}
     <span><b style="color:var(--danger)">&#9888;</b> Double-booked</span>
-    <span>Click a visit for details &middot; click an empty day to add{% if can_edit %} &middot; <b>drag a visit to move it</b> (on a touchscreen, press and hold first){% endif %}</span>
   </div>
+  <p class="sb-hint" id="sb-hint"><b>How to use the board:</b> <span>Click a visit to see it</span>{% if can_add %}<span>Click an empty day to book a visit there</span>{% endif %}{% if can_edit %}<span>Drag a visit to move it (on a touchscreen, press and hold first)</span>{% endif %}</p>
 
   <div class="sb-scroll">
     <div class="sb-inner">

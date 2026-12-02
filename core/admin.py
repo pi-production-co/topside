@@ -19,14 +19,51 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from . import datefmt as _datefmt
-from . import branding, changelog, geocoding, lead_lists, links, roles
+from . import branding, changelog, geocoding, lead_lists, links, return_to, roles
 from .places import PropertyForm
 from . import models as m
 from .dollars import DollarsMixin
 
 
 class ModelAdmin(DollarsMixin, _ModelAdmin):
-    """Unfold admin that shows `*_cents` fields as dollars."""
+    """Unfold admin that shows `*_cents` fields as dollars, and (r390) goes back to the page you came from after Save or Delete
+    (core/return_to.py)."""
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        extra_context = {**(extra_context or {}), "return_to": return_to.remembered(request)}
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def delete_view(self, request, object_id, extra_context=None):
+        extra_context = {**(extra_context or {}), "return_to": return_to.remembered(request)}
+        return super().delete_view(request, object_id, extra_context)
+
+    def response_post_save_add(self, request, obj):
+        back = return_to.after_save(request, obj)
+        return HttpResponseRedirect(back) if back else super().response_post_save_add(request, obj)
+
+    def response_post_save_change(self, request, obj):
+        back = return_to.after_save(request, obj)
+        return HttpResponseRedirect(back) if back else super().response_post_save_change(request, obj)
+
+    def response_add(self, request, obj, post_url_continue=None):
+        response = super().response_add(request, obj, post_url_continue)
+        if "_continue" in request.POST or "_addanother" in request.POST:
+            response = return_to.carry(response, request)
+        return response
+
+    def response_change(self, request, obj):
+        response = super().response_change(request, obj)
+        if "_continue" in request.POST or "_addanother" in request.POST or "_saveasnew" in request.POST:
+            response = return_to.carry(response, request)
+        return response
+
+    def response_delete(self, request, obj_display, obj_id):
+        response = super().response_delete(request, obj_display, obj_id)
+        gone = [reverse(f"admin:{self.opts.app_label}_{self.opts.model_name}_{n}", args=[obj_id]) for n in ("change", "delete")]
+        back = return_to.after_delete(request, gone)
+        if back and isinstance(response, HttpResponseRedirect) and "_popup" not in request.POST:
+            return HttpResponseRedirect(back)
+        return response
 
 
 class TabularInline(DollarsMixin, _TabularInline):

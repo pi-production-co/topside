@@ -303,12 +303,13 @@ UNFOLD = {
     "LOGIN": {"image": "core.branding.login_image"},
     "COLORS": {
         "primary": "core.branding.primary_palette",
-        # r378: warm grays instead of the stock cool ones, for the sidebar, the top bar and every page (light: warm off-white; dark: warm charcoal).
-        # Same lightness steps as Unfold's own, so text contrast is unchanged; only the hue (warm) and a touch of color differ.
+        # v2 (r385): cool neutral grays with a faint blue, for the top bar and every page (light: a cool light gray page under white cards; dark: graphite).
+        # Same lightness steps as Unfold's own (and as r378's warm ones), so text contrast is unchanged; only the hue differs. The sidebar is its own
+        # dark graphite in both themes (--ds-rail-* in core/static/core/design.css).
         "base": {
-            "50": "oklch(98.4% .004 75)", "100": "oklch(96.5% .006 75)", "200": "oklch(92.7% .009 75)", "300": "oklch(87.2% .012 72)",
-            "400": "oklch(70.7% .016 68)", "500": "oklch(55.1% .018 65)", "600": "oklch(44.6% .017 62)", "700": "oklch(37.3% .015 60)",
-            "800": "oklch(27.8% .012 60)", "900": "oklch(21% .01 60)", "950": "oklch(13% .007 60)",
+            "50": "oklch(97.9% .003 260)", "100": "oklch(96.2% .004 260)", "200": "oklch(92.6% .006 260)", "300": "oklch(87% .008 260)",
+            "400": "oklch(70.5% .013 260)", "500": "oklch(55% .016 260)", "600": "oklch(44.5% .017 260)", "700": "oklch(37% .017 262)",
+            "800": "oklch(27.5% .016 264)", "900": "oklch(20.5% .015 265)", "950": "oklch(15.5% .014 266)",
         },
     },
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.
@@ -333,7 +334,6 @@ UNFOLD = {
                     {"title": "Mentions", "icon": "alternate_email", "link": reverse_lazy("mentions"), "permission": "core.mentions.sees_mentions"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
                     {"title": "Calendar feed", "icon": "event_repeat", "link": reverse_lazy("calendar_feed"), "permission": "core.calendar_feed.can_use"},
-                    {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
             },
@@ -351,12 +351,16 @@ UNFOLD = {
                 ],
             },
             {
-                "title": "Schedule & deliveries",
+                # r388: one place for scheduling. The board and "Book a visit" first, then the everyday lists (Crew days moved here from Home),
+                # then the occasional pages. Deliveries stays under Materials (r195). The old name, "Schedule & deliveries", held no deliveries.
+                "title": "Scheduling",
                 "separator": True,
                 "items": [
                     {"title": "Schedule hub", "icon": "event_note", "link": reverse_lazy("schedule_hub"), "permission": "core.hubs.can_see_schedule"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Book a visit", "icon": "event_upcoming", "link": reverse_lazy("admin:core_scheduleentry_add"), "permission": "core.roles.can_add_visit"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
                     {"title": "Weather watch", "icon": "thunderstorm", "link": reverse_lazy("weather_watch"), "permission": "core.roles.sees_reminders"},
                     {"title": "On call", "icon": "emergency", "link": reverse_lazy("on_call"), "permission": "core.roles.sees_schedule"},

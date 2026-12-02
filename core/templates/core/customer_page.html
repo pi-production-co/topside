@@ -89,6 +89,33 @@
   .cp-card > h2 { background:transparent; }
   .cp-att > h2 { justify-content:flex-start; }
   @media (max-width:600px) { .cp-head h1 { font-size:1.6rem; } }
+
+  /* ---- v2 (r386): the customer page in the same look as the job page and dashboard ---- */
+  .cp { max-width:1320px; }
+  .cp-head { padding:6px 0 18px; align-items:flex-end; }
+  .cp-title { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 16px; align-items:center; }
+  .cp-title > :not(.cp-avatar) { grid-column:2; }
+  .cp-avatar { grid-row:1 / span 3; width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--ds-rail); color:#fff; font-weight:650; font-size:1.25rem; letter-spacing:-.01em; align-self:start; }
+  .cp-head h1 { font-weight:650; letter-spacing:-.025em; margin-bottom:6px; }
+  .cp .cp-btn { border-radius:var(--ds-r); }
+  @media (max-width:600px) { .cp-avatar { width:44px; height:44px; font-size:1rem; } }
+  /* the summary as a row of tiles */
+  .cp-sum { border:0; background:transparent; box-shadow:none; padding:0; margin-bottom:6px; }
+  .cp-sum > h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .cp-sum-grid { grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px; }
+  .cp-sum-grid > div { background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); padding:16px 18px; box-shadow:var(--ds-shadow); }
+  .cp-sum-grid dt { font-size:.82rem; margin-bottom:6px; }
+  #cp-sum-jobs dd > b:first-child, #cp-sum-money dd > b:first-child, #cp-sum-visit dd > b:first-child, #cp-sum-contact dd > b:first-child {
+    font-size:1.4rem; font-weight:650; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  /* cards: sentence-case titles on white, no gray title band */
+  .cp .cp-card { border-radius:var(--ds-r-lg); box-shadow:var(--ds-shadow); margin-bottom:16px; }
+  .cp-card > h2 { padding:16px 20px 4px; border-bottom:0; font-size:1rem; font-weight:650; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); }
+  .cp-card > h2 > span:not(.cp-count) { color:var(--ds-muted); font-weight:500; font-size:.9rem; }
+  .cp-card .body { padding:8px 20px 16px; }
+  .cp-grid { gap:16px; grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); }
+  @media (max-width:960px) { .cp-grid { grid-template-columns:minmax(0,1fr); } }
+  .cp th { font-weight:600; letter-spacing:.06em; }
 </style>
 {% endblock %}
 
@@ -98,6 +125,7 @@
 <div class="cp" id="cp-root" data-csrf="{{ csrf_token }}">
   <header class="cp-head">
     <div class="cp-title">
+      <span class="cp-avatar" aria-hidden="true">{{ initials }}</span>
       <h1>{{ contact.name }}</h1>{% if contact.contact_person %}<div class="cp-meta" id="cp-person"><span>Contact: <b>{{ contact.contact_person }}</b></span></div>{% endif %}
       <div class="cp-meta">
         {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}

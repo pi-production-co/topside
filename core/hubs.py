@@ -31,6 +31,7 @@ HUBS = {
     ]),
     "schedule": ("Schedule and materials hub", "When work happens and what has to be on site for it. A red number means something is waiting on you.", [
         ("Schedule", "Schedule", "The crew calendar.", None),
+        ("Schedule", "Book a visit", "Put a visit on the schedule for any job.", None),
         ("Schedule", "Visit list", "Every visit as a list, with unassigned ones flagged.", "unassigned"),
         ("Schedule", "Crew day sheet", "One page per crew for the day.", None),
         ("Schedule", "Weather watch", "Rain and wind that could move a job.", None),

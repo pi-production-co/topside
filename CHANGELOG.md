@@ -1362,3 +1362,84 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **The database is listed as 0.5 CPU / 1 GB** (`plan: 0.5c-1gb`), the size it was raised to in the Render dashboard. Before, render.yaml still said 0.1 CPU / 256 MB, which a Blueprint sync could have set back. Both plans in render.yaml now match the dashboard.
 - Also on main since r383: the r380–r382 design work (pull request #1). Its merge fixed a customer-search test that could fail when a job number, built from the database id, happened to contain the digits it searched for.
 - No migration. Code: `render.yaml`. Tests: `core/tests/test_customers_search.py` (in the merge).
+
+
+## r385 - Topside 2.0, step 1: the new look and the dashboard
+
+The first step of the approved Topside 2.0 design (the mockups shown to leadership): sleeker, cooler and higher-contrast, on every page at once, with the dashboard rebuilt in the new layout. The job page and My day follow in later steps.
+
+- **Cool neutral grays instead of warm ones** (Unfold's base palette in `config/settings.py`). Pages sit on a cool light gray under crisp white cards; dark mode is graphite. The lightness steps are unchanged, so text contrast is the same as before.
+- **A dark graphite sidebar**, in both light and dark mode: quiet small-caps group names, thin icons, the current page as a lighter row in white, and Create new in the company's brand color. The text on it is about 12:1 against the background (6:1 for the group names).
+- **Softer, larger corners** (14 px on cards, 10 px on buttons), tighter headings and a slightly deeper shadow when a menu lifts.
+- **The dashboard in the new layout**:
+  - The greeting on the left, with the New buttons and the time period on the right.
+  - The summary as a row of stat tiles (two to a row on a phone).
+  - Needs attention and today's visits side by side with Weather watch (now a dark card) and the pipeline. These used to sit further down under "Right now", and that tab still jumps there.
+  - Thinner, rounder bars.
+  - Everything a login could see before is still there, in the same order below the fold.
+- No migration. Code: `config/settings.py`, `core/static/core/design.css`, `core/templates/core/dashboard.html`. Tests: `core/tests/test_dashboard_look.py` (the sidebar test follows the new rules; new TopsideTwo tests).
+
+
+## r386 - Topside 2.0, step 2: the job page and the customer page
+
+The job page and customer page in the approved v2 look, to match the dashboard (r385).
+
+- **Job page**
+  - The job number, stage and type sit above the job's name, like the mockup.
+  - **A progress strip** under the header: one segment per stage that applies to the job, with the current one in the brand color. It names the stage just done, where the job is now (stage *n* of *m*, and for how many days) and what comes next. It replaces the stage meter in "Where this job stands". A lost job shows no strip.
+  - **Money moved to the side column as a dark card**, above the roof. It gains a bar for the share collected, and shows only to logins that could see money before.
+  - Card titles are now sentence case ("Customer and place", "Schedule"), with more room inside the cards.
+- **Customer page**
+  - A round badge with the customer's initials beside the name.
+  - "At a glance" is now a row of tiles.
+  - White cards with sentence-case titles, without the gray title band.
+- No migration. Code: `core/job_status.py` (`stage_steps`), `core/job_overview_views.py` (share collected), `core/views.py` (initials), `core/templates/core/job_overview.html`, `core/templates/core/customer_page.html`. Tests: `core/tests/test_v2_pages.py` (new).
+
+
+## r387 - Topside 2.0, step 3: My day and the everyday screens
+
+- **My day** (the crew's phone page) in the approved look:
+  - **The clock is a dark card at the top**, like the mockup. When you're clocked in, "Clocked in" shows in green with a green dot, and the running time is in large white type. The job picker and the Shop / Travel / Training buttons are dark to match.
+  - **Visit cards** are white with larger corners. Each shows the visit kind with its colored dot and the customer's name in larger type.
+  - **The heads-up note** is amber.
+  - Buttons keep their large phone sizes, for gloves and bright sun.
+- **Pipeline, Schedule, Who owes you and Estimate follow-ups** have the same larger corners and soft shadows as the dashboard. Pipeline cards lift when you point at them.
+- No migration. Code: `core/static/core/design.css`, `core/templates/core/my_day.html`. Tests: `core/tests/test_v2_pages.py`.
+
+
+## r388 - An easier scheduling menu
+
+- **Sidebar: the "Schedule & deliveries" group is now "Scheduling".** It never held deliveries (they moved under Materials in r195).
+  - New **Book a visit** link, right under Schedule. It opens the visit form for any job. Shown only to people who may add visits.
+  - **Crew days** moved here from Home, next to the other crew pages.
+  - The order is the board and Book a visit first, then the lists people use every day, then Weather watch, On call and Reminder texts.
+  - The Schedule hub has a Book a visit card too, so the slimmer menu (CRM_MENU=slim) reaches it.
+- **The Schedule page's toolbar is simpler:**
+  - A **+ Add visit** button comes first. After saving, it returns to the board you were on. Shown only to people who may add visits.
+  - **1 week / 2 weeks** and **People / Crews** are now in one **Options** menu. Its button shows the current choice, for example "1 week · People".
+  - The how-to line under the colors is easier to see, and it only mentions what you are allowed to do (booking, dragging).
+- No migration. Code: `config/settings.py`, `core/roles.py` (`can_add_visit`), `core/hubs.py`, `core/views.py`, `core/templates/core/schedule_board.html`. Tests: `core/tests/test_scheduling_menu.py` (new); `test_sidebar.py` and `test_r195.py` updated for the new group name.
+
+
+## r389 - Topside 2.0, step 4: the forms
+
+- **Every record edit form** (contacts, visits, crews, employees and the rest) in the approved look:
+  - **A page title**, like every other page: the kind of record above it (a link back to its list), then "Add contact" on a new record or the record's own name on an existing one. Pop-up windows and the forms drawn as paper documents (estimates, invoices, orders, contracts) keep their own heading.
+  - **Each section is a white card** with a plain title in sentence case, like the job page's cards. Solid hairlines between fields instead of dashes.
+  - **The pickers match**: the search boxes for choosing a job or a customer, the two-list "Available / Chosen" picker, and the inline tables (Work items, Payments ...).
+  - **Save** is in the brand color; the other buttons stay quiet.
+- **About 80 custom pages with forms** (settings, imports and clean-up tools, QuickBooks, accounting, leads, marketing, two-step sign-in ...) now take their colors from the design system, in both themes. Their main buttons use the brand color instead of the old hard-coded blue or purple, and their page titles match the rest of the app.
+- Checkboxes and radio buttons are in the brand color on every form.
+- Nothing about what a form asks for, or how it saves, has changed. No migration. Code: `templates/admin/change_form.html` (new), `core/static/core/design.css`, `core/templates/core/order_new.html` (a class name), the marketing pages, `text_thread.html`, `_invoice_list_top.html`, `_job_invoice_add.html`. Tests: `core/tests/test_v2_forms.py` (new; it also fails if a new form page names its own colors without joining the bridge).
+
+
+## r390 - Save and Delete go back to where you were
+
+- **After saving a record, you go back to the page you opened it from**, not to that record's list. For example, editing a visit from a job page and pressing Save returns to that job page. Before, it went to the list of all visits ("Records").
+  - The form remembers that page while you work: through a form with a mistake in it, through "Save and continue editing" and "Save and add another", and through the Delete page.
+  - **Delete** goes back to that page too, unless it was a page of the record just deleted.
+  - **Booked from a "pick a job" page** (Customer page > Schedule a visit for a customer with several jobs): Save goes to the visit's job.
+  - **When there is no page to go back to** (a bookmark, a new tab, or the last page was another site), it is the list, as before.
+- **Records with their own rule keep it:** a job and an estimate go to the job's page, a contact to its customer page, a visit booked from the Schedule board back to the board, and Branding stays on its own form.
+- Only pages of this app are ever followed, never another site, the form itself or the sign-in page.
+- No migration. Code: `core/return_to.py` (new), `core/admin.py` (the shared base for every record screen), `templates/admin/change_form.html`, `templates/admin/submit_line.html`, `core/templatetags/return_to_tags.py` (new). Tests: `core/tests/test_return_to.py` (new).

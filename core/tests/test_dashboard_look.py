@@ -72,7 +72,7 @@ class Sidebar(DashboardBase):
     def test_the_sidebar_rules_are_in_the_design_system(self):
         import pathlib
         css = (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
-        for rule in ("#nav-sidebar-apps h2 {", "#nav-sidebar-apps ol a.active {", "#create-new > button {", "'wght' 300"):
+        for rule in ("#nav-sidebar-apps h2, .dark #nav-sidebar-apps h2 {", "#nav-sidebar-apps ol a.active, .dark #nav-sidebar-apps ol a.active {", "#create-new > button {", "'wght' 300"):
             self.assertIn(rule, css)
 
     def test_the_markup_it_styles_is_still_there(self):
@@ -122,3 +122,41 @@ class CustomPagesBatch1(DashboardBase):
         self.assertIn("html.dark :is(.pb, .sb, .md, .up) {", css)
         self.assertIn("nav.ts a.on { color: var(--ds-text) !important;", css)
         self.assertNotIn("--t-retail", css.split("custom pages on the design system, batch 1")[1])          # job-type colors are data: left alone
+
+
+class TopsideTwo(DashboardBase):
+    """r385: Topside 2.0, the approved mockups: cool grays, white cards, a dark graphite sidebar, and the dashboard's new layout."""
+    def css(self):
+        import pathlib
+        return (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+
+    def test_the_dark_rail_and_the_new_tokens(self):
+        css = self.css()
+        for rule in ("--ds-rail: #0c111b;", "--ds-surface: #ffffff;", "--ds-r-lg: 14px;",
+                     "#nav-sidebar-inner, .dark #nav-sidebar-inner { background: var(--ds-rail);"):
+            self.assertIn(rule, css)
+
+    def test_cool_grays(self):
+        from django.conf import settings
+        base = settings.UNFOLD["COLORS"]["base"]
+        self.assertTrue(all(v.endswith((" 260)", " 262)", " 264)", " 265)", " 266)")) for v in base.values()), base)
+
+    def test_dashboard_layout(self):
+        needs = [{"key": "overdue", "level": "bad", "count": 2, "text": "invoices are past due", "url": "/x/", "names": ""}]
+        self.client.force_login(self.boss)
+        with mock.patch("core.attention.build_attention", return_value=needs):
+            html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn('class="db-split two" id="db-now"', html)
+        self.assertIn('class="db-hero-side"', html)
+        # Needs attention and today's visits come first, then the side column with the pipeline, then the results
+        self.assertLess(html.index('id="db-need"'), html.index('id="db-today"'))
+        self.assertLess(html.index('id="db-today"'), html.index('class="db-col side"'))
+        self.assertLess(html.index('class="db-col side"'), html.index('id="db-pipeline"'))
+        if 'id="db-results"' in html:
+            self.assertLess(html.index('id="db-pipeline"'), html.index('id="db-results"'))
+
+    def test_a_schedule_only_login_gets_one_column(self):
+        self.limited_user("view_scheduleentry")
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn('id="db-today"', html)
+        self.assertNotIn('class="db-col side"', html)

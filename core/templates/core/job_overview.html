@@ -107,6 +107,50 @@
   @media (max-width:900px) { .jo-rv-pic { max-width:360px; } }
   @media (max-width:600px) { .jo-top h1 { font-size:1.6rem; } }
   .jo-grid .jo-card { scroll-margin-top:12px; }
+
+  /* ---- v2 (r386): the approved job page mockup ---- */
+  .jo { max-width:1320px; }
+  .jo-top { align-items:flex-end; padding:6px 0 16px; }
+  .jo-idline { margin:0 0 8px; }
+  .jo-top h1 { font-weight:650; letter-spacing:-.025em; }
+  .jo-badge { border-radius:var(--ds-r-pill); padding:3px 11px; font-size:.78rem; }
+  .jo-num { font-size:.86rem; }
+  .jo .jo-btn { border-radius:var(--ds-r); }
+  /* cards: sentence-case titles, roomier, like the dashboard */
+  .jo .jo-card, .jo .jo-sum { border-radius:var(--ds-r-lg); }
+  .jo .jo-card { padding:18px 20px; box-shadow:var(--ds-shadow); }
+  .jo-card h2, .jo-att > h2 { font-size:1rem; font-weight:650; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); margin:0 0 12px; }
+  .jo-card h2 small { font-weight:500; }
+  .jo-grid { gap:16px; }
+  .jo-main { grid-template-columns:minmax(0,1fr) 340px; gap:16px; }
+  .jo-col, .jo-side { gap:16px; }
+  .jo-side { display:flex; flex-direction:column; }
+  .jo-meter { height:8px; border:0; background:var(--ds-surface-2); }
+  .jo-meter i { background:var(--ds-primary); border-radius:inherit; }
+
+  /* the progress strip: one segment per stage, the current one in the brand color */
+  .jo-steps { margin:0 0 16px; padding:16px 20px; border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); background:var(--ds-surface); box-shadow:var(--ds-shadow); }
+  .jo-steps ol { list-style:none; margin:0; padding:0; display:flex; gap:4px; }
+  .jo-steps li { flex:1 1 0; height:6px; border-radius:var(--ds-r-pill); background:var(--ds-surface-2); }
+  .jo-steps li.done { background:color-mix(in srgb, var(--ds-primary) 55%, var(--ds-surface)); }
+  .jo-steps li.now { background:var(--ds-primary); }
+  .jo-steps-text { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; margin-top:10px; font-size:.86rem; color:var(--ds-muted); }
+  .jo-steps-text b { color:var(--ds-text); font-weight:650; }
+
+  /* money: the dark card from the mockup, the same in both themes */
+  .jo .jo-card.jo-money-card { background:var(--ds-rail); border-color:var(--ds-rail); color:var(--ds-rail-text); }
+  .jo-money-card h2 { color:#fff; }
+  .jo-money-card .jo-big { color:#fff; font-size:1.9rem; font-weight:650; letter-spacing:-.02em; }
+  .jo-money-card .sm, .jo-money-card .jo-money div span { color:var(--ds-rail-muted); }
+  .jo-money-card .jo-money b { color:#fff; }
+  .jo-money-card .jo-paid { height:6px; border-radius:var(--ds-r-pill); background:var(--ds-rail-active); overflow:hidden; margin:4px 0 14px; }
+  .jo-money-card .jo-paid i { display:block; height:100%; background:#4ade80; border-radius:inherit; }
+  .jo-money-card a, .jo-money-card summary { color:#c7d2fe; }
+  .jo-money-card ul.plain li { border-top-color:var(--ds-rail-line); }
+  .jo-money-card details { border-top:1px solid var(--ds-rail-line); padding-top:4px; }
+  .jo-money-card :focus-visible { outline-color:#fff; }
+  .jo-money-card table td { border-color:var(--ds-rail-line); }
+  @media (max-width:900px) { .jo-main { grid-template-columns:minmax(0,1fr); } }
 </style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -115,8 +159,8 @@
 <div class="jo">
   <header class="jo-top">
     <div class="jo-title">
-      <h1>{% if job.name %}{{ job.name }}{% else %}{{ job.job_number|default:"Job" }}{% endif %}</h1>
       <p class="jo-idline">{% if job.name and job.job_number %}<span class="jo-num" title="Job number">{{ job.job_number }}</span>{% endif %}<span class="jo-badge stage">{{ job.stage.label }}</span><span class="jo-badge type">{{ job.get_job_type_display }}</span>{% if job.no_materials %}<span class="jo-badge type" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}</p>
+      <h1>{% if job.name %}{{ job.name }}{% else %}{{ job.job_number|default:"Job" }}{% endif %}</h1>
       <p class="jo-sub"><a href="{{ customer_url }}"><b>{{ job.primary_contact.name }}</b></a>{% if address %} &middot; {{ address_link }}{% endif %}</p>
     </div>
     <div class="jo-actions">
@@ -126,6 +170,12 @@
     </div>
   </header>
   {% if job.heads_up %}<div class="jo-heads"><span aria-hidden="true">&#9888;</span> <b>Heads up:</b> {{ job.heads_up }}</div>{% endif %}
+  {% if status.steps %}
+  <section class="jo-steps" id="jo-steps" aria-label="Progress: stage {{ status.stage_pos }} of {{ status.stage_count }}, {{ job.stage.label }}">
+    <ol aria-hidden="true">{% for st in status.steps %}<li class="{{ st.state }}" title="{{ st.label }}"></li>{% endfor %}</ol>
+    <p class="jo-steps-text"><span>{% if status.prev_stage %}Done: {{ status.prev_stage }}{% else %}Just started{% endif %}</span><span><b>{{ job.stage.label }}</b> &middot; stage {{ status.stage_pos }} of {{ status.stage_count }}, {{ status.days_in_stage }} day{{ status.days_in_stage|pluralize }}</span><span>{% if status.next_stage %}Next: {{ status.next_stage }}{% else %}Last stage{% endif %}</span></p>
+  </section>
+  {% endif %}
 
   <section class="jo-sum" id="jo-summary" aria-labelledby="jo-sum-h">
     <h2 id="jo-sum-h">{% if summary.handoff %}Production handoff{% else %}Production{% endif %}{% if summary.handoff %} <span class="jo-sum-est">Accepted: {% if may_open_estimates %}<a href="{% url 'admin:core_estimate_change' summary.handoff.estimate.pk %}">Version {{ summary.handoff.estimate.version }}{% if summary.handoff.estimate.tier != "single" %} &middot; {{ summary.handoff.estimate.get_tier_display }}{% endif %}</a>{% else %}Version {{ summary.handoff.estimate.version }}{% endif %}{% if summary.handoff.estimate.accepted_at %} on {{ summary.handoff.estimate.accepted_at|date:"M j" }}{% endif %}</span>{% endif %}</h2>
@@ -177,7 +227,7 @@
         <p style="margin:0"><span class="jo-state {{ status.health.state }}">{% if status.health.state == "ok" %}On track{% elif status.health.state == "waiting" %}Waiting{% elif status.health.state == "late" %}Needs attention{% elif status.health.state == "stalled" %}Stuck{% else %}Closed{% endif %}</span>
           <span class="sm">&nbsp;{{ status.days_in_stage }} day{{ status.days_in_stage|pluralize }} in {{ job.stage.label }}</span></p>
         <div class="jo-prog">
-          {% if status.stage_pos %}<div>Stage <b>{{ status.stage_pos }}</b> of <b>{{ status.stage_count }}</b><div class="jo-meter" role="img" aria-label="Stage {{ status.stage_pos }} of {{ status.stage_count }}"><i style="width:{% widthratio status.stage_pos status.stage_count 100 %}%"></i></div></div>{% endif %}
+          {% if status.stage_pos and not status.steps %}<div>Stage <b>{{ status.stage_pos }}</b> of <b>{{ status.stage_count }}</b><div class="jo-meter" role="img" aria-label="Stage {{ status.stage_pos }} of {{ status.stage_count }}"><i style="width:{% widthratio status.stage_pos status.stage_count 100 %}%"></i></div></div>{% endif %}
           <div>{% if status.tasks.total %}Tasks <b>{{ status.tasks.done }}</b> of <b>{{ status.tasks.total }}</b> done ({{ status.tasks.pct }}%)<div class="jo-meter" role="img" aria-label="{{ status.tasks.pct }} percent of tasks done"><i style="width:{{ status.tasks.pct }}%"></i></div>{% else %}<span class="sm">No tasks on this job yet, so no task progress.</span>{% endif %}</div>
         </div>
         {% if add_visit_url or daily.can_manage or open_inspection or can_inspect %}
@@ -200,7 +250,33 @@
       </section>
     </div>
 
-    <aside class="jo-side" aria-label="The roof">
+    <aside class="jo-side" aria-label="Money and the roof">
+      {% if can_see_money %}
+      <section class="jo-card jo-money-card" id="jo-money">
+        <h2>Money</h2>
+        <div class="jo-big">{{ money_fmt.contract }}</div>
+        <div class="sm" style="margin-bottom:8px">contract total{% if info.money.collected_pct is not None %} &middot; {{ info.money.collected_pct }}% collected{% endif %}</div>
+        {% if info.money.collected_pct is not None %}<div class="jo-paid" role="img" aria-label="{{ info.money.collected_pct }} percent collected"><i style="width:{{ info.money.collected_pct }}%"></i></div>{% endif %}
+        <div class="jo-money">
+          <div><span>Invoiced</span><b>{{ money_fmt.invoiced }}</b></div>
+          <div><span>Collected</span><b>{{ money_fmt.collected }}</b></div>
+          <div><span>Still to collect</span><b>{{ money_fmt.to_collect }}</b></div>
+          {% if can_see_costs %}<div><span>Margin{% if info.money.margin_pct is not None %} ({{ info.money.margin_pct }}%){% endif %}</span><b>{{ money_fmt.margin }}</b></div>{% endif %}
+        </div>
+        <details id="jo-invoices"{% if info.invoices or new_invoice_url %} open{% endif %}><summary>Invoices ({{ info.invoices|length }})</summary>
+          {% if info.invoices %}<ul class="plain">{% for i in info.invoices %}<li>{% if may_open_invoices %}<a href="{% url 'invoice_print' i.inv.pk %}">{{ i.inv.get_kind_display }}</a>{% else %}{{ i.inv.get_kind_display }}{% endif %} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>{% else %}<p class="sm" style="margin:6px 0 0">No invoices yet.</p>{% endif %}
+          {% if new_invoice_url %}<p style="margin:8px 0 0"><a id="new-invoice-link" href="{{ new_invoice_url }}" style="display:inline-block;padding:7px 13px;border-radius:6px;background:var(--ds-primary);color:#fff;font-weight:600;text-decoration:none">+ Add an invoice</a>{% if progress_ready %} &middot; <a id="new-pay-app-link" href="{% url 'pay_app_new' job.pk %}">+ Next application for payment</a>{% endif %}</p>{% endif %}
+        </details>
+        {% if can_see_costs %}<details><summary>Costs</summary>
+          <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.{% if info.money.split %} <a href="{% url 'qbo_job_detail' job.pk %}">QuickBooks detail</a>{% endif %}</p>
+          {% if info.money.split %}<p class="sm" style="margin:6px 0 0">From QuickBooks: materials {{ split_fmt.materials }}, subcontractors {{ split_fmt.subs }}, in-house payroll {{ split_fmt.labor }}{% if info.money.split.fees %}, card fees {{ split_fmt.fees }} ({% if info.money.split.fees_left_out %}left out{% else %}counted{% endif %}){% endif %}.</p>{% endif %}
+          {% if bill_cost %}<div id="jo-bill-cost" class="sm" style="margin:8px 0 0"><b>Billed vs ordered</b> (a bill replaces what its order said)
+            <table style="width:100%;border-collapse:collapse;margin-top:4px">{% for r in bill_cost.rows %}<tr><td>PO {{ r.po }} &middot; {{ r.supplier }}</td><td style="text-align:right">ordered {{ r.ordered }}</td><td style="text-align:right{% if r.differs %};font-weight:650{% endif %}">{{ r.billed }}</td></tr>{% endfor %}</table>
+            {% if bill_cost.other %}<div>Other bills charged to this job: {{ bill_cost.other }}</div>{% endif %}</div>{% endif %}
+          {% if can_edit %}<p class="sm" style="margin:6px 0 0"><a href="{% url 'qbo_job_detail' job.pk %}">{% if info.money.split %}Replace{% else %}Add{% endif %} the QuickBooks detail report for this job</a></p>{% endif %}
+        </details>{% endif %}
+      </section>
+      {% endif %}
       {% if roof_panel %}<section class="jo-card jo-roofview" id="{% if roofview %}jo-roofview{% else %}jo-roof-panel{% endif %}">
         <h2>Roof</h2>
         {% if roofview %}<a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof at {{ address|default:'this job' }}" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%" aria-hidden="true">{{ p.number }}</span>{% endfor %}</a>
@@ -227,31 +303,6 @@
       </dl>
     </section>
 
-    {% if can_see_money %}
-    <section class="jo-card">
-      <h2>Money</h2>
-      <div class="jo-big">{{ money_fmt.contract }}</div>
-      <div class="sm" style="margin-bottom:8px">contract total</div>
-      <div class="jo-money">
-        <div><span>Invoiced</span><b>{{ money_fmt.invoiced }}</b></div>
-        <div><span>Collected</span><b>{{ money_fmt.collected }}</b></div>
-        <div><span>Still to collect</span><b>{{ money_fmt.to_collect }}</b></div>
-        {% if can_see_costs %}<div><span>Margin{% if info.money.margin_pct is not None %} ({{ info.money.margin_pct }}%){% endif %}</span><b>{{ money_fmt.margin }}</b></div>{% endif %}
-      </div>
-      <details id="jo-invoices"{% if info.invoices or new_invoice_url %} open{% endif %}><summary>Invoices ({{ info.invoices|length }})</summary>
-        {% if info.invoices %}<ul class="plain">{% for i in info.invoices %}<li>{% if may_open_invoices %}<a href="{% url 'invoice_print' i.inv.pk %}">{{ i.inv.get_kind_display }}</a>{% else %}{{ i.inv.get_kind_display }}{% endif %} &middot; {{ i.inv.get_status_display }} &middot; ${{ i.total_dollars }} <span class="sm">paid ${{ i.paid_dollars }}, balance ${{ i.balance_dollars }}</span></li>{% endfor %}</ul>{% else %}<p class="sm" style="margin:6px 0 0">No invoices yet.</p>{% endif %}
-        {% if new_invoice_url %}<p style="margin:8px 0 0"><a id="new-invoice-link" href="{{ new_invoice_url }}" style="display:inline-block;padding:7px 13px;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;text-decoration:none">+ Add an invoice</a>{% if progress_ready %} &middot; <a id="new-pay-app-link" href="{% url 'pay_app_new' job.pk %}">+ Next application for payment</a>{% endif %}</p>{% endif %}
-      </details>
-      {% if can_see_costs %}<details><summary>Costs</summary>
-        <p class="sm" style="margin:6px 0 0">Total cost so far {{ money_fmt.cost }}.{% if info.money.unapproved %} {{ info.money.unapproved }} time entr{{ info.money.unapproved|pluralize:"y,ies" }} not yet approved.{% endif %} Full breakdown is under Details on the edit page.{% if info.money.split %} <a href="{% url 'qbo_job_detail' job.pk %}">QuickBooks detail</a>{% endif %}</p>
-        {% if info.money.split %}<p class="sm" style="margin:6px 0 0">From QuickBooks: materials {{ split_fmt.materials }}, subcontractors {{ split_fmt.subs }}, in-house payroll {{ split_fmt.labor }}{% if info.money.split.fees %}, card fees {{ split_fmt.fees }} ({% if info.money.split.fees_left_out %}left out{% else %}counted{% endif %}){% endif %}.</p>{% endif %}
-        {% if bill_cost %}<div id="jo-bill-cost" class="sm" style="margin:8px 0 0"><b>Billed vs ordered</b> (a bill replaces what its order said)
-          <table style="width:100%;border-collapse:collapse;margin-top:4px">{% for r in bill_cost.rows %}<tr><td>PO {{ r.po }} &middot; {{ r.supplier }}</td><td style="text-align:right">ordered {{ r.ordered }}</td><td style="text-align:right{% if r.differs %};font-weight:650{% endif %}">{{ r.billed }}</td></tr>{% endfor %}</table>
-          {% if bill_cost.other %}<div>Other bills charged to this job: {{ bill_cost.other }}</div>{% endif %}</div>{% endif %}
-        {% if can_edit %}<p class="sm" style="margin:6px 0 0"><a href="{% url 'qbo_job_detail' job.pk %}">{% if info.money.split %}Replace{% else %}Add{% endif %} the QuickBooks detail report for this job</a></p>{% endif %}
-      </details>{% endif %}
-    </section>
-    {% endif %}
 
     {% if can_see_money and may_open_estimates or can_see_money and new_estimate_url %}
     <section class="jo-card" id="jo-estimates">

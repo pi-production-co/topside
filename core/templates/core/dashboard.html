@@ -124,6 +124,60 @@
   .db-att details.db-more summary { cursor:pointer; padding:10px 0; color:var(--accent); font-weight:650; font-size:.9rem; min-height:40px; display:flex; align-items:center; }
   .db-sum-grid dd a { text-decoration:none; }
   @media (max-width:600px) { .db-hello { font-size:1.6rem; } }
+
+  /* ---- v2 (r385): the approved dashboard mockup ---- */
+  .db { max-width:1320px; }
+  .db-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px 24px; align-items:end; padding:6px 0 18px; }
+  .db-hello { font-size:2rem; font-weight:650; letter-spacing:-.025em; }
+  .db-hero-side { display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+  .db-quick { flex:0 0 auto; justify-content:flex-end; }
+  .db-btn { border-radius:var(--ds-r); }
+  @media (max-width:760px) { .db-hero { grid-template-columns:1fr; } .db-hero-side { align-items:stretch; } .db-quick { justify-content:flex-start; } }
+
+  /* the summary as a row of stat tiles */
+  .db-sum { border:0; background:transparent; box-shadow:none; padding:0; margin-bottom:6px; }
+  .db-sum > h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .db-sum-grid { grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; }
+  .db-sum-grid > div { background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); padding:16px 18px; box-shadow:var(--ds-shadow); }
+  .db-sum-grid dt { font-size:.82rem; margin-bottom:6px; }
+  .db-sum-grid dd { color:var(--ds-muted); font-size:.86rem; }
+  .db-sum-grid dd b { display:inline-block; color:var(--ds-text); font-size:1.65rem; font-weight:650; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .db-sum-grid dd > b { font-size:1.15rem; padding:6px 0 2px; }   /* words ("Everyone assigned", "Nothing overdue"), not numbers */
+  @media (max-width:600px) { .db-sum-grid { grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; } .db-sum-grid > div { padding:14px; } }
+  .db-sum-grid dd a { color:inherit; }
+  .db-sum-grid dd a:hover b { color:var(--ds-link, var(--accent)); }
+
+  /* the main area: what needs you and today's visits, with weather and the pipeline beside them */
+  .db-split { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; scroll-margin-top:12px; }
+  .db-split.two { grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); }
+  .db-split > div { display:grid; gap:16px; min-width:0; }
+  @media (max-width:1000px) { .db-split.two { grid-template-columns:minmax(0,1fr); } }
+  .db .db-card, .db .db-tile { border-radius:var(--ds-r-lg); padding:18px 20px; }
+  .db-card h3 { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:1rem; font-weight:650; letter-spacing:-.01em; margin-bottom:12px; }
+  .db-card h3 small a { font-size:.84rem; }
+  .db-att { margin-bottom:0; }
+  .db-att > h2 { font-size:1rem; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); font-weight:650; margin-bottom:6px; }
+  .db-visit .t { color:var(--ds-text); }
+  .db-visit .who { align-self:center; font-size:.8rem; padding:2px 10px; border-radius:var(--ds-r-pill); background:var(--ds-surface-2); }
+  .db-visit .who:empty { display:none; }
+  .db-visit .who.none { background:var(--ds-warn-bg); }
+
+  /* weather: the dark card from the mockup, the same in both themes */
+  #db-weather { background:var(--ds-rail); border-color:var(--ds-rail); color:var(--ds-rail-text); }
+  #db-weather h3 { color:#fff; }
+  #db-weather .db-visit { border-top-color:var(--ds-rail-line); }
+  #db-weather .db-visit .t { color:#fff; }
+  #db-weather .db-visit b { color:#fcd34d !important; }
+  #db-weather .s, #db-weather .db-facts { color:var(--ds-rail-muted); }
+  #db-weather .db-facts { border-top-color:var(--ds-rail-line); }
+  #db-weather a { color:#c7d2fe; }
+  #db-weather a:focus-visible { outline-color:#fff; }
+
+  /* pipeline bars: thinner and rounder */
+  .db-bar { height:8px; border-radius:var(--ds-r-pill); background:var(--ds-surface-2); }
+  .db-bar i { border-radius:var(--ds-r-pill); background:var(--ds-primary); }
+  .db-bar.alt i { background:color-mix(in srgb, var(--ds-primary) 45%, var(--ds-surface)); }
+  .db-h { margin-top:30px; }
 </style>
 {% endblock %}
 
@@ -136,11 +190,7 @@
       <h1 class="db-hello" id="db-hello">{{ hello }}</h1>
       <div class="db-date">{{ date_line }} &middot; {{ company }}</div>
     </div>
-    {% if show.pipeline or show.money %}
-    <nav class="db-range" aria-label="Time period">
-      {% for key, label in ranges %}<a href="?range={{ key }}"{% if d.range_key == key %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
-    </nav>
-    {% endif %}
+    <div class="db-hero-side">
     {% if myday_url or can_add_customer or can_add_job or can_add_estimate_visit %}
     <div class="db-quick">
       {% if myday_url %}<a class="db-btn primary" href="{{ myday_url }}">My day</a>{% endif %}
@@ -149,6 +199,12 @@
       {% if can_add_estimate_visit %}<a class="db-btn" href="{{ add_estimate_visit_url }}" title="Book an estimator's visit to a customer">Schedule estimate visit</a>{% endif %}
     </div>
     {% endif %}
+    {% if show.pipeline or show.money %}
+    <nav class="db-range" aria-label="Time period">
+      {% for key, label in ranges %}<a href="?range={{ key }}"{% if d.range_key == key %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+    </div>
   </header>
 
   {% if backup_warning %}
@@ -216,20 +272,70 @@
     <a href="{{ links.apps }}">All records <span aria-hidden="true">&#8599;</span></a>
   </nav>
 
-  {% if needs_checked %}
-  <section class="db-card db-att" id="db-need" aria-labelledby="db-need-h">
-    <h2 id="db-need-h">Needs attention{% if needs %} <span class="db-count">{{ needs|length }}</span>{% endif %}</h2>
-    {% if needs %}<ul class="db-att-list">
-    {% for i in needs|slice:":3" %}{% include "core/_dashboard_need.html" %}{% endfor %}
-    </ul>
-    {% if needs|length > 3 %}
-    <details class="db-more">
-      <summary>Show all ({{ needs|length }})</summary>
-      <ul class="db-att-list">{% for i in needs|slice:"3:" %}{% include "core/_dashboard_need.html" %}{% endfor %}</ul>
-    </details>
+  {% if needs_checked or d.schedule or d.pipeline %}
+  <div class="db-split{% if d.weather or d.pipeline %} two{% endif %}" id="db-now">
+    <div class="db-col">
+    {% if needs_checked %}
+    <section class="db-card db-att" id="db-need" aria-labelledby="db-need-h">
+      <h2 id="db-need-h">Needs attention{% if needs %} <span class="db-count">{{ needs|length }}</span>{% endif %}</h2>
+      {% if needs %}<ul class="db-att-list">
+      {% for i in needs|slice:":3" %}{% include "core/_dashboard_need.html" %}{% endfor %}
+      </ul>
+      {% if needs|length > 3 %}
+      <details class="db-more">
+        <summary>Show all ({{ needs|length }})</summary>
+        <ul class="db-att-list">{% for i in needs|slice:"3:" %}{% include "core/_dashboard_need.html" %}{% endfor %}</ul>
+      </details>
+      {% endif %}
+      {% else %}<p class="db-allclear">&#10003; All clear. Nothing needs you right now.</p>{% endif %}
+    </section>
     {% endif %}
-    {% else %}<p class="db-allclear">&#10003; All clear. Nothing needs you right now.</p>{% endif %}
-  </section>
+    {% if d.schedule %}
+      <div class="db-card" id="db-today">
+        <h3>Today&rsquo;s visits</h3>
+        {% for v in d.schedule.today %}
+        <div class="db-visit">
+          <span class="t">{{ v.time }}</span>
+          <span><a href="{{ v.url }}"><b>{{ v.kind }}</b></a> &middot; {% if v.job_url %}<a href="{{ v.job_url }}">{{ v.customer }}</a>{% else %}{{ v.customer }}{% endif %}<div class="s">{{ v.address }}</div></span>
+          <span class="who{% if not v.who and v.kind_key != "delivery" %} none{% endif %}">{% if v.who %}{{ v.who }}{% elif v.kind_key != "delivery" %}Needs a crew{% endif %}</span>
+        </div>
+        {% empty %}<div class="db-empty">Nothing scheduled today.</div>{% endfor %}
+        {% if d.schedule.more_today %}<div class="db-empty"><a href="{{ links.schedule }}">+ {{ d.schedule.more_today }} more on the schedule</a></div>{% endif %}
+      </div>
+    {% endif %}
+    </div>
+    {% if d.weather or d.pipeline %}
+    <div class="db-col side">
+      {% if d.weather %}
+      <div class="db-card" id="db-weather">
+        <h3>Weather watch</h3>
+        {% for w in d.weather %}
+        <div class="db-visit" style="grid-template-columns: 74px 1fr">
+          <span class="t">{{ w.label }}</span>
+          <span><b style="color:#b45309">&#9729; {{ w.text }}</b> &middot; {{ w.count }} roof visit{{ w.count|pluralize }}
+            <div class="s">{% for v in w.visits %}<a href="{{ v.url }}">{{ v.kind }} &middot; {{ v.customer }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.more %} +{{ w.more }} more{% endif %}</div></span>
+        </div>
+        {% endfor %}
+        <div class="db-facts"><span>Forecast only. <a href="{% url 'weather_watch' %}">Open the weather page</a> to move visits and text customers.</span></div>
+      </div>
+      {% endif %}
+      {% if d.pipeline %}
+      <div class="db-card" id="db-pipeline">
+        <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
+        <div class="db-facts" style="margin:0 0 8px;padding:0;border:0">
+          <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
+          <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
+          {% if d.pipeline.stale_count %}<a class="warn" href="{{ links.pipeline }}">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</a>{% endif %}
+          {% if d.estimates_waiting %}{% if links.estimates %}<a href="{{ links.estimates }}" id="db-estimates-waiting">{% else %}<span>{% endif %}<b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer{% if links.estimates %}</a>{% else %}</span>{% endif %}{% endif %}
+        </div>
+        {% for s in d.stages %}
+        <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
+        {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
   {% endif %}
 
   {% if not any_section %}
@@ -253,67 +359,6 @@
       </div>
     </div>
     {% endfor %}
-  </div>
-  {% endif %}
-
-  {% if d.schedule %}
-  <div class="db-h" id="db-now">Right now</div>
-  <div class="db-grid">
-    <div class="db-card" id="db-today">
-      <h3>Today&rsquo;s visits</h3>
-      {% for v in d.schedule.today %}
-      <div class="db-visit">
-        <span class="t">{{ v.time }}</span>
-        <span><a href="{{ v.url }}"><b>{{ v.kind }}</b></a> &middot; {% if v.job_url %}<a href="{{ v.job_url }}">{{ v.customer }}</a>{% else %}{{ v.customer }}{% endif %}<div class="s">{{ v.address }}</div></span>
-        <span class="who{% if not v.who and v.kind_key != "delivery" %} none{% endif %}">{% if v.who %}{{ v.who }}{% elif v.kind_key != "delivery" %}Needs a crew{% endif %}</span>
-      </div>
-      {% empty %}<div class="db-empty">Nothing scheduled today.</div>{% endfor %}
-      {% if d.schedule.more_today %}<div class="db-empty"><a href="{{ links.schedule }}">+ {{ d.schedule.more_today }} more on the schedule</a></div>{% endif %}
-    </div>
-
-    {% if d.weather %}
-    <div class="db-card" id="db-weather">
-      <h3>Weather watch</h3>
-      {% for w in d.weather %}
-      <div class="db-visit" style="grid-template-columns: 74px 1fr">
-        <span class="t">{{ w.label }}</span>
-        <span><b style="color:#b45309">&#9729; {{ w.text }}</b> &middot; {{ w.count }} roof visit{{ w.count|pluralize }}
-          <div class="s">{% for v in w.visits %}<a href="{{ v.url }}">{{ v.kind }} &middot; {{ v.customer }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if w.more %} +{{ w.more }} more{% endif %}</div></span>
-      </div>
-      {% endfor %}
-      <div class="db-facts"><span>Forecast only. <a href="{% url 'weather_watch' %}">Open the weather page</a> to move visits and text customers.</span></div>
-    </div>
-    {% endif %}
-
-    {% if d.pipeline %}
-    <div class="db-card" id="db-pipeline">
-      <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
-      <div class="db-facts" style="margin:0 0 8px;padding:0;border:0">
-        <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
-        <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
-        {% if d.pipeline.stale_count %}<a class="warn" href="{{ links.pipeline }}">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</a>{% endif %}
-        {% if d.estimates_waiting %}{% if links.estimates %}<a href="{{ links.estimates }}" id="db-estimates-waiting">{% else %}<span>{% endif %}<b>{{ d.estimates_waiting }}</b> estimate{{ d.estimates_waiting|pluralize }} waiting on an answer{% if links.estimates %}</a>{% else %}</span>{% endif %}{% endif %}
-      </div>
-      {% for s in d.stages %}
-      <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar" title="{{ s.value_cents|dollars }}"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
-      {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
-    </div>
-    {% endif %}
-  </div>
-  {% elif d.pipeline %}
-  <div class="db-h" id="db-now">Pipeline</div>
-  <div class="db-grid">
-    <div class="db-card" id="db-pipeline">
-      <h3>Pipeline <small style="font-weight:500"><a href="{{ links.pipeline }}">open board &rarr;</a></small></h3>
-      <div class="db-facts" style="margin:0 0 8px;padding:0;border:0">
-        <span><b>{{ d.pipeline.open_jobs }}</b> open job{{ d.pipeline.open_jobs|pluralize }}</span>
-        <span><b>{{ d.pipeline.open_value_cents|dollars }}</b> in play</span>
-        {% if d.pipeline.stale_count %}<span class="warn">{{ d.pipeline.stale_count }} stuck {{ d.pipeline.stale_days }}+ days</span>{% endif %}
-      </div>
-      {% for s in d.stages %}
-      <div class="db-row"><span class="nm">{% if s.url %}<a href="{{ s.url }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</span><span class="db-bar"><i style="width:{{ s.pct }}%"></i></span><span class="num">{% if s.url %}<a href="{{ s.url }}">{{ s.count }}</a>{% else %}{{ s.count }}{% endif %}</span></div>
-      {% empty %}<div class="db-empty">No open jobs.</div>{% endfor %}
-    </div>
   </div>
   {% endif %}
 

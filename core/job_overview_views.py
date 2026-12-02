@@ -25,6 +25,8 @@ def job_overview_page(request, pk):
     can_edit = u.has_perm("core.change_job")
     c = job.primary_contact
     money = {k: f"${info['money'][k] / 100:,.2f}" for k in ("contract", "invoiced", "collected", "to_collect", "cost", "margin")}
+    m = info["money"]   # v2 (r386): the share collected, for the bar on the money card
+    m["collected_pct"] = min(100, max(0, round(100 * m["collected"] / m["contract"]))) if m.get("contract") else None
     sp = info["money"]["split"]
     split_fmt = {k: f"${sp[k] / 100:,.2f}" for k in ("materials", "subs", "labor", "fees")} if sp else {}
     bill_cost = _bill_cost(job) if roles.may_profit(u) else None

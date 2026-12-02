@@ -124,11 +124,26 @@ def days_in_stage(job, today=None):
     return max((today - timezone.localtime(since).date()).days, 0)
 
 
+def _track_stages(job):
+    """The stages that apply to this job, in board order (the lost stage is not counted)."""
+    return [s for s in StageDefinition.objects.exclude(key="lost") if s.applies_to in ("both", job.track)]
+
+
 def stage_position(job):
     """(1-based position, count) of the job's stage among the stages that apply to it (the lost stage is not counted)."""
-    stages = [s for s in StageDefinition.objects.exclude(key="lost") if s.applies_to in ("both", job.track)]
-    ids = [s.pk for s in stages]
+    ids = [s.pk for s in _track_stages(job)]
     return (ids.index(job.stage_id) + 1 if job.stage_id in ids else 0), len(ids)
+
+
+def stage_steps(job):
+    """v2 (r386): the job page's progress strip. Each stage that applies, marked done, now or ahead. Empty when the job is in a stage
+    outside the list (lost), so the page shows no strip rather than a wrong one."""
+    stages = _track_stages(job)
+    ids = [s.pk for s in stages]
+    if job.stage_id not in ids:
+        return []
+    at = ids.index(job.stage_id)
+    return [{"label": s.label, "state": "done" if i < at else "now" if i == at else "ahead"} for i, s in enumerate(stages)]
 
 
 def task_progress(job):
@@ -270,8 +285,11 @@ def overview(job, today=None):
     today = today or timezone.localdate()
     hold = active_hold(job)
     days = days_in_stage(job, today)
-    pos, count = stage_position(job)
-    return {"hold": hold_view(hold, today) if hold else None, "days_in_stage": days, "stage_pos": pos, "stage_count": count,
+    steps = stage_steps(job)
+    pos = next((i + 1 for i, st in enumerate(steps) if st["state"] == "now"), 0)
+    count = len(steps) if steps else stage_position(job)[1]
+    return {"hold": hold_view(hold, today) if hold else None, "days_in_stage": days, "stage_pos": pos, "stage_count": count, "steps": steps,
+            "prev_stage": steps[pos - 2]["label"] if pos > 1 else "", "next_stage": steps[pos]["label"] if 0 < pos < len(steps) else "",
             "tasks": task_progress(job), "health": health(job, today, hold=hold, days=days),
             "past_holds": [hold_view(h, today) | {"started": _day(h.started_at), "cleared": _day(h.cleared_at)}
                            for h in JobHold.objects.filter(job=job, cleared_at__isnull=False).order_by("-cleared_at")[:5]]}

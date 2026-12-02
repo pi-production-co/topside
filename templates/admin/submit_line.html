@@ -1,5 +1,5 @@
 {# Unfold's save bar with a Cancel button added on add forms (r147). If Unfold is upgraded, compare with its admin/submit_line.html. #}
-{% load i18n admin_urls unfold %}
+{% load i18n admin_urls unfold return_to_tags %}
 
 <div {% if not is_popup %}id="submit-row"{% endif %} class="relative lg:sticky lg:bottom-0 z-40">
     <div class="rounded-b-default pb-4 px-4 lg:border-t lg:border-base-200 relative lg:scrollable-top lg:py-0 dark:border-base-800">
@@ -66,8 +66,8 @@
                     {% if show_delete_link and original %}
                         {% url opts|admin_urlname:'delete' original.pk|admin_urlquote as delete_url %}
                         {% add_preserved_filters delete_url as link %}
-
-                        {% component "unfold/components/button.html" with href=link variant="danger" class="mr-auto w-full lg:w-auto" %}
+                        {# r390: after deleting, back to the page the form was opened from #}
+                        {% component "unfold/components/button.html" with href=link|with_next:return_to variant="danger" class="mr-auto w-full lg:w-auto" %}
                             {% trans "Delete" %} {{ opts.verbose_name }}
                         {% endcomponent %}
                     {% endif %}
