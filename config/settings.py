@@ -303,12 +303,13 @@ UNFOLD = {
     "LOGIN": {"image": "core.branding.login_image"},
     "COLORS": {
         "primary": "core.branding.primary_palette",
-        # r378: warm grays instead of the stock cool ones, for the sidebar, the top bar and every page (light: warm off-white; dark: warm charcoal).
-        # Same lightness steps as Unfold's own, so text contrast is unchanged; only the hue (warm) and a touch of color differ.
+        # v2 (r385): cool neutral grays with a faint blue, for the top bar and every page (light: a cool light gray page under white cards; dark: graphite).
+        # Same lightness steps as Unfold's own (and as r378's warm ones), so text contrast is unchanged; only the hue differs. The sidebar is its own
+        # dark graphite in both themes (--ds-rail-* in core/static/core/design.css).
         "base": {
-            "50": "oklch(98.4% .004 75)", "100": "oklch(96.5% .006 75)", "200": "oklch(92.7% .009 75)", "300": "oklch(87.2% .012 72)",
-            "400": "oklch(70.7% .016 68)", "500": "oklch(55.1% .018 65)", "600": "oklch(44.6% .017 62)", "700": "oklch(37.3% .015 60)",
-            "800": "oklch(27.8% .012 60)", "900": "oklch(21% .01 60)", "950": "oklch(13% .007 60)",
+            "50": "oklch(97.9% .003 260)", "100": "oklch(96.2% .004 260)", "200": "oklch(92.6% .006 260)", "300": "oklch(87% .008 260)",
+            "400": "oklch(70.5% .013 260)", "500": "oklch(55% .016 260)", "600": "oklch(44.5% .017 260)", "700": "oklch(37% .017 262)",
+            "800": "oklch(27.5% .016 264)", "900": "oklch(20.5% .015 265)", "950": "oklch(15.5% .014 266)",
         },
     },
     # The sidebar search box (and Ctrl+K) also finds customers and jobs; see core/search.py.

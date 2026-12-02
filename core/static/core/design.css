@@ -5,15 +5,18 @@
  * summary strip, tags and the Needs attention list). New and reworked pages use the --ds-* tokens and the .ds-* classes here instead of
  * defining their own. The job page (.jo), customer page (.cp) and dashboard (.db) already do; other pages move over in batches.
  *
- * Colors build on the app's own palettes: the warm grays (Unfold's base palette, r378) and the company's brand color (core/branding.py),
- * whose deep shade is used for main buttons, links and focus. Red is kept for blockers and always comes with a word.
+ * Colors build on the app's own palettes: the cool neutral grays (Unfold's base palette; warm in r378, cool since v2, r385) and the company's
+ * brand color (core/branding.py), whose deep shade is used for main buttons, links and focus. Red is kept for blockers and always comes with a word.
+ *
+ * Topside 2.0 (r385, the approved mockups): crisp white cards on a cool light-gray page, softer and larger corners, tighter headings, and a
+ * dark graphite sidebar (the --ds-rail-* tokens) in both light and dark mode.
  */
 
 /* ---- tokens ------------------------------------------------------------------------------------------------------------------ */
 :root {
   /* color */
-  --ds-page: var(--color-base-50, #faf8f5);
-  --ds-surface: #fffefc;
+  --ds-page: var(--color-base-50, #f5f6f8);
+  --ds-surface: #ffffff;
   --ds-surface-2: var(--color-base-100, #f4f1ec);
   --ds-line: var(--color-base-200, #e7e2da);
   --ds-line-strong: var(--color-base-300, #d9d2c6);
@@ -27,8 +30,17 @@
   --ds-warn: #92400e;  --ds-warn-bg: #fdf3dc;
   --ds-bad: #b91c1c;   --ds-bad-bg: #fdecea;
   --ds-focus: var(--color-primary-700, #1d4ed8);
-  --ds-shadow: 0 1px 2px rgba(41, 37, 36, .05);
-  --ds-shadow-lift: 0 1px 2px rgba(41, 37, 36, .06), 0 4px 12px rgba(41, 37, 36, .05);
+  --ds-shadow: 0 1px 2px rgba(16, 20, 28, .04);
+  --ds-shadow-lift: 0 1px 2px rgba(16, 20, 28, .06), 0 8px 24px rgba(16, 20, 28, .08);
+
+  /* v2 (r385): the dark graphite sidebar, the same in both themes */
+  --ds-rail: #0c111b;
+  --ds-rail-raised: #151c2a;
+  --ds-rail-line: #1e2533;
+  --ds-rail-active: #1b2232;
+  --ds-rail-text: #c9ced8;
+  --ds-rail-muted: #8a93a6;
+  --ds-rail-strong: #ffffff;
 
   /* type: one family (Inter, bundled with the app), four sizes in everyday use, two weights for emphasis */
   --ds-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -42,18 +54,18 @@
   --ds-lh-tight: 1.15;
   --ds-w-medium: 500;
   --ds-w-strong: 600;
-  --ds-w-title: 700;
+  --ds-w-title: 650;
 
   /* space: a 4px grid */
   --ds-1: 4px; --ds-2: 8px; --ds-3: 12px; --ds-4: 16px; --ds-5: 20px; --ds-6: 24px; --ds-8: 32px; --ds-12: 48px;
 
   /* corners */
-  --ds-r-sm: 6px; --ds-r: 8px; --ds-r-lg: 12px; --ds-r-pill: 999px;
+  --ds-r-sm: 6px; --ds-r: 10px; --ds-r-lg: 14px; --ds-r-pill: 999px;
 }
 .dark {
-  --ds-page: var(--color-base-900, #1c1917);
-  --ds-surface: var(--color-base-800, #292524);
-  --ds-surface-2: var(--color-base-900, #1c1917);
+  --ds-page: var(--color-base-950, #0b0f17);
+  --ds-surface: var(--color-base-900, #141a25);
+  --ds-surface-2: var(--color-base-800, #1d2431);
   --ds-line: rgba(255, 255, 255, .08);
   --ds-line-strong: rgba(255, 255, 255, .16);
   --ds-text: var(--color-base-100, #f5f5f4);
@@ -67,13 +79,16 @@
   --ds-bad: #fca5a5;   --ds-bad-bg: rgba(248, 113, 113, .12);
   --ds-focus: #fbbf24;
   --ds-shadow: none;
-  --ds-shadow-lift: 0 4px 16px rgba(0, 0, 0, .35);
+  --ds-shadow-lift: 0 8px 24px rgba(0, 0, 0, .45);
+  --ds-rail: #080b12;
+  --ds-rail-raised: #111723;
+  --ds-rail-active: #182030;
 }
 
 /* ---- typography, everywhere ----------------------------------------------------------------------------------------------------- */
 /* Inter's own alternates: a single-storey a and open digits read softer and more refined than the defaults, at no cost in legibility. */
 body { font-feature-settings: "cv11", "ss01", "calt"; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
-h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
+h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; letter-spacing: -.015em; }
 /* numbers that line up: money, counts and every table cell */
 .ds-num, td, th, .tabular-nums, input[type="number"] { font-variant-numeric: tabular-nums; }
 
@@ -152,46 +167,56 @@ h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; }
 }
 @media (prefers-reduced-motion: reduce) { .ds-btn, .jo .jo-btn, .cp .cp-btn, .db .db-btn { transition: none; } }
 
-/* ---- the sidebar (r380) -------------------------------------------------------------------------------------------------------- */
-/* Calmer and lighter: quiet small-caps group names, thin icons in the muted color, the current page as a soft tint in the brand color,
-   and Create new as a quiet button with a brand-colored plus. The markup is templates/unfold/helpers/app_list.html; the ids win over
-   Unfold's utility classes, so nothing there has to change. */
-#nav-sidebar-inner { border-right: 1px solid var(--ds-line); }
-#nav-sidebar-apps { padding-bottom: var(--ds-4); }
-#nav-sidebar-apps > div { margin-bottom: var(--ds-1); }
-#nav-sidebar-apps h2 {
-  margin: var(--ds-3) var(--ds-3) 2px; padding: var(--ds-1) var(--ds-3); font-size: .7rem; font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .09em;
-  color: var(--ds-muted); border-radius: var(--ds-r-sm); }
-#nav-sidebar-apps h2:hover { color: var(--ds-text); }
-#nav-sidebar-apps h2 .material-symbols-outlined { font-size: 16px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
-#nav-sidebar-apps hr { border-color: var(--ds-line); margin: var(--ds-2) var(--ds-6); }
-#nav-sidebar-apps ol { padding-left: var(--ds-4); padding-right: var(--ds-4); gap: 1px; }
-#nav-sidebar-apps ol a {
-  height: 34px; margin: 0; padding: 0 var(--ds-3); border-radius: var(--ds-r); font-size: var(--ds-fs-base); font-weight: var(--ds-w-medium);
-  color: var(--color-font-default-light, var(--ds-text)); transition: background-color .12s, color .12s; }
-#nav-sidebar-apps ol a .material-symbols-outlined {
-  font-size: 18px; color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20, 'FILL' 0; transition: color .12s; }
-#nav-sidebar-apps ol a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
-#nav-sidebar-apps ol a:hover .material-symbols-outlined { color: var(--ds-text); }
-#nav-sidebar-apps ol a.active { background: var(--ds-tint); color: var(--ds-primary); font-weight: var(--ds-w-strong); }
-#nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 400, 'opsz' 20, 'FILL' 0; }
-.dark #nav-sidebar-apps ol a { color: var(--color-font-default-dark, var(--ds-text)); }
-.dark #nav-sidebar-apps ol a:hover { background: rgba(255, 255, 255, .05); color: var(--ds-text); }
-.dark #nav-sidebar-apps ol a.active { color: var(--ds-link); }
-.dark #nav-sidebar-apps ol a.active .material-symbols-outlined { color: var(--ds-link); }
-#nav-sidebar-apps a:focus-visible, #create-new button:focus-visible, #create-new a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+/* ---- the sidebar (r380; dark graphite rail since v2, r385) ---------------------------------------------------------------------- */
+/* A dark rail in both themes: quiet small-caps group names, thin icons, the current page as a lighter graphite row in white, and Create new
+   in the brand color. The markup is Unfold's unfold/helpers/navigation.html plus templates/unfold/helpers/app_list.html and search.html;
+   the ids win over Unfold's utility classes, so nothing there has to change. Colors are the --ds-rail-* tokens (contrast checked: the
+   everyday text #c9ced8 on #0c111b is about 12:1, the muted #8a93a6 about 6:1). */
+#nav-sidebar-inner, .dark #nav-sidebar-inner { background: var(--ds-rail); color: var(--ds-rail-text); border-right: 0; }
+#nav-sidebar-inner > div:first-child { border-bottom-color: var(--ds-rail-line); }                              /* the logo row */
+#nav-sidebar-inner > div:first-child, #nav-sidebar-inner > div:first-child * { color: var(--ds-rail-strong); }
+#nav-sidebar-inner > div:first-child > div:hover { background: rgba(255, 255, 255, .05); }
+#nav-sidebar-inner [role="button"] > div {                                                                         /* the search box */
+  background: var(--ds-rail-raised); border-color: var(--ds-rail-line); box-shadow: none; }
+#nav-sidebar-inner [role="button"] > div, #nav-sidebar-inner [role="button"] > div * { color: var(--ds-rail-muted); background-color: transparent; }
+#nav-sidebar-inner [role="button"] > div { background-color: var(--ds-rail-raised); }
+#nav-sidebar-inner [role="button"]:hover > div { border-color: #2c3547; }
+#nav-sidebar-inner [role="button"]:focus-visible { outline: 2px solid var(--ds-rail-strong); outline-offset: 2px; border-radius: var(--ds-r); }
 
-#create-new { margin: var(--ds-1) var(--ds-4) var(--ds-2); }
+#nav-sidebar-apps { padding-bottom: var(--ds-4); scrollbar-color: #2c3547 transparent; }
+#nav-sidebar-apps > div { margin-bottom: var(--ds-1); }
+#nav-sidebar-apps h2, .dark #nav-sidebar-apps h2 {
+  margin: var(--ds-3) var(--ds-3) 2px; padding: var(--ds-1) var(--ds-3); font-size: .7rem; font-weight: var(--ds-w-strong); text-transform: uppercase; letter-spacing: .09em;
+  color: var(--ds-rail-muted); border-radius: var(--ds-r-sm); }
+#nav-sidebar-apps h2:hover, .dark #nav-sidebar-apps h2:hover { color: var(--ds-rail-strong); }
+#nav-sidebar-apps h2 .material-symbols-outlined { font-size: 16px; color: var(--ds-rail-muted) !important; font-variation-settings: 'wght' 300, 'opsz' 20; }
+#nav-sidebar-apps hr, .dark #nav-sidebar-apps hr { border-color: var(--ds-rail-line); margin: var(--ds-2) var(--ds-6); }
+#nav-sidebar-apps ol { padding-left: var(--ds-3); padding-right: var(--ds-3); gap: 1px; }
+#nav-sidebar-apps ol a, .dark #nav-sidebar-apps ol a {
+  height: 36px; margin: 0; padding: 0 var(--ds-3); border-radius: var(--ds-r); font-size: var(--ds-fs-base); font-weight: var(--ds-w-medium);
+  color: var(--ds-rail-text); background: transparent; transition: background-color .12s, color .12s; }
+#nav-sidebar-apps ol a .material-symbols-outlined {
+  font-size: 18px; color: var(--ds-rail-muted); font-variation-settings: 'wght' 300, 'opsz' 20, 'FILL' 0; transition: color .12s; }
+#nav-sidebar-apps ol a:hover, .dark #nav-sidebar-apps ol a:hover { background: rgba(255, 255, 255, .05); color: var(--ds-rail-strong); }
+#nav-sidebar-apps ol a:hover .material-symbols-outlined { color: var(--ds-rail-strong); }
+#nav-sidebar-apps ol a.active, .dark #nav-sidebar-apps ol a.active { background: var(--ds-rail-active); color: var(--ds-rail-strong); font-weight: var(--ds-w-strong); }
+#nav-sidebar-apps ol a.active .material-symbols-outlined, .dark #nav-sidebar-apps ol a.active .material-symbols-outlined {
+  color: var(--ds-rail-strong); font-variation-settings: 'wght' 400, 'opsz' 20, 'FILL' 0; }
+#nav-sidebar-apps a:focus-visible, #create-new button:focus-visible, #create-new a:focus-visible { outline: 2px solid var(--ds-rail-strong); outline-offset: -2px; }
+/* the signed-in person at the foot of the rail */
+#nav-sidebar-inner > :last-child { border-color: var(--ds-rail-line); }
+#nav-sidebar-inner > :last-child, #nav-sidebar-inner > :last-child * { color: var(--ds-rail-text); }
+
+#create-new { margin: var(--ds-1) var(--ds-3) var(--ds-2); }
 #create-new > button {
-  height: 36px; padding: 0 var(--ds-3); border-radius: var(--ds-r); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-text);
-  font-size: var(--ds-fs-base); font-weight: var(--ds-w-strong); box-shadow: var(--ds-shadow); transition: border-color .12s; }
-#create-new > button:hover { background: var(--ds-surface); border-color: var(--ds-muted); }
-#create-new > button .material-symbols-outlined { color: var(--ds-primary); font-variation-settings: 'wght' 500, 'opsz' 20; }
-.dark #create-new > button .material-symbols-outlined { color: var(--ds-link); }
-#create-new ul { margin-top: var(--ds-1); padding: var(--ds-1); border: 1px solid var(--ds-line); border-radius: var(--ds-r); background: var(--ds-surface); box-shadow: var(--ds-shadow-lift); }
-#create-new ul a { height: 34px; padding: 0 var(--ds-2); border-radius: var(--ds-r-sm); font-weight: var(--ds-w-medium); }
-#create-new ul a:hover { background: var(--ds-surface-2); color: var(--ds-text); }
-#create-new ul a .material-symbols-outlined { color: var(--ds-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
+  height: 40px; padding: 0 var(--ds-3); border-radius: var(--ds-r); border: 0; background: var(--ds-primary); color: #fff;
+  font-size: var(--ds-fs-base); font-weight: var(--ds-w-strong); box-shadow: none; transition: background-color .12s; }
+#create-new > button:hover { background: var(--ds-primary-hover); }
+#create-new > button .material-symbols-outlined { color: #fff; font-variation-settings: 'wght' 500, 'opsz' 20; }
+#create-new ul, .dark #create-new ul { margin-top: var(--ds-1); padding: var(--ds-1); border: 1px solid var(--ds-rail-line); border-radius: var(--ds-r); background: var(--ds-rail-raised); box-shadow: var(--ds-shadow-lift); }
+#create-new ul a { height: 36px; padding: 0 var(--ds-2); border-radius: var(--ds-r-sm); font-weight: var(--ds-w-medium); color: var(--ds-rail-text); }
+#create-new ul a:hover { background: rgba(255, 255, 255, .06); color: var(--ds-rail-strong); }
+#create-new ul a .material-symbols-outlined { color: var(--ds-rail-muted); font-variation-settings: 'wght' 300, 'opsz' 20; }
 @media (prefers-reduced-motion: reduce) { #nav-sidebar-apps ol a, #nav-sidebar-apps ol a .material-symbols-outlined, #create-new > button { transition: none; } }
 
 /* ---- record lists (r381) ------------------------------------------------------------------------------------------------------- */

@@ -1362,3 +1362,19 @@ No code - a design doc only, `docs/DESIGN_MCP_CONNECTOR.md`. Sketches a way for 
 - **The database is listed as 0.5 CPU / 1 GB** (`plan: 0.5c-1gb`), the size it was raised to in the Render dashboard. Before, render.yaml still said 0.1 CPU / 256 MB, which a Blueprint sync could have set back. Both plans in render.yaml now match the dashboard.
 - Also on main since r383: the r380–r382 design work (pull request #1). Its merge fixed a customer-search test that could fail when a job number, built from the database id, happened to contain the digits it searched for.
 - No migration. Code: `render.yaml`. Tests: `core/tests/test_customers_search.py` (in the merge).
+
+
+## r385 - Topside 2.0, step 1: the new look and the dashboard
+
+The first step of the approved Topside 2.0 design (the mockups shown to leadership): sleeker, cooler and higher-contrast, on every page at once, with the dashboard rebuilt in the new layout. The job page and My day follow in later steps.
+
+- **Cool neutral grays instead of warm ones** (Unfold's base palette in `config/settings.py`). Pages sit on a cool light gray under crisp white cards; dark mode is graphite. The lightness steps are unchanged, so text contrast is the same as before.
+- **A dark graphite sidebar**, in both light and dark mode: quiet small-caps group names, thin icons, the current page as a lighter row in white, and Create new in the company's brand color. The text on it is about 12:1 against the background (6:1 for the group names).
+- **Softer, larger corners** (14 px on cards, 10 px on buttons), tighter headings and a slightly deeper shadow when a menu lifts.
+- **The dashboard in the new layout**:
+  - The greeting on the left, with the New buttons and the time period on the right.
+  - The summary as a row of stat tiles (two to a row on a phone).
+  - Needs attention and today's visits side by side with Weather watch (now a dark card) and the pipeline. These used to sit further down under "Right now", and that tab still jumps there.
+  - Thinner, rounder bars.
+  - Everything a login could see before is still there, in the same order below the fold.
+- No migration. Code: `config/settings.py`, `core/static/core/design.css`, `core/templates/core/dashboard.html`. Tests: `core/tests/test_dashboard_look.py` (the sidebar test follows the new rules; new TopsideTwo tests).
