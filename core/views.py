@@ -681,6 +681,12 @@ def _availability_card(user, contact=None, job=None, jobs=()):
     return av.tile_urls(card, contact=contact, pick_url=reverse("visit_pick_job") if can_add and jobs else "")
 
 
+def _initials(name):
+    """v2 (r386): up to two letters for the customer page's round badge: "Pat Hayes" -> "PH", "Hayes Roofing LLC" -> "HR", "" -> "?"."""
+    words = [w for w in (name or "").replace("&", " ").split() if w[:1].isalnum()]
+    return "".join(w[0] for w in words[:2]).upper() or "?"
+
+
 def customer_page(request, pk):
     from django.http import Http404
     from . import customer_moves as cm
@@ -707,6 +713,7 @@ def customer_page(request, pk):
         "closed_keys": sorted(cu.CLOSED_STAGE_KEYS),
         **admin.site.each_context(request),
         "title": contact.name,
+        "initials": _initials(contact.name),
         **data,
         "tiles_fmt": {k: (cu.money(v) if k in ("sold", "invoiced", "collected", "balance") else v) for k, v in data["tiles"].items()},
         "edit_url": reverse("admin:core_contact_change", args=[contact.pk]),

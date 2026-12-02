@@ -1378,3 +1378,19 @@ The first step of the approved Topside 2.0 design (the mockups shown to leadersh
   - Thinner, rounder bars.
   - Everything a login could see before is still there, in the same order below the fold.
 - No migration. Code: `config/settings.py`, `core/static/core/design.css`, `core/templates/core/dashboard.html`. Tests: `core/tests/test_dashboard_look.py` (the sidebar test follows the new rules; new TopsideTwo tests).
+
+
+## r386 - Topside 2.0, step 2: the job page and the customer page
+
+The job page and customer page in the approved v2 look, to match the dashboard (r385).
+
+- **Job page**
+  - The job number, stage and type sit above the job's name, like the mockup.
+  - **A progress strip** under the header: one segment per stage that applies to the job, with the current one in the brand color. It names the stage just done, where the job is now (stage *n* of *m*, and for how many days) and what comes next. It replaces the stage meter in "Where this job stands". A lost job shows no strip.
+  - **Money moved to the side column as a dark card**, above the roof. It gains a bar for the share collected, and shows only to logins that could see money before.
+  - Card titles are now sentence case ("Customer and place", "Schedule"), with more room inside the cards.
+- **Customer page**
+  - A round badge with the customer's initials beside the name.
+  - "At a glance" is now a row of tiles.
+  - White cards with sentence-case titles, without the gray title band.
+- No migration. Code: `core/job_status.py` (`stage_steps`), `core/job_overview_views.py` (share collected), `core/views.py` (initials), `core/templates/core/job_overview.html`, `core/templates/core/customer_page.html`. Tests: `core/tests/test_v2_pages.py` (new).
