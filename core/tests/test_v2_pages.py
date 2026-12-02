@@ -1,5 +1,6 @@
 """Tests: Topside 2.0 step 2 (r386), the job page and customer page in the approved look."""
 from django.test import SimpleTestCase
+from django.urls import reverse
 
 from .. import job_status as js
 from ..models import Job, StageDefinition
@@ -68,3 +69,24 @@ class Initials(SimpleTestCase):
         self.assertEqual(_initials("  - O'Neil"), "O")
 
 
+
+
+class EverydayScreens(PageBase):
+    """r387: My day and the other everyday screens in the v2 look."""
+    def css(self):
+        import pathlib
+        return (pathlib.Path(__file__).parent.parent / "static" / "core" / "design.css").read_text(encoding="utf-8")
+
+    def test_the_shared_rules_are_in_the_design_system(self):
+        css = self.css()
+        for rule in (".pb .pb-col, .sb .sb-scroll, .up .up-tile, .up .up-card, .fu .fu-card { border-radius: var(--ds-r-lg);",
+                     ".pb .pb-card:hover { box-shadow: var(--ds-shadow-lift); }"):
+            self.assertIn(rule, css)
+
+    def test_my_day_has_the_dark_clock_and_still_renders(self):
+        from django.template.loader import get_template
+        src = get_template("core/my_day.html").template.source
+        self.assertIn(".md .md-clock { background: var(--ds-rail);", src)
+        self.client.force_login(self.boss)
+        for name in ("myday", "pipeline_board", "schedule_board", "unpaid_invoices", "follow_ups"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)

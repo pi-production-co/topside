@@ -1394,3 +1394,14 @@ The job page and customer page in the approved v2 look, to match the dashboard (
   - "At a glance" is now a row of tiles.
   - White cards with sentence-case titles, without the gray title band.
 - No migration. Code: `core/job_status.py` (`stage_steps`), `core/job_overview_views.py` (share collected), `core/views.py` (initials), `core/templates/core/job_overview.html`, `core/templates/core/customer_page.html`. Tests: `core/tests/test_v2_pages.py` (new).
+
+
+## r387 - Topside 2.0, step 3: My day and the everyday screens
+
+- **My day** (the crew's phone page) in the approved look:
+  - **The clock is a dark card at the top**, like the mockup. When you're clocked in, "Clocked in" shows in green with a green dot, and the running time is in large white type. The job picker and the Shop / Travel / Training buttons are dark to match.
+  - **Visit cards** are white with larger corners. Each shows the visit kind with its colored dot and the customer's name in larger type.
+  - **The heads-up note** is amber.
+  - Buttons keep their large phone sizes, for gloves and bright sun.
+- **Pipeline, Schedule, Who owes you and Estimate follow-ups** have the same larger corners and soft shadows as the dashboard. Pipeline cards lift when you point at them.
+- No migration. Code: `core/static/core/design.css`, `core/templates/core/my_day.html`. Tests: `core/tests/test_v2_pages.py`.

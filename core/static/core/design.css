@@ -311,3 +311,16 @@ html :is(.pb, .sb, .md, .up, .fu) h1 { font-size: var(--ds-fs-xl); line-height: 
 .fu .fu-days a { border-color: var(--ds-line-strong); }
 .fu .fu-days a.on { background: var(--ds-primary); border-color: var(--ds-primary); }
 :is(.pb, .sb, .md, .up, .fu) :focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+/* ---- v2 (r387): the everyday screens in the Topside 2.0 look ------------------------------------------------------------------- */
+/* Pipeline, Schedule, Who owes you and Estimate follow-ups: the larger corners, soft shadows and lift on hover from the dashboard.
+   My day's own part is in core/templates/core/my_day.html. */
+.pb .pb-col, .sb .sb-scroll, .up .up-tile, .up .up-card, .fu .fu-card { border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); }
+.pb .pb-col { border-color: transparent; }
+.pb .pb-card { border-radius: var(--ds-r); border-color: var(--ds-line); box-shadow: var(--ds-shadow); transition: box-shadow .12s, transform .12s; }
+.pb .pb-card:hover { box-shadow: var(--ds-shadow-lift); }
+.up .up-tile { padding: 14px 18px; }
+.up .up-card, .fu .fu-card { padding: 16px 20px; }
+.up .up-empty { border-radius: var(--ds-r-lg); }
+:is(.pb, .sb, .up) :is(.pb-chip, .sb-chip) { border-color: var(--ds-line-strong); }
+@media (prefers-reduced-motion: reduce) { .pb .pb-card { transition: none; } }

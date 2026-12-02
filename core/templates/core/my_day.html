@@ -95,6 +95,32 @@
     .md-cust, .md-addr a { font-size: 1.08rem; }
     .md-meta, .md-note { font-size: 1rem; }
   }
+
+  /* ---- v2 (r387): the approved My day mockup. The clock is the dark card at the top; visits are white cards with the visit kind as a
+     colored pill; the heads-up note is amber. Buttons keep their large phone sizes (gloves, sun). ---- */
+  .md-hi { font-weight: 650; letter-spacing: -.025em; }
+  .md .md-card { border-radius: 16px; border-color: var(--ds-line); box-shadow: var(--ds-shadow); padding: 18px; }
+  .md .md-clock { background: var(--ds-rail); border: 0; color: #fff; }
+  .md .md-clock .st { color: #fff; }
+  .md .md-clock.on .st { color: #86efac; }
+  .md .md-clock.on .st::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4ade80; margin-right: 8px; vertical-align: 2px; }
+  .md .md-clock .big { color: #fff; letter-spacing: -.02em; font-weight: 700; }
+  .md .md-clock .sub, .md .md-clock .md-small, .md .md-clock .md-brk { color: var(--ds-rail-muted); }
+  .md .md-clock .sub b { color: #fff; }
+  .md .md-clock .md-warn { color: #fcd34d; }
+  .md .md-clock select.md-in, .md .md-clock .md-brk select { background: var(--ds-rail-raised); border-color: #2c3547; color: #fff; color-scheme: dark; }
+  .md .md-clock .md-btn:not(.primary):not(.out):not(.armed) { background: var(--ds-rail-raised); border-color: #2c3547; color: #fff; box-shadow: none; }
+  .md .md-clock .md-btn:not(.primary):not(.out):not(.armed):hover { border-color: var(--ds-rail-muted); }
+  .md .md-clock :focus-visible { outline-color: #fff; }
+  .md .md-visit { border-left: 1px solid var(--ds-line); }
+  .md .md-kind { display: inline-flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 650; }
+  .md .md-kind::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--k, var(--ds-muted)); }
+  .md .md-when { color: var(--ds-muted); font-weight: 600; }
+  .md .md-cust { font-size: 1.2rem; font-weight: 650; letter-spacing: -.01em; margin-top: 8px; }
+  .md .md-heads { background: var(--ds-warn-bg); color: var(--ds-text); border: 1px solid color-mix(in srgb, var(--ds-warn) 35%, transparent); border-radius: 10px; padding: 10px 12px; font-weight: 500; }
+  .md .md-note { border-radius: 10px; }
+  .md .md-item { border-color: var(--ds-line); border-radius: 12px; }
+  .md .md-h { margin-left: 4px; }
 </style>
 {% endblock %}
 
