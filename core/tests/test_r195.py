@@ -132,7 +132,7 @@ class R196Tests(R195Base):
         from django.conf import settings
         groups = {g["title"]: [i["title"] for i in g["items"]] for g in settings.NAVIGATION_FULL}
         self.assertIn("Deliveries", groups["Materials"])
-        self.assertNotIn("Deliveries", groups["Schedule & deliveries"])
+        self.assertNotIn("Deliveries", groups["Scheduling"])
 
     def _crew(self):
         u = get_user_model().objects.create_user("fieldcrew", "f@x.com", "pw", is_staff=True)

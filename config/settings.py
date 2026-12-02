@@ -334,7 +334,6 @@ UNFOLD = {
                     {"title": "Mentions", "icon": "alternate_email", "link": reverse_lazy("mentions"), "permission": "core.mentions.sees_mentions"},
                     {"title": "Field mode", "icon": "touch_app", "link": reverse_lazy("field_mode"), "permission": "core.myday.can_see_field"},
                     {"title": "Calendar feed", "icon": "event_repeat", "link": reverse_lazy("calendar_feed"), "permission": "core.calendar_feed.can_use"},
-                    {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "All records", "icon": "apps", "link": reverse_lazy("apps_index")},
                 ],
             },
@@ -352,12 +351,16 @@ UNFOLD = {
                 ],
             },
             {
-                "title": "Schedule & deliveries",
+                # r388: one place for scheduling. The board and "Book a visit" first, then the everyday lists (Crew days moved here from Home),
+                # then the occasional pages. Deliveries stays under Materials (r195). The old name, "Schedule & deliveries", held no deliveries.
+                "title": "Scheduling",
                 "separator": True,
                 "items": [
                     {"title": "Schedule hub", "icon": "event_note", "link": reverse_lazy("schedule_hub"), "permission": "core.hubs.can_see_schedule"},
                     {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Book a visit", "icon": "event_upcoming", "link": reverse_lazy("admin:core_scheduleentry_add"), "permission": "core.roles.can_add_visit"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},
                     {"title": "Crew day sheet", "icon": "print", "link": reverse_lazy("day_sheet"), "permission": "core.roles.sees_schedule"},
                     {"title": "Weather watch", "icon": "thunderstorm", "link": reverse_lazy("weather_watch"), "permission": "core.roles.sees_reminders"},
                     {"title": "On call", "icon": "emergency", "link": reverse_lazy("on_call"), "permission": "core.roles.sees_schedule"},

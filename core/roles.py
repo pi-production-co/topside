@@ -256,6 +256,11 @@ def sees_reminders(request):
     return request.user.has_perm("core.change_scheduleentry")
 
 
+def can_add_visit(request):
+    """r388: the sidebar's "Book a visit" link and the Schedule page's "+ Add visit" button."""
+    return request.user.has_perm("core.add_scheduleentry")
+
+
 def may_profit(user):
     """Job costs and margins: only people who can already see invoices, time entries and material orders."""
     def can(model):

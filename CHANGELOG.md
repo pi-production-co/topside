@@ -1405,3 +1405,17 @@ The job page and customer page in the approved v2 look, to match the dashboard (
   - Buttons keep their large phone sizes, for gloves and bright sun.
 - **Pipeline, Schedule, Who owes you and Estimate follow-ups** have the same larger corners and soft shadows as the dashboard. Pipeline cards lift when you point at them.
 - No migration. Code: `core/static/core/design.css`, `core/templates/core/my_day.html`. Tests: `core/tests/test_v2_pages.py`.
+
+
+## r388 - An easier scheduling menu
+
+- **Sidebar: the "Schedule & deliveries" group is now "Scheduling".** It never held deliveries (they moved under Materials in r195).
+  - New **Book a visit** link, right under Schedule. It opens the visit form for any job. Shown only to people who may add visits.
+  - **Crew days** moved here from Home, next to the other crew pages.
+  - The order is the board and Book a visit first, then the lists people use every day, then Weather watch, On call and Reminder texts.
+  - The Schedule hub has a Book a visit card too, so the slimmer menu (CRM_MENU=slim) reaches it.
+- **The Schedule page's toolbar is simpler:**
+  - A **+ Add visit** button comes first. After saving, it returns to the board you were on. Shown only to people who may add visits.
+  - **1 week / 2 weeks** and **People / Crews** are now in one **Options** menu. Its button shows the current choice, for example "1 week · People".
+  - The how-to line under the colors is easier to see, and it only mentions what you are allowed to do (booking, dragging).
+- No migration. Code: `config/settings.py`, `core/roles.py` (`can_add_visit`), `core/hubs.py`, `core/views.py`, `core/templates/core/schedule_board.html`. Tests: `core/tests/test_scheduling_menu.py` (new); `test_sidebar.py` and `test_r195.py` updated for the new group name.

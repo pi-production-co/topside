@@ -94,6 +94,7 @@ def schedule_board(request):
             "everyone": link(keep_lanes=False, everyone=1),
         },
         "can_edit": request.user.has_perm("core.change_scheduleentry"),
+        "can_add": request.user.has_perm("core.add_scheduleentry"),         # r388: the "+ Add visit" button
         "move_url": reverse("schedule_move"),
         "undo_url": reverse("schedule_undo"),
         "rain_url": reverse("schedule_rain"),
