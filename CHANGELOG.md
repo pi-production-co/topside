@@ -1494,3 +1494,16 @@ From the business development list.
 - **Report builder:** job reports have a new filter, **Anyone on the job (any role)**: every job a person worked in any role.
 - Nothing is copied. Changing a job's Estimator, or an inspection's inspector, changes the card and the report too.
 - Migration `0174_job_people` (new table only). Code: `core/models.py` (`JobPerson`), `core/job_team.py` and `core/job_team_views.py` (new), `core/templates/core/job_credit.html` (new), `core/job_overview_views.py`, `core/templates/core/job_overview.html`, `core/report_builder.py` (`anyone` filter, `nocol`/`q` field options), `core/report_views.py`, `core/templates/core/report_builder.html`, `config/urls.py`, `config/settings.py`, `core/hubs.py`. Tests: `core/tests/test_job_team.py` (new); `test_sidebar.py` (133 links), `test_job_people.py` (wording now in the card).
+
+## r395 - Estimators from each job's Rep in QuickBooks
+
+From the business development list.
+
+- **The QuickBooks Desktop link now pulls each customer's and job's Rep**, and QuickBooks' Sales Rep list (initials and who they are). This happens with the customer list on every read-only pull. Nothing is written to QuickBooks.
+- **QuickBooks link > Estimators from QuickBooks** (new page, linked from the QuickBooks link page):
+  1. **Who is each Rep?** Tie each set of initials to a Topside person. A person with the same name is suggested but not saved until you press Save. Each person can have one set of initials, kept on their employee record as *QuickBooks rep initials*.
+  2. **Fill in empty Estimators.** Every job matched to QuickBooks that has no Estimator gets the person behind its Rep. If the job has no Rep of its own, its customer's Rep is used. An Estimator already set is never changed in bulk.
+  3. **Different in QuickBooks.** Jobs whose Estimator isn't the person behind their Rep are listed. Leave them, or press **Use ...** on one job at a time.
+- Rep initials not tied to anyone are listed with how many jobs they cover. Only confirmed matches from the Match page count. Every change is saved on the job, so it shows in the job's history.
+- After deploying, press **Check the connection** on the QuickBooks link page once so the next pull brings in the Reps.
+- Migration `0175_qbd_sales_reps` (two new blank fields: `Employee.qb_rep`, `QbdRecord.rep`). Code: `core/qbd.py` (Sales Rep read, Rep kept on customer:job records), `core/qbd_reps.py` (new), `core/qbd_views.py` (`reps_page`), `core/templates/core/qbd_reps.html` (new), `core/templates/core/qbd_link.html`, `config/urls.py`. Tests: `core/tests/test_qbd_reps.py` (new), `core/tests/test_qbd.py` (the full read now includes Sales Reps).

@@ -202,6 +202,7 @@ class Employee(Timestamped):
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     active = models.BooleanField(default=True)
+    qb_rep = models.CharField("QuickBooks rep initials", max_length=5, blank=True, help_text="This person's Rep initials in QuickBooks Desktop (the Rep column on a customer or job). Used to fill in Estimators from QuickBooks (r395).")
     photo = models.FileField("Picture", upload_to="people/%Y/%m/", blank=True, validators=[people_photos.validate_photo], help_text="Optional. Any JPG, PNG or WebP; it is cut to a small square. Shown in the top corner when this person is signed in, and in the Employees list.")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
     task_email = models.BooleanField("Email me my task list", default=True, help_text="A morning email with this person's overdue and due-today tasks, when task reminders are on (Setup > Branding). Uses the email above, or their login's email.")
@@ -1448,6 +1449,7 @@ class QbdRecord(Timestamped):
     number = models.CharField(max_length=40, blank=True)
     unit_set = models.CharField(max_length=120, blank=True, help_text="For an item: the name of its unit of measure set in QuickBooks.")
     units = models.TextField(blank=True, help_text="For a unit set: its units, one per line as Name|Abbreviation.")
+    rep = models.CharField(max_length=41, blank=True, help_text="For a customer or job: its Rep in QuickBooks (initials). For a sales rep: its initials are the name, and detail is who it is (r395).")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["kind", "list_id"], name="qbd_record_unique")]

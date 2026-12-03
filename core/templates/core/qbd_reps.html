@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load tabstrip %}
+{% comment %}r395: Estimators from QuickBooks (core/qbd_reps.py). Same look as the Match page (.cl, on the design system bridge).{% endcomment %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .cl { max-width: 960px; --l:#e5e7eb; --m:#6b7280; --bg:#fff; --t:#111827; --bad:#b91c1c; --ok:#15803d; --acc:var(--color-primary-600,#7c3aed); color:var(--t); }
+  .dark .cl { --l:#2a2f3a; --m:#9ca3af; --bg:#111827; --t:#f3f4f6; --bad:#f87171; --ok:#4ade80; --acc:var(--color-primary-400,#a78bfa); }
+  .cl h1 { font-size:1.5rem; font-weight:750; margin:0 0 4px; } .cl h2 { margin:0 0 6px; font-size:1.1rem; } .cl .muted { color:var(--m); font-size:.9rem; } .cl a { color:var(--acc); }
+  .cl table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.92rem; } .cl th, .cl td { padding:6px 8px; border-top:1px solid var(--l); text-align:left; vertical-align:middle; }
+  .cl input, .cl select, .cl button { font-size:.92rem; padding:5px 9px; border-radius:8px; border:1px solid var(--l); background:var(--bg); color:var(--t); }
+  .cl button { background:var(--acc); color:#fff; border-color:var(--acc); cursor:pointer; }
+  .cl button.alt { background:var(--bg); color:var(--t); border-color:var(--l); }
+  .cl .card { border:1px solid var(--l); border-radius:12px; margin:14px 0; padding:14px 18px; }
+  .cl .bad { color:var(--bad); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl" id="qbd-reps">
+  {% tab_strip_auto %}
+  <h1>Estimators from QuickBooks</h1>
+  <p class="muted"><a href="{% url 'qbd_link' %}">&larr; QuickBooks link</a> &middot; QuickBooks keeps a Rep on each customer and job. Say who each set of initials is, then fill in the jobs that have no Estimator yet. An Estimator already set in Topside is never changed in bulk: where it differs from QuickBooks, the job is listed below for you to decide. Only jobs matched on the <a href="{% url 'qbd_match' %}">Match</a> page are looked at. Nothing is changed in QuickBooks.</p>
+  {% if messages %}<ul>{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if not has_reps %}
+  <div class="card" id="qr-waiting"><b>QuickBooks has not sent its Rep list yet.</b> <span class="muted">Press "Check the connection" on the <a href="{% url 'qbd_link' %}">QuickBooks link</a> page and let the Web Connector run. The Rep list and each job's Rep come with the customer list.</span></div>
+  {% else %}
+  <div class="card" id="qr-map">
+    <h2>1. Who is each Rep?</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="map">
+      <table><thead><tr><th>Initials</th><th>In QuickBooks</th><th>Topside person</th></tr></thead><tbody>
+      {% for r in reps %}<tr id="rep-{{ r.initials }}"><td><b>{{ r.initials }}</b>{% if not r.active %} <span class="muted">(inactive)</span>{% endif %}<input type="hidden" name="initials" value="{{ r.initials }}"></td><td>{{ r.who|default:"-" }}</td>
+        <td>{% if manage %}<select name="emp_{{ r.initials }}" aria-label="Topside person for {{ r.initials }}"><option value="">Nobody (leave these jobs alone)</option>{% for pk, name, active in people %}<option value="{{ pk }}"{% if r.employee and r.employee.pk == pk %} selected{% elif not r.employee and r.suggestion and r.suggestion.pk == pk %} selected{% endif %}>{{ name }}{% if not active %} (inactive){% endif %}</option>{% endfor %}</select>
+          {% if not r.employee and r.suggestion %}<span class="muted">suggested (same name), not saved yet</span>{% endif %}
+          {% else %}{{ r.employee.name|default:"Nobody yet" }}{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      {% if manage %}<p><button type="submit" id="qr-save-map">Save who they are</button></p>{% endif %}
+    </form>
+  </div>
+
+  <div class="card" id="qr-fill">
+    <h2>2. Fill in empty Estimators</h2>
+    <p><b>{{ jr.fill|length }}</b> matched job{{ jr.fill|length|pluralize }} with no Estimator can be filled in &middot; <b>{{ jr.same }}</b> already agree &middot; <b>{{ jr.differ|length }}</b> differ (below) &middot; <b>{{ jr.no_rep }}</b> have no Rep in QuickBooks.</p>
+    {% if jr.unknown %}<p class="bad" id="qr-unknown">Rep initials not tied to anyone yet: {% for k, n in jr.unknown.items %}<b>{{ k }}</b> ({{ n }} job{{ n|pluralize }}){% if not forloop.last %}, {% endif %}{% endfor %}. Tie them to a person above first.</p>{% endif %}
+    {% if not has_rep_data %}<p class="muted">No customer or job from QuickBooks has a Rep yet. If they do in QuickBooks, the list was pulled before Topside kept Reps: press "Check the connection" on the QuickBooks link page once more.</p>{% endif %}
+    {% if jr.fill %}
+      <table><thead><tr><th>Job</th><th>Customer</th><th>Rep</th><th>Estimator will be</th></tr></thead><tbody>
+      {% for r in jr.fill|slice:":50" %}<tr><td><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.job_number }}</a></td><td>{{ r.job.primary_contact.name }}</td><td>{{ r.initials }}</td><td>{{ r.employee.name }}</td></tr>{% endfor %}
+      </tbody></table>{% if jr.fill|length > 50 %}<p class="muted">And {{ jr.fill|length|add:"-50" }} more.</p>{% endif %}
+      {% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><p><button type="submit" id="qr-fill-btn">Fill in {{ jr.fill|length }} Estimator{{ jr.fill|length|pluralize }}</button></p></form>{% endif %}
+    {% endif %}
+  </div>
+
+  {% if jr.differ %}
+  <div class="card" id="qr-differ">
+    <h2>3. Different in QuickBooks</h2>
+    <p class="muted">These jobs have an Estimator in Topside who isn't the person behind their QuickBooks Rep. Leave them as they are, or use QuickBooks' Rep one job at a time.</p>
+    <table><thead><tr><th>Job</th><th>Customer</th><th>Topside Estimator</th><th>QuickBooks Rep</th><th></th></tr></thead><tbody>
+    {% for r in jr.differ %}<tr id="differ-{{ r.job.pk }}"><td><a href="{% url 'job_overview' r.job.pk %}">{{ r.job.job_number }}</a></td><td>{{ r.job.primary_contact.name }}</td><td>{{ r.job.sales_rep.name }}</td><td>{{ r.initials }} = {{ r.employee.name }}</td>
+      <td>{% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="use_qb"><input type="hidden" name="job" value="{{ r.job.pk }}"><button type="submit" class="alt">Use {{ r.employee.name }}</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

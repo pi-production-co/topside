@@ -121,7 +121,13 @@ class ConversationTests(QbdBase):
         # customers (a job has a parent), vendors, items of mixed types
         self.send(t)
         self.reply(t, rs("CustomerQuery", "<CustomerRet><ListID>C1</ListID><EditSequence>1</EditSequence><Name>Smith</Name><FullName>Smith</FullName></CustomerRet>"
-                                       "<CustomerRet><ListID>C2</ListID><EditSequence>1</EditSequence><Name>Re-roof</Name><FullName>Smith:Re-roof</FullName><ParentRef><FullName>Smith</FullName></ParentRef></CustomerRet>"))
+                                       "<CustomerRet><ListID>C2</ListID><EditSequence>1</EditSequence><Name>Re-roof</Name><FullName>Smith:Re-roof</FullName><ParentRef><FullName>Smith</FullName></ParentRef><SalesRepRef><FullName>SR</FullName></SalesRepRef></CustomerRet>"))
+        self.assertEqual(QbdRecord.objects.get(list_id="C2").rep, "SR")                       # r395: each job's Rep is kept
+        req = self.send(t)
+        self.assertIn("SalesRepQueryRq", req)
+        self.assertNotIn("iterator", req)
+        self.reply(t, rs("SalesRepQuery", "<SalesRepRet><ListID>R1</ListID><EditSequence>1</EditSequence><Initial>SR</Initial><IsActive>true</IsActive><SalesRepEntityRef><FullName>Sam Reyes</FullName></SalesRepEntityRef></SalesRepRet>"))
+        self.assertEqual((QbdRecord.objects.get(kind="salesrep").full_name, QbdRecord.objects.get(kind="salesrep").detail), ("SR", "Sam Reyes"))
         self.send(t)
         self.reply(t, rs("VendorQuery", "<VendorRet><ListID>V1</ListID><EditSequence>1</EditSequence><Name>ABC Supply</Name><IsActive>false</IsActive></VendorRet>"))
         self.send(t)

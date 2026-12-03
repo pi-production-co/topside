@@ -635,3 +635,40 @@ def items_page(request):
         **admin.site.each_context(request), "title": "Match materials to QuickBooks items", "manage": manage, "show": show, "rows": rows[:300], "row_total": len(rows),
         "has_items": QbdRecord.objects.filter(kind="item").exists(), "typed": qbd_orders.typed_lines()[:25], "po_item": lk.po_item, "po_item_type": type_label(lk.po_item.detail) if lk.po_item else "",
         "same_count": sum(1 for r in rows if r["how"] == "Same name")})
+
+
+def reps_page(request):
+    """r395: tie QuickBooks' sales rep initials to Topside people, then fill in empty Estimators from each job's QuickBooks Rep (rules in core/qbd_reps.py)."""
+    from . import qbd_reps
+    from .models import Employee
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_qbdlink") and u.has_perm("core.change_job")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        act = request.POST.get("action")
+        if act == "map":
+            pairs = {}
+            for initials in request.POST.getlist("initials"):
+                raw = request.POST.get(f"emp_{initials}", "")
+                pairs[initials] = int(raw) if raw.isdigit() else None
+            qbd_reps.save_map(pairs)
+            messages.success(request, "Saved who each set of initials is.")
+        elif act == "fill":
+            n = qbd_reps.fill_blanks()
+            messages.success(request, f"Filled in the Estimator on {n} job{'s' if n != 1 else ''} from QuickBooks." if n else "No empty Estimators to fill.")
+        elif act == "use_qb":
+            raw = request.POST.get("job") or ""
+            emp = qbd_reps.use_quickbooks(int(raw)) if raw.isdigit() else None
+            if emp:
+                messages.success(request, f"Estimator changed to {emp.name}, as in QuickBooks.")
+            else:
+                messages.info(request, "That job no longer differs from QuickBooks.")
+        return HttpResponseRedirect(reverse("qbd_reps"))
+    return render(request, "core/qbd_reps.html", {
+        **admin.site.each_context(request), "title": "Estimators from QuickBooks", "manage": manage, "reps": qbd_reps.reps(), "jr": qbd_reps.job_reps(),
+        "people": list(Employee.objects.order_by("-active", "name").values_list("pk", "name", "active")),
+        "has_reps": QbdRecord.objects.filter(kind="salesrep").exists(), "has_rep_data": QbdRecord.objects.filter(kind="customer").exclude(rep="").exists(),
+    })
