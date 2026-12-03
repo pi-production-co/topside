@@ -90,7 +90,7 @@ def _prospect_fields():
         "city": _f("City", "text", "city"), "source": _f("Source", "text", "source"),
         "interest": _f("Looking for", "choice", "interest", choices=lambda: list(Job.JobType.choices)),
         "status": _f("Status", "choice", "status", choices=lambda: list(Prospect.Status.choices)),
-        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices, assign=True),
         "reached": _f("Reached them", "bool", "contact_verified"), "property": _f("Property confirmed", "bool", "address_verified"),
         "decider": _f("Decision maker", "bool", "decision_maker"),
         "created": _f("Added", "date", "created_at", dt=True), "followup": _f("Follow up on", "date", "follow_up_on"),
@@ -104,7 +104,7 @@ def _task_fields():
         "title": _f("Task", "text", "title"), "notes": _f("Notes", "text", "notes"),
         "job": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"), "address": _f("Address", "text", "job__site__address"),
         "stage": _f("Job stage", "choice", "job__stage__key", choices=_stage_choices),
-        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices, assign=True),
         "due": _f("Due", "date", "due_on"), "done": _f("Finished", "bool", "is_done"), "late": _f("Overdue", "bool", "is_late"),
         "finished": _f("Finished on", "date", "done_at", dt=True), "created": _f("Added", "date", "created_at", dt=True),
         "template": _f("From template", "text", "from_item__template__name"),
@@ -386,13 +386,17 @@ def build(c, today=None):
     total = qs.count()
     labels = {k: dict(fields[k]["choices"]()) for k in c["cols"] if fields[k]["kind"] == "choice" and fields[k].get("choices") and not fields[k].get("show")}
     rows = []
-    for obj in qs.values("pk", *set(paths.values()))[:MAX_CSV]:
+    assign = [k for k in c["cols"] if fields[k].get("assign")]                  # r392: the Assigned to column can be changed right in the report
+    extra = {fields[k]["orm"] for k in assign}
+    for obj in qs.values("pk", *(set(paths.values()) | extra))[:MAX_CSV]:
         row = {"pk": obj["pk"], "cells": []}
+        if assign:
+            row["assign"] = obj[fields[assign[0]]["orm"]]
         for key in c["cols"]:
             row["cells"].append(_show(fields[key], obj[paths[key]], labels.get(key)))
             row.setdefault("raw", {})[key] = obj[paths[key]]
         rows.append(row)
-    out = {"conf": c, "rows": rows, "total": total, "problems": problems, "fields": fields, "spec": spec, "sums": {}, "today": today}
+    out = {"assign_key": assign[0] if assign else "", "conf": c, "rows": rows, "total": total, "problems": problems, "fields": fields, "spec": spec, "sums": {}, "today": today}
     for key in spec["sum"]:
         if key in c["cols"]:
             out["sums"][key] = sum(int(r["raw"][key] or 0) for r in rows)

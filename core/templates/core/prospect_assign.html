@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% comment %}r392: the "Assign to someone..." step on the Prospects list: pick who gets the ticked prospects.{% endcomment %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="pa" style="max-width:760px">
+  <header class="ds-form-head"><p class="ds-form-kind"><a href="{% url 'admin:core_prospect_changelist' %}">Prospects</a></p><h1>Assign {{ count }} prospect{{ count|pluralize }}</h1></header>
+  <form method="post" style="display:grid;gap:14px">{% csrf_token %}
+    <input type="hidden" name="action" value="assign_to_someone"><input type="hidden" name="assign_apply" value="1">
+    {% for pk in ids %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ pk }}">{% endfor %}
+    <label style="display:grid;gap:4px;max-width:360px"><b>Assign them to</b>
+      <select name="employee" required style="min-height:40px;padding:6px 10px;border:1px solid var(--ds-line-strong);border-radius:8px;background:var(--ds-surface);color:var(--ds-text)">
+        <option value="" disabled selected>Pick a person</option>{% for e in people %}<option value="{{ e.pk }}">{{ e.name }}</option>{% endfor %}
+      </select></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="submit" style="min-height:40px;padding:8px 18px;border-radius:8px;background:var(--ds-primary);color:#fff;font-weight:700">Assign</button>
+      <a href="{% url 'admin:core_prospect_changelist' %}" style="min-height:40px;padding:8px 18px;border-radius:8px;border:1px solid var(--ds-line-strong);display:inline-flex;align-items:center">Cancel</a>
+    </div>
+    <div style="border:1px solid var(--ds-line);border-radius:12px;overflow:hidden">
+      <table style="width:100%;border-collapse:collapse;font-size:.92rem">
+        <thead><tr><th style="text-align:left;padding:8px 12px">Prospect</th><th style="text-align:left;padding:8px 12px">Status</th><th style="text-align:left;padding:8px 12px">Assigned now</th></tr></thead>
+        <tbody>{% for p in prospects %}<tr style="border-top:1px solid var(--ds-line)"><td style="padding:7px 12px">{{ p.name }}</td><td style="padding:7px 12px">{{ p.get_status_display }}</td><td style="padding:7px 12px">{{ p.assigned_to.name|default:"No one" }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% if count > 500 %}<p style="padding:8px 12px">Showing the first 500; all {{ count }} will be assigned.</p>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

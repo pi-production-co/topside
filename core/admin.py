@@ -692,7 +692,7 @@ class ProspectAdmin(ModelAdmin):
     list_filter = ("status", "assigned_to", "priority", "deal_value", "customer_type", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.StalledFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
     search_fields = ("name", "contact_person", "phone", "email", "address", "source", "customer_type", "notes")
     list_before_template = "core/_prospect_list_top.html"
-    actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
+    actions = ["follow_today", "follow_tomorrow", "assign_to_someone", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
     autocomplete_fields = ("assigned_to",)
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
@@ -727,6 +727,30 @@ class ProspectAdmin(ModelAdmin):
     def follow_tomorrow(self, request, queryset):
         n = queryset.update(follow_up_on=timezone.localdate() + timedelta(days=1), updated_at=timezone.now())
         self.message_user(request, f"{n} set to follow up tomorrow.")
+
+    @admin.action(description="Assign to someone...", permissions=["change"])
+    def assign_to_someone(self, request, queryset):
+        """r392: tick any number of prospects (new or old), pick a person, and they are all theirs. Each one is saved on its own, so its own save rules run."""
+        from django.template.response import TemplateResponse
+        people = m.Employee.objects.filter(active=True).order_by("name")
+        if request.POST.get("assign_apply"):
+            raw = request.POST.get("employee", "")
+            emp = people.filter(pk=raw).first() if raw.isdigit() else None
+            if raw and emp is None:
+                self.message_user(request, "That person is not an active employee.", messages.ERROR)
+                return None
+            n = 0
+            for p in queryset:
+                if p.assigned_to_id != (emp.pk if emp else None):
+                    p.assigned_to = emp
+                    p.save(update_fields=["assigned_to", "updated_at"])
+                    n += 1
+            self.message_user(request, f"{n} assigned to {emp.name if emp else 'no one'}." + (f" {queryset.count() - n} already were." if queryset.count() > n else ""))
+            return None
+        return TemplateResponse(request, "core/prospect_assign.html", {
+            **self.admin_site.each_context(request), "title": "Assign prospects", "opts": self.model._meta, "prospects": queryset.select_related("assigned_to")[:500],
+            "count": queryset.count(), "ids": list(queryset.values_list("pk", flat=True)), "people": people, "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
+        })
 
     @admin.action(description="Assign to me", permissions=["change"])
     def assign_to_me(self, request, queryset):

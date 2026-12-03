@@ -1457,3 +1457,14 @@ The job page and customer page in the approved v2 look, to match the dashboard (
 - Their page titles now match the rest of the app. Data colors (job types, visit kinds, schedule lanes, roof pin kinds) stay as they are.
 - **The sign-in page's** boxes take their colors and focus ring from the design system (the old purple ring is gone).
 - No migration. Code: `core/static/core/design.css`, `templates/admin/change_list.html` (new), `core/admin.py` (`list_add_button`), `core/templates/core/login.html`, `core/templates/core/texts.html`. Tests: `core/tests/test_v2_remaining.py` (new; it fails if any page brings its own colors without joining the bridge).
+
+## r392 - Cancel on edit forms, wide reports scroll, change who's assigned from a report
+
+From the business development list.
+
+- **Cancel on every edit form.** Edit customer, Edit prospect and every other record form now have a **Cancel** button beside the Save buttons, like the "new ..." forms already did. It goes back to the page the form was opened from (or the list) and saves nothing.
+- **Wide reports scroll sideways.** In the Report builder, the results now fit the screen and scroll inside it. The side-to-side scroll bar is always in view instead of below the last row, and it stays visible on Macs and trackpads that normally hide scroll bars. The header row, the first column and the Total row stay in place while you scroll. A one-line note says when a report is wider than the screen.
+- **Change who's assigned right in a report.** On Prospects and Tasks reports, the **Assigned to** column is a dropdown. Picking a person saves at once. To change many at a time, tick rows (or **Tick all shown**), pick a person in **Assign ticked rows to** and press **Assign**. Only people who may edit prospects (or tasks) see these. Only active employees are offered, and someone no longer active still shows on their rows.
+- **Assign many prospects at once from the Prospects list.** Tick prospects, new or old, and choose the action **Assign to someone...**. Then pick the person; the page lists what's ticked and who has each one now.
+- **Fix:** in Tasks, Material orders and Project phases reports, each row's link opened a prospect with the same number. Tasks and orders now open themselves, and phases open their job's timeline.
+- No migration. Code: `templates/admin/submit_line.html`, `core/templates/core/report_builder.html`, `core/report_builder.py`, `core/report_views.py` (`report_assign`), `config/urls.py`, `core/admin.py` (`ProspectAdmin.assign_to_someone`), `core/templates/core/prospect_assign.html` (new). Tests: `core/tests/test_cancel_button.py`, `core/tests/test_assigning.py` (new).

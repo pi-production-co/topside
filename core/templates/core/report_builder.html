@@ -18,6 +18,24 @@
   .rb-btn { min-height:40px; padding:8px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff !important; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; text-decoration:none !important; }
   .rb-btn.alt { background:var(--bg); color:var(--text) !important; border-color:var(--line); }
   .rb-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  /* r392: the results fit the screen and scroll inside it, so the side-to-side scroll bar is always in view (not below the last row), and it stays
+     visible on Macs and trackpads that hide scroll bars. The header row and the first column stay put while scrolling. */
+  .rb-wrap.rb-rows { max-height:calc(100vh - 160px); overflow:auto; scrollbar-width:auto; scrollbar-color:var(--muted) var(--soft); }
+  .rb-wrap.rb-rows::-webkit-scrollbar { height:12px; width:12px; background:var(--soft); }
+  .rb-wrap.rb-rows::-webkit-scrollbar-thumb { background:var(--muted); border-radius:6px; border:3px solid var(--soft); }
+  .rb-wrap.rb-rows::-webkit-scrollbar-corner { background:var(--soft); }
+  .rb-rows thead th { position:sticky; top:0; z-index:2; background:var(--bg); box-shadow:inset 0 -1px 0 var(--line); }
+  .rb-rows tbody td:first-child, .rb-rows tfoot td:first-child, .rb-rows thead th:first-child { position:sticky; left:0; z-index:1; background:var(--bg); box-shadow:inset -1px 0 0 var(--line); }
+  .rb-rows thead th:first-child { z-index:3; }
+  .rb-rows tfoot td { position:sticky; bottom:0; }
+  .rb-rows tfoot td:first-child { z-index:2; background:var(--soft); }
+  .rb-scroll-hint { display:none; margin:-4px 0 6px; }
+  /* r392: change who is assigned right in the report */
+  .rb-bulk { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 8px; }
+  .rb select.rb-assign { min-height:32px; padding:2px 6px; font-size:.88rem; }
+  .rb-assign.saved { border-color:var(--good); } .rb-assign.failed { border-color:var(--bad); }
+  .rb-tick { margin-right:6px; vertical-align:middle; }
+  .rb-scroll-hint.on { display:block; }
   .rb table { width:100%; border-collapse:collapse; font-size:.9rem; white-space:nowrap; }
   .rb th, .rb td { padding:7px 10px; border-top:1px solid var(--line); text-align:left; }
   .rb td.n, .rb th.n { text-align:right; }
@@ -84,12 +102,39 @@
   {% endif %}
 
   <h2>{{ r.total }} row{{ r.total|pluralize }}</h2>
-  <div class="rb-wrap"><table>
+  <p class="dim rb-scroll-hint" id="rb-scroll-hint">This report is wider than the screen: scroll sideways in the table (or Shift + mouse wheel) to see every column.</p>
+  {% if can_assign and shown %}
+  <form method="post" action="{% url 'report_assign' %}" id="rb-bulk-form">{% csrf_token %}
+    <input type="hidden" name="subject" value="{{ conf.subject }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="rb-bulk" id="rb-bulk"><label><input type="checkbox" id="rb-tick-all"> Tick all shown</label>
+      <span class="dim">Assign ticked rows to</span>
+      <select name="employee" aria-label="Assign ticked rows to"><option value="">No one (unassign)</option>{% for pk, name in assign_people %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}</select>
+      <button type="submit" class="rb-btn alt">Assign</button></div>
+  </form>
+  {% endif %}
+  <div class="rb-wrap rb-rows" id="rb-rows"><table>
     <thead><tr>{% for k, label in cols %}<th>{{ label }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in shown %}<tr>{% for cell in row.cells %}<td>{% if forloop.first %}<a href="{{ links|get_item:row.pk }}">{{ cell|default:"open" }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
+    <tbody>{% for row in shown %}<tr>{% for cell in row.cells %}<td>{% if forloop.first %}{% if can_assign %}<input type="checkbox" class="rb-tick" name="pk" value="{{ row.pk }}" form="rb-bulk-form" aria-label="Tick this row">{% endif %}<a href="{{ links|get_item:row.pk }}">{{ cell|default:"open" }}</a>{% elif can_assign and forloop.counter0 in assign_cols %}<select class="rb-assign" data-pk="{{ row.pk }}" aria-label="Assigned to"><option value="">No one</option>{% for pk, name in assign_people %}<option value="{{ pk }}"{% if pk == row.assign %} selected{% endif %}>{{ name }}</option>{% endfor %}{% if row.assign and cell %}{% if row.assign not in assign_ids %}<option value="{{ row.assign }}" selected disabled>{{ cell }} (no longer active)</option>{% endif %}{% endif %}</select>{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>
     {% empty %}<tr><td colspan="{{ cols|length }}" class="dim" style="text-align:center">Nothing matches these filters.</td></tr>{% endfor %}</tbody>
     {% if r.sums %}<tfoot><tr>{% for k, label in cols %}<td>{% if forloop.first %}Total{% elif k in r.sums %}{{ r.sums|get_item:k|money_cents }}{% endif %}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table></div>
+  <script>(function(){var w=document.getElementById('rb-rows'),h=document.getElementById('rb-scroll-hint');function f(){h.classList.toggle('on',w.scrollWidth>w.clientWidth+2);}f();addEventListener('load',f);addEventListener('resize',f);})();</script>
+  {% if can_assign and shown %}<script>
+  (function(){
+    var all=document.getElementById('rb-tick-all'); if(all){all.addEventListener('change',function(){document.querySelectorAll('.rb-tick').forEach(function(t){t.checked=all.checked;});});}
+    var tok=document.querySelector('#rb-bulk-form [name=csrfmiddlewaretoken]').value;
+    document.querySelectorAll('select.rb-assign').forEach(function(sel){
+      var was=sel.value;
+      sel.addEventListener('change',function(){
+        var body=new URLSearchParams({subject:'{{ conf.subject|escapejs }}',pk:sel.dataset.pk,employee:sel.value,one:'1'});
+        sel.classList.remove('saved','failed');
+        fetch('{% url "report_assign" %}',{method:'POST',headers:{'X-CSRFToken':tok},body:body,credentials:'same-origin'})
+          .then(function(r){return r.json();}).then(function(d){ if(!d.ok) throw 0; was=sel.value; sel.classList.add('saved'); })
+          .catch(function(){ sel.value=was; sel.classList.add('failed'); alert('That change was not saved. Reload the page and try again.'); });
+      });
+    });
+  })();
+  </script>{% endif %}
   {% if can_more %}<p class="dim">Showing the first {{ shown|length }} rows. Download the CSV for all of them.</p>{% endif %}
 
   <form method="post" action="{% url 'report_save' %}" class="rb-box rb-line" style="margin-top:16px">{% csrf_token %}

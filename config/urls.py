@@ -310,6 +310,7 @@ urlpatterns = [
     path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
     path("app/reports/", admin.site.admin_view(report_views.report_page), name="report_builder"),
     path("app/reports/save/", admin.site.admin_view(report_views.report_save), name="report_save"),
+    path("app/reports/assign/", admin.site.admin_view(report_views.report_assign), name="report_assign"),
     path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),
     path("app/reports/<int:pk>/delete/", admin.site.admin_view(report_views.report_delete), name="report_delete"),
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),

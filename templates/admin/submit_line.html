@@ -1,4 +1,4 @@
-{# Unfold's save bar with a Cancel button added on add forms (r147). If Unfold is upgraded, compare with its admin/submit_line.html. #}
+{# Unfold's save bar with a Cancel button on every form (r147 add forms, r392 edit forms too). If Unfold is upgraded, compare with its admin/submit_line.html. #}
 {% load i18n admin_urls unfold return_to_tags %}
 
 <div {% if not is_popup %}id="submit-row"{% endif %} class="relative lg:sticky lg:bottom-0 z-40">
@@ -47,11 +47,11 @@
                 {% endif %}
 
                 <div class="flex flex-col gap-3 mr-auto w-full lg:flex-row lg:w-auto">
-                    {% if add and not is_popup %}
-                        {# Cancel on every "new ..." form: back to the page they came from (or the list), nothing saved. #}
+                    {% if not is_popup and not show_close %}
+                        {# Cancel on every form, new or existing (r147, r392): back to the page it was opened from (or the list), nothing saved. #}
                         {% url opts|admin_urlname:'changelist' as cancel_url %}
                         {% add_preserved_filters cancel_url as cancel_link %}
-                        {% component "unfold/components/button.html" with href=cancel_link variant="default" class="w-full lg:w-auto js-cancel-add" %}
+                        {% component "unfold/components/button.html" with href=return_to|default:cancel_link variant="default" class="w-full lg:w-auto js-cancel" %}
                             {% trans "Cancel" %}
                         {% endcomponent %}
                     {% elif show_close or adminform.model_admin.change_form_show_cancel_button %}
@@ -77,17 +77,3 @@
     </div>
 </div>
 
-{% if add and not is_popup %}
-<script>
-(function () {
-  // Cancel goes back to where the person came from (the dashboard, a customer, the schedule); with no page to go back to it opens the list.
-  document.querySelectorAll('.js-cancel-add').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      try {
-        if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); }
-      } catch (x) {}
-    });
-  });
-})();
-</script>
-{% endif %}
