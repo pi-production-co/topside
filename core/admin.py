@@ -12,6 +12,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
 from unfold.decorators import action
+from unfold.widgets import UnfoldAdminTextInputWidget
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
@@ -272,6 +273,28 @@ class BuildingInline(TabularInline):
     model = m.Building
     extra = 1
     fields = ("name", "notes")
+
+
+ROLE_SUGGESTIONS = ("Accounting", "On-site contact", "Maintenance manager", "Property manager", "Owner", "Office manager", "Tenant")
+
+
+class RoleInput(UnfoldAdminTextInputWidget):
+    """A text box (styled like the rest) that suggests the usual roles but takes anything typed (r393)."""
+    def render(self, name, value, attrs=None, renderer=None):
+        attrs = {**(attrs or {}), "list": "contact-role-list", "autocomplete": "off"}
+        opts = format_html_join("", '<option value="{}">', ((r,) for r in ROLE_SUGGESTIONS))
+        return format_html('{}<datalist id="contact-role-list">{}</datalist>', super().render(name, value, attrs, renderer), opts)
+
+
+class ContactPersonInline(TabularInline):
+    """r393: other people to reach at this customer (accounting, on site, maintenance...), each with their own phone and email."""
+    model = m.ContactPerson
+    extra = 0
+    fields = ("name", "role", "phone", "email", "notes")
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "role":
+            kwargs["widget"] = RoleInput(attrs={"placeholder": "Accounting, On site..."})
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 class PropertyInline(TabularInline):
@@ -634,8 +657,8 @@ class ContactAdmin(ModelAdmin):
     list_display = ("name", "call_link", "email_link", "source", "page_link")
     ordering = ("-pk",)                  # newest first: a contact you just added is the first one in every customer picker (it had no order at all, so a new one could sit anywhere in the list)
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
-    search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
-    inlines = [PropertyInline]
+    search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number", "people__name", "people__phone", "people__email")
+    inlines = [ContactPersonInline, PropertyInline]
     fieldsets = (
         (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
         ("Automatic messages", {

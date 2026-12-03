@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load money mentions_tags %}
+{% load money mentions_tags links %}
 {% load tz %}
 
 {% block extrastyle %}{{ block.super }}
@@ -293,6 +293,7 @@
       <dl>
         {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}{% if can_call %} <form method="post" action="{% url 'call_start' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="job" value="{{ job.pk }}"><button type="submit" class="jo-btn" id="jo-call" title="Topside rings your phone, then the customer, and records the call">Call</button></form>{% endif %}</dd>{% endif %}
         {% if job.primary_contact.email %}<dt>Email</dt><dd>{{ email_link }}</dd>{% endif %}
+        {% for p in people %}<dt>{{ p.role|default:"Also reach" }}</dt><dd class="jo-person"><b>{{ p.name }}</b>{% if p.phone %} &middot; {% if p.phone|tel_href %}<a href="{{ p.phone|tel_href }}">{{ p.phone }}</a> <a href="{{ p.phone|sms_href }}">Text</a>{% else %}{{ p.phone }}{% endif %}{% endif %}{% if p.email %} &middot; {% if p.email|mail_href %}<a href="{{ p.email|mail_href }}">{{ p.email }}</a>{% else %}{{ p.email }}{% endif %}{% endif %}{% if p.notes %}<br><span class="sm">{{ p.notes }}</span>{% endif %}</dd>{% endfor %}
         <dt>Address</dt><dd>{{ address_link }}</dd>
         {% if job.sales_rep %}<dt>Estimator</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}
         {% if job.project_manager %}<dt>Project manager</dt><dd>{{ job.project_manager.name }}</dd>{% endif %}

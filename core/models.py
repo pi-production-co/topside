@@ -102,6 +102,25 @@ class Contact(Timestamped):
         return ((self.contact_person or self.name or "").split(" ")[0]) or "there"
 
 
+class ContactPerson(Timestamped):
+    """r393: another person to reach at a customer, with their own role and numbers. A business often has several: someone in accounting, the person on site,
+    a maintenance manager. The customer's own Contact person, phone and email stay the main ones (texts and emails still go there)."""
+    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="people")
+    name = models.CharField(max_length=200)
+    role = models.CharField(max_length=80, blank=True, help_text="Accounting, On-site contact, Maintenance manager, Property manager...")
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    notes = models.CharField(max_length=300, blank=True, help_text="Best time to call, extension, what to send them...")
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "point of contact"
+        verbose_name_plural = "other points of contact"
+
+    def __str__(self):
+        return f"{self.name} ({self.role})" if self.role else self.name
+
+
 class TextSignup(Timestamped):
     """One use of the public text sign-up page: who, from where, what they agreed to, and whether the confirmation text went out. Kept as proof of consent and to limit abuse."""
     contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="text_signups")

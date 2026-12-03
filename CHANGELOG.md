@@ -1468,3 +1468,14 @@ From the business development list.
 - **Assign many prospects at once from the Prospects list.** Tick prospects, new or old, and choose the action **Assign to someone...**. Then pick the person; the page lists what's ticked and who has each one now.
 - **Fix:** in Tasks, Material orders and Project phases reports, each row's link opened a prospect with the same number. Tasks and orders now open themselves, and phases open their job's timeline.
 - No migration. Code: `templates/admin/submit_line.html`, `core/templates/core/report_builder.html`, `core/report_builder.py`, `core/report_views.py` (`report_assign`), `config/urls.py`, `core/admin.py` (`ProspectAdmin.assign_to_someone`), `core/templates/core/prospect_assign.html` (new). Tests: `core/tests/test_cancel_button.py`, `core/tests/test_assigning.py` (new).
+
+## r393 - Several points of contact per customer
+
+From the business development list.
+
+- **A customer can have other points of contact**, each with a name, role, phone, email and a short note. A business might list someone in accounting, the person on site and a maintenance manager. Add them in the new **Other points of contact** section of Edit customer. Role suggests the usual ones (Accounting, On-site contact, Maintenance manager, Property manager, Owner, Office manager, Tenant) but takes anything typed.
+- **The customer page** has a **Points of contact** card with call, text and email links for each person, and the header says how many more there are. The card only shows when there's someone listed.
+- **The job page** lists them under *Customer and place*, by role, so the crew can see who to call on site.
+- **Search** on the Customers list also finds a customer by one of these people's names, phones or emails.
+- The customer's own Contact person, phone and email stay the main ones: texts, emails and reminders still go there.
+- Migration `0173_contact_people` (new table only). Code: `core/models.py` (`ContactPerson`), `core/admin.py` (`ContactPersonInline`, `RoleInput`), `core/views.py`, `core/job_overview_views.py`, `core/templates/core/customer_page.html`, `core/templates/core/job_overview.html`. Tests: `core/tests/test_contact_people.py` (new).

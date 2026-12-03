@@ -50,7 +50,7 @@ def job_overview_page(request, pk):
     return render(request, "core/job_overview.html", {
         "summary": summary, "attention": attention, "roof_panel": roof_pins.can_view(u, job),
         "split_fmt": split_fmt, "bill_cost": bill_cost,
-        **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email),
+        **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email), "people": list(c.people.all()),
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
         "edit_url": edit_url,
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
