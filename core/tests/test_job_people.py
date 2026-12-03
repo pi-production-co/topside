@@ -123,5 +123,5 @@ class WordingTests(PeopleBase):
         self.job1.save()
         self.client.force_login(self.boss)
         html = self.client.get(reverse("job_overview", args=[self.job1.pk])).content.decode()
-        self.assertIn("<dt>Estimator</dt>", html)
+        self.assertIn('<span class="jo-role">Estimator</span>', html)          # r394: in the People on this job card
         self.assertNotIn("<dt>Sales rep</dt>", html)

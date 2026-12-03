@@ -1479,3 +1479,18 @@ From the business development list.
 - **Search** on the Customers list also finds a customer by one of these people's names, phones or emails.
 - The customer's own Contact person, phone and email stay the main ones: texts, emails and reminders still go there.
 - Migration `0173_contact_people` (new table only). Code: `core/models.py` (`ContactPerson`), `core/admin.py` (`ContactPersonInline`, `RoleInput`), `core/views.py`, `core/job_overview_views.py`, `core/templates/core/customer_page.html`, `core/templates/core/job_overview.html`. Tests: `core/tests/test_contact_people.py` (new).
+
+## r394 - Everyone who works a job, and Job credit
+
+From the business development list.
+
+- **People on this job.** The job page has a new card listing everyone who worked the job and as what:
+  - the job's **Estimator** and **Project manager** (still set on the job, marked "set on the job")
+  - whoever did the job's **inspections** (marked "did an inspection")
+  - anyone added on the card as **Site inspector, Service tech, Estimator, Project manager or Other**, with an optional note ("warranty visit").
+  
+  People who may change jobs pick a person and role and press **Add**, or take an added person off with **×**. Nobody is listed twice for the same role. The Estimator and Project manager lines moved from *Customer and place* into this card.
+- **Reports > Job credit** (also on the Money and reports hub). For jobs sold (or completed) in a period, it shows each person with their job count, how many jobs in each role, and the contract total of those jobs. **Show** lists the jobs themselves. Filter by role or person, or download a CSV with one line per person per job. A job counts once per person however many roles they had, so nobody gets double credit for one job.
+- **Report builder:** job reports have a new filter, **Anyone on the job (any role)**: every job a person worked in any role.
+- Nothing is copied. Changing a job's Estimator, or an inspection's inspector, changes the card and the report too.
+- Migration `0174_job_people` (new table only). Code: `core/models.py` (`JobPerson`), `core/job_team.py` and `core/job_team_views.py` (new), `core/templates/core/job_credit.html` (new), `core/job_overview_views.py`, `core/templates/core/job_overview.html`, `core/report_builder.py` (`anyone` filter, `nocol`/`q` field options), `core/report_views.py`, `core/templates/core/report_builder.html`, `config/urls.py`, `config/settings.py`, `core/hubs.py`. Tests: `core/tests/test_job_team.py` (new); `test_sidebar.py` (133 links), `test_job_people.py` (wording now in the card).

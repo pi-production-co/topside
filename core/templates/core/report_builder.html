@@ -67,7 +67,7 @@
       <div><label class="k">Report on</label>
         <select name="subject" id="subject">{% for k, v in subjects %}<option value="{{ k }}"{% if conf.subject == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
       <div><label class="k">Sort by</label>
-        <select name="sort">{% for k, label, nf in field_list %}<option value="{{ k }}"{% if conf.sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="sort">{% for k, label, nf, nc in field_list %}{% if not nc %}<option value="{{ k }}"{% if conf.sort == k %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
         <select name="dir"><option value="desc"{% if conf.dir == "desc" %} selected{% endif %}>High to low / newest</option><option value="asc"{% if conf.dir == "asc" %} selected{% endif %}>Low to high / oldest</option></select></div>
       <div><label class="k">Summarize by</label>
         <select name="group"><option value="">No summary</option>{% for k, label in group_options %}<option value="{{ k }}"{% if conf.group == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
@@ -75,14 +75,14 @@
     <label class="k">Only show rows where</label>
     <div id="filters">{% for f in filter_rows %}
       <div class="rb-frow" data-field="{{ f.field }}" data-op="{{ f.op }}" data-value="{{ f.value }}">
-        <select name="ff" class="ff"><option value="">(no filter)</option>{% for k, label, nf in field_list %}{% if not nf %}<option value="{{ k }}"{% if f.field == k %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+        <select name="ff" class="ff"><option value="">(no filter)</option>{% for k, label, nf, nc in field_list %}{% if not nf %}<option value="{{ k }}"{% if f.field == k %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
         <select name="fo" class="fo"></select>
         <span class="fvbox"><input type="text" name="fv" class="fv" value="{{ f.value }}"></span>
       </div>{% endfor %}
     </div>
     <button type="button" class="rb-btn alt" id="addfilter" style="min-height:34px;padding:4px 12px">+ Another filter</button>
     <div style="margin-top:14px"><label class="k">Columns to show</label>
-      <div class="rb-cols">{% for k, label, nf in field_list %}<label><input type="checkbox" name="c" value="{{ k }}"{% if k in conf.cols %} checked{% endif %}> {{ label }}</label>{% endfor %}</div></div>
+      <div class="rb-cols">{% for k, label, nf, nc in field_list %}{% if not nc %}<label><input type="checkbox" name="c" value="{{ k }}"{% if k in conf.cols %} checked{% endif %}> {{ label }}</label>{% endif %}{% endfor %}</div></div>
     <div class="rb-line" style="margin-top:14px"><button class="rb-btn" type="submit">Run report</button><a class="rb-btn alt" href="{{ csv_url }}">Download CSV</a></div>
   </form>
   {{ ops|json_script:"ops-json" }}{{ choices|json_script:"choices-json" }}{{ kinds|json_script:"kinds-json" }}

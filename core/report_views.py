@@ -71,7 +71,7 @@ def report_page(request):
     choices = {k: [{"key": a, "label": b} for a, b in v["choices"]()] for k, v in fields.items() if v["kind"] == "choice"}
     ctx = {
         **admin.site.each_context(request), "title": "Report builder", "r": report, "conf": conf, "subjects": [(k, rb.SUBJECTS[k]["label"]) for k in ok],
-        "field_list": [(k, v["label"], v.get("nofilter", False)) for k, v in fields.items()], "filter_rows": filter_rows, "ops": ops, "choices": choices,
+        "field_list": [(k, v["label"], v.get("nofilter", False), v.get("nocol", False)) for k, v in fields.items()], "filter_rows": filter_rows, "ops": ops, "choices": choices,
         "kinds": {k: v["kind"] for k, v in fields.items()}, "group_options": [(k, fields[k]["label"]) for k in report["spec"]["groups"]],
         "shown": report["rows"][:rb.MAX_SCREEN], "cols": [(k, fields[k]["label"]) for k in conf["cols"]],
         "csv_url": f"{reverse('report_builder')}?{query}&format=csv", "query": query,

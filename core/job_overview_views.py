@@ -5,8 +5,8 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import job_page, roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, intake_carry, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, roles, tasks
-from .models import Job, JobHold, Task
+from . import job_team, job_page, roof_pins, call_views, close_forecast, portal as portal_mod, send_link, change_orders as co_mod, checklists, daily_reports, intake_carry, jobkit, job_docs, deliveries, inspections as inspections_mod, phases as phases_mod, job_overview, job_status, links, material_lists, pay_apps, roles, tasks
+from .models import Employee, Job, JobHold, JobPerson, Task
 from .views import _availability_card
 
 
@@ -50,7 +50,7 @@ def job_overview_page(request, pk):
     return render(request, "core/job_overview.html", {
         "summary": summary, "attention": attention, "roof_panel": roof_pins.can_view(u, job),
         "split_fmt": split_fmt, "bill_cost": bill_cost,
-        **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email), "people": list(c.people.all()),
+        **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email), "people": list(c.people.all()), "team": job_team.team(job), "team_roles": JobPerson.Role.choices, "team_people": list(Employee.objects.filter(active=True).order_by("name").values_list("pk", "name")) if can_edit else [],
         "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
         "edit_url": edit_url,
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},

@@ -42,6 +42,12 @@ def _rep_choices():
     return [(str(e.pk), e.name) for e in Employee.objects.order_by("name")]
 
 
+def _anyone_on_job(raw):
+    """r394: the job's Estimator, Project manager, an inspector, or anyone added on the job page (core/job_team.py)."""
+    from . import job_team
+    return job_team.jobs_with(int(raw)) if str(raw).isdigit() else Q(pk__in=[])
+
+
 def _job_fields():
     return {
         "number": _f("Job number", "text", "job_number"), "name": _f("Job name", "text", "name"),
@@ -53,6 +59,7 @@ def _job_fields():
         "pm": _f("Project manager", "choice", "project_manager_id", show="project_manager__name", choices=_rep_choices),
         "source": _f("Lead source", "text", "lead_source"),
         "contract": _f("Contract total", "money", "contract_total_cents"), "qbo_cost": _f("QuickBooks cost", "money", "qbo_cost_cents"),
+        "anyone": _f("Anyone on the job (any role)", "choice", "pk", choices=_rep_choices, nocol=True, q=_anyone_on_job),
         "created": _f("Created", "date", "created_at", dt=True), "sold": _f("Sold on", "date", "sold_at"), "completed": _f("Completed on", "date", "completed_at"),
         "waiting": _f("Waiting on something", "bool", "is_waiting"),
         "waiting_for": _f("Waiting on", "choice", "hold_reason", choices=lambda: list(JobHold.Reason.choices)),
@@ -310,8 +317,8 @@ def clean(get):
         if op not in NO_VALUE and not val:
             continue
         filters.append({"field": key, "op": op, "value": "" if op in NO_VALUE else val})
-    cols = [c for c in many("c") if c in fields] or list(spec["default_cols"])
-    sort = getone("sort") if getone("sort") in fields else spec["default_sort"]
+    cols = [c for c in many("c") if c in fields and not fields[c].get("nocol")] or list(spec["default_cols"])
+    sort = getone("sort") if getone("sort") in fields and not fields[getone("sort")].get("nocol") else spec["default_sort"]
     direction = "asc" if getone("dir") == "asc" else "desc"
     group = getone("group") if getone("group") in spec["groups"] else ""
     return {"subject": subject, "filters": filters, "cols": cols, "sort": sort, "dir": direction, "group": group}
@@ -339,6 +346,9 @@ def _condition(spec, op, raw, today):
         return Q(**{path: op == "yes"})
     if kind == "text":
         return {"contains": Q(**{f"{path}__icontains": raw}), "eq": Q(**{f"{path}__iexact": raw}), "ne": ~Q(**{f"{path}__iexact": raw})}[op]
+    if spec.get("q"):                                                   # a filter that is more than one field (r394)
+        q = spec["q"](raw)
+        return q if op == "is" else ~q
     if kind == "choice":
         q = Q(**{path: raw})
         return q if op == "is" else ~q

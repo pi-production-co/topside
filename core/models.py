@@ -815,6 +815,32 @@ class TaskReminder(Timestamped):
 # --------------------------------------------------------------------------
 # Inspections and measurements
 # --------------------------------------------------------------------------
+class JobPerson(Timestamped):
+    """r394: someone else who worked on a job, and as what: a site inspector, the service tech, a second estimator. The job's own Estimator and Project manager
+    stay where they are (on the job); the people page and the credit report add these to them, with whoever did the job's inspections (core/job_team.py)."""
+
+    class Role(models.TextChoices):
+        ESTIMATOR = "estimator", "Estimator"
+        INSPECTOR = "inspector", "Site inspector"
+        SERVICE = "service", "Service tech"
+        PM = "pm", "Project manager"
+        OTHER = "other", "Other"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="people")
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="job_roles")
+    role = models.CharField(max_length=12, choices=Role.choices)
+    note = models.CharField(max_length=120, blank=True, help_text="What they did, if it helps: \"initial walk-through\", \"warranty visit\"...")
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "person on this job"
+        verbose_name_plural = "people on this job"
+        constraints = [models.UniqueConstraint(fields=["job", "employee", "role"], name="job_person_once_per_role")]
+
+    def __str__(self):
+        return f"{self.employee} ({self.get_role_display()})"
+
+
 class Inspection(Timestamped):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="inspections")
     inspector = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL)
