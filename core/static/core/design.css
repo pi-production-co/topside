@@ -427,3 +427,60 @@ html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .
 @media (max-width: 600px) { html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > h1, html :is(.af, .ak, .au, .be, .bk, .bn, .ca, .cf, .cl, .cm, .cq, .cs, .dl, .dr, .ea, .ei, .fb, .fq, .gs, .hf, .hi, .hn, .jn, .la, .ld, .li, .ls, .lt, .mi, .mk, .mt, .nn, .oc, .order-new, .pc, .rb, .re, .rf, .rj, .rp, .sn, .sp, .tk, .tt, .ts, .ww) > header h1 { font-size: 1.6rem; } }
 /* checkboxes and radio buttons in the brand color, on every form */
 #content input[type="checkbox"], #content input[type="radio"] { accent-color: var(--ds-primary); }
+
+
+/* ---- v2 (r391): the remaining pages on the design system ------------------------------------------------------------------------ */
+/* The pages without forms that still named their own colors: the hubs, reports and money pages, Texts, Photos, Payroll hours, Time
+   corrections, Crew days, Field mode, My work, Search, the job's Inspection, Change order and Gantt parts, the day and week-by-hour
+   schedules and the Visit list. Same way as the form pages above: each page's color names point at the design system's tokens, in both
+   themes. Data colors (job types --t-*, visit kinds --k-*, lanes) stay as they are. Generated from the pages' style blocks. */
+html :is(.co, .gt, .in), html.dark :is(.co, .gt, .in) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --l: var(--ds-line); --m: var(--ds-muted); --soft: var(--ds-surface-2); --t: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.es), html.dark :is(.es) {
+  --es-accent: var(--ds-primary); --es-bg: var(--ds-surface); --es-line: var(--ds-line); --es-muted: var(--ds-muted); --es-text: var(--ds-text); }
+html :is(.pr), html.dark :is(.pr) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.sf), html.dark :is(.sf) {
+  --sf-accent: var(--ds-primary); --sf-bg: var(--ds-surface); --sf-line: var(--ds-line); --sf-muted: var(--ds-muted); --sf-text: var(--ds-text); }
+html :is(.cd, .cw), html.dark :is(.cd, .cw) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.fm), html.dark :is(.fm) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.fr), html.dark :is(.fr) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --ok: var(--ds-good); --t: var(--ds-text); }
+html :is(.ra, .rt, .sh, .tx), html.dark :is(.ra, .rt, .sh, .tx) {
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.jp, .sj), html.dark :is(.jp, .sj) {
+  --acc: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --t: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.mr), html.dark :is(.mr) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --soft: var(--ds-surface-2); --text: var(--ds-text); }
+html :is(.mw), html.dark :is(.mw) {
+  --mw-accent: var(--ds-primary); --mw-bg: var(--ds-surface); --mw-line: var(--ds-line); --mw-muted: var(--ds-muted); --mw-text: var(--ds-text); }
+html :is(.ph, .rm, .rv, .tc), html.dark :is(.ph, .rm, .rv, .tc) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --good: var(--ds-good); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+html :is(.sr), html.dark :is(.sr) {
+  --accent: var(--ds-primary); --bad: var(--ds-bad); --bg: var(--ds-surface); --good: var(--ds-good); --line: var(--ds-line); --muted: var(--ds-muted); --soft: var(--ds-surface-2); --sr-accent: var(--ds-primary); --sr-bg: var(--ds-surface); --sr-line: var(--ds-line); --sr-muted: var(--ds-muted); --sr-text: var(--ds-text); --text: var(--ds-text); }
+html :is(.sd), html.dark :is(.sd) {
+  --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --danger: var(--ds-bad); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --soft: var(--ds-surface-2); --text: var(--ds-text); --today-line: var(--ds-primary); --warn: var(--ds-warn); }
+html :is(.st), html.dark :is(.st) {
+  --bg: var(--ds-surface); --line: var(--ds-line); --muted: var(--ds-muted); --text: var(--ds-text); }
+html :is(.tb), html.dark :is(.tb) {
+  --bad: var(--ds-bad); --bg: var(--ds-surface); --l: var(--ds-line); --m: var(--ds-muted); --ok: var(--ds-good); --t: var(--ds-text); }
+html :is(.us), html.dark :is(.us) {
+  --us-accent: var(--ds-primary); --us-bg: var(--ds-surface); --us-line: var(--ds-line); --us-muted: var(--ds-muted); --us-text: var(--ds-text); }
+html :is(.vl-pop-back), html.dark :is(.vl-pop-back) {
+  --accent: var(--ds-primary); --bg: var(--ds-surface); --bg-soft: var(--ds-surface-2); --line: var(--ds-line); --line-strong: var(--ds-line-strong); --muted: var(--ds-muted); --text: var(--ds-text); --warn: var(--ds-warn); }
+/* their page titles: the same size and weight as everywhere else */
+html :is(.cd, .co, .cw, .es, .fm, .fr, .gt, .in, .jp, .mr, .mw, .ph, .pr, .ra, .rm, .rt, .rv, .sd, .sf, .sh, .sj, .sr, .st, .tb, .tc, .tx, .us, .vl-pop-back) > h1, html :is(.cd, .co, .cw, .es, .fm, .fr, .gt, .in, .jp, .mr, .mw, .ph, .pr, .ra, .rm, .rt, .rv, .sd, .sf, .sh, .sj, .sr, .st, .tb, .tc, .tx, .us, .vl-pop-back) > header h1 { font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.02em; }
+@media (max-width: 600px) { html :is(.cd, .co, .cw, .es, .fm, .fr, .gt, .in, .jp, .mr, .mw, .ph, .pr, .ra, .rm, .rt, .rv, .sd, .sf, .sh, .sj, .sr, .st, .tb, .tc, .tx, .us, .vl-pop-back) > h1, html :is(.cd, .co, .cw, .es, .fm, .fr, .gt, .in, .jp, .mr, .mw, .ph, .pr, .ra, .rm, .rt, .rv, .sd, .sf, .sh, .sj, .sr, .st, .tb, .tc, .tx, .us, .vl-pop-back) > header h1 { font-size: 1.6rem; } }
+
+/* ---- v2 (r391): record lists get a page title --------------------------------------------------------------------------------- */
+/* templates/admin/change_list.html: the list's name as the page title, and "+ Add ..." beside it. */
+.ds-list-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; padding: 6px 0 18px; }
+.ds-list-head h1 { margin: 0; font-size: var(--ds-fs-xl); line-height: var(--ds-lh-tight); font-weight: var(--ds-w-title); letter-spacing: -.025em; color: var(--ds-text); }
+@media (max-width: 600px) { .ds-list-head h1 { font-size: 1.6rem; } .ds-list-head .ds-btn { width: 100%; } }
+/* the hub pages' tiles: the dashboard's corners, shadow and lift on hover */
+.sh a.tile { border-radius: var(--ds-r-lg); box-shadow: var(--ds-shadow); transition: box-shadow .12s, border-color .12s; }
+.sh a.tile:hover { box-shadow: var(--ds-shadow-lift); border-color: var(--ds-line-strong); }
+.sh a.tile:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sh a.tile { transition: none; } }

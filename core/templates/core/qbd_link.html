@@ -43,6 +43,7 @@
       <span class="muted">For connecting a different company file (a new test copy, say), or when the Web Connector says <i>Unique OwnerID/FileID pair value required</i>. Changes both IDs inside Topside.qwc. Afterwards download the .qwc again, and remove the old Topside entry from the Web Connector first.</span></p></form>
   </div>{% endif %}
   <div class="card" id="qbd-matching"><b>Next step:</b> <a href="{% url 'qbd_match' %}">Match Topside's customers and jobs to QuickBooks</a> <span class="muted">(needs the lists above to have arrived)</span></div>
+  <div class="card" id="qbd-reps-link"><b>And:</b> <a href="{% url 'qbd_reps' %}">Fill in Estimators from each job's Rep in QuickBooks</a> <span class="muted">(after matching; only empty Estimators are filled, differences are listed for you)</span></div>
   <div class="card" id="qbd-invoices-link"><b>Then:</b> <a href="{% url 'qbd_invoices' %}">Send deposit and final invoices to QuickBooks</a> <span class="muted">(the first thing Topside writes; needs "Allow changes" on, and only for the test copy for now)</span></div>
   <div class="card" id="qbd-payments-link"><b>And:</b> <a href="{% url 'qbd_payments' %}">Send customer payments to QuickBooks</a> <span class="muted">(after the invoice is in QuickBooks; lands in Undeposited Funds)</span></div>
   <div class="card" id="qbd-payouts-link"><b>Then:</b> <a href="{% url 'qbd_payouts' %}">Send Stripe payouts to QuickBooks</a> <span class="muted">(one bank deposit per payout, with Stripe's fee taken out)</span></div>

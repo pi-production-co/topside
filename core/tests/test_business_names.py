@@ -136,7 +136,7 @@ class SaveReturnsToTheCustomerPage(Base):
     def post_change(self, extra):
         c = Contact.objects.create(name="Dee Smith", phone="5015550100")
         data = {"name": "Dee Smith", "contact_person": "", "phone": "5015550100", "email": "", "preferred_contact": "sms", "source": "", "hcp_id": "",
-                "properties-TOTAL_FORMS": "0", "properties-INITIAL_FORMS": "0", "properties-MIN_NUM_FORMS": "0", "properties-MAX_NUM_FORMS": "1000", **extra}
+                "people-TOTAL_FORMS": "0", "people-INITIAL_FORMS": "0", "properties-TOTAL_FORMS": "0", "properties-INITIAL_FORMS": "0", "properties-MIN_NUM_FORMS": "0", "properties-MAX_NUM_FORMS": "1000", **extra}
         return c, self.client.post(reverse("admin:core_contact_change", args=[c.pk]), data)
 
     def test_save_goes_back_to_the_customer_page_not_the_customer_list(self):

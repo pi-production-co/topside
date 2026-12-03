@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% comment %}Reports > Job credit (r394): who worked which jobs, by role. Data in core/job_team.py. Colors come straight from the design system tokens.{% endcomment %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .jc { color:var(--ds-text); max-width:1200px; }
+  .jc > header h1 { margin:0 0 4px; font-size:var(--ds-fs-xl); line-height:var(--ds-lh-tight); font-weight:var(--ds-w-title); letter-spacing:-.02em; }
+  .jc .lead { color:var(--ds-muted); margin:0 0 14px; max-width:820px; }
+  .jc-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; padding:14px 16px; border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); background:var(--ds-surface); margin-bottom:16px; }
+  .jc-filters label { display:grid; gap:3px; font-size:.78rem; font-weight:650; color:var(--ds-muted); }
+  .jc-filters select, .jc-filters input { min-height:38px; padding:5px 9px; border:1px solid var(--ds-line-strong); border-radius:8px; background:var(--ds-surface); color:var(--ds-text); font-size:.92rem; }
+  .jc-btn { min-height:38px; padding:7px 16px; border-radius:8px; border:1px solid var(--ds-primary); background:var(--ds-primary); color:#fff !important; font-weight:700; cursor:pointer; text-decoration:none !important; display:inline-flex; align-items:center; }
+  .jc-btn.alt { background:var(--ds-surface); color:var(--ds-text) !important; border-color:var(--ds-line-strong); }
+  .jc-wrap { overflow:auto; max-height:calc(100vh - 140px); border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); background:var(--ds-surface); box-shadow:var(--ds-shadow); }
+  .jc table { width:100%; border-collapse:collapse; font-size:.92rem; white-space:nowrap; }
+  .jc th, .jc td { padding:8px 12px; border-top:1px solid var(--ds-line); text-align:left; }
+  .jc thead th { position:sticky; top:0; background:var(--ds-surface); border-top:0; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ds-muted); z-index:1; box-shadow:inset 0 -1px 0 var(--ds-line); }
+  .jc td.n, .jc th.n { text-align:right; }
+  .jc-toggle { border:0; background:none; color:var(--ds-primary); font-weight:650; cursor:pointer; padding:0; font-size:.9rem; }
+  .jc tr.jc-jobs > td { padding:0 12px 10px 28px; background:var(--ds-surface-2); border-top:0; }
+  .jc tr.jc-jobs table { background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:8px; font-size:.88rem; }
+  .jc tr.jc-jobs table td { padding:6px 10px; }
+  .jc .chip { display:inline-block; font-size:.75rem; padding:1px 8px; border-radius:999px; border:1px solid var(--ds-line); margin-right:4px; }
+  .jc .dim { color:var(--ds-muted); }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="jc" id="job-credit">
+  <header><h1>Job credit</h1></header>
+  <p class="lead">Who worked which jobs, and as what. Everyone counts: the job's Estimator and Project manager, whoever did its inspections, and the people added on the job page (site inspectors, service techs and others). A job counts once per person, however many roles they had on it.</p>
+
+  <form method="get" class="jc-filters">
+    <label>Jobs {% if basis == "completed" %}completed{% else %}sold{% endif %} from<input type="date" name="start" value="{{ start|date:'Y-m-d' }}"></label>
+    <label>to<input type="date" name="end" value="{{ end|date:'Y-m-d' }}"></label>
+    <label>By date<select name="basis"><option value="sold"{% if basis == "sold" %} selected{% endif %}>Sold</option><option value="completed"{% if basis == "completed" %} selected{% endif %}>Completed</option></select></label>
+    <label>Role<select name="role"><option value="">Any role</option>{% for k, label in role_choices %}<option value="{{ k }}"{% if k == role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Person<select name="person"><option value="">Everyone</option>{% for pk, name in people_choices %}<option value="{{ pk }}"{% if pk == person %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <button type="submit" class="jc-btn">Show</button>
+    <a class="jc-btn alt" href="{{ csv_url }}">Download CSV</a>
+  </form>
+
+  <p class="dim">{{ data.job_count }} job{{ data.job_count|pluralize }} {% if basis == "completed" %}completed{% else %}sold{% endif %} in this period.</p>
+  <div class="jc-wrap"><table>
+    <thead><tr><th>Person</th><th class="n">Jobs</th>{% for k, label in data.roles %}<th class="n">{{ label }}</th>{% endfor %}<th class="n">Contract total</th><th>Jobs</th></tr></thead>
+    <tbody>{% for p in data.people %}
+      <tr id="credit-{{ p.employee_id }}"><td><b>{{ p.name }}</b></td><td class="n">{{ p.jobs }}</td>{% for k, n in p.roles.items %}<td class="n">{{ n|default:"" }}</td>{% endfor %}<td class="n">{{ p.contract_fmt }}</td>
+        <td><button type="button" class="jc-toggle" aria-expanded="false" aria-controls="credit-jobs-{{ p.employee_id }}">Show {{ p.jobs }}</button></td></tr>
+      <tr class="jc-jobs" id="credit-jobs-{{ p.employee_id }}" hidden><td colspan="9"><table><tbody>{% for r in p.rows %}<tr><td><a href="{{ r.url }}">{{ r.job_number }}</a></td><td>{{ r.customer }}</td><td>{{ r.address }}</td><td>{{ r.roles }}</td><td>{{ r.date|date:"M j, Y" }}</td><td class="n">{{ r.contract_fmt }}</td></tr>{% endfor %}</tbody></table></td></tr>
+    {% empty %}<tr><td colspan="9" class="dim" style="text-align:center">Nobody is on a job {% if basis == "completed" %}completed{% else %}sold{% endif %} in this period.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+<script>
+document.querySelectorAll('#job-credit .jc-toggle').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var row = document.getElementById(b.getAttribute('aria-controls')), open = row.hidden;
+    row.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.textContent = (open ? 'Hide ' : 'Show ') + b.textContent.replace(/^(Show|Hide) /, '');
+  });
+});
+</script>
+{% endblock %}

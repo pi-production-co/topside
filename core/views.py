@@ -718,6 +718,7 @@ def customer_page(request, pk):
         **data,
         "tiles_fmt": {k: (cu.money(v) if k in ("sold", "invoiced", "collected", "balance") else v) for k, v in data["tiles"].items()},
         "edit_url": reverse("admin:core_contact_change", args=[contact.pk]),
+        "people": list(contact.people.all()),
         "add_job_url": reverse("admin:core_job_add"),
         "can_edit": request.user.has_perm("core.change_contact"),
         "can_move": request.user.has_perm("core.change_contact") and request.user.has_perm("core.change_prospect") and request.user.has_perm("core.add_prospect") and not cm.blocker(contact),

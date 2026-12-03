@@ -59,6 +59,7 @@ HUBS = {
         ("Job numbers", "Job profit", "What each job brought in, cost and left.", None),
         ("Job numbers", "Quoted vs actual margin", "How each job's real margin compared with the quote.", None),
         ("Sales numbers", "Sales report", "Sales by person and period.", None),
+        ("Sales numbers", "Job credit", "Who worked which jobs, and as what: estimators, inspectors, service techs.", None),
         ("Sales numbers", "Lead sources", "Where leads come from.", None),
         ("Sales numbers", "Response times", "How fast the team answers new leads.", None),
         ("Sales numbers", "Rep activity", "Calls, texts and emails per person.", None),

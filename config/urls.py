@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
-from core import timing, job_people_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, daily_report_views, job_docs_views, jobkit_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, text_views, ai_views, bulk_email_views, marketing_views, portfolio_views, sales_hub_views, oncall_views, report_mail_views, automation_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, closeout_views, label_names_views, contact_merge_views, job_names_views, pay_app_views, numbers_views, photo_views, qbo_views, review_views, sort_views, estimator_fix_views, storm_views, after_hours_views, lite_books_views, hubs, views, usage_views, pricebook_cleanup_views, pricebook_from_qb_views, hcp_files_views, business_names_views, assistant_views, measurement_inbox_views, onboarding_views, feedback_views
+from core import timing, job_people_views, job_team_views, books_views, ledger_views, journal_views, close_views, qbd_views, bank_views, financial_views, bill_views, credit_views, statement_views, customer_move_views, portal_views, mention_views, change_order_views, send_link_views, inspection_views, voice_views, delivery_views, phase_views, job_status_views, task_views, report_views, margin_views, sales_report_views, material_views, order_views, payroll_views, checklist_share_views, checklist_views, claim_views, crew_views, hcp_views, hcp_docs_views, pricebook_import_views, estimate_views, invoice_new_views, invoice_share_views, estimate_workflow_views, job_overview_views, daily_report_views, job_docs_views, jobkit_views, job_class_views, ninety_views, lead_views, lead_import_views, lead_dupe_views, lead_alert_views, snippet_views, inbox_views, rep_activity_views, calendar_feed_views, api_views, stripe_views, close_forecast_views, response_times_views, call_views, text_views, ai_views, bulk_email_views, marketing_views, portfolio_views, sales_hub_views, oncall_views, report_mail_views, automation_views, sequence_views, roof_pin_views, payment_new_views, map_views, merge_views, closeout_views, label_names_views, contact_merge_views, job_names_views, pay_app_views, numbers_views, photo_views, qbo_views, review_views, sort_views, estimator_fix_views, storm_views, after_hours_views, lite_books_views, hubs, views, usage_views, pricebook_cleanup_views, pricebook_from_qb_views, hcp_files_views, business_names_views, assistant_views, measurement_inbox_views, onboarding_views, feedback_views
 
 urlpatterns = [
     path("", views.landing, name="landing"),
@@ -105,6 +105,7 @@ urlpatterns = [
     path("qbd/service/", qbd_views.service, name="qbd_service"),
     path("app/quickbooks-desktop/", admin.site.admin_view(qbd_views.link_page), name="qbd_link"),
     path("app/quickbooks-desktop/match/", admin.site.admin_view(qbd_views.match_page), name="qbd_match"),
+    path("app/quickbooks-desktop/reps/", admin.site.admin_view(qbd_views.reps_page), name="qbd_reps"),
     path("app/quickbooks-desktop/invoices/", admin.site.admin_view(qbd_views.invoices_page), name="qbd_invoices"),
     path("app/quickbooks-desktop/payments/", admin.site.admin_view(qbd_views.payments_page), name="qbd_payments"),
     path("app/quickbooks-desktop/orders/", admin.site.admin_view(qbd_views.orders_page), name="qbd_orders"),
@@ -310,6 +311,7 @@ urlpatterns = [
     path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
     path("app/reports/", admin.site.admin_view(report_views.report_page), name="report_builder"),
     path("app/reports/save/", admin.site.admin_view(report_views.report_save), name="report_save"),
+    path("app/reports/assign/", admin.site.admin_view(report_views.report_assign), name="report_assign"),
     path("app/reports/<int:pk>/", admin.site.admin_view(report_views.report_open), name="report_open"),
     path("app/reports/<int:pk>/delete/", admin.site.admin_view(report_views.report_delete), name="report_delete"),
     path("app/margin/", admin.site.admin_view(margin_views.margin_page), name="margin_report"),
@@ -328,6 +330,9 @@ urlpatterns = [
     path("app/prospects/<int:pk>/timeline/", admin.site.admin_view(lead_views.prospect_timeline), name="prospect_timeline"),
     path("app/prospects/<int:pk>/log-call/", admin.site.admin_view(lead_views.prospect_log_call), name="prospect_log_call"),
     path("app/sales-report/", admin.site.admin_view(sales_report_views.sales_report_page), name="sales_report"),
+    path("app/job-credit/", admin.site.admin_view(job_team_views.job_credit_page), name="job_credit"),
+    path("app/jobs/<int:pk>/people/add/", admin.site.admin_view(job_team_views.job_team_add), name="job_team_add"),
+    path("app/job-people/<int:pk>/remove/", admin.site.admin_view(job_team_views.job_team_remove), name="job_team_remove"),
     path("app/sales-report.csv", admin.site.admin_view(sales_report_views.sales_report_csv), name="sales_report_csv"),
     path("app/materials/tick/", admin.site.admin_view(material_views.material_tick), name="material_tick"),
     path("app/checklist/tick/", admin.site.admin_view(checklist_views.checklist_tick), name="checklist_tick"),

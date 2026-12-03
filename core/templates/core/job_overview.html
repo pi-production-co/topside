@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load money mentions_tags %}
+{% load money mentions_tags links %}
 {% load tz %}
 
 {% block extrastyle %}{{ block.super }}
@@ -122,6 +122,16 @@
   .jo-card h2, .jo-att > h2 { font-size:1rem; font-weight:650; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); margin:0 0 12px; }
   .jo-card h2 small { font-weight:500; }
   .jo-grid { gap:16px; }
+  /* r394: people on this job */
+  .jo-team { list-style:none; margin:0 0 10px; padding:0; }
+  .jo-team li { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:7px 0; border-top:1px solid var(--line); }
+  .jo-team li:first-child { border-top:0; }
+  .jo-role { display:inline-block; font-size:.75rem; font-weight:650; padding:1px 8px; border-radius:999px; background:var(--ds-surface-2, var(--bg-soft)); border:1px solid var(--line); }
+  .jo-team-x { border:0; background:none; color:var(--muted); font-size:1.2rem; line-height:1; padding:2px 6px; cursor:pointer; border-radius:6px; }
+  .jo-team-x:hover { color:var(--ds-bad, #b91c1c); background:var(--ds-surface-2, transparent); }
+  .jo-team-add { display:flex; flex-wrap:wrap; gap:6px; }
+  .jo-team-add select, .jo-team-add input { min-height:38px; padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); max-width:100%; }
+  .jo-team-add input { flex:1 1 140px; }
   .jo-main { grid-template-columns:minmax(0,1fr) 340px; gap:16px; }
   .jo-col, .jo-side { gap:16px; }
   .jo-side { display:flex; flex-direction:column; }
@@ -293,9 +303,8 @@
       <dl>
         {% if job.primary_contact.phone %}<dt>Phone</dt><dd>{{ phone_links }}{% if can_call %} <form method="post" action="{% url 'call_start' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="job" value="{{ job.pk }}"><button type="submit" class="jo-btn" id="jo-call" title="Topside rings your phone, then the customer, and records the call">Call</button></form>{% endif %}</dd>{% endif %}
         {% if job.primary_contact.email %}<dt>Email</dt><dd>{{ email_link }}</dd>{% endif %}
+        {% for p in people %}<dt>{{ p.role|default:"Also reach" }}</dt><dd class="jo-person"><b>{{ p.name }}</b>{% if p.phone %} &middot; {% if p.phone|tel_href %}<a href="{{ p.phone|tel_href }}">{{ p.phone }}</a> <a href="{{ p.phone|sms_href }}">Text</a>{% else %}{{ p.phone }}{% endif %}{% endif %}{% if p.email %} &middot; {% if p.email|mail_href %}<a href="{{ p.email|mail_href }}">{{ p.email }}</a>{% else %}{{ p.email }}{% endif %}{% endif %}{% if p.notes %}<br><span class="sm">{{ p.notes }}</span>{% endif %}</dd>{% endfor %}
         <dt>Address</dt><dd>{{ address_link }}</dd>
-        {% if job.sales_rep %}<dt>Estimator</dt><dd>{{ job.sales_rep.name }}</dd>{% endif %}
-        {% if job.project_manager %}<dt>Project manager</dt><dd>{{ job.project_manager.name }}</dd>{% endif %}
         {% if job.lead_source %}<dt>Lead source</dt><dd>{{ job.lead_source }}</dd>{% endif %}
         {% if job.sold_at %}<dt>Sold</dt><dd>{{ job.sold_at|date:"M j, Y" }}</dd>{% endif %}
         {% if job.completed_at %}<dt>Completed</dt><dd>{{ job.completed_at|date:"M j, Y" }}</dd>{% endif %}
@@ -303,6 +312,22 @@
       </dl>
     </section>
 
+
+    <section class="jo-card" id="jo-team" aria-labelledby="jo-team-h">
+      <h2 id="jo-team-h">People on this job {% if team %}<small>{{ team|length }}</small>{% endif %}</h2>
+      {% if team %}<ul class="jo-team">{% for t in team %}
+        <li><span class="who"><b>{{ t.name }}</b> <span class="jo-role">{{ t.role_label }}</span>{% if t.source_label %} <span class="sm">{{ t.source_label }}</span>{% endif %}{% if t.note %}<br><span class="sm">{{ t.note }}</span>{% endif %}</span>
+          {% if can_edit and t.person_id %}<form method="post" action="{% url 'job_team_remove' t.person_id %}">{% csrf_token %}<button type="submit" class="jo-team-x" title="Take {{ t.name }} off this job as {{ t.role_label }}" aria-label="Remove {{ t.name }} as {{ t.role_label }}">&times;</button></form>{% endif %}</li>
+      {% endfor %}</ul>
+      {% else %}<p class="sm" style="margin:0 0 8px">Nobody named yet.</p>{% endif %}
+      {% if can_edit %}<form method="post" action="{% url 'job_team_add' job.pk %}" class="jo-team-add" id="jo-team-add">{% csrf_token %}
+        <select name="employee" required aria-label="Person"><option value="">Add a person...</option>{% for pk, name in team_people %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}</select>
+        <select name="role" required aria-label="Role">{% for k, label in team_roles %}<option value="{{ k }}"{% if k == "inspector" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <input type="text" name="note" maxlength="120" placeholder="Note (optional)" aria-label="Note">
+        <button type="submit" class="jo-btn">Add</button>
+      </form>
+      <p class="sm" style="margin:8px 0 0">The Estimator and Project manager are set on the job (<a href="{{ edit_url }}">Edit job</a>); inspectors come from the job's inspections.</p>{% endif %}
+    </section>
 
     {% if can_see_money and may_open_estimates or can_see_money and new_estimate_url %}
     <section class="jo-card" id="jo-estimates">

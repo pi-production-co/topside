@@ -1,0 +1,19 @@
+{% extends "admin/change_list.html" %}
+{% comment %}
+  v2 (r391): every record list gets a page title, like the rest of the app, and a labeled "+ Add ..." button beside it for people who may
+  add one (the same address as Unfold's small "+" in the top bar). A list that has its own add button sets list_add_button = False
+  on its ModelAdmin (Invoices). Not shown in pop-up windows. Everything else is Unfold's own list (this file extends it).
+{% endcomment %}
+{% load admin_urls %}
+
+{% block content %}
+  {% if not is_popup %}
+  <header class="ds-list-head" id="ds-list-head">
+    <h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>
+    {% if has_add_permission and cl.model_admin.list_add_button %}
+      <a class="ds-btn primary" id="ds-list-add" href="{% url cl.opts|admin_urlname:'add' %}">+ Add {{ cl.opts.verbose_name }}</a>
+    {% endif %}
+  </header>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

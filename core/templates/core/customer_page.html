@@ -113,6 +113,13 @@
   .cp-card > h2 { padding:16px 20px 4px; border-bottom:0; font-size:1rem; font-weight:650; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); }
   .cp-card > h2 > span:not(.cp-count) { color:var(--ds-muted); font-weight:500; font-size:.9rem; }
   .cp-card .body { padding:8px 20px 16px; }
+  /* r393: other points of contact */
+  .cp-people { list-style:none; margin:0; padding:0; }
+  .cp-people li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; padding:9px 0; border-top:1px solid var(--line); }
+  .cp-people li:first-child { border-top:0; }
+  .cp-people .who small { display:block; color:var(--muted); margin-top:2px; }
+  .cp-people .how { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
+  .cp-people-edit { margin:6px 0 0; font-size:.88rem; }
   .cp-grid { gap:16px; grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); }
   @media (max-width:960px) { .cp-grid { grid-template-columns:minmax(0,1fr); } }
   .cp th { font-weight:600; letter-spacing:.06em; }
@@ -126,7 +133,7 @@
   <header class="cp-head">
     <div class="cp-title">
       <span class="cp-avatar" aria-hidden="true">{{ initials }}</span>
-      <h1>{{ contact.name }}</h1>{% if contact.contact_person %}<div class="cp-meta" id="cp-person"><span>Contact: <b>{{ contact.contact_person }}</b></span></div>{% endif %}
+      <h1>{{ contact.name }}</h1>{% if contact.contact_person or people %}<div class="cp-meta" id="cp-person">{% if contact.contact_person %}<span>Contact: <b>{{ contact.contact_person }}</b></span>{% endif %}{% if people %}<span><a href="#people-card">+ {{ people|length }} more point{{ people|length|pluralize }} of contact</a></span>{% endif %}</div>{% endif %}
       <div class="cp-meta">
         {% if contact.phone %}<span>&#9990; {% if contact.phone|tel_href %}<a href="{{ contact.phone|tel_href }}"><b>{{ contact.phone }}</b></a> <a href="{{ contact.phone|sms_href }}">Text</a>{% else %}<b>{{ contact.phone }}</b>{% endif %}</span>{% endif %}
         {% if contact.email %}<span>&#9993; {% if contact.email|mail_href %}<a href="{{ contact.email|mail_href }}">{{ contact.email }}</a>{% else %}{{ contact.email }}{% endif %}</span>{% endif %}
@@ -185,6 +192,17 @@
         {% else %}<p class="cp-allclear" id="cp-att-clear">Nothing needs attention right now.</p>{% endif %}
         </div>
       </section>
+
+      {% if people %}
+      <section class="cp-card" id="people-card" aria-labelledby="cp-people-h">
+        <h2 id="cp-people-h">Points of contact <span>{{ people|length }}</span></h2>
+        <div class="body"><ul class="cp-people">{% for p in people %}
+          <li id="person-{{ p.pk }}"><div class="who"><b>{{ p.name }}</b>{% if p.role %} <span class="cp-chip">{{ p.role }}</span>{% endif %}{% if p.notes %}<small>{{ p.notes }}</small>{% endif %}</div>
+            <div class="how">{% if p.phone %}<span>&#9990; {% if p.phone|tel_href %}<a href="{{ p.phone|tel_href }}">{{ p.phone }}</a> <a href="{{ p.phone|sms_href }}">Text</a>{% else %}{{ p.phone }}{% endif %}</span>{% endif %}
+              {% if p.email %}<span>&#9993; {% if p.email|mail_href %}<a href="{{ p.email|mail_href }}">{{ p.email }}</a>{% else %}{{ p.email }}{% endif %}</span>{% endif %}</div></li>
+        {% endfor %}</ul>{% if can_edit %}<p class="cp-people-edit"><a href="{{ edit_url }}">Add or change points of contact</a></p>{% endif %}</div>
+      </section>
+      {% endif %}
 
       <section class="cp-card" id="jobs-card">
         <h2>Jobs <span>{{ jobs|length }}</span></h2>

@@ -1,10 +1,10 @@
-"""Tests: every "new ..." form has a Cancel button."""
+"""Tests: every record form, new or existing, has a Cancel button that goes back without saving (r147, r392)."""
 # ruff: noqa
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import Contact, Job, Property, StageDefinition
+from core.models import Contact, Prospect
 
 
 class CancelButtonTests(TestCase):
@@ -15,7 +15,7 @@ class CancelButtonTests(TestCase):
         for name in ("core_contact", "core_job", "core_estimate", "core_scheduleentry", "core_property"):
             r = self.client.get(reverse(f"admin:{name}_add"))
             self.assertEqual(r.status_code, 200, name)
-            self.assertContains(r, "js-cancel-add", msg_prefix=name)
+            self.assertContains(r, "js-cancel", msg_prefix=name)
             self.assertContains(r, "Cancel", msg_prefix=name)
             self.assertContains(r, reverse(f"admin:{name}_changelist"), msg_prefix=name)
 
@@ -24,11 +24,22 @@ class CancelButtonTests(TestCase):
         for label in ("Save", "Save and continue editing", "Save and add another"):
             self.assertContains(r, label)
 
-    def test_edit_forms_do_not_get_the_cancel_button(self):
+    def test_edit_customer_and_edit_prospect_have_cancel(self):
         c = Contact.objects.create(name="Pat Smith")
-        r = self.client.get(reverse("admin:core_contact_change", args=[c.pk]))
-        self.assertNotContains(r, "js-cancel-add")
+        p = Prospect.objects.create(name="Acme Warehouse")
+        for url, lst in ((reverse("admin:core_contact_change", args=[c.pk]), "admin:core_contact_changelist"),
+                         (reverse("admin:core_prospect_change", args=[p.pk]), "admin:core_prospect_changelist")):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertContains(r, "js-cancel", msg_prefix=url)
+            self.assertContains(r, reverse(lst), msg_prefix=url)
 
-    def test_popup_add_forms_are_left_alone(self):
+    def test_cancel_goes_back_to_the_page_the_form_was_opened_from(self):
+        c = Contact.objects.create(name="Pat Smith")
+        back = reverse("admin:core_prospect_changelist") + "?status=new"
+        r = self.client.get(reverse("admin:core_contact_change", args=[c.pk]), HTTP_REFERER="http://testserver" + back)
+        self.assertContains(r, f'href="{back}"'.replace("&", "&amp;"))
+
+    def test_popup_forms_are_left_alone(self):
         r = self.client.get(reverse("admin:core_contact_add") + "?_popup=1")
-        self.assertNotContains(r, "js-cancel-add")
+        self.assertNotContains(r, "js-cancel")

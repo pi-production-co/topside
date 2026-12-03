@@ -102,6 +102,25 @@ class Contact(Timestamped):
         return ((self.contact_person or self.name or "").split(" ")[0]) or "there"
 
 
+class ContactPerson(Timestamped):
+    """r393: another person to reach at a customer, with their own role and numbers. A business often has several: someone in accounting, the person on site,
+    a maintenance manager. The customer's own Contact person, phone and email stay the main ones (texts and emails still go there)."""
+    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="people")
+    name = models.CharField(max_length=200)
+    role = models.CharField(max_length=80, blank=True, help_text="Accounting, On-site contact, Maintenance manager, Property manager...")
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    notes = models.CharField(max_length=300, blank=True, help_text="Best time to call, extension, what to send them...")
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "point of contact"
+        verbose_name_plural = "other points of contact"
+
+    def __str__(self):
+        return f"{self.name} ({self.role})" if self.role else self.name
+
+
 class TextSignup(Timestamped):
     """One use of the public text sign-up page: who, from where, what they agreed to, and whether the confirmation text went out. Kept as proof of consent and to limit abuse."""
     contact = models.ForeignKey(Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="text_signups")
@@ -183,6 +202,7 @@ class Employee(Timestamped):
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     active = models.BooleanField(default=True)
+    qb_rep = models.CharField("QuickBooks rep initials", max_length=5, blank=True, help_text="This person's Rep initials in QuickBooks Desktop (the Rep column on a customer or job). Used to fill in Estimators from QuickBooks (r395).")
     photo = models.FileField("Picture", upload_to="people/%Y/%m/", blank=True, validators=[people_photos.validate_photo], help_text="Optional. Any JPG, PNG or WebP; it is cut to a small square. Shown in the top corner when this person is signed in, and in the Employees list.")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro employee ID (matches time imports)")
     task_email = models.BooleanField("Email me my task list", default=True, help_text="A morning email with this person's overdue and due-today tasks, when task reminders are on (Setup > Branding). Uses the email above, or their login's email.")
@@ -796,6 +816,32 @@ class TaskReminder(Timestamped):
 # --------------------------------------------------------------------------
 # Inspections and measurements
 # --------------------------------------------------------------------------
+class JobPerson(Timestamped):
+    """r394: someone else who worked on a job, and as what: a site inspector, the service tech, a second estimator. The job's own Estimator and Project manager
+    stay where they are (on the job); the people page and the credit report add these to them, with whoever did the job's inspections (core/job_team.py)."""
+
+    class Role(models.TextChoices):
+        ESTIMATOR = "estimator", "Estimator"
+        INSPECTOR = "inspector", "Site inspector"
+        SERVICE = "service", "Service tech"
+        PM = "pm", "Project manager"
+        OTHER = "other", "Other"
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="people")
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="job_roles")
+    role = models.CharField(max_length=12, choices=Role.choices)
+    note = models.CharField(max_length=120, blank=True, help_text="What they did, if it helps: \"initial walk-through\", \"warranty visit\"...")
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "person on this job"
+        verbose_name_plural = "people on this job"
+        constraints = [models.UniqueConstraint(fields=["job", "employee", "role"], name="job_person_once_per_role")]
+
+    def __str__(self):
+        return f"{self.employee} ({self.get_role_display()})"
+
+
 class Inspection(Timestamped):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="inspections")
     inspector = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL)
@@ -1403,6 +1449,7 @@ class QbdRecord(Timestamped):
     number = models.CharField(max_length=40, blank=True)
     unit_set = models.CharField(max_length=120, blank=True, help_text="For an item: the name of its unit of measure set in QuickBooks.")
     units = models.TextField(blank=True, help_text="For a unit set: its units, one per line as Name|Abbreviation.")
+    rep = models.CharField(max_length=41, blank=True, help_text="For a customer or job: its Rep in QuickBooks (initials). For a sales rep: its initials are the name, and detail is who it is (r395).")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["kind", "list_id"], name="qbd_record_unique")]

@@ -131,7 +131,7 @@ class GeocodingAdminTests(PipelineTestBase):
     def test_property_added_inline_on_a_contact_is_located(self):
         data = {
             "name": "Pat Customer", "phone": "", "email": "", "preferred_contact": "sms", "source": "", "hcp_id": "",
-            "properties-TOTAL_FORMS": "1", "properties-INITIAL_FORMS": "0", "properties-MIN_NUM_FORMS": "0", "properties-MAX_NUM_FORMS": "1000",
+            "people-TOTAL_FORMS": "0", "people-INITIAL_FORMS": "0", "properties-TOTAL_FORMS": "1", "properties-INITIAL_FORMS": "0", "properties-MIN_NUM_FORMS": "0", "properties-MAX_NUM_FORMS": "1000",
             "properties-0-address": "7 Birch Ct", "properties-0-city": "Conway", "properties-0-state": "AR", "properties-0-zip_code": "72032",
             "properties-0-latitude": "", "properties-0-longitude": "", "properties-0-notes": "", "properties-0-contact": self.contact.pk,
         }

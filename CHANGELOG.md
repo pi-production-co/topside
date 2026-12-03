@@ -1443,3 +1443,67 @@ The job page and customer page in the approved v2 look, to match the dashboard (
 - **Records with their own rule keep it:** a job and an estimate go to the job's page, a contact to its customer page, a visit booked from the Schedule board back to the board, and Branding stays on its own form.
 - Only pages of this app are ever followed, never another site, the form itself or the sign-in page.
 - No migration. Code: `core/return_to.py` (new), `core/admin.py` (the shared base for every record screen), `templates/admin/change_form.html`, `templates/admin/submit_line.html`, `core/templatetags/return_to_tags.py` (new). Tests: `core/tests/test_return_to.py` (new).
+
+
+## r391 - Topside 2.0, step 5: the remaining pages
+
+- **Every record list** (Schedule entries, Contacts, Crews and the rest) now has a page title, like every other page, and a labeled **+ Add ...** button beside it for people who may add one. Before, the only way to add was the small "+" in the top bar. Invoices keeps its own "+ Add an invoice" button, which picks the job first, so it doesn't get a second one.
+- **About 35 more pages take their colors from the design system**, in both themes. These are the pages without forms that still used their own grays and blues:
+  - the hubs, whose tiles now have the dashboard's corners, soft shadow and lift on hover
+  - reports and money pages: Sales report, Rep activity, Response times, Margin, Job profit, Trial balance, financial reports, statements
+  - Texts, Photos, Payroll hours, Time corrections, Crew days, Field mode, My work, Search, Reminder texts, Review requests, Stuck and waiting, Usage
+  - the job's Inspection, Change order, Gantt and estimate parts, the saved-views bar, and the Visit list
+  - the day-by-hour and week-by-hour schedules
+- Their page titles now match the rest of the app. Data colors (job types, visit kinds, schedule lanes, roof pin kinds) stay as they are.
+- **The sign-in page's** boxes take their colors and focus ring from the design system (the old purple ring is gone).
+- No migration. Code: `core/static/core/design.css`, `templates/admin/change_list.html` (new), `core/admin.py` (`list_add_button`), `core/templates/core/login.html`, `core/templates/core/texts.html`. Tests: `core/tests/test_v2_remaining.py` (new; it fails if any page brings its own colors without joining the bridge).
+
+## r392 - Cancel on edit forms, wide reports scroll, change who's assigned from a report
+
+From the business development list.
+
+- **Cancel on every edit form.** Edit customer, Edit prospect and every other record form now have a **Cancel** button beside the Save buttons, like the "new ..." forms already did. It goes back to the page the form was opened from (or the list) and saves nothing.
+- **Wide reports scroll sideways.** In the Report builder, the results now fit the screen and scroll inside it. The side-to-side scroll bar is always in view instead of below the last row, and it stays visible on Macs and trackpads that normally hide scroll bars. The header row, the first column and the Total row stay in place while you scroll. A one-line note says when a report is wider than the screen.
+- **Change who's assigned right in a report.** On Prospects and Tasks reports, the **Assigned to** column is a dropdown. Picking a person saves at once. To change many at a time, tick rows (or **Tick all shown**), pick a person in **Assign ticked rows to** and press **Assign**. Only people who may edit prospects (or tasks) see these. Only active employees are offered, and someone no longer active still shows on their rows.
+- **Assign many prospects at once from the Prospects list.** Tick prospects, new or old, and choose the action **Assign to someone...**. Then pick the person; the page lists what's ticked and who has each one now.
+- **Fix:** in Tasks, Material orders and Project phases reports, each row's link opened a prospect with the same number. Tasks and orders now open themselves, and phases open their job's timeline.
+- No migration. Code: `templates/admin/submit_line.html`, `core/templates/core/report_builder.html`, `core/report_builder.py`, `core/report_views.py` (`report_assign`), `config/urls.py`, `core/admin.py` (`ProspectAdmin.assign_to_someone`), `core/templates/core/prospect_assign.html` (new). Tests: `core/tests/test_cancel_button.py`, `core/tests/test_assigning.py` (new).
+
+## r393 - Several points of contact per customer
+
+From the business development list.
+
+- **A customer can have other points of contact**, each with a name, role, phone, email and a short note. A business might list someone in accounting, the person on site and a maintenance manager. Add them in the new **Other points of contact** section of Edit customer. Role suggests the usual ones (Accounting, On-site contact, Maintenance manager, Property manager, Owner, Office manager, Tenant) but takes anything typed.
+- **The customer page** has a **Points of contact** card with call, text and email links for each person, and the header says how many more there are. The card only shows when there's someone listed.
+- **The job page** lists them under *Customer and place*, by role, so the crew can see who to call on site.
+- **Search** on the Customers list also finds a customer by one of these people's names, phones or emails.
+- The customer's own Contact person, phone and email stay the main ones: texts, emails and reminders still go there.
+- Migration `0173_contact_people` (new table only). Code: `core/models.py` (`ContactPerson`), `core/admin.py` (`ContactPersonInline`, `RoleInput`), `core/views.py`, `core/job_overview_views.py`, `core/templates/core/customer_page.html`, `core/templates/core/job_overview.html`. Tests: `core/tests/test_contact_people.py` (new).
+
+## r394 - Everyone who works a job, and Job credit
+
+From the business development list.
+
+- **People on this job.** The job page has a new card listing everyone who worked the job and as what:
+  - the job's **Estimator** and **Project manager** (still set on the job, marked "set on the job")
+  - whoever did the job's **inspections** (marked "did an inspection")
+  - anyone added on the card as **Site inspector, Service tech, Estimator, Project manager or Other**, with an optional note ("warranty visit").
+  
+  People who may change jobs pick a person and role and press **Add**, or take an added person off with **×**. Nobody is listed twice for the same role. The Estimator and Project manager lines moved from *Customer and place* into this card.
+- **Reports > Job credit** (also on the Money and reports hub). For jobs sold (or completed) in a period, it shows each person with their job count, how many jobs in each role, and the contract total of those jobs. **Show** lists the jobs themselves. Filter by role or person, or download a CSV with one line per person per job. A job counts once per person however many roles they had, so nobody gets double credit for one job.
+- **Report builder:** job reports have a new filter, **Anyone on the job (any role)**: every job a person worked in any role.
+- Nothing is copied. Changing a job's Estimator, or an inspection's inspector, changes the card and the report too.
+- Migration `0174_job_people` (new table only). Code: `core/models.py` (`JobPerson`), `core/job_team.py` and `core/job_team_views.py` (new), `core/templates/core/job_credit.html` (new), `core/job_overview_views.py`, `core/templates/core/job_overview.html`, `core/report_builder.py` (`anyone` filter, `nocol`/`q` field options), `core/report_views.py`, `core/templates/core/report_builder.html`, `config/urls.py`, `config/settings.py`, `core/hubs.py`. Tests: `core/tests/test_job_team.py` (new); `test_sidebar.py` (133 links), `test_job_people.py` (wording now in the card).
+
+## r395 - Estimators from each job's Rep in QuickBooks
+
+From the business development list.
+
+- **The QuickBooks Desktop link now pulls each customer's and job's Rep**, and QuickBooks' Sales Rep list (initials and who they are). This happens with the customer list on every read-only pull. Nothing is written to QuickBooks.
+- **QuickBooks link > Estimators from QuickBooks** (new page, linked from the QuickBooks link page):
+  1. **Who is each Rep?** Tie each set of initials to a Topside person. A person with the same name is suggested but not saved until you press Save. Each person can have one set of initials, kept on their employee record as *QuickBooks rep initials*.
+  2. **Fill in empty Estimators.** Every job matched to QuickBooks that has no Estimator gets the person behind its Rep. If the job has no Rep of its own, its customer's Rep is used. An Estimator already set is never changed in bulk.
+  3. **Different in QuickBooks.** Jobs whose Estimator isn't the person behind their Rep are listed. Leave them, or press **Use ...** on one job at a time.
+- Rep initials not tied to anyone are listed with how many jobs they cover. Only confirmed matches from the Match page count. Every change is saved on the job, so it shows in the job's history.
+- After deploying, press **Check the connection** on the QuickBooks link page once so the next pull brings in the Reps.
+- Migration `0175_qbd_sales_reps` (two new blank fields: `Employee.qb_rep`, `QbdRecord.rep`). Code: `core/qbd.py` (Sales Rep read, Rep kept on customer:job records), `core/qbd_reps.py` (new), `core/qbd_views.py` (`reps_page`), `core/templates/core/qbd_reps.html` (new), `core/templates/core/qbd_link.html`, `config/urls.py`. Tests: `core/tests/test_qbd_reps.py` (new), `core/tests/test_qbd.py` (the full read now includes Sales Reps).

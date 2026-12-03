@@ -7,32 +7,30 @@
     {{ block.super }}
     {{ form.media }}
     <style>
-        /* Unfold's sign-in boxes have almost no border or fill, so they nearly vanish. Give them clear edges. */
+        /* Unfold's sign-in boxes have almost no border or fill, so they nearly vanish. Give them clear edges.
+           v2 (r391): colors from the design system (core/static/core/design.css), the old values kept as fallbacks. */
         #login-form input:not([type=hidden]):not([type=checkbox]) {
             display: block;
             width: 100%;
             box-sizing: border-box;
             min-height: 2.5rem;
             padding: 0.5rem 0.75rem;
-            border-radius: 0.5rem;
-            background-color: #ffffff;
-            border: 1px solid #9ca3af;
-            color: #111827;
+            border-radius: var(--ds-r, 0.5rem);
+            background-color: var(--ds-surface, #ffffff);
+            border: 1px solid var(--ds-line-strong, #9ca3af);
+            color: var(--ds-text, #111827);
         }
         .dark #login-form input:not([type=hidden]):not([type=checkbox]) {
-            background-color: #1f2937;
-            border: 1px solid #6b7280;
-            color: #f3f4f6;
+            background-color: var(--ds-surface, #1f2937);
+            border: 1px solid var(--ds-line-strong, #6b7280);
+            color: var(--ds-text, #f3f4f6);
         }
         #login-form input:not([type=hidden]):not([type=checkbox]):focus {
-            border-color: #7c3aed;
-            outline: 2px solid #7c3aed;
+            border-color: var(--ds-focus, #7c3aed);
+            outline: 2px solid var(--ds-focus, #7c3aed);
             outline-offset: 0;
         }
-        .dark #login-form input:not([type=hidden]):not([type=checkbox]):focus {
-            border-color: #a78bfa;
-            outline-color: #a78bfa;
-        }
+        #login-form button[type=submit] { border-radius: var(--ds-r, 0.5rem); }
     </style>
 {% endblock %}
 

@@ -12,6 +12,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
 from unfold.decorators import action
+from unfold.widgets import UnfoldAdminTextInputWidget
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
@@ -28,6 +29,8 @@ from .dollars import DollarsMixin
 class ModelAdmin(DollarsMixin, _ModelAdmin):
     """Unfold admin that shows `*_cents` fields as dollars, and (r390) goes back to the page you came from after Save or Delete
     (core/return_to.py)."""
+
+    list_add_button = True          # v2 (r391): the "+ Add ..." button beside a list's title (templates/admin/change_list.html)
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         extra_context = {**(extra_context or {}), "return_to": return_to.remembered(request)}
@@ -270,6 +273,28 @@ class BuildingInline(TabularInline):
     model = m.Building
     extra = 1
     fields = ("name", "notes")
+
+
+ROLE_SUGGESTIONS = ("Accounting", "On-site contact", "Maintenance manager", "Property manager", "Owner", "Office manager", "Tenant")
+
+
+class RoleInput(UnfoldAdminTextInputWidget):
+    """A text box (styled like the rest) that suggests the usual roles but takes anything typed (r393)."""
+    def render(self, name, value, attrs=None, renderer=None):
+        attrs = {**(attrs or {}), "list": "contact-role-list", "autocomplete": "off"}
+        opts = format_html_join("", '<option value="{}">', ((r,) for r in ROLE_SUGGESTIONS))
+        return format_html('{}<datalist id="contact-role-list">{}</datalist>', super().render(name, value, attrs, renderer), opts)
+
+
+class ContactPersonInline(TabularInline):
+    """r393: other people to reach at this customer (accounting, on site, maintenance...), each with their own phone and email."""
+    model = m.ContactPerson
+    extra = 0
+    fields = ("name", "role", "phone", "email", "notes")
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "role":
+            kwargs["widget"] = RoleInput(attrs={"placeholder": "Accounting, On site..."})
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 class PropertyInline(TabularInline):
@@ -632,8 +657,8 @@ class ContactAdmin(ModelAdmin):
     list_display = ("name", "call_link", "email_link", "source", "page_link")
     ordering = ("-pk",)                  # newest first: a contact you just added is the first one in every customer picker (it had no order at all, so a new one could sit anywhere in the list)
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
-    search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number")
-    inlines = [PropertyInline]
+    search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number", "people__name", "people__phone", "people__email")
+    inlines = [ContactPersonInline, PropertyInline]
     fieldsets = (
         (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
         ("Automatic messages", {
@@ -690,7 +715,7 @@ class ProspectAdmin(ModelAdmin):
     list_filter = ("status", "assigned_to", "priority", "deal_value", "customer_type", "source", "interest", lead_lists.LeadScoreFilter, lead_lists.CalledFilter, lead_lists.FollowUpFilter, lead_lists.StalledFilter, lead_lists.EmailFilter, ("created_at", DateFieldListFilter))
     search_fields = ("name", "contact_person", "phone", "email", "address", "source", "customer_type", "notes")
     list_before_template = "core/_prospect_list_top.html"
-    actions = ["follow_today", "follow_tomorrow", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
+    actions = ["follow_today", "follow_tomorrow", "assign_to_someone", "assign_to_me", "unassign", "stop_emails", "resume_emails", "email_leads", "export_csv"]
     autocomplete_fields = ("assigned_to",)
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
@@ -725,6 +750,30 @@ class ProspectAdmin(ModelAdmin):
     def follow_tomorrow(self, request, queryset):
         n = queryset.update(follow_up_on=timezone.localdate() + timedelta(days=1), updated_at=timezone.now())
         self.message_user(request, f"{n} set to follow up tomorrow.")
+
+    @admin.action(description="Assign to someone...", permissions=["change"])
+    def assign_to_someone(self, request, queryset):
+        """r392: tick any number of prospects (new or old), pick a person, and they are all theirs. Each one is saved on its own, so its own save rules run."""
+        from django.template.response import TemplateResponse
+        people = m.Employee.objects.filter(active=True).order_by("name")
+        if request.POST.get("assign_apply"):
+            raw = request.POST.get("employee", "")
+            emp = people.filter(pk=raw).first() if raw.isdigit() else None
+            if raw and emp is None:
+                self.message_user(request, "That person is not an active employee.", messages.ERROR)
+                return None
+            n = 0
+            for p in queryset:
+                if p.assigned_to_id != (emp.pk if emp else None):
+                    p.assigned_to = emp
+                    p.save(update_fields=["assigned_to", "updated_at"])
+                    n += 1
+            self.message_user(request, f"{n} assigned to {emp.name if emp else 'no one'}." + (f" {queryset.count() - n} already were." if queryset.count() > n else ""))
+            return None
+        return TemplateResponse(request, "core/prospect_assign.html", {
+            **self.admin_site.each_context(request), "title": "Assign prospects", "opts": self.model._meta, "prospects": queryset.select_related("assigned_to")[:500],
+            "count": queryset.count(), "ids": list(queryset.values_list("pk", flat=True)), "people": people, "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
+        })
 
     @admin.action(description="Assign to me", permissions=["change"])
     def assign_to_me(self, request, queryset):
@@ -1537,6 +1586,7 @@ def estimates_margin_text(est, short=False):
 
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
+    list_add_button = False         # the list has its own "+ Add an invoice" button, which picks the job first (_invoice_list_top.html)
     list_before_template = "core/_invoice_list_top.html"       # "Add an invoice" button, then the saved filters
     list_display = ("job", "customer", "kind", "status", "payment", "due_date", "total", "balance", "print_col")
     list_select_related = ("job", "job__primary_contact", "job__site")

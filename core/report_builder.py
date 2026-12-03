@@ -42,6 +42,12 @@ def _rep_choices():
     return [(str(e.pk), e.name) for e in Employee.objects.order_by("name")]
 
 
+def _anyone_on_job(raw):
+    """r394: the job's Estimator, Project manager, an inspector, or anyone added on the job page (core/job_team.py)."""
+    from . import job_team
+    return job_team.jobs_with(int(raw)) if str(raw).isdigit() else Q(pk__in=[])
+
+
 def _job_fields():
     return {
         "number": _f("Job number", "text", "job_number"), "name": _f("Job name", "text", "name"),
@@ -53,6 +59,7 @@ def _job_fields():
         "pm": _f("Project manager", "choice", "project_manager_id", show="project_manager__name", choices=_rep_choices),
         "source": _f("Lead source", "text", "lead_source"),
         "contract": _f("Contract total", "money", "contract_total_cents"), "qbo_cost": _f("QuickBooks cost", "money", "qbo_cost_cents"),
+        "anyone": _f("Anyone on the job (any role)", "choice", "pk", choices=_rep_choices, nocol=True, q=_anyone_on_job),
         "created": _f("Created", "date", "created_at", dt=True), "sold": _f("Sold on", "date", "sold_at"), "completed": _f("Completed on", "date", "completed_at"),
         "waiting": _f("Waiting on something", "bool", "is_waiting"),
         "waiting_for": _f("Waiting on", "choice", "hold_reason", choices=lambda: list(JobHold.Reason.choices)),
@@ -90,7 +97,7 @@ def _prospect_fields():
         "city": _f("City", "text", "city"), "source": _f("Source", "text", "source"),
         "interest": _f("Looking for", "choice", "interest", choices=lambda: list(Job.JobType.choices)),
         "status": _f("Status", "choice", "status", choices=lambda: list(Prospect.Status.choices)),
-        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices, assign=True),
         "reached": _f("Reached them", "bool", "contact_verified"), "property": _f("Property confirmed", "bool", "address_verified"),
         "decider": _f("Decision maker", "bool", "decision_maker"),
         "created": _f("Added", "date", "created_at", dt=True), "followup": _f("Follow up on", "date", "follow_up_on"),
@@ -104,7 +111,7 @@ def _task_fields():
         "title": _f("Task", "text", "title"), "notes": _f("Notes", "text", "notes"),
         "job": _f("Job number", "text", "job__job_number"), "customer": _f("Customer", "text", "job__primary_contact__name"), "address": _f("Address", "text", "job__site__address"),
         "stage": _f("Job stage", "choice", "job__stage__key", choices=_stage_choices),
-        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices),
+        "rep": _f("Assigned to", "choice", "assigned_to_id", show="assigned_to__name", choices=_rep_choices, assign=True),
         "due": _f("Due", "date", "due_on"), "done": _f("Finished", "bool", "is_done"), "late": _f("Overdue", "bool", "is_late"),
         "finished": _f("Finished on", "date", "done_at", dt=True), "created": _f("Added", "date", "created_at", dt=True),
         "template": _f("From template", "text", "from_item__template__name"),
@@ -310,8 +317,8 @@ def clean(get):
         if op not in NO_VALUE and not val:
             continue
         filters.append({"field": key, "op": op, "value": "" if op in NO_VALUE else val})
-    cols = [c for c in many("c") if c in fields] or list(spec["default_cols"])
-    sort = getone("sort") if getone("sort") in fields else spec["default_sort"]
+    cols = [c for c in many("c") if c in fields and not fields[c].get("nocol")] or list(spec["default_cols"])
+    sort = getone("sort") if getone("sort") in fields and not fields[getone("sort")].get("nocol") else spec["default_sort"]
     direction = "asc" if getone("dir") == "asc" else "desc"
     group = getone("group") if getone("group") in spec["groups"] else ""
     return {"subject": subject, "filters": filters, "cols": cols, "sort": sort, "dir": direction, "group": group}
@@ -339,6 +346,9 @@ def _condition(spec, op, raw, today):
         return Q(**{path: op == "yes"})
     if kind == "text":
         return {"contains": Q(**{f"{path}__icontains": raw}), "eq": Q(**{f"{path}__iexact": raw}), "ne": ~Q(**{f"{path}__iexact": raw})}[op]
+    if spec.get("q"):                                                   # a filter that is more than one field (r394)
+        q = spec["q"](raw)
+        return q if op == "is" else ~q
     if kind == "choice":
         q = Q(**{path: raw})
         return q if op == "is" else ~q
@@ -386,13 +396,17 @@ def build(c, today=None):
     total = qs.count()
     labels = {k: dict(fields[k]["choices"]()) for k in c["cols"] if fields[k]["kind"] == "choice" and fields[k].get("choices") and not fields[k].get("show")}
     rows = []
-    for obj in qs.values("pk", *set(paths.values()))[:MAX_CSV]:
+    assign = [k for k in c["cols"] if fields[k].get("assign")]                  # r392: the Assigned to column can be changed right in the report
+    extra = {fields[k]["orm"] for k in assign}
+    for obj in qs.values("pk", *(set(paths.values()) | extra))[:MAX_CSV]:
         row = {"pk": obj["pk"], "cells": []}
+        if assign:
+            row["assign"] = obj[fields[assign[0]]["orm"]]
         for key in c["cols"]:
             row["cells"].append(_show(fields[key], obj[paths[key]], labels.get(key)))
             row.setdefault("raw", {})[key] = obj[paths[key]]
         rows.append(row)
-    out = {"conf": c, "rows": rows, "total": total, "problems": problems, "fields": fields, "spec": spec, "sums": {}, "today": today}
+    out = {"assign_key": assign[0] if assign else "", "conf": c, "rows": rows, "total": total, "problems": problems, "fields": fields, "spec": spec, "sums": {}, "today": today}
     for key in spec["sum"]:
         if key in c["cols"]:
             out["sums"][key] = sum(int(r["raw"][key] or 0) for r in rows)
