@@ -29,6 +29,8 @@ class ModelAdmin(DollarsMixin, _ModelAdmin):
     """Unfold admin that shows `*_cents` fields as dollars, and (r390) goes back to the page you came from after Save or Delete
     (core/return_to.py)."""
 
+    list_add_button = True          # v2 (r391): the "+ Add ..." button beside a list's title (templates/admin/change_list.html)
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         extra_context = {**(extra_context or {}), "return_to": return_to.remembered(request)}
         return super().changeform_view(request, object_id, form_url, extra_context)
@@ -1537,6 +1539,7 @@ def estimates_margin_text(est, short=False):
 
 @admin.register(m.Invoice)
 class InvoiceAdmin(ModelAdmin):
+    list_add_button = False         # the list has its own "+ Add an invoice" button, which picks the job first (_invoice_list_top.html)
     list_before_template = "core/_invoice_list_top.html"       # "Add an invoice" button, then the saved filters
     list_display = ("job", "customer", "kind", "status", "payment", "due_date", "total", "balance", "print_col")
     list_select_related = ("job", "job__primary_contact", "job__site")

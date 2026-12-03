@@ -1443,3 +1443,17 @@ The job page and customer page in the approved v2 look, to match the dashboard (
 - **Records with their own rule keep it:** a job and an estimate go to the job's page, a contact to its customer page, a visit booked from the Schedule board back to the board, and Branding stays on its own form.
 - Only pages of this app are ever followed, never another site, the form itself or the sign-in page.
 - No migration. Code: `core/return_to.py` (new), `core/admin.py` (the shared base for every record screen), `templates/admin/change_form.html`, `templates/admin/submit_line.html`, `core/templatetags/return_to_tags.py` (new). Tests: `core/tests/test_return_to.py` (new).
+
+
+## r391 - Topside 2.0, step 5: the remaining pages
+
+- **Every record list** (Schedule entries, Contacts, Crews and the rest) now has a page title, like every other page, and a labeled **+ Add ...** button beside it for people who may add one. Before, the only way to add was the small "+" in the top bar. Invoices keeps its own "+ Add an invoice" button, which picks the job first, so it doesn't get a second one.
+- **About 35 more pages take their colors from the design system**, in both themes. These are the pages without forms that still used their own grays and blues:
+  - the hubs, whose tiles now have the dashboard's corners, soft shadow and lift on hover
+  - reports and money pages: Sales report, Rep activity, Response times, Margin, Job profit, Trial balance, financial reports, statements
+  - Texts, Photos, Payroll hours, Time corrections, Crew days, Field mode, My work, Search, Reminder texts, Review requests, Stuck and waiting, Usage
+  - the job's Inspection, Change order, Gantt and estimate parts, the saved-views bar, and the Visit list
+  - the day-by-hour and week-by-hour schedules
+- Their page titles now match the rest of the app. Data colors (job types, visit kinds, schedule lanes, roof pin kinds) stay as they are.
+- **The sign-in page's** boxes take their colors and focus ring from the design system (the old purple ring is gone).
+- No migration. Code: `core/static/core/design.css`, `templates/admin/change_list.html` (new), `core/admin.py` (`list_add_button`), `core/templates/core/login.html`, `core/templates/core/texts.html`. Tests: `core/tests/test_v2_remaining.py` (new; it fails if any page brings its own colors without joining the bridge).
