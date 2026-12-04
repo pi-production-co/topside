@@ -81,8 +81,9 @@
           <div class="sd-pick-go"><button type="submit" class="sd-btn on">Show these</button></div>
         </form>
       </details>
-      <a class="sd-btn" href="{{ nav.week_hours }}">Week by the hour</a>
-      <a class="sd-btn" href="{{ nav.week }}">Lane board</a>
+      <a class="sd-btn" href="{{ nav.week_hours }}">Week by hour</a>
+      <a class="sd-btn" href="{{ nav.week }}">Lanes</a>
+      {% include "core/_schedule_default.html" %}
     </div>
   </div>
   {% if picker.filtered %}<p class="sd-chip">Showing {{ picker.picked }} of {{ picker.total }} {% if mode == 'people' %}people &amp; subs{% else %}crews &amp; subs{% endif %} &middot; <a href="{{ nav.everyone }}" id="sd-everyone">Show everyone</a></p>{% endif %}

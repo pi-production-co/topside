@@ -1635,6 +1635,8 @@ class OnboardingProgress(Timestamped):
     tour_done_at = models.DateTimeField(null=True, blank=True)
     tour_skipped = models.BooleanField(default=False)
     done_keys = models.JSONField(default=list, blank=True, help_text="The Getting started steps this person has ticked off.")
+    # r399: which schedule page the Schedule menu opens for this person (core/schedule_pref.py). Empty = not picked yet: they are asked once.
+    schedule_view = models.CharField(max_length=10, blank=True, default="", choices=[("board", "Lanes"), ("day", "Columns"), ("week", "Week by hour")])
 
     def __str__(self):
         return f"Getting started for {self.user}"

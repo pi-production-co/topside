@@ -358,7 +358,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Schedule hub", "icon": "event_note", "link": reverse_lazy("schedule_hub"), "permission": "core.hubs.can_see_schedule"},
-                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_home"), "permission": "core.roles.sees_schedule"},
                     {"title": "Book a visit", "icon": "event_upcoming", "link": reverse_lazy("admin:core_scheduleentry_add"), "permission": "core.roles.can_add_visit"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},

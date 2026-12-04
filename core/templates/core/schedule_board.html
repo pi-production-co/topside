@@ -208,10 +208,11 @@
         </form>
       </details>
       <span class="sb-seg" role="group" aria-label="View">
-        <a href="" class="on" title="All lanes across the week">Board</a>
-        <a href="{% url 'schedule_day' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="One day, hour by hour">Day by hour</a>
+        <a href="" class="on" title="All lanes across the week">Lanes</a>
+        <a href="{% url 'schedule_day' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="One day, a column per person, hour by hour">Columns</a>
         <a href="{% url 'schedule_week_hours' %}?date={{ board.start|date:'Y-m-d' }}&mode={{ mode }}" title="A whole week, hour by hour, for one person or crew">Week by hour</a>
       </span>
+      {% include "core/_schedule_default.html" %}
       <details class="sb-pick" id="sb-opts">
         <summary class="sb-btn" title="How many weeks, and one lane per person or per crew">&#9881; {% if days_choice == 14 %}2 weeks{% else %}1 week{% endif %} &middot; {% if mode == 'people' %}People{% else %}Crews{% endif %} &#9662;</summary>
         <div class="sb-pick-pop sb-opts-pop">

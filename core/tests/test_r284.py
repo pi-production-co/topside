@@ -28,7 +28,7 @@ class ScheduleToolbarTests(PipelineTestBase):
         page = self.client.get(reverse("schedule_board")).content.decode()
         self.assertIn('id="sb-jump"', page)
         self.assertIn('aria-label="View"', page)
-        for label in ("Board", "Day by hour", "Week by hour"):
+        for label in ("Lanes", "Columns", "Week by hour"):          # r399 names
             self.assertIn(f">{label}</a>", page)
         self.assertIn(reverse("schedule_day"), page)
         self.assertIn(reverse("schedule_week_hours"), page)

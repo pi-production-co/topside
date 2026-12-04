@@ -56,7 +56,7 @@ class WeekHoursTests(R195Base):
             self.assertContains(r, reverse("schedule_status"), msg_prefix=name)
 
     def test_day_page_links_to_week_hours(self):
-        self.assertContains(self.client.get(reverse("schedule_day")), "Week by the hour")
+        self.assertContains(self.client.get(reverse("schedule_day")), ">Week by hour<")      # r399 names
 
 
 class AvailabilityTests(R195Base):

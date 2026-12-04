@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% comment %}r399: asked once, the first time someone opens Schedule (core/schedule_pref_views.py). Uses the design system tokens.{% endcomment %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .sc { max-width: 860px; }
+  .sc h1 { font-size: var(--ds-fs-xl, 1.5rem); font-weight: var(--ds-w-title, 750); margin: 0 0 4px; color: var(--ds-text); }
+  .sc-grid form { display: flex; } .sc-card { flex: 1; }
+  .sc .muted { color: var(--ds-muted); margin: 0 0 16px; }
+  .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .sc-card { display: flex; flex-direction: column; gap: 8px; text-align: left; border: 1px solid var(--ds-line); border-radius: var(--ds-r-lg, 12px); background: var(--ds-surface); color: var(--ds-text); padding: 16px 18px; cursor: pointer; font: inherit; }
+  .sc-card:hover, .sc-card:focus-visible { border-color: var(--ds-primary); box-shadow: var(--ds-shadow); }
+  .sc-card b { font-size: var(--ds-fs-lg, 1.1rem); }
+  .sc-card span { color: var(--ds-muted); font-size: var(--ds-fs-sm, .9rem); }
+  .sc-pic { display: grid; gap: 3px; height: 70px; padding: 6px; border-radius: 8px; background: var(--ds-surface-2); }
+  .sc-pic i { display: block; border-radius: 3px; background: var(--ds-tint); }
+  .sc-pic i.b { background: var(--ds-primary); opacity: .55; }
+  .sc-lanes { grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(4, 1fr); }
+  .sc-cols { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(6, 1fr); }
+  .sc-week { grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="sc" id="schedule-choose">
+  <h1>How should Schedule open?</h1>
+  <p class="muted">Pick the view you'd like to see first. You can switch views any time, and change this on Getting started.</p>
+  <div class="sc-grid">
+    {% for v in views %}
+    <form method="post" action="{% url 'schedule_choose' %}">{% csrf_token %}<input type="hidden" name="view" value="{{ v.key }}">
+      <button type="submit" class="sc-card" id="sc-{{ v.key }}">
+        <div class="sc-pic sc-{% if v.key == 'board' %}lanes{% elif v.key == 'day' %}cols{% else %}week{% endif %}" aria-hidden="true">
+          {% if v.key == "board" %}{% for i in "xxxxxxxxxxxxxxxxxxxxxxxxxxxx" %}<i class="{% cycle '' 'b' '' '' 'b' 'b' '' '' '' 'b' '' '' '' '' 'b' '' %}"></i>{% endfor %}
+          {% elif v.key == "day" %}{% for i in "xxxxxxxxxxxxxxxxxxxxxxxx" %}<i class="{% cycle 'b' '' '' 'b' 'b' '' 'b' '' '' '' 'b' '' %}"></i>{% endfor %}
+          {% else %}{% for i in "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" %}<i class="{% cycle '' 'b' '' '' 'b' '' '' 'b' 'b' '' '' '' '' 'b' %}"></i>{% endfor %}{% endif %}
+        </div>
+        <b>{{ v.name }}</b><span>{{ v.text }}</span>
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

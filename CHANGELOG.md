@@ -1553,3 +1553,17 @@ Third batch of the receptionist's list.
 - **No work items on a new visit.** They are still at the bottom of an existing visit, the only place they can be added, and still show on the job page and on crews' My day.
 - "Kind" is now "Visit type", and "Assigned crew" is "Crew".
 - No migration. Code: `core/visit_availability.py` (new), `core/visit_availability_views.py` (new, `schedule_availability` at `/app/schedule/availability/`), `core/static/core/visit_form.js` (new), `core/admin.py` (`ScheduleEntryAdminForm`), `config/urls.py`. Tests: `core/tests/test_r398_visit_form.py` (new).
+
+## r399 - Pick how Schedule opens
+
+Fourth batch of the receptionist's list.
+
+- **Each person picks the schedule view the Schedule menu opens:**
+  - **Lanes**: the whole week, one lane per person or crew.
+  - **Columns**: one day, a column per person, hour by hour.
+  - **Week by hour**: one person or crew's week, hour by hour.
+- **Asked once.** The first time someone opens Schedule from the menu without having picked, they see the three choices with a small picture of each. After that, the menu goes straight to their view.
+- **Change it any time:** on **Getting started** (How Schedule opens), or with **Make this my default** beside the view buttons on any of the three pages. The current one shows "★ Your default".
+- Links that name a view (from a job, a visit, the board's own buttons) still open that view.
+- The view buttons now use the same names everywhere: Lanes, Columns, Week by hour (they were Board / Lane board, Day by hour / One day, Week by the hour).
+- Migration `0178_r399_schedule_view` (one new blank field, `OnboardingProgress.schedule_view`). Code: `core/schedule_pref.py` (new), `core/schedule_pref_views.py` (new; `schedule_home` at `/app/schedule/start/`, `schedule_choose`), `core/templates/core/schedule_choose.html` and `_schedule_default.html` (new), `core/views.py`, `core/onboarding_views.py`, the three schedule templates, `getting_started.html`, `config/settings.py` (the menu link), `config/urls.py`. Tests: `core/tests/test_r399_schedule_view.py` (new); button names in `test_r195.py` and `test_r284.py`.
