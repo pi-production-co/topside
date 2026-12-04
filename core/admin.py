@@ -12,7 +12,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
 from unfold.decorators import action
-from unfold.widgets import UnfoldAdminRadioSelectWidget, UnfoldAdminTextInputWidget, UnfoldBooleanSwitchWidget
+from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget, UnfoldAdminRadioSelectWidget, UnfoldAdminTextInputWidget, UnfoldBooleanSwitchWidget
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
@@ -1319,24 +1319,113 @@ class MaterialTemplateAdmin(ModelAdmin):
         return obj.items.count()
 
 
+def _ids(value):
+    """Employee ids from a form's initial value: a list of ids or employees, or one id as text (the schedule board's + links pass ?employees=5)."""
+    if value in (None, ""):
+        return []
+    items = str(value).split(",") if isinstance(value, (str, int)) else value
+    out = []
+    for v in items:
+        v = getattr(v, "pk", v)
+        if str(v).strip().isdigit():
+            out.append(int(v))
+    return out
+
+
+class ScheduleEntryAdminForm(forms.ModelForm):
+    """r398: estimates and inspections pick estimators; other visits pick a crew or a sub, plus anyone else by name (core/visit_availability.py)."""
+    estimators = forms.ModelMultipleChoiceField(queryset=m.Employee.objects.none(), required=False, label="Estimator", widget=UnfoldAdminCheckboxSelectMultipleWidget)
+
+    class Meta:
+        model = m.ScheduleEntry
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        from . import visit_availability as va
+        super().__init__(*args, **kwargs)
+        current = set(self.instance.employees.values_list("pk", flat=True)) if self.instance.pk else set(_ids(self.initial.get("employees")))
+        self.fields["estimators"].queryset = va.estimators(include=current)
+        estimator_ids = set(self.fields["estimators"].queryset.values_list("pk", flat=True))
+        self.initial["estimators"] = [pk for pk in current if pk in estimator_ids]
+        if self.is_bound and not va.is_estimate_kind(self.data.get("kind")):
+            self.fields["estimators"].queryset = m.Employee.objects.all()     # hidden for this visit type: boxes ticked before switching type are ignored, never an error
+        if "employees" in self.fields:
+            f = self.fields["employees"]
+            f.queryset = m.Employee.objects.all() if self.is_bound else va.field_people(include=current)     # any employee is fine once sent
+            f.label, f.help_text = "More people", ""
+            f.widget = UnfoldAdminCheckboxSelectMultipleWidget(choices=f.choices)
+        for name, qs in (("assigned_crew", m.Crew.objects.filter(active=True)), ("assigned_subcontractor", m.Subcontractor.objects.filter(active=True))):
+            f = self.fields.get(name)
+            if f is not None:
+                keep = getattr(self.instance, f"{name}_id", None)
+                f.queryset = (qs | qs.model.objects.filter(pk=keep)).distinct() if keep else qs
+        for name, label in (("assigned_crew", "Crew"), ("assigned_subcontractor", "Or a subcontractor"), ("kind", "Visit type")):
+            if name in self.fields:
+                self.fields[name].label = label
+
+    def clean(self):
+        from . import visit_availability as va
+        cleaned = super().clean()
+        if va.is_estimate_kind(cleaned.get("kind")):
+            # an estimate or inspection goes to estimators; a crew or sub left over from switching the visit type is dropped
+            cleaned["employees"] = cleaned.get("estimators") or m.Employee.objects.none()
+            cleaned["assigned_crew"] = cleaned["assigned_subcontractor"] = None
+        return cleaned
+
+
 @admin.register(m.ScheduleEntry)
 class ScheduleEntryAdmin(ModelAdmin):
+    form = ScheduleEntryAdminForm
     list_before_template = "core/_saved_filters.html"
     list_display = ("starts_at", "ends_at", "kind", "job", "assigned_crew", "assigned_subcontractor", "status", "conflict_count")
     list_filter = ("kind", "status", "assigned_crew", "assigned_subcontractor")
     search_fields = ("job__job_number", "job__primary_contact__name", "job__primary_contact__phone", "job__site__address", "job__site__city", "assigned_crew__name", "assigned_subcontractor__company")
     date_hierarchy = "starts_at"
-    filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
-    readonly_fields = ("rescheduled_from",)    # set by the rain-out move, never by hand; as a dropdown it listed every visit ever booked and made this form crawl
+    # rescheduled_from is set by the rain-out move, never by hand; as a dropdown it listed every visit ever booked and made this form crawl
+    readonly_fields = ("rescheduled_from", "availability")
+    inlines = [VisitLineInline]
 
-    def get_exclude(self, request, obj=None):
-        """r396: a new visit has no Housecall Pro number and was not moved from anywhere."""
-        return tuple(super().get_exclude(request, obj) or ()) + (("hcp_ref", "rescheduled_from") if obj is None else ())
+    class Media:
+        js = ("core/visit_form.js",)          # r398: who to offer by visit type, and the availability calendar
+
+    # r398: a new visit asks only what a scheduler on the phone needs. It is Confirmed when saved; status, work items, the Housecall Pro
+    # number and "rescheduled from" show on an existing visit.
+    WHO = ("estimators", ("assigned_crew", "assigned_subcontractor"), "employees")
+
+    def get_fieldsets(self, request, obj=None):
+        first = ("job", "kind", ("starts_at", "ends_at"), "availability", *self.WHO, "notes")
+        if obj is None:
+            return [(None, {"fields": first})]
+        return [(None, {"fields": first + ("status",)}), ("From before", {"fields": ("rescheduled_from", "hcp_ref")})]
 
     def get_readonly_fields(self, request, obj=None):
-        return () if obj is None else super().get_readonly_fields(request, obj)
-    inlines = [VisitLineInline]
+        return ("availability",) if obj is None else super().get_readonly_fields(request, obj)
+
+    def get_inline_instances(self, request, obj=None):
+        return super().get_inline_instances(request, obj) if obj is not None else []       # work items belong to an existing visit
+
+    @admin.display(description="Who is free")
+    def availability(self, obj):
+        return format_html('<div id="va" data-url="{}" data-exclude="{}"><p class="va-note">Pick a visit type and a day to see who is free.</p></div>',
+                           reverse("schedule_availability"), obj.pk if obj and obj.pk else "")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.status = m.ScheduleEntry.Status.CONFIRMED          # booked with the customer on the phone
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        from . import visit_availability as va
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        if obj.status in va.NOT_BUSY:
+            return
+        clash = va.clashes(obj)
+        if clash:
+            parts = [timezone.localtime(e.starts_at).strftime("%a %b %d %I:%M %p").replace(" 0", " ") + f" {e.get_kind_display()} for {e.job.primary_contact.name}" for e in clash[:3]]
+            more = f" and {len(clash) - 3} more" if len(clash) > 3 else ""
+            messages.warning(request, "Saved, but this overlaps: " + "; ".join(parts) + more + ". Check the schedule.")
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("job__site")      # each visit's label names its job and address

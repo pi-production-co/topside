@@ -1536,3 +1536,20 @@ Second batch of the receptionist's list.
 - **Job type shows what was picked** on the job page, customer page, pipeline cards and the Jobs list ("Re-roof · Insurance"). The Jobs list has an **Insurance claim** filter in place of the old type filter; old saved filters on the stored type still work.
 - Finding PMP jobs now also sets the Job type to PMP. The commercial phases chart and the business-name suggestions also count jobs marked Commercial.
 - Migration `0177_r396b_one_job_type` (choices and labels only; no data is changed). Code: `core/models.py`, `core/job_class.py` (`job_type_for`, `form_values`), `core/job_names.py` (`follow_type`), `core/admin.py` (job form, `InsuranceJobsFilter`), `core/static/core/job_name.js`, `core/pipeline.py`, `core/phases.py`, `core/lead_score.py`, `core/customer_moves.py`, `core/pmp_scan.py`, job, customer and pipeline templates. Tests: `core/tests/test_r396_job_form.py` (new); wording updates in five older tests.
+
+
+## r398 - Add schedule entry: who is free, and only what a scheduler needs
+
+Third batch of the receptionist's list.
+
+- **Who is free.** Right under the date and time, the form shows the week around the chosen day:
+  - For **estimates and inspections**: each estimator's bookings. For **every other visit**: each crew's and subcontractor's, plus anyone added by name.
+  - Cancelled and rained-out visits don't count. A crew's visits also count for each of its members.
+  - **Click a day** to move the visit there. **Click a name** to pick them. Arrows move a week at a time.
+  - The people picked move to the top, and if the chosen time overlaps something they already have, a warning says what (for example "Sam Reyes already has estimate appointment 9:30 AM-10:30 AM (Dalton)").
+  - Nothing is blocked. If it's saved anyway, a message after Save lists the overlaps.
+- **People by visit type.** Estimates and inspections show an **Estimator** checklist: people with the Sales role, or who are the Estimator on any job. Other visits show **Crew**, **Or a subcontractor**, and a **More people** checklist (crew leads, laborers, project managers, estimators and anyone in a crew), in place of the side-by-side picker. Switching an estimate to another type, or back, never keeps the other type's choices. The schedule board's + links still fill in the person, crew or sub.
+- **No status on a new visit.** It is saved as **Confirmed**, since it was booked with the customer on the phone. Status still shows on an existing visit for rain-outs, cancellations and done.
+- **No work items on a new visit.** They are still at the bottom of an existing visit, the only place they can be added, and still show on the job page and on crews' My day.
+- "Kind" is now "Visit type", and "Assigned crew" is "Crew".
+- No migration. Code: `core/visit_availability.py` (new), `core/visit_availability_views.py` (new, `schedule_availability` at `/app/schedule/availability/`), `core/static/core/visit_form.js` (new), `core/admin.py` (`ScheduleEntryAdminForm`), `config/urls.py`. Tests: `core/tests/test_r398_visit_form.py` (new).
