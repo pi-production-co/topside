@@ -19,6 +19,20 @@
   .ph tfoot td { font-weight:750; }
   .ph .tot { font-weight:700; } .ph .ot { color:var(--warn); font-weight:700; } .ph .dim { color:var(--muted); }
   .ph .note { margin-top:10px; color:var(--muted); font-size:.85rem; max-width:760px; }
+  /* r402: each person's time entries under their row */
+  .ph-tog { font:inherit; font-weight:650; color:var(--text); background:none; border:0; padding:0; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .ph-tog::before { content:"\25B8"; color:var(--muted); display:inline-block; transition:transform .15s; }
+  .ph-tog[aria-expanded="true"]::before { transform:rotate(90deg); }
+  .ph .jt { font-weight:700; background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .ph tr.ph-kids > td { padding:0 0 10px 28px; border-top:0; text-align:left; position:static; }
+  .ph-sub { width:auto !important; min-width:640px; font-size:.86rem !important; border:1px solid var(--line); border-radius:8px; }
+  .ph-sub th, .ph-sub td { padding:5px 10px !important; text-align:left !important; position:static !important; }
+  .ph-sub td.n, .ph-sub th.n { text-align:right !important; }
+  .ph-sub thead th { font-size:.7rem; }
+  .ph-sub form { display:inline; margin:0; }
+  .ph-mini { font:inherit; font-size:.8rem; font-weight:650; padding:3px 10px; border-radius:6px; border:1px solid var(--accent); background:var(--bg); color:var(--accent); cursor:pointer; }
+  .ph-mini.fill { background:var(--accent); color:#fff; }
+  .ph .ok { color:#15803d; font-weight:650; } .dark .ph .ok { color:#4ade80; }
 </style>
 {% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -33,24 +47,50 @@
     <label>Week of <input type="date" name="week" value="{{ week_value }}" onchange="this.form.submit()"></label>
     <a class="ph-btn" href="?week={{ rep.next.isoformat }}">Next week &rarr;</a>
     <a class="ph-btn primary" href="{{ csv_url }}">Download CSV</a>
+    <button type="button" class="ph-btn" id="ph-all" data-open="{% if open_all %}1{% endif %}">{% if open_all %}Hide all entries{% else %}Show all entries{% endif %}</button>
   </form>
   <p class="lead" style="margin-bottom:8px"><b>{{ rep.monday|date:"M j" }} to {{ rep.sunday|date:"M j, Y" }}</b>
     {% if rep.totals.unapproved %} &middot; <a href="{{ unapproved_url }}" style="color:var(--warn)">{{ rep.totals.unapproved }} entr{{ rep.totals.unapproved|pluralize:"y,ies" }} not approved yet</a>{% endif %}
     {% if rep.totals.open %} &middot; <a href="{{ open_url }}" style="color:var(--warn)">{{ rep.totals.open }} still clocked in (not counted)</a>{% endif %}</p>
   <div class="ph-wrap"><table>
-    <thead><tr><th>Person</th><th>Total</th><th>Over 40</th><th>Not approved</th><th>Job</th><th>Shop</th><th>Travel</th><th>Training</th><th>Office</th>{% for d in days %}<th>{{ d|date:"D n/j" }}</th>{% endfor %}</tr></thead>
+    <thead><tr><th>Person</th><th>Total</th><th>Over 40</th><th>Not approved</th><th>Job</th><th>Travel</th><th>Job + travel</th><th>Shop</th><th>Training</th><th>Office</th>{% for d in days %}<th>{{ d|date:"D n/j" }}</th>{% endfor %}</tr></thead>
     <tbody>
-    {% for r in rep.rows %}<tr><td>{{ r.name }}{% if r.open %} <span class="dim">(clocked in)</span>{% endif %}</td>
+    {% for r in rep.rows %}{% with pid=r.id|stringformat:"s" %}<tr id="p{{ r.id }}"><td><button type="button" class="ph-tog" aria-controls="k{{ r.id }}" aria-expanded="{% if open_all or opened == pid %}true{% else %}false{% endif %}">{{ r.name }}</button>{% if r.open %} <span class="dim">(clocked in)</span>{% endif %}</td>
       <td class="tot">{{ r.total|floatformat:2 }}</td><td class="{% if r.overtime %}ot{% else %}dim{% endif %}">{{ r.overtime|floatformat:2 }}</td><td class="{% if r.unapproved %}ot{% else %}dim{% endif %}">{{ r.unapproved }}</td>
-      <td>{{ r.kinds.job|floatformat:2 }}</td><td>{{ r.kinds.shop|floatformat:2 }}</td><td>{{ r.kinds.travel|floatformat:2 }}</td><td>{{ r.kinds.training|floatformat:2 }}</td><td>{{ r.kinds.office|floatformat:2 }}</td>
+      <td>{{ r.kinds.job|floatformat:2 }}</td><td>{{ r.kinds.travel|floatformat:2 }}</td><td class="jt">{{ r.job_travel|floatformat:2 }}</td><td>{{ r.kinds.shop|floatformat:2 }}</td><td>{{ r.kinds.training|floatformat:2 }}</td><td>{{ r.kinds.office|floatformat:2 }}</td>
       {% for h in r.days %}<td class="{% if not h %}dim{% endif %}">{{ h|floatformat:2 }}</td>{% endfor %}</tr>
-    {% empty %}<tr><td colspan="15" style="text-align:center" class="dim">Nobody clocked in that week.</td></tr>{% endfor %}
+    <tr class="ph-kids" id="k{{ r.id }}"{% if not open_all and opened != pid %} hidden{% endif %}><td colspan="17">
+      <table class="ph-sub">
+        <thead><tr><th>Job</th><th>Day</th><th>In</th><th>Out</th><th class="n">Break</th><th class="n">Hours</th><th>Approved</th>{% if can_change %}<th>{% if r.unapproved_ids %}<form method="post" action="{% url 'payroll_hours_approve' %}">{% csrf_token %}<input type="hidden" name="ids" value="{{ r.unapproved_ids }}"><input type="hidden" name="week" value="{{ week_value }}"><input type="hidden" name="person" value="{{ r.id }}"><button class="ph-mini fill" type="submit">Approve all</button></form>{% endif %}</th>{% endif %}</tr></thead>
+        <tbody>{% for e in r.entries %}<tr>
+          <td>{% if e.job_id %}{{ e.job }}{% else %}<span class="dim">{{ e.job }}</span>{% endif %}{% if e.flag %} <span class="ot" title="Punched far from the job, or no location">&#9888;</span>{% endif %}</td>
+          <td>{{ e.clock_in|date:"D n/j" }}</td><td>{{ e.clock_in|time:"g:i A" }}</td><td>{% if e.open %}<span class="ot">still in</span>{% else %}{{ e.clock_out|time:"g:i A" }}{% endif %}</td>
+          <td class="n {% if not e.break_minutes %}dim{% endif %}">{{ e.break_minutes }} min</td><td class="n tot">{% if e.open %}<span class="dim">-</span>{% else %}{{ e.hours|floatformat:2 }}{% endif %}</td>
+          <td>{% if e.approved %}<span class="ok">&#10003; Yes</span>{% elif e.open %}<span class="dim">-</span>{% else %}<span class="ot">Not yet</span>{% endif %}</td>
+          {% if can_change %}<td>{% if not e.approved and not e.open %}<form method="post" action="{% url 'payroll_hours_approve' %}">{% csrf_token %}<input type="hidden" name="ids" value="{{ e.id }}"><input type="hidden" name="week" value="{{ week_value }}"><input type="hidden" name="person" value="{{ r.id }}"><button class="ph-mini" type="submit">Approve</button></form> {% endif %}<a href="{% url 'admin:core_timeentry_change' e.id %}">Edit</a></td>{% endif %}
+        </tr>{% endfor %}</tbody>
+      </table>
+    </td></tr>{% endwith %}
+    {% empty %}<tr><td colspan="17" style="text-align:center" class="dim">Nobody clocked in that week.</td></tr>{% endfor %}
     </tbody>
     {% if rep.rows %}<tfoot><tr><td>All</td>
       <td>{{ rep.totals.total|floatformat:2 }}</td><td>{{ rep.totals.overtime|floatformat:2 }}</td><td>{{ rep.totals.unapproved }}</td>
-      <td>{{ rep.totals.kinds.job|floatformat:2 }}</td><td>{{ rep.totals.kinds.shop|floatformat:2 }}</td><td>{{ rep.totals.kinds.travel|floatformat:2 }}</td><td>{{ rep.totals.kinds.training|floatformat:2 }}</td><td>{{ rep.totals.kinds.office|floatformat:2 }}</td>
+      <td>{{ rep.totals.kinds.job|floatformat:2 }}</td><td>{{ rep.totals.kinds.travel|floatformat:2 }}</td><td class="jt">{{ rep.totals.job_travel|floatformat:2 }}</td><td>{{ rep.totals.kinds.shop|floatformat:2 }}</td><td>{{ rep.totals.kinds.training|floatformat:2 }}</td><td>{{ rep.totals.kinds.office|floatformat:2 }}</td>
       {% for h in rep.totals.days %}<td>{{ h|floatformat:2 }}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table></div>
-  <p class="note">An entry counts on the day it was clocked in. "Over 40" is simply total hours above 40 in the week, a helper for whoever runs payroll. Fix wrong hours under Time entries or Time corrections, then approve them before paying.</p>
+  <p class="note">Click a name to see their time entries, sorted by job. <b>Job + travel</b> is time on jobs plus travel. An entry counts on the day it was clocked in. "Over 40" is total hours above 40 in the week, a helper for whoever runs payroll. Fix wrong hours with Edit or under Time corrections, then approve them before paying.</p>
 </div>
+<script>
+(function () {
+  function show(btn, on) { btn.setAttribute('aria-expanded', on ? 'true' : 'false'); document.getElementById(btn.getAttribute('aria-controls')).hidden = !on; }
+  var togs = document.querySelectorAll('.ph-tog');
+  togs.forEach(function (b) { b.addEventListener('click', function () { show(b, b.getAttribute('aria-expanded') !== 'true'); }); });
+  var all = document.getElementById('ph-all');
+  if (all) all.addEventListener('click', function () {
+    var on = !all.dataset.open; all.dataset.open = on ? '1' : '';
+    togs.forEach(function (b) { show(b, on); });
+    all.textContent = on ? 'Hide all entries' : 'Show all entries';
+  });
+})();
+</script>
 {% endblock %}

@@ -1588,3 +1588,11 @@ Last batch of the receptionist's list.
 - **Off until you turn it on:** Setup -> Branding -> Appointment reminder texts -> **Ask customers to agree to texts**. It also needs the Twilio number set up.
 - Fix: street view no longer pauses its lookups for an hour when Google's answer has no position (only a real refusal pauses).
 - Migration `0180_r401_text_consent_ask` (the switch on Branding, and "Asked by text on" on Contact). Code: `core/text_ask.py` (new), `core/texting.py`, `core/admin.py`, `core/models.py`, `core/streetview.py`. Tests: `core/tests/test_r401_text_ask.py` (new), `test_r400_street_view.py`.
+
+## r402 - Time entries under each person on Payroll hours
+
+- **Click a name on Payroll hours** to open that person's time entries for the week underneath their row, sorted by job name (shop, travel, training and office time after the jobs). Each entry shows the day, in and out times, break, hours, whether it is approved, and a warning sign when the punch was far from the job. **Show all entries** opens everyone at once.
+- **Approve right there:** **Approve** on one entry, or **Approve all** for the person's finished entries that week. Entries still clocked in can't be approved. **Edit** opens the time entry. Approving needs permission to change time entries; everyone else just sees the list. The Time entries page is unchanged and still works as before.
+- **New Job + travel column:** time on jobs plus travel, for each person and in the All row. Columns now read Job, Travel, Job + travel, Shop, Training, Office. The CSV keeps its existing columns in the same order and adds **Job + travel** at the end, so anything that reads it keeps working.
+- Fix: street view pauses its lookups for an hour only when Google refuses or says the key is over its limit, not after any other odd answer. Its tests now start with no pause left over from other tests.
+- No migration. Code: `core/payroll_hours.py`, `core/payroll_views.py`, `config/urls.py`, `payroll_hours.html`, `core/streetview.py`. Tests: `core/tests/test_r402_payroll_entries.py` (new), `test_r400_street_view.py`.

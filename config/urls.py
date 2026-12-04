@@ -312,6 +312,7 @@ urlpatterns = [
     path("app/subs/<int:pk>/po/", admin.site.admin_view(order_views.sub_po), name="sub_po"),
     path("app/payroll/hours/", admin.site.admin_view(payroll_views.payroll_page), name="payroll_hours"),
     path("app/payroll/hours.csv", admin.site.admin_view(payroll_views.payroll_csv), name="payroll_hours_csv"),
+    path("app/payroll/hours/approve/", admin.site.admin_view(payroll_views.payroll_approve), name="payroll_hours_approve"),
     path("app/reports/", admin.site.admin_view(report_views.report_page), name="report_builder"),
     path("app/reports/save/", admin.site.admin_view(report_views.report_save), name="report_save"),
     path("app/reports/assign/", admin.site.admin_view(report_views.report_assign), name="report_assign"),

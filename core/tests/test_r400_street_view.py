@@ -17,6 +17,7 @@ HOUSE = (Decimal("34.750000"), Decimal("-92.290000"))
 class Rules(EstimateBase):
     def setUp(self):
         super().setUp()
+        streetview._paused_until = 0.0
         self.prop = self.job.site
         Property.objects.filter(pk=self.prop.pk).update(latitude=HOUSE[0], longitude=HOUSE[1])
         self.prop.refresh_from_db()
@@ -78,6 +79,7 @@ class Rules(EstimateBase):
 class Pages(EstimateBase):
     def setUp(self):
         super().setUp()
+        streetview._paused_until = 0.0
         Property.objects.filter(pk=self.job.site.pk).update(latitude=HOUSE[0], longitude=HOUSE[1])
 
     def test_customer_page_street_first_with_from_above(self):

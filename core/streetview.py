@@ -28,6 +28,7 @@ EMBED_URL = "https://www.google.com/maps/embed/v1/streetview"
 RADIUS_M = 60              # how far from the house a street photo may be
 LOOKUPS_PER_PAGE = 4
 PAUSE_AFTER_REFUSAL = 3600   # seconds: Google said no (the Street View Static API isn't on for the key, or over the limit); don't ask on every page
+REFUSED = ("REQUEST_DENIED", "OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT")
 _paused_until = 0.0
 
 
@@ -70,8 +71,8 @@ def look_up(prop):
     elif status in ("ZERO_RESULTS", "NOT_FOUND"):
         prop.street_lat = prop.street_lng = prop.street_heading = None
         prop.street_state = "none"
-    elif status == "OK":
-        return ""                                   # an answer with no position: try again later, no pause
+    elif status not in REFUSED:
+        return ""                                   # an odd answer (or one with no position): try again later, no pause
     else:
         log.warning("street view lookup refused (%s): is the Street View Static API on for the Google Maps key?", status)
         _paused_until = time.monotonic() + PAUSE_AFTER_REFUSAL
