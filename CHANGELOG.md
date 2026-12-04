@@ -1596,3 +1596,9 @@ Last batch of the receptionist's list.
 - **New Job + travel column:** time on jobs plus travel, for each person and in the All row. Columns now read Job, Travel, Job + travel, Shop, Training, Office. The CSV keeps its existing columns in the same order and adds **Job + travel** at the end, so anything that reads it keeps working.
 - Fix: street view pauses its lookups for an hour only when Google refuses or says the key is over its limit, not after any other odd answer. Its tests now start with no pause left over from other tests.
 - No migration. Code: `core/payroll_hours.py`, `core/payroll_views.py`, `config/urls.py`, `payroll_hours.html`, `core/streetview.py`. Tests: `core/tests/test_r402_payroll_entries.py` (new), `test_r400_street_view.py`.
+
+## r403 - Job page property card, and a compact Add contact
+
+- **Job page:** street view and the roof now sit **side by side in one "The property" card** in the wide column, under Where this job stands, instead of stacked in the narrow column under Money. Both pictures are the same size; with only one of them, it takes half the width. The narrow column now holds just Money. A login that can't see money gets the full width.
+- **Add contact is compact:** the customer's details sit two to a row (Name and Contact person, Phone and Email, Preferred contact and Source). **Properties come right under them**, with an empty address row ready to fill in, then Other points of contact, then the message settings last. Notes boxes on those rows are one line tall. Map position (latitude and longitude) is left off a new customer's address row because it fills in by itself; the edit form still has it. The edit form uses the same order.
+- On narrow screens the fields stack one per row as before. No migration. Code: `core/admin.py`, `templates/admin/core/contact/change_form.html` (new), `job_overview.html`. Tests: `core/tests/test_r403_layout.py` (new).

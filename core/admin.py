@@ -318,6 +318,15 @@ class PropertyInline(TabularInline):
     form = PropertyForm
     extra = 0
 
+    def get_extra(self, request, obj=None, **kwargs):
+        return 1 if obj is None else 0                   # r403: a new customer starts with an empty address row ready to fill in
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if obj is None:                                  # r403: new customer: the map position fills in by itself once the address is saved
+            fields = [f for f in fields if f not in ("latitude", "longitude")]
+        return fields
+
 
 # --------------------------------------------------------------------------
 # Main admins
@@ -738,17 +747,18 @@ class ContactAdmin(ModelAdmin):
     ordering = ("-pk",)                  # newest first: a contact you just added is the first one in every customer picker (it had no order at all, so a new one could sit anywhere in the list)
     list_filter = (("created_at", DateFieldListFilter),)          # the dashboard's "New customers" card links here
     search_fields = ("name", "contact_person", "phone", "email", "hcp_id", "properties__address", "properties__zip_code", "jobs__job_number", "people__name", "people__phone", "people__email")
-    inlines = [ContactPersonInline, PropertyInline]
+    inlines = [PropertyInline, ContactPersonInline]          # r403: addresses first, right under the customer's details
     fieldsets = (
-        (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
-        ("Automatic messages", {"fields": ("no_review", "no_deposit_link")}),
-        ("Text messages", {"fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out", "sms_ask_sent_at")}),
+        # r403: two fields to a row so the whole form fits without scrolling; Properties sit right under this (admin/core/contact/change_form.html)
+        (None, {"fields": (("name", "contact_person"), ("phone", "email"), ("preferred_contact", "source"), "hcp_id")}),
+        ("Automatic messages", {"fields": (("no_review", "no_deposit_link"),)}),
+        ("Text messages", {"fields": (("sms_consent_how", "sms_consent_at"), ("sms_opt_out", "sms_ask_sent_at"))}),
     )
     readonly_fields = ("sms_ask_sent_at",)
 
     def get_fieldsets(self, request, obj=None):
         sets = super().get_fieldsets(request, obj)
-        return without_fields(sets, ("hcp_id",)) if obj is None else sets          # r396: not something anyone types for a new customer
+        return without_fields(sets, ("hcp_id", "sms_ask_sent_at")) if obj is None else sets          # r396: not something anyone types for a new customer
 
     def save_model(self, request, obj, form, change):
         if obj.sms_consent_how and not obj.sms_consent_at:
