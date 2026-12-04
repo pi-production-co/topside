@@ -124,6 +124,16 @@
   .jo-card h2, .jo-att > h2 { font-size:1rem; font-weight:650; text-transform:none; letter-spacing:-.01em; color:var(--ds-text); margin:0 0 12px; }
   .jo-card h2 small { font-weight:500; }
   .jo-grid { gap:16px; }
+  /* r403: the property card: street view and roof side by side, same size */
+  .jo-main.solo { grid-template-columns:minmax(0,1fr); }
+  .jo .jo-place .jo-place-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+  @media (max-width:600px) { .jo .jo-place .jo-place-row { grid-template-columns:minmax(0,1fr); } }
+  .jo-place h2 small { margin-left:6px; font-size:.85rem; }
+  .jo-place h3 { margin:0 0 8px; font-size:.85rem; font-weight:650; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .jo .jo-place .jo-street, .jo .jo-place .jo-roofview { padding:0; margin:0; min-width:0; }
+  .jo .jo-place .jo-street-map, .jo .jo-place .jo-rv-pic { aspect-ratio:1/1; width:100%; max-width:none; }
+  .jo .jo-place .jo-rv-empty { min-height:160px; }
+  .jo .jo-place .jo-rv-txt { margin:10px 0 0; }
   /* r394: people on this job */
   .jo-team { list-style:none; margin:0 0 10px; padding:0; }
   .jo-team li { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:7px 0; border-top:1px solid var(--line); }
@@ -213,7 +223,7 @@
     <a href="#jo-notes">Notes <small>{{ info.counts.notes }}</small></a>
   </nav>
 
-  <div class="jo-main" id="jo-overview">
+  <div class="jo-main{% if not can_see_money %} solo{% endif %}" id="jo-overview">
     <div class="jo-col">
       <section class="jo-card jo-att" id="jo-attention" aria-labelledby="jo-att-h">
         <h2 id="jo-att-h">Needs attention{% if attention %} <span class="jo-count">{{ attention|length }}</span>{% endif %}</h2>
@@ -260,10 +270,26 @@
         </div>
         {% if status.past_holds %}<details style="margin-top:8px"><summary class="sm">Earlier holds ({{ status.past_holds|length }})</summary><ul class="plain">{% for h in status.past_holds %}<li class="sm">{{ h.text }} &middot; {{ h.started|date:"M j" }} to {{ h.cleared|date:"M j" }} ({{ h.days }} day{{ h.days|pluralize }})</li>{% endfor %}</ul></details>{% endif %}
       </section>
+      {% if street.embed_url or street.link or street.state == "none" or roof_panel %}<section class="jo-card jo-place" id="jo-place" aria-label="The property">{# r403: street view and the roof side by side in the wide column #}
+        {% if address %}<h2>The property <small class="sm">{{ address }}</small></h2>{% else %}<h2>The property</h2>{% endif %}
+        <div class="jo-place-row">
+        {% if street.embed_url or street.link or street.state == "none" %}<div class="jo-street" id="jo-street">{# r400: the house from the street #}
+          <h3>Street view</h3>
+          {% if street.embed_url %}<div class="jo-street-map"><iframe src="{{ street.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Street view of {{ address|default:'this job' }}" allowfullscreen></iframe></div>
+          {% elif street.state == "none" %}<div class="jo-rv-empty"><p class="sm">Google has no street photos here.</p></div>
+          {% else %}<div class="jo-rv-empty"><a class="jo-btn" href="{{ street.link }}" target="_blank" rel="noopener">Open street view &#8599;</a></div>{% endif %}
+        </div>{% endif %}
+        {% if roof_panel %}<div class="jo-roofview" id="{% if roofview %}jo-roofview{% else %}jo-roof-panel{% endif %}">
+          <h3>Roof</h3>
+          {% if roofview %}<a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof at {{ address|default:'this job' }}" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%" aria-hidden="true">{{ p.number }}</span>{% endfor %}</a>
+          {% else %}<div class="jo-rv-empty" id="jo-roof-empty"><span aria-hidden="true" class="jo-rv-icon">&#8962;</span><p>No roof picture yet.</p><p class="sm">Add a satellite view or upload a drawing on the roof pins page.</p></div>{% endif %}
+          <p class="jo-rv-txt">{% if roofview.open %}<b>{{ roofview.open }} open pin{{ roofview.open|pluralize }} on the roof</b> &nbsp;{% endif %}<a class="jo-btn" href="{{ roof_url }}">Open roof pins</a></p>
+        </div>{% endif %}
+        </div>
+      </section>{% endif %}
     </div>
 
-    <aside class="jo-side" aria-label="Money and the roof">
-      {% if can_see_money %}
+    {% if can_see_money %}<aside class="jo-side" aria-label="Money">
       <section class="jo-card jo-money-card" id="jo-money">
         <h2>Money</h2>
         <div class="jo-big">{{ money_fmt.contract }}</div>
@@ -288,21 +314,7 @@
           {% if can_edit %}<p class="sm" style="margin:6px 0 0"><a href="{% url 'qbo_job_detail' job.pk %}">{% if info.money.split %}Replace{% else %}Add{% endif %} the QuickBooks detail report for this job</a></p>{% endif %}
         </details>{% endif %}
       </section>
-      {% endif %}
-      {% if street.embed_url or street.link or street.state == "none" %}<section class="jo-card jo-street" id="jo-street">{# r400: the house from the street; the Roof card below is the view from above #}
-        <h2>Street view</h2>
-        {% if street.embed_url %}<div class="jo-street-map"><iframe src="{{ street.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Street view of {{ address|default:'this job' }}" allowfullscreen></iframe></div>
-        {% elif street.state == "none" %}<p class="sm" style="margin:0">Google has no street photos here.</p>
-        {% else %}<p style="margin:0"><a class="jo-btn" href="{{ street.link }}" target="_blank" rel="noopener">Open street view &#8599;</a></p>{% endif %}
-      </section>{% endif %}
-      {% if roof_panel %}<section class="jo-card jo-roofview" id="{% if roofview %}jo-roofview{% else %}jo-roof-panel{% endif %}">
-        <h2>Roof</h2>
-        {% if roofview %}<a class="jo-rv-pic" href="{{ roof_url }}" aria-label="Open the roof pins"><img src="{{ roofview.image }}" alt="The roof at {{ address|default:'this job' }}" loading="lazy">{% for p in roofview.pins %}<span class="jo-rv-pin" style="left:{{ p.left|stringformat:'.2f' }}%;top:{{ p.top|stringformat:'.2f' }}%" aria-hidden="true">{{ p.number }}</span>{% endfor %}</a>
-        {% else %}<div class="jo-rv-empty" id="jo-roof-empty"><span aria-hidden="true" class="jo-rv-icon">&#8962;</span><p>No roof picture yet.</p><p class="sm">Add a satellite view or upload a drawing on the roof pins page.</p></div>{% endif %}
-        <div class="jo-rv-txt">{% if roofview.open %}<p><b>{{ roofview.open }} open pin{{ roofview.open|pluralize }} on the roof</b></p>{% endif %}{% if address %}<p class="sm">{{ address }}</p>{% endif %}
-          <p><a class="jo-btn" href="{{ roof_url }}">Open roof pins</a></p></div>
-      </section>{% endif %}
-    </aside>
+    </aside>{% endif %}
   </div>
   <div class="jo-grid">
     <section class="jo-card">
