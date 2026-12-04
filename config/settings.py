@@ -317,7 +317,8 @@ UNFOLD = {
     "STYLES": [lambda request: static("core/design.css"),             # r379: the design system: tokens, type and shared pieces for every page
                lambda request: static("core/admin_fixes.css")],        # small layout fixes (core/static/core/admin_fixes.css)
     "SCRIPTS": [lambda request: static("core/time_choices.js"),         # a fuller time picker on every time box (see the file)
-                lambda request: static("core/assistant.js"),          # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
+                lambda request: static("core/phone_format.js"),       # r396: phone boxes format as 501-555-0123 while typing
+                lambda request: static("core/assistant.js"),         # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
                 lambda request: static("core/tour.js")],              # the welcome tour, shown once to a new login (core/onboarding.py)
     "SIDEBAR": {
         "show_search": True,

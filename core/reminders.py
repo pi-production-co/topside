@@ -89,7 +89,7 @@ def _row(entry, brand):
         row.update(state="skip", why="No usable phone number")
     elif text_consent.consent_block(contact, brand):
         row.update(state="skip", why="Has not agreed to get texts yet")
-    elif contact.preferred_contact != contact.Channel.SMS:
+    elif contact.preferred_contact != contact.Channel.SMS and not contact.sms_consent_at:      # r396: agreeing to texts is enough, whatever way they like to be reached
         row.update(auto=False, why=f"Prefers a {contact.get_preferred_contact_display().lower()}, so it is not sent automatically")
     if row["state"] == "ready" and tries >= MAX_TRIES:
         row.update(auto=False, why="Failed 3 times; check the number, then press Send")

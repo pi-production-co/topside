@@ -1507,3 +1507,15 @@ From the business development list.
 - Rep initials not tied to anyone are listed with how many jobs they cover. Only confirmed matches from the Match page count. Every change is saved on the job, so it shows in the job's history.
 - After deploying, press **Check the connection** on the QuickBooks link page once so the next pull brings in the Reps.
 - Migration `0175_qbd_sales_reps` (two new blank fields: `Employee.qb_rep`, `QbdRecord.rep`). Code: `core/qbd.py` (Sales Rep read, Rep kept on customer:job records), `core/qbd_reps.py` (new), `core/qbd_views.py` (`reps_page`), `core/templates/core/qbd_reps.html` (new), `core/templates/core/qbd_link.html`, `config/urls.py`. Tests: `core/tests/test_qbd_reps.py` (new), `core/tests/test_qbd.py` (the full read now includes Sales Reps).
+
+## r396 - Quick fixes from the receptionist's list
+
+First batch of the receptionist's list for the Add job, Add schedule entry and Add contact pages.
+
+- **No more "Save and continue editing"** on any form. Save goes back to where you came from; Cancel and Save and add another stay.
+- **Phone numbers format themselves** as you type: 5015550123 becomes 501-555-0123, and a leading 1 is dropped. Works on every phone box. Numbers starting with + and numbers with an extension are left as typed. Numbers already saved change only when someone edits them.
+- **Preferred contact now defaults to Call** for new customers. Existing customers keep what they have.
+  - Reminder texts: a customer who has agreed to texts now gets automatic reminders whatever their preferred contact. A customer who prefers a call and hasn't agreed still shows on the reminders list with a Send button, as before.
+- **Shorter explanations** on the Add contact, Add job and Add schedule entry forms. The long notes under boxes are cut to a few words or removed, along with the two paragraphs at the top of the customer form's Automatic messages and Text messages sections.
+- **New-record forms skip boxes with nothing to say yet:** the Housecall Pro ID (customers and jobs), Housecall Pro job number and "rescheduled from" (visits), and the Photos and Job costing lines on a new job. They still show on existing records.
+- Migration `0176_r396_shorter_help_call_default` (help text and the new default only; no data changes). Code: `templates/admin/submit_line.html`, `core/static/core/phone_format.js` (new), `config/settings.py`, `core/models.py`, `core/admin.py` (`without_fields`), `core/reminders.py`. Tests: `core/tests/test_r396_quick_fixes.py` (new), `core/tests/test_cancel_button.py`, `core/tests/common.py` (the reminder test customer prefers texts).

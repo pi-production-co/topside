@@ -483,7 +483,7 @@ class ReminderBase(PipelineTestBase):
         self.local_now = timezone.localtime().replace(hour=17, minute=0, second=0, microsecond=0)
         self.now = self.local_now
         self.hayes = self.job("scheduled", name="Pat Hayes", address="12 Oak St")
-        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(phone="(501) 555-0123")
+        Contact.objects.filter(pk=self.hayes.primary_contact_id).update(phone="(501) 555-0123", preferred_contact="sms")      # r396: new customers default to Call
         self.env = mock.patch.dict("os.environ", TWILIO_ENV)
         self.env.start()
         self.addCleanup(self.env.stop)

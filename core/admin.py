@@ -26,6 +26,22 @@ from . import models as m
 from .dollars import DollarsMixin
 
 
+def without_fields(fieldsets, drop):
+    """The same fieldsets with the named fields taken out (rows of several fields keep the rest; empty rows go)."""
+    out = []
+    for name, opts in fieldsets:
+        rows = []
+        for row in opts.get("fields", ()):
+            if isinstance(row, (tuple, list)):
+                row = tuple(f for f in row if f not in drop)
+                if row:
+                    rows.append(row if len(row) > 1 else row[0])
+            elif row not in drop:
+                rows.append(row)
+        out.append((name, {**opts, "fields": tuple(rows)}))
+    return out
+
+
 class ModelAdmin(DollarsMixin, _ModelAdmin):
     """Unfold admin that shows `*_cents` fields as dollars, and (r390) goes back to the page you came from after Save or Delete
     (core/return_to.py)."""
@@ -569,7 +585,9 @@ class JobAdmin(ModelAdmin):
         if self._may_renumber(request, obj):
             sets = [(name, {**opts, "fields": tuple(opts["fields"]) + ("new_job_number",)} if name == "Details" else opts) for name, opts in sets]
         if obj is not None and obj.pk and job_days.build(obj):
-            sets.insert(1, ("Days", {"description": "What happened on each day of this job: who worked it, the hours, photos and notes.", "fields": ("days_display",)}))
+            sets.insert(1, ("Days", {"fields": ("days_display",)}))
+        if obj is None:
+            sets = without_fields(sets, ("hcp_id", "photos_link", "cost_summary_display"))     # r396: nothing to show yet on a new job
         return sets
 
     @admin.display(description="Contract")
@@ -661,15 +679,13 @@ class ContactAdmin(ModelAdmin):
     inlines = [ContactPersonInline, PropertyInline]
     fieldsets = (
         (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
-        ("Automatic messages", {
-            "description": "Reviews: tick for a customer who had a bad experience, so they are never sent a review request (by hand or by an automation). Deposit links: tick when a person should ask this customer for the deposit, not an automation.",
-            "fields": ("no_review", "no_deposit_link"),
-        }),
-        ("Text messages", {
-            "description": "Customers can agree to texts on your text sign-up page, which fills this in for them. If someone says yes out loud or on a form, pick how below and the date is filled in when you save. Reminder and review texts go only to customers who agreed (Setup > Branding).",
-            "fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out"),
-        }),
+        ("Automatic messages", {"fields": ("no_review", "no_deposit_link")}),
+        ("Text messages", {"fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out")}),
     )
+
+    def get_fieldsets(self, request, obj=None):
+        sets = super().get_fieldsets(request, obj)
+        return without_fields(sets, ("hcp_id",)) if obj is None else sets          # r396: not something anyone types for a new customer
 
     def save_model(self, request, obj, form, change):
         if obj.sms_consent_how and not obj.sms_consent_at:
@@ -1251,6 +1267,13 @@ class ScheduleEntryAdmin(ModelAdmin):
     filter_horizontal = ("employees",)
     autocomplete_fields = ("job",)
     readonly_fields = ("rescheduled_from",)    # set by the rain-out move, never by hand; as a dropdown it listed every visit ever booked and made this form crawl
+
+    def get_exclude(self, request, obj=None):
+        """r396: a new visit has no Housecall Pro number and was not moved from anywhere."""
+        return tuple(super().get_exclude(request, obj) or ()) + (("hcp_ref", "rescheduled_from") if obj is None else ())
+
+    def get_readonly_fields(self, request, obj=None):
+        return () if obj is None else super().get_readonly_fields(request, obj)
     inlines = [VisitLineInline]
 
     def get_queryset(self, request):

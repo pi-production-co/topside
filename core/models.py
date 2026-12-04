@@ -76,21 +76,21 @@ class Contact(Timestamped):
         CALL = "call", "Call"
         EMAIL = "email", "Email"
 
-    name = models.CharField(max_length=200, help_text="What shows everywhere. For a business, type the business name (for example Willow Creek Apartments) and put the person you deal with in Contact person.")
-    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: who you deal with. Greetings in texts and emails say Hi and this person's first name.")
+    name = models.CharField(max_length=200, help_text="For a business, the business name.")
+    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: the person you deal with.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     merge_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this customer on the merge page and said it is not a duplicate.")
     name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
-    preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
-    no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Tick for a customer who had a bad experience. They will never be sent a review request, by hand or by an automation, and never appear in the Ready to ask list.")
-    no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Tick for a customer whose deposit request should come from a person, not from an automation.")
-    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
-    sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
-    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")], help_text="Verbal and written agreements are recorded here by your staff.")
+    preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.CALL)          # r396: Call unless they say otherwise
+    no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Never send this customer a review request.")
+    no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Someone asks for the deposit in person.")
+    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Ticked for you if they reply STOP.")
+    sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="Filled in for you.")
+    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")])
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
-    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This customer's id in QuickBooks, once Topside has found or made them there.")
 
     def __str__(self):
@@ -342,10 +342,10 @@ class Job(Timestamped):
     job_number = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
     site = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="jobs")
     building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs",
-                                 help_text="Optional. Which building at this address. Add buildings from the property's page.")
+                                 help_text="Optional.")
     primary_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="jobs")
     name = models.CharField("Job name", max_length=100, blank=True,
-                            help_text="What this job is called, like \"Re-roof 2026.10.02\" or \"Repair 2025.02.14\" (what it is, then the day it started). Filled in for you on a new job; type over it if you like. QuickBooks files this job's invoices under the same name.")
+                            help_text="Filled in for you. QuickBooks uses the same name.")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
     # Reporting labels, kept apart from Job type (which still drives stages, insurance steps and names). Blank until someone fills them in
     # (Reports > Review job types helps do it in bulk).
@@ -359,25 +359,25 @@ class Job(Timestamped):
         RESIDENTIAL = "residential", "Residential"
         COMMERCIAL = "commercial", "Commercial"
 
-    work_type = models.CharField("Work type", max_length=14, choices=WorkType.choices, blank=True, help_text="What the work is. Used for reports. Job type above still decides the stages.")
-    customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True, help_text="Who the work is for. Used for reports.")
-    is_callback = models.BooleanField("Callback", default=False, help_text="Tick when we had to come back to fix something on work we already did. Put what it cost us below.")
-    callback_cost_cents = cents(verbose_name="Callback cost", help_text="What the callback cost us (labor, material, anything we did not bill).")
+    work_type = models.CharField("Work type", max_length=14, choices=WorkType.choices, blank=True)
+    customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True)
+    is_callback = models.BooleanField("Callback", default=False, help_text="We went back to fix our own work.")
+    callback_cost_cents = cents(verbose_name="Callback cost", help_text="What it cost us.")
     close_confidence = models.PositiveSmallIntegerField(null=True, blank=True, editable=False, help_text="The estimator's latest guess (percent) that this job will be sold. See core/close_forecast.py.")
     close_confidence_at = models.DateTimeField(null=True, blank=True, editable=False)
-    needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
+    needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick if nothing needs ordering.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, verbose_name="Estimator", null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
     lead_source = models.CharField(max_length=100, blank=True)
-    heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
+    heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="Shown to everyone going to this job, like \"Call before arriving\".")
     qbo_cost_cents = models.BigIntegerField(null=True, blank=True, editable=False, help_text="Actual job cost from the QuickBooks Job Profitability report (replaces what Topside adds up when set)")
     qbo_cost_as_of = models.DateField(null=True, blank=True, editable=False)
     qbo_detail = models.JSONField(null=True, blank=True, editable=False, help_text="Cost split (cents) from this job's QuickBooks Job Profitability Detail report")
     contract_total_cents = cents()
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
-    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID")
     photos_ok = models.BooleanField("OK to show photos", default=False, help_text="The homeowner said we may show photos of their home in our marketing. Nothing is posted without this.")
     photos_ok_on = models.DateField("OK to show photos on", null=True, blank=True, editable=False)
     photos_ok_by = models.CharField(max_length=150, blank=True, editable=False)
@@ -2144,11 +2144,11 @@ class ScheduleEntry(Timestamped):
     ends_at = models.DateTimeField()
     assigned_crew = models.ForeignKey(Crew, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
     assigned_subcontractor = models.ForeignKey(Subcontractor, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
-    employees = models.ManyToManyField(Employee, blank=True, related_name="schedule_entries", help_text="Individual overrides to the crew")
+    employees = models.ManyToManyField(Employee, blank=True, related_name="schedule_entries")
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PLANNED)
     rescheduled_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="rescheduled_to")
     notes = models.TextField(blank=True)
-    hcp_ref = models.CharField(max_length=100, blank=True, help_text="The Housecall Pro job number this day came from, like 1800-3 (days that were separate jobs there). See core/job_merge.py.")
+    hcp_ref = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job number")         # the day it came from, like 1800-3 (see core/job_merge.py)
 
     class Meta:
         ordering = ["starts_at"]
