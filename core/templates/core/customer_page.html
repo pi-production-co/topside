@@ -44,6 +44,10 @@
   .cp-prop .info h3 { margin: 0 0 4px; font-size: 1rem; }
   .cp-prop .aerial { min-height: 220px; background: var(--bg-soft); border-left: 1px solid var(--line); position: relative; }
   .cp-prop .aerial iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .cp-prop .aerial .cp-map { position: absolute; inset: 0; } .cp-prop .aerial .cp-map[hidden] { display: none; }
+  .cp-mapbar { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; border-radius: 999px; background: var(--bg); box-shadow: 0 1px 4px rgba(0,0,0,.25); overflow: hidden; }
+  .cp-mapbar button { font: inherit; font-size: .78rem; font-weight: 650; padding: 4px 12px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .cp-mapbar button.on { background: var(--accent, #7c3aed); color: #fff; }
   .cp-prop .aerial .none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; color: var(--muted); font-size: .85rem;
                            background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line) 50%, transparent) 10px 20px); }
   .cp-chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
@@ -248,17 +252,38 @@
               {% else %}<div class="cp-empty">No jobs here yet.</div>{% endif %}
               <p style="margin:8px 0 0"><button type="button" class="cp-btn mapbtn" style="margin-right:8px">Show map</button><a href="{% url 'admin:core_property_change' row.prop.pk %}">Edit property</a>{% if can_add_job %} &middot; <a href="{{ add_job_url }}?primary_contact={{ contact.pk }}&amp;site={{ row.prop.pk }}">+ Job at this address</a>{% endif %}</p>
             </div>
-            <div class="aerial">
-              {% if row.aerial.embed_url %}
-                <iframe {% if properties|length > 6 %}data-src{% else %}src{% endif %}="{{ row.aerial.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Aerial view of {{ row.address }}" allowfullscreen></iframe>
-              {% else %}
-                <div class="none">
-                  <span>Aerial view</span>
-                  <a class="cp-btn" href="{{ row.aerial.link }}" target="_blank" rel="noopener">Open satellite view &#8599;</a>
-                  {% if not row.aerial.exact %}<small>Searching by address. Coordinates fill in automatically when an address is saved; add them by hand if the lookup can't find it.</small>{% endif %}
-                </div>
-              {% endif %}
+            {% comment %}r400: street view first (facing the house, core/streetview.py), the view from above one click away. Hidden maps load when first shown.{% endcomment %}
+            {% with no_street=row.street.state|default_if_none:""|stringformat:"s" %}
+            <div class="aerial" data-view="{% if no_street == 'none' %}above{% else %}street{% endif %}">
+              <div class="cp-mapbar" role="group" aria-label="Map view">
+                <button type="button" data-show="street"{% if no_street != 'none' %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Street</button>
+                <button type="button" data-show="above"{% if no_street == 'none' %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>From above</button>
+              </div>
+              <div class="cp-map" data-pane="street"{% if no_street == 'none' %} hidden{% endif %}>
+                {% if row.street.embed_url %}
+                  <iframe {% if properties|length > 6 or no_street == 'none' %}data-src{% else %}src{% endif %}="{{ row.street.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Street view of {{ row.address }}" allowfullscreen></iframe>
+                {% else %}
+                  <div class="none">
+                    <span>Street view</span>
+                    {% if no_street == 'none' %}<small>Google has no street photos here.</small>
+                    {% elif row.street.link %}<a class="cp-btn" href="{{ row.street.link }}" target="_blank" rel="noopener">Open street view &#8599;</a>
+                    {% else %}<small>Add the address's position to see it from the street.</small>{% endif %}
+                  </div>
+                {% endif %}
+              </div>
+              <div class="cp-map" data-pane="above"{% if no_street != 'none' %} hidden{% endif %}>
+                {% if row.aerial.embed_url %}
+                  <iframe {% if properties|length > 6 or no_street != 'none' %}data-src{% else %}src{% endif %}="{{ row.aerial.embed_url }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Aerial view of {{ row.address }}" allowfullscreen></iframe>
+                {% else %}
+                  <div class="none">
+                    <span>From above</span>
+                    <a class="cp-btn" href="{{ row.aerial.link }}" target="_blank" rel="noopener">Open satellite view &#8599;</a>
+                    {% if not row.aerial.exact %}<small>Searching by address. Coordinates fill in when an address is saved.</small>{% endif %}
+                  </div>
+                {% endif %}
+              </div>
             </div>
+            {% endwith %}
           </div>
         {% empty %}<div class="body"><div class="cp-empty">No properties on file.{% if can_edit %} <a href="{{ edit_url }}">Add one on the contact.</a>{% endif %}</div></div>{% endfor %}
         </div>
@@ -344,10 +369,20 @@
   document.querySelectorAll('.cp-filter').forEach(function (box) {
     var rows = Array.prototype.slice.call(box.querySelectorAll('.cp-row')), tools = box.querySelector('.cp-tools');
     var limit = parseInt(box.dataset.limit, 10) || 10;
+    box.querySelectorAll('.cp-mapbar button').forEach(function (b) {      // r400: Street / From above
+      b.addEventListener('click', function () {
+        var area = b.closest('.aerial');
+        area.querySelectorAll('.cp-mapbar button').forEach(function (o) { var on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        area.querySelectorAll('.cp-map').forEach(function (m) { m.hidden = m.dataset.pane !== b.dataset.show; });
+        var f = area.querySelector('.cp-map:not([hidden]) iframe[data-src]');
+        if (f) { f.src = f.dataset.src; f.removeAttribute('data-src'); }
+        area.dataset.view = b.dataset.show;
+      });
+    });
     box.querySelectorAll('.mapbtn').forEach(function (b) {
       b.addEventListener('click', function () {
         var prop = b.closest('.cp-prop'), open = prop.classList.toggle('map-open');
-        var f = prop.querySelector('iframe[data-src]');
+        var f = prop.querySelector('.cp-map:not([hidden]) iframe[data-src]');
         if (open && f) { f.src = f.dataset.src; f.removeAttribute('data-src'); }
         b.textContent = open ? 'Hide map' : 'Show map';
       });

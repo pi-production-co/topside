@@ -74,12 +74,15 @@ def build_customer(contact):
     for r in MeasurementReport.objects.filter(job__in=job_ids).select_related("job").order_by("-created_at"):
         reports.setdefault(r.job.site_id, r)
 
+    from . import streetview
+    budget = streetview.Budget()                     # r400: a few new street view lookups per page at most
     properties = []
     for p in props:
         properties.append({
             "prop": p,
             "address": full_address(p),
             "aerial": aerial_for(p),
+            "street": streetview.view_for(p, budget),
             "jobs": by_site.get(p.pk, []),
             "report": reports.get(p.pk),
         })

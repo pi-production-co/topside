@@ -1567,3 +1567,13 @@ Fourth batch of the receptionist's list.
 - Links that name a view (from a job, a visit, the board's own buttons) still open that view.
 - The view buttons now use the same names everywhere: Lanes, Columns, Week by hour (they were Board / Lane board, Day by hour / One day, Week by the hour).
 - Migration `0178_r399_schedule_view` (one new blank field, `OnboardingProgress.schedule_view`). Code: `core/schedule_pref.py` (new), `core/schedule_pref_views.py` (new; `schedule_home` at `/app/schedule/start/`, `schedule_choose`), `core/templates/core/schedule_choose.html` and `_schedule_default.html` (new), `core/views.py`, `core/onboarding_views.py`, the three schedule templates, `getting_started.html`, `config/settings.py` (the menu link), `config/urls.py`. Tests: `core/tests/test_r399_schedule_view.py` (new); button names in `test_r195.py` and `test_r284.py`.
+
+## r400 - Street view first, the view from above for roofs
+
+Fifth batch of the receptionist's list.
+
+- **Customer page:** each address now shows **street view** first, with a **Street / From above** switch in the corner of the map. The view from above loads only when someone switches to it. Where Google has no street photos, the map starts on From above and says so.
+- **Job page:** a **Street view** card sits above the **Roof** card, so both show together. The Roof card keeps the view from above with its pins, and roof pins stay on the view from above.
+- **Facing the house.** Topside asks Google's Street View metadata lookup (no charge) where the nearest street photo was taken, and turns the view to face the address. It's saved on the property and only looked up again if the address's position changes. That happens when an address is saved and located, or the first time a page shows it (at most four new ones per customer page, one per job page). A slow or failing lookup never stops a page: the street view still shows, facing north.
+- **Needs in Google Cloud:** the same Google Maps key, with the **Maps Embed API** (already used for the view from above) and the **Street View Static API** turned on. Without the Street View Static API, street view still shows, facing north, and lookups pause for an hour after Google says no. Without any key, both are links that open Google Maps in a new tab.
+- Migration `0179_r400_street_view` (five new blank fields on Property: where the street photo is, the heading, whether there is one, and the position they were worked out for). Code: `core/streetview.py` (new), `core/customers.py`, `core/job_overview_views.py`, `core/geocoding.py`, `customer_page.html`, `job_overview.html`. Tests: `core/tests/test_r400_street_view.py` (new).

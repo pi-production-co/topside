@@ -145,6 +145,13 @@ class Property(Timestamped):
     zip_code = models.CharField(max_length=10, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # r400: where Google's nearest street photo was taken and which way to face the house (core/streetview.py). street_for is the position
+    # these were worked out for; when the property's position changes they are looked up again.
+    street_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, editable=False)
+    street_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, editable=False)
+    street_heading = models.SmallIntegerField(null=True, blank=True, editable=False)
+    street_state = models.CharField(max_length=8, blank=True, default="", editable=False, help_text="ok, none (no street photos here), or empty (not looked up yet)")
+    street_for = models.CharField(max_length=40, blank=True, default="", editable=False)
     notes = models.TextField(blank=True, help_text="Gate code, dogs, access notes...")
 
     class Meta:
