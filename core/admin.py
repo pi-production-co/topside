@@ -563,10 +563,9 @@ class JobAdmin(ModelAdmin):
                 "fields": (
                     "work_type",
                     ("customer_type", "is_insurance"),
-                    "name",
-                    ("stage", "job_number"),
+                    ("name", "job_number"),                   # r404: two to a row (design.css); a new job has no number field, so its name stands alone
+                    ("stage", "lead_source"),
                     ("sales_rep", "project_manager"),
-                    "lead_source",
                     "heads_up",
                     "needs_materials",
                     "photos_link",
@@ -809,10 +808,11 @@ class ProspectAdmin(ModelAdmin):
     ordering = ("-pk",)
     actions_detail = ["convert_to_customer"]
     change_form_before_template = "core/_prospect_log_call.html"
+    # r404: two to a row (side by side on a wide screen: core/static/core/design.css), so a new prospect fits without scrolling
     fieldsets = (
-        (None, {"fields": ("name", ("contact_person", "contact_title"), "phone", "email", "source", "interest", ("customer_type", "deal_value", "priority"))}),
+        (None, {"fields": (("name", "source"), ("contact_person", "contact_title"), ("phone", "email"), ("interest", "customer_type"), ("deal_value", "priority"))}),
         ("Property", {"fields": ("address", ("city", "state", "zip_code"))}),
-        ("Following up", {"fields": ("status", "assigned_to", "follow_up_on", "notes", "email_opt_out", "sequence_stopped")}),
+        ("Following up", {"fields": (("status", "assigned_to"), "follow_up_on", "notes", "email_opt_out", "sequence_stopped")}),     # switches keep a row each: their notes need the room
         ("Vetting", {
             "description": "Tick these as you confirm them. When they are all ticked, set the status to Qualified and use Make customer to create the customer record.",
             "fields": ("contact_verified", "address_verified", "decision_maker"),
