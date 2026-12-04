@@ -103,6 +103,10 @@ class Pages(EstimateBase):
 
 
 class Refused(EstimateBase):
+    def setUp(self):
+        super().setUp()
+        streetview._paused_until = 0.0              # another test in this process may have left a pause (e.g. a refused geocode lookup)
+
     def tearDown(self):
         streetview._paused_until = 0.0
         super().tearDown()

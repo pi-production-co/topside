@@ -88,7 +88,8 @@ class Contact(Timestamped):
     no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Someone asks for the deposit in person.")
     sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Ticked for you if they reply STOP.")
     sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="Filled in for you.")
-    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")])
+    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form"), ("reply", "Replied YES to a text")])
+    sms_ask_sent_at = models.DateTimeField("Asked by text on", null=True, blank=True, editable=False)       # r401: the one text asking them to agree
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
     hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This customer's id in QuickBooks, once Topside has found or made them there.")
@@ -2972,6 +2973,7 @@ class BrandSettings(models.Model):
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     text_sender_name = models.CharField("Text sender name", max_length=40, default="Topside CRM", blank=True, help_text="The name the text-message service is registered under. The text sign-up page, its agreement wording and the confirmation text say the texts come from this name on behalf of your company. Leave empty to use just the company name.")
     texts_need_consent = models.BooleanField("Only text customers who agreed", default=False, help_text="When on, reminder and review texts sent from here go only to customers whose contact shows they agreed to texts (the sign-up page fills this in; staff can record a verbal or written yes on the contact). Strongly recommended.")
+    ask_text_consent = models.BooleanField("Ask customers to agree to texts", default=False, help_text="When a visit is booked for a customer who hasn't agreed to texts, send them one text asking them to reply YES. A YES is recorded on their contact, and reminders then go to them. Each customer is asked once; STOP is always respected.")
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")

@@ -742,8 +742,9 @@ class ContactAdmin(ModelAdmin):
     fieldsets = (
         (None, {"fields": ("name", "contact_person", "phone", "email", "preferred_contact", "source", "hcp_id")}),
         ("Automatic messages", {"fields": ("no_review", "no_deposit_link")}),
-        ("Text messages", {"fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out")}),
+        ("Text messages", {"fields": ("sms_consent_how", "sms_consent_at", "sms_opt_out", "sms_ask_sent_at")}),
     )
+    readonly_fields = ("sms_ask_sent_at",)
 
     def get_fieldsets(self, request, obj=None):
         sets = super().get_fieldsets(request, obj)
@@ -1419,6 +1420,10 @@ class ScheduleEntryAdmin(ModelAdmin):
         from . import visit_availability as va
         super().save_related(request, form, formsets, change)
         obj = form.instance
+        if not change:
+            from . import text_ask
+            if text_ask.ask(obj) == "sent":              # r401: one text asking the customer to agree to texts (off unless switched on)
+                messages.info(request, f"Texted {obj.job.primary_contact.name} asking them to reply YES to get visit reminders.")
         if obj.status in va.NOT_BUSY:
             return
         clash = va.clashes(obj)
@@ -2115,7 +2120,7 @@ class BrandSettingsAdmin(ModelAdmin):
         }),
         ("Appointment reminder texts", {
             "description": "Texts the customer the day before a visit. Needs a Twilio number and customers who agreed to get texts (see the README). You can always send one by hand from Schedule -> Reminder texts, even with this off.",
-            "fields": ("text_sender_name", "texts_need_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
+            "fields": ("text_sender_name", "texts_need_consent", "ask_text_consent", "reminders_on", "reminder_send_hour", "reminder_message"),
         }),
         ("Task reminders", {
             "description": "Each morning, every person gets an email with their overdue and due-today tasks (nothing is sent to someone with nothing due). People who ticked \"Text me my task list\" on their employee record also get a short text. Needs the hourly job in the README.",

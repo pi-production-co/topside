@@ -70,6 +70,8 @@ def look_up(prop):
     elif status in ("ZERO_RESULTS", "NOT_FOUND"):
         prop.street_lat = prop.street_lng = prop.street_heading = None
         prop.street_state = "none"
+    elif status == "OK":
+        return ""                                   # an answer with no position: try again later, no pause
     else:
         log.warning("street view lookup refused (%s): is the Street View Static API on for the Google Maps key?", status)
         _paused_until = time.monotonic() + PAUSE_AFTER_REFUSAL

@@ -1577,3 +1577,14 @@ Fifth batch of the receptionist's list.
 - **Facing the house.** Topside asks Google's Street View metadata lookup (no charge) where the nearest street photo was taken, and turns the view to face the address. It's saved on the property and only looked up again if the address's position changes. That happens when an address is saved and located, or the first time a page shows it (at most four new ones per customer page, one per job page). A slow or failing lookup never stops a page: the street view still shows, facing north.
 - **Needs in Google Cloud:** the same Google Maps key, with the **Maps Embed API** (already used for the view from above) and the **Street View Static API** turned on. Without the Street View Static API, street view still shows, facing north, and lookups pause for an hour after Google says no. Without any key, both are links that open Google Maps in a new tab.
 - Migration `0179_r400_street_view` (five new blank fields on Property: where the street photo is, the heading, whether there is one, and the position they were worked out for). Code: `core/streetview.py` (new), `core/customers.py`, `core/job_overview_views.py`, `core/geocoding.py`, `customer_page.html`, `job_overview.html`. Tests: `core/tests/test_r400_street_view.py` (new).
+
+## r401 - Ask customers by text to agree to texts
+
+Last batch of the receptionist's list.
+
+- **One text when a visit is booked.** When someone books a visit on **Add schedule entry** for a customer who hasn't agreed to texts, Topside sends them one text: the visit type, day and time, and "Reply YES to agree... Reply STOP to opt out." The person booking sees a note that it went out.
+- **YES is recorded.** A YES (or Y) reply from someone who was asked fills in "Agreed to texts on" on their contact, with "Replied YES to a text" as how they agreed, and sends the usual short confirmation. From then on, appointment reminders go to them automatically.
+- **Each customer is asked once.** The contact shows **Asked by text on**. Nobody who replied STOP, is marked **Do not text**, or already agreed is ever asked, and STOP still wins over everything. YES from someone who was never asked changes nothing. Only the booking form sends the ask: imports, the board and other tools never do.
+- **Off until you turn it on:** Setup -> Branding -> Appointment reminder texts -> **Ask customers to agree to texts**. It also needs the Twilio number set up.
+- Fix: street view no longer pauses its lookups for an hour when Google's answer has no position (only a real refusal pauses).
+- Migration `0180_r401_text_consent_ask` (the switch on Branding, and "Asked by text on" on Contact). Code: `core/text_ask.py` (new), `core/texting.py`, `core/admin.py`, `core/models.py`, `core/streetview.py`. Tests: `core/tests/test_r401_text_ask.py` (new), `test_r400_street_view.py`.

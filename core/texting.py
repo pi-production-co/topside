@@ -103,6 +103,10 @@ def ingest(from_number, body, sid="", num_media=0, now=None):
             if p.sms_opt_out:
                 p.sms_opt_out = False
                 p.save(update_fields=["sms_opt_out"])
+    from . import text_ask
+    if word in text_ask.YES_WORDS and text_ask.took_yes(contacts, n, now):    # r401: a YES to our "agree to texts?" ask
+        rec.seen = True
+        rec.save(update_fields=["seen"])
     if job and contact:
         Communication.objects.create(job=job, contact=contact, channel="sms", direction="in", body=text[:2000], sent_at=now)
     if prospect is None and contact is not None and not flood:
