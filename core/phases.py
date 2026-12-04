@@ -480,7 +480,9 @@ def jobs_with_phases(job_type="commercial", show_finished=False, today=None):
     """For the all-jobs Gantt: [(job, phases)] ordered by the first planned day."""
     today = today or timezone.localdate()
     jobs = Job.objects.filter(phases__isnull=False).select_related("primary_contact", "site", "stage").distinct()
-    if job_type in dict(Job.JobType.choices):
+    if job_type == Job.JobType.COMMERCIAL:
+        jobs = jobs.filter(Q(job_type=job_type) | Q(customer_type=Job.CustomerType.COMMERCIAL))       # r396: a commercial repair or PMP job too
+    elif job_type in dict(Job.JobType.choices):
         jobs = jobs.filter(job_type=job_type)
     out = []
     for j in jobs.prefetch_related("phases"):

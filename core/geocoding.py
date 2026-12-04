@@ -93,4 +93,6 @@ def geocode_property(prop):
         return False
     prop.latitude, prop.longitude = found
     prop.save(update_fields=["latitude", "longitude", "updated_at"])
+    from . import streetview
+    streetview.look_up(prop)                         # r400: which way the street view faces; a failure is fine, pages look again later
     return True

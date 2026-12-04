@@ -80,7 +80,7 @@ class NumbersTests(ReportBase):
         self.make(date(2026, 1, 5), self.ann, jtype="insurance", sold=date(2026, 2, 1), value=400000)
         self.make(date(2026, 1, 9), self.bob, jtype="retail")
         t = sales_report.build("type", years=[2026, 2025, 2024], today=self.today)
-        self.assertEqual({r["label"] for r in t["rows"]}, {"Insurance", "Retail"})
+        self.assertEqual({r["label"] for r in t["rows"]}, {"Insurance", "Re-roof"})
         m = sales_report.build("month", years=[2026, 2025, 2024], today=self.today)
         jan = next(r for r in m["rows"] if r["label"] == "Jan")["by_year"][2026]
         feb = next(r for r in m["rows"] if r["label"] == "Feb")["by_year"][2026]

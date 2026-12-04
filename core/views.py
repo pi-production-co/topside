@@ -111,6 +111,7 @@ def schedule_board(request):
         "oncall": [dict(w, words=oncall.words(w)) for w in oncall.for_days([d["date"] for d in board.days])],
         "oncall_url": reverse("on_call"),
     }
+    context["sched_default"] = _sched_default(request, "board")
     return render(request, "core/schedule_board.html", context)
 
 
@@ -159,6 +160,7 @@ def schedule_week_hours(request):
             "week": f"{reverse('schedule_board')}?{urlencode([('start', start.isoformat()), ('mode', mode)])}",
         },
     }
+    context["sched_default"] = _sched_default(request, "week")
     return render(request, "core/schedule_week_hours.html", context)
 
 
@@ -228,6 +230,7 @@ def schedule_day(request):
             "week_hours": f"{reverse('schedule_week_hours')}?{urlencode([('date', day.isoformat()), ('mode', mode)] + lane_pairs)}",
         },
     }
+    context["sched_default"] = _sched_default(request, "day")
     return render(request, "core/schedule_day.html", context)
 
 
@@ -883,6 +886,12 @@ def app_icon_png(request, size):
 # --------------------------------------------------------------------------
 # Dashboard (landing page after sign-in)
 # --------------------------------------------------------------------------
+def _sched_default(request, here):
+    """r399: for the "Make this my default" button on the three schedule views."""
+    from . import schedule_pref
+    return {"here": here, "is_default": schedule_pref.get(request.user) == here, "name": schedule_pref.VIEWS[here][0], "next": request.get_full_path()}
+
+
 def _may(user, model):
     return user.has_perm(f"core.view_{model}") or user.has_perm(f"core.change_{model}")
 

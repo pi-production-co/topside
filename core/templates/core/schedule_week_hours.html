@@ -75,8 +75,9 @@
           <div class="sd-pick-go"><button class="sd-btn on" type="submit">Show</button></div>
         </form>
       </details>
-      <a class="sd-btn" href="{{ nav.day }}">One day</a>
-      <a class="sd-btn" href="{{ nav.week }}">Lane board</a>
+      <a class="sd-btn" href="{{ nav.day }}">Columns</a>
+      <a class="sd-btn" href="{{ nav.week }}">Lanes</a>
+      {% include "core/_schedule_default.html" %}
     </div>
   </div>
   {% if w.picked %}

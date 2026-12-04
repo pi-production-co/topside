@@ -21,8 +21,16 @@ class CancelButtonTests(TestCase):
 
     def test_the_other_save_buttons_are_still_there(self):
         r = self.client.get(reverse("admin:core_contact_add"))
-        for label in ("Save", "Save and continue editing", "Save and add another"):
+        for label in ("Save", "Save and add another"):
             self.assertContains(r, label)
+
+    def test_no_save_and_continue_editing(self):
+        """r396: the office found it confusing, so it is gone from every form, new or existing."""
+        c = Contact.objects.create(name="Pat Smith")
+        for url in (reverse("admin:core_contact_add"), reverse("admin:core_contact_change", args=[c.pk]), reverse("admin:core_job_add"), reverse("admin:core_scheduleentry_add")):
+            r = self.client.get(url)
+            self.assertNotContains(r, "Save and continue editing", msg_prefix=url)
+            self.assertNotContains(r, 'name="_continue"', msg_prefix=url)
 
     def test_edit_customer_and_edit_prospect_have_cancel(self):
         c = Contact.objects.create(name="Pat Smith")

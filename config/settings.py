@@ -317,7 +317,8 @@ UNFOLD = {
     "STYLES": [lambda request: static("core/design.css"),             # r379: the design system: tokens, type and shared pieces for every page
                lambda request: static("core/admin_fixes.css")],        # small layout fixes (core/static/core/admin_fixes.css)
     "SCRIPTS": [lambda request: static("core/time_choices.js"),         # a fuller time picker on every time box (see the file)
-                lambda request: static("core/assistant.js"),          # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
+                lambda request: static("core/phone_format.js"),       # r396: phone boxes format as 501-555-0123 while typing
+                lambda request: static("core/assistant.js"),         # the help button in the bottom-right corner; it shows only when core/assistant.py says it is on
                 lambda request: static("core/tour.js")],              # the welcome tour, shown once to a new login (core/onboarding.py)
     "SIDEBAR": {
         "show_search": True,
@@ -357,7 +358,7 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Schedule hub", "icon": "event_note", "link": reverse_lazy("schedule_hub"), "permission": "core.hubs.can_see_schedule"},
-                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_board"), "permission": "core.roles.sees_schedule"},
+                    {"title": "Schedule", "icon": "calendar_month", "link": reverse_lazy("schedule_home"), "permission": "core.roles.sees_schedule"},
                     {"title": "Book a visit", "icon": "event_upcoming", "link": reverse_lazy("admin:core_scheduleentry_add"), "permission": "core.roles.can_add_visit"},
                     {"title": "Visit list", "icon": "list_alt", "link": reverse_lazy("visit_list"), "permission": "core.roles.sees_schedule"},
                     {"title": "Crew days", "icon": "calendar_view_day", "link": reverse_lazy("crew_days"), "permission": "core.myday.can_peek"},

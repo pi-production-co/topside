@@ -22,7 +22,7 @@ BASE = 40
 HOT_AT, WARM_AT = 70, 40
 SOURCE_MIN_JOBS = 5
 SOURCE_DAYS = 365
-NEED_POINTS = {"retail": 10, "insurance": 12, "commercial": 10, "pmp": 4, "repair": -5}
+NEED_POINTS = {"retail": 10, "insurance": 12, "commercial": 10, "construction": 6, "pmp": 4, "repair": -5}
 _CACHE = {"at": 0, "rates": None}
 
 
@@ -95,7 +95,7 @@ def score(prospect, now=None, phones=None):
             add(f"{prospect.source} leads close a bit worse than average", -4)
     pts = NEED_POINTS.get(prospect.interest)
     if pts:
-        add({"retail": "Wants a new roof", "insurance": "Storm or insurance work", "commercial": "Commercial building", "pmp": "Commercial flat roof work", "repair": "Only a repair"}[prospect.interest], pts)
+        add({"retail": "Wants a new roof", "insurance": "Storm or insurance work", "commercial": "Commercial building", "pmp": "Commercial flat roof work", "repair": "Only a repair", "construction": "General construction"}[prospect.interest], pts)
     if prospect.decision_maker:
         add("Is the decision maker", 10)
     if prospect.contact_verified:

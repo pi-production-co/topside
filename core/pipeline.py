@@ -95,7 +95,7 @@ def build_pipeline(*, job_type="", rep=None, q="", sort="stale", show_closed=Fal
         stages = stages.exclude(key__in=CLOSED_KEYS)
     if job_type == "insurance":
         stages = stages.filter(applies_to__in=["both", "insurance"])
-    elif job_type in ("retail", "repair", "commercial"):
+    elif job_type in ("retail", "repair", "construction", "commercial"):
         stages = stages.filter(applies_to__in=["both", "retail"])
     stages = list(stages)
 

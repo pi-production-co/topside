@@ -1507,3 +1507,92 @@ From the business development list.
 - Rep initials not tied to anyone are listed with how many jobs they cover. Only confirmed matches from the Match page count. Every change is saved on the job, so it shows in the job's history.
 - After deploying, press **Check the connection** on the QuickBooks link page once so the next pull brings in the Reps.
 - Migration `0175_qbd_sales_reps` (two new blank fields: `Employee.qb_rep`, `QbdRecord.rep`). Code: `core/qbd.py` (Sales Rep read, Rep kept on customer:job records), `core/qbd_reps.py` (new), `core/qbd_views.py` (`reps_page`), `core/templates/core/qbd_reps.html` (new), `core/templates/core/qbd_link.html`, `config/urls.py`. Tests: `core/tests/test_qbd_reps.py` (new), `core/tests/test_qbd.py` (the full read now includes Sales Reps).
+
+## r396 - Quick fixes from the receptionist's list
+
+First batch of the receptionist's list for the Add job, Add schedule entry and Add contact pages.
+
+- **No more "Save and continue editing"** on any form. Save goes back to where you came from; Cancel and Save and add another stay.
+- **Phone numbers format themselves** as you type: 5015550123 becomes 501-555-0123, and a leading 1 is dropped. Works on every phone box. Numbers starting with + and numbers with an extension are left as typed. Numbers already saved change only when someone edits them.
+- **Preferred contact now defaults to Call** for new customers. Existing customers keep what they have.
+  - Reminder texts: a customer who has agreed to texts now gets automatic reminders whatever their preferred contact. A customer who prefers a call and hasn't agreed still shows on the reminders list with a Send button, as before.
+- **Shorter explanations** on the Add contact, Add job and Add schedule entry forms. The long notes under boxes are cut to a few words or removed, along with the two paragraphs at the top of the customer form's Automatic messages and Text messages sections.
+- **New-record forms skip boxes with nothing to say yet:** the Housecall Pro ID (customers and jobs), Housecall Pro job number and "rescheduled from" (visits), and the Photos and Job costing lines on a new job. They still show on existing records.
+- Migration `0176_r396_shorter_help_call_default` (help text and the new default only; no data changes). Code: `templates/admin/submit_line.html`, `core/static/core/phone_format.js` (new), `config/settings.py`, `core/models.py`, `core/admin.py` (`without_fields`), `core/reminders.py`. Tests: `core/tests/test_r396_quick_fixes.py` (new), `core/tests/test_cancel_button.py`, `core/tests/common.py` (the reminder test customer prefers texts).
+
+## r397 - A simpler Add job: one Job type, and no more Retail
+
+Second batch of the receptionist's list.
+
+- **One Job type.** The job form used to have three type boxes (Job type, Work type, Customer type), with PMP in more than one. It now asks:
+  - **Job type** (required): Re-roof, Repair, General construction or PMP.
+  - **Customer type** (required, starts on Residential): Residential or Commercial.
+  - **Insurance claim** (a switch): turns on the insurance stages and steps.
+  - Topside works out the stored type from those three (insurance first, then PMP, then repair, then a commercial customer, then general construction, otherwise a re-roof). It still decides the stages, insurance steps and whether materials are needed, so nothing about how jobs move changes. On an existing job it is only worked out again when one of the three is changed.
+- **Retail is gone.** Where the stored type still shows (some reports, report filters, kits and phase templates, a prospect's "Looking for"), it reads **Re-roof**. Stages that are for everything except insurance say "Not insurance". General construction is a new stored type of its own.
+- **The job name follows the Job type.** Picking PMP turns "Re-roof 2026.12.04" into "PMP 2026.12.04"; General construction gives "General Construction 2026.12.04". A name someone typed is left alone. Saving fixes it too, in case the page script didn't run.
+- **New layout.** Customer and Address come first (relabelled from "Primary contact" and "Site"), then Building, then the job: Job type, Customer type, Insurance claim, name, stage (starts on the first stage), Estimator and Project manager, lead source, heads-up.
+  - A new job no longer shows the job number, needs-materials, photos, Housecall Pro ID, the Money section or the tabs along the top. They all show on an existing job.
+- **Job type shows what was picked** on the job page, customer page, pipeline cards and the Jobs list ("Re-roof · Insurance"). The Jobs list has an **Insurance claim** filter in place of the old type filter; old saved filters on the stored type still work.
+- Finding PMP jobs now also sets the Job type to PMP. The commercial phases chart and the business-name suggestions also count jobs marked Commercial.
+- Migration `0177_r396b_one_job_type` (choices and labels only; no data is changed). Code: `core/models.py`, `core/job_class.py` (`job_type_for`, `form_values`), `core/job_names.py` (`follow_type`), `core/admin.py` (job form, `InsuranceJobsFilter`), `core/static/core/job_name.js`, `core/pipeline.py`, `core/phases.py`, `core/lead_score.py`, `core/customer_moves.py`, `core/pmp_scan.py`, job, customer and pipeline templates. Tests: `core/tests/test_r396_job_form.py` (new); wording updates in five older tests.
+
+
+## r398 - Add schedule entry: who is free, and only what a scheduler needs
+
+Third batch of the receptionist's list.
+
+- **Who is free.** Right under the date and time, the form shows the week around the chosen day:
+  - For **estimates and inspections**: each estimator's bookings. For **every other visit**: each crew's and subcontractor's, plus anyone added by name.
+  - Cancelled and rained-out visits don't count. A crew's visits also count for each of its members.
+  - **Click a day** to move the visit there. **Click a name** to pick them. Arrows move a week at a time.
+  - The people picked move to the top, and if the chosen time overlaps something they already have, a warning says what (for example "Sam Reyes already has estimate appointment 9:30 AM-10:30 AM (Dalton)").
+  - Nothing is blocked. If it's saved anyway, a message after Save lists the overlaps.
+- **People by visit type.** Estimates and inspections show an **Estimator** checklist: people with the Sales role, or who are the Estimator on any job. Other visits show **Crew**, **Or a subcontractor**, and a **More people** checklist (crew leads, laborers, project managers, estimators and anyone in a crew), in place of the side-by-side picker. Switching an estimate to another type, or back, never keeps the other type's choices. The schedule board's + links still fill in the person, crew or sub.
+- **No status on a new visit.** It is saved as **Confirmed**, since it was booked with the customer on the phone. Status still shows on an existing visit for rain-outs, cancellations and done.
+- **No work items on a new visit.** They are still at the bottom of an existing visit, the only place they can be added, and still show on the job page and on crews' My day.
+- "Kind" is now "Visit type", and "Assigned crew" is "Crew".
+- No migration. Code: `core/visit_availability.py` (new), `core/visit_availability_views.py` (new, `schedule_availability` at `/app/schedule/availability/`), `core/static/core/visit_form.js` (new), `core/admin.py` (`ScheduleEntryAdminForm`), `config/urls.py`. Tests: `core/tests/test_r398_visit_form.py` (new).
+
+## r399 - Pick how Schedule opens
+
+Fourth batch of the receptionist's list.
+
+- **Each person picks the schedule view the Schedule menu opens:**
+  - **Lanes**: the whole week, one lane per person or crew.
+  - **Columns**: one day, a column per person, hour by hour.
+  - **Week by hour**: one person or crew's week, hour by hour.
+- **Asked once.** The first time someone opens Schedule from the menu without having picked, they see the three choices with a small picture of each. After that, the menu goes straight to their view.
+- **Change it any time:** on **Getting started** (How Schedule opens), or with **Make this my default** beside the view buttons on any of the three pages. The current one shows "★ Your default".
+- Links that name a view (from a job, a visit, the board's own buttons) still open that view.
+- The view buttons now use the same names everywhere: Lanes, Columns, Week by hour (they were Board / Lane board, Day by hour / One day, Week by the hour).
+- Migration `0178_r399_schedule_view` (one new blank field, `OnboardingProgress.schedule_view`). Code: `core/schedule_pref.py` (new), `core/schedule_pref_views.py` (new; `schedule_home` at `/app/schedule/start/`, `schedule_choose`), `core/templates/core/schedule_choose.html` and `_schedule_default.html` (new), `core/views.py`, `core/onboarding_views.py`, the three schedule templates, `getting_started.html`, `config/settings.py` (the menu link), `config/urls.py`. Tests: `core/tests/test_r399_schedule_view.py` (new); button names in `test_r195.py` and `test_r284.py`.
+
+## r400 - Street view first, the view from above for roofs
+
+Fifth batch of the receptionist's list.
+
+- **Customer page:** each address now shows **street view** first, with a **Street / From above** switch in the corner of the map. The view from above loads only when someone switches to it. Where Google has no street photos, the map starts on From above and says so.
+- **Job page:** a **Street view** card sits above the **Roof** card, so both show together. The Roof card keeps the view from above with its pins, and roof pins stay on the view from above.
+- **Facing the house.** Topside asks Google's Street View metadata lookup (no charge) where the nearest street photo was taken, and turns the view to face the address. It's saved on the property and only looked up again if the address's position changes. That happens when an address is saved and located, or the first time a page shows it (at most four new ones per customer page, one per job page). A slow or failing lookup never stops a page: the street view still shows, facing north.
+- **Needs in Google Cloud:** the same Google Maps key, with the **Maps Embed API** (already used for the view from above) and the **Street View Static API** turned on. Without the Street View Static API, street view still shows, facing north, and lookups pause for an hour after Google says no. Without any key, both are links that open Google Maps in a new tab.
+- Migration `0179_r400_street_view` (five new blank fields on Property: where the street photo is, the heading, whether there is one, and the position they were worked out for). Code: `core/streetview.py` (new), `core/customers.py`, `core/job_overview_views.py`, `core/geocoding.py`, `customer_page.html`, `job_overview.html`. Tests: `core/tests/test_r400_street_view.py` (new).
+
+## r401 - Ask customers by text to agree to texts
+
+Last batch of the receptionist's list.
+
+- **One text when a visit is booked.** When someone books a visit on **Add schedule entry** for a customer who hasn't agreed to texts, Topside sends them one text: the visit type, day and time, and "Reply YES to agree... Reply STOP to opt out." The person booking sees a note that it went out.
+- **YES is recorded.** A YES (or Y) reply from someone who was asked fills in "Agreed to texts on" on their contact, with "Replied YES to a text" as how they agreed, and sends the usual short confirmation. From then on, appointment reminders go to them automatically.
+- **Each customer is asked once.** The contact shows **Asked by text on**. Nobody who replied STOP, is marked **Do not text**, or already agreed is ever asked, and STOP still wins over everything. YES from someone who was never asked changes nothing. Only the booking form sends the ask: imports, the board and other tools never do.
+- **Off until you turn it on:** Setup -> Branding -> Appointment reminder texts -> **Ask customers to agree to texts**. It also needs the Twilio number set up.
+- Fix: street view no longer pauses its lookups for an hour when Google's answer has no position (only a real refusal pauses).
+- Migration `0180_r401_text_consent_ask` (the switch on Branding, and "Asked by text on" on Contact). Code: `core/text_ask.py` (new), `core/texting.py`, `core/admin.py`, `core/models.py`, `core/streetview.py`. Tests: `core/tests/test_r401_text_ask.py` (new), `test_r400_street_view.py`.
+
+## r402 - Time entries under each person on Payroll hours
+
+- **Click a name on Payroll hours** to open that person's time entries for the week underneath their row, sorted by job name (shop, travel, training and office time after the jobs). Each entry shows the day, in and out times, break, hours, whether it is approved, and a warning sign when the punch was far from the job. **Show all entries** opens everyone at once.
+- **Approve right there:** **Approve** on one entry, or **Approve all** for the person's finished entries that week. Entries still clocked in can't be approved. **Edit** opens the time entry. Approving needs permission to change time entries; everyone else just sees the list. The Time entries page is unchanged and still works as before.
+- **New Job + travel column:** time on jobs plus travel, for each person and in the All row. Columns now read Job, Travel, Job + travel, Shop, Training, Office. The CSV keeps its existing columns in the same order and adds **Job + travel** at the end, so anything that reads it keeps working.
+- Fix: street view pauses its lookups for an hour only when Google refuses or says the key is over its limit, not after any other odd answer. Its tests now start with no pause left over from other tests.
+- No migration. Code: `core/payroll_hours.py`, `core/payroll_views.py`, `config/urls.py`, `payroll_hours.html`, `core/streetview.py`. Tests: `core/tests/test_r402_payroll_entries.py` (new), `test_r400_street_view.py`.

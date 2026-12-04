@@ -41,7 +41,7 @@
 {% block content %}
 <div class="cm" id="pmp-scan">
   <h1>Find PMP jobs</h1>
-  <p class="lead">Before PMP was a job type, gutter cleanings came in from Housecall Pro as Repair or Retail. This lists Repair and Retail jobs whose name or notes say PMP or gutter cleaning. Untick any that are not really gutter cleanings, then press the button. Nothing else on the job changes, and insurance, commercial and PMP jobs are never listed.</p>
+  <p class="lead">Before PMP was a job type, gutter cleanings came in from Housecall Pro as Repair or Re-roof. This lists Repair and Re-roof jobs whose name or notes say PMP or gutter cleaning. Untick any that are not really gutter cleanings, then press the button. Nothing else on the job changes, and insurance, commercial and PMP jobs are never listed.</p>
   {% if messages %}<ul class="cm-msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if f.rows %}
   <form method="post">{% csrf_token %}
@@ -68,6 +68,6 @@
     });
   })();
   </script>
-  {% else %}<div class="cm-card">No Repair or Retail jobs look like gutter cleanings right now.</div>{% endif %}
+  {% else %}<div class="cm-card">No Repair or Re-roof jobs look like gutter cleanings right now.</div>{% endif %}
 </div>
 {% endblock %}

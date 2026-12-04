@@ -65,6 +65,7 @@ class FieldTests(R200Base):
         r = self.client.get(reverse("admin:core_job_add"))
         self.assertContains(r, 'name="work_type"')
         self.assertContains(r, 'name="customer_type"')
+        r = self.client.get(reverse("admin:core_job_change", args=[self.job1.pk]) + "?edit=1")      # r396: money and callbacks once the job exists
         self.assertContains(r, 'name="is_callback"')
         self.assertContains(r, 'name="callback_cost_cents"')
 

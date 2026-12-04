@@ -51,7 +51,7 @@ class StageDefinition(Timestamped):
     """Editable job pipeline stages (no migration needed to add or reorder)."""
 
     class AppliesTo(models.TextChoices):
-        RETAIL = "retail", "Retail"
+        RETAIL = "retail", "Not insurance"            # r396: the office never says Retail
         INSURANCE = "insurance", "Insurance"
         BOTH = "both", "Both"
 
@@ -76,21 +76,22 @@ class Contact(Timestamped):
         CALL = "call", "Call"
         EMAIL = "email", "Email"
 
-    name = models.CharField(max_length=200, help_text="What shows everywhere. For a business, type the business name (for example Willow Creek Apartments) and put the person you deal with in Contact person.")
-    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: who you deal with. Greetings in texts and emails say Hi and this person's first name.")
+    name = models.CharField(max_length=200, help_text="For a business, the business name.")
+    contact_person = models.CharField(max_length=200, blank=True, help_text="For a business: the person you deal with.")
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     merge_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this customer on the merge page and said it is not a duplicate.")
     name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
-    preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.SMS)
-    no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Tick for a customer who had a bad experience. They will never be sent a review request, by hand or by an automation, and never appear in the Ready to ask list.")
-    no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Tick for a customer whose deposit request should come from a person, not from an automation.")
-    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Tick if this customer asked not to get texts. It is also ticked for you when a customer replies STOP.")
-    sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="When this customer said yes to getting texts. Filled in for you when they use the text sign-up page, or when you pick how they agreed below.")
-    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form")], help_text="Verbal and written agreements are recorded here by your staff.")
+    preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.CALL)          # r396: Call unless they say otherwise
+    no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Never send this customer a review request.")
+    no_deposit_link = models.BooleanField("Do not send deposit links automatically", default=False, help_text="Someone asks for the deposit in person.")
+    sms_opt_out = models.BooleanField("Do not text", default=False, help_text="Ticked for you if they reply STOP.")
+    sms_consent_at = models.DateTimeField("Agreed to texts on", null=True, blank=True, help_text="Filled in for you.")
+    sms_consent_how = models.CharField("How they agreed", max_length=10, blank=True, choices=[("web", "Text sign-up page"), ("verbal", "Said yes out loud"), ("written", "Signed or ticked a form"), ("reply", "Replied YES to a text")])
+    sms_ask_sent_at = models.DateTimeField("Asked by text on", null=True, blank=True, editable=False)       # r401: the one text asking them to agree
     source = models.CharField(max_length=100, blank=True, help_text="Referral, canvass, Roofr, ...")
-    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID (for migration)")
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro customer ID")
     qbo_id = models.CharField(max_length=30, blank=True, editable=False, help_text="This customer's id in QuickBooks, once Topside has found or made them there.")
 
     def __str__(self):
@@ -145,6 +146,13 @@ class Property(Timestamped):
     zip_code = models.CharField(max_length=10, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # r400: where Google's nearest street photo was taken and which way to face the house (core/streetview.py). street_for is the position
+    # these were worked out for; when the property's position changes they are looked up again.
+    street_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, editable=False)
+    street_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, editable=False)
+    street_heading = models.SmallIntegerField(null=True, blank=True, editable=False)
+    street_state = models.CharField(max_length=8, blank=True, default="", editable=False, help_text="ok, none (no street photos here), or empty (not looked up yet)")
+    street_for = models.CharField(max_length=40, blank=True, default="", editable=False)
     notes = models.TextField(blank=True, help_text="Gate code, dogs, access notes...")
 
     class Meta:
@@ -332,20 +340,24 @@ class SubDocument(Timestamped):
 # The job
 # --------------------------------------------------------------------------
 class Job(Timestamped):
+    # r396: the form no longer shows this. People pick a Job type (Work type below: Re-roof, Repair, General construction, PMP),
+    # Residential or Commercial, and Insurance claim; this is worked out from those (core/job_class.job_type_for) and still decides
+    # the stages, the insurance steps and whether materials are needed. "retail" is kept as the stored value but never shown as Retail.
     class JobType(models.TextChoices):
-        RETAIL = "retail", "Retail"
+        RETAIL = "retail", "Re-roof"
         INSURANCE = "insurance", "Insurance"
         REPAIR = "repair", "Repair"
+        CONSTRUCTION = "construction", "General construction"
         COMMERCIAL = "commercial", "Commercial"
         PMP = "pmp", "PMP"
 
     job_number = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
     site = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="jobs")
     building = models.ForeignKey("Building", null=True, blank=True, on_delete=models.SET_NULL, related_name="jobs",
-                                 help_text="Optional. Which building at this address. Add buildings from the property's page.")
+                                 help_text="Optional.")
     primary_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="jobs")
     name = models.CharField("Job name", max_length=100, blank=True,
-                            help_text="What this job is called, like \"Re-roof 2026.10.02\" or \"Repair 2025.02.14\" (what it is, then the day it started). Filled in for you on a new job; type over it if you like. QuickBooks files this job's invoices under the same name.")
+                            help_text="Filled in for you. QuickBooks uses the same name.")
     job_type = models.CharField(max_length=12, choices=JobType.choices, default=JobType.RETAIL)
     # Reporting labels, kept apart from Job type (which still drives stages, insurance steps and names). Blank until someone fills them in
     # (Reports > Review job types helps do it in bulk).
@@ -359,25 +371,25 @@ class Job(Timestamped):
         RESIDENTIAL = "residential", "Residential"
         COMMERCIAL = "commercial", "Commercial"
 
-    work_type = models.CharField("Work type", max_length=14, choices=WorkType.choices, blank=True, help_text="What the work is. Used for reports. Job type above still decides the stages.")
-    customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True, help_text="Who the work is for. Used for reports.")
-    is_callback = models.BooleanField("Callback", default=False, help_text="Tick when we had to come back to fix something on work we already did. Put what it cost us below.")
-    callback_cost_cents = cents(verbose_name="Callback cost", help_text="What the callback cost us (labor, material, anything we did not bill).")
+    work_type = models.CharField("Job type", max_length=14, choices=WorkType.choices, blank=True)         # r396: what the office calls Job type
+    customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True)
+    is_callback = models.BooleanField("Callback", default=False, help_text="We went back to fix our own work.")
+    callback_cost_cents = cents(verbose_name="Callback cost", help_text="What it cost us.")
     close_confidence = models.PositiveSmallIntegerField(null=True, blank=True, editable=False, help_text="The estimator's latest guess (percent) that this job will be sold. See core/close_forecast.py.")
     close_confidence_at = models.DateTimeField(null=True, blank=True, editable=False)
-    needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick for work that needs nothing ordered (a gutter cleaning, an inspection). The job then skips material lists and delivery checks. PMP jobs never need materials.")
+    needs_materials = models.BooleanField("Needs materials", default=True, help_text="Untick if nothing needs ordering.")
     stage = models.ForeignKey(StageDefinition, on_delete=models.PROTECT, related_name="jobs")
     sales_rep = models.ForeignKey(Employee, verbose_name="Estimator", null=True, blank=True, on_delete=models.SET_NULL, related_name="sold_jobs")
     project_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_jobs")
     lead_source = models.CharField(max_length=100, blank=True)
-    heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="A short warning everyone who goes to this job should see: \"Call before arriving\", \"Customer works nights, no early noise\", \"Low power lines at the back\". It shows on the schedule, visit list, crew pages and day sheets.")
+    heads_up = models.CharField("Heads-up", max_length=300, blank=True, help_text="Shown to everyone going to this job, like \"Call before arriving\".")
     qbo_cost_cents = models.BigIntegerField(null=True, blank=True, editable=False, help_text="Actual job cost from the QuickBooks Job Profitability report (replaces what Topside adds up when set)")
     qbo_cost_as_of = models.DateField(null=True, blank=True, editable=False)
     qbo_detail = models.JSONField(null=True, blank=True, editable=False, help_text="Cost split (cents) from this job's QuickBooks Job Profitability Detail report")
     contract_total_cents = cents()
     sold_at = models.DateField(null=True, blank=True)
     completed_at = models.DateField(null=True, blank=True)
-    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID (for migration)")
+    hcp_id = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job ID")
     photos_ok = models.BooleanField("OK to show photos", default=False, help_text="The homeowner said we may show photos of their home in our marketing. Nothing is posted without this.")
     photos_ok_on = models.DateField("OK to show photos on", null=True, blank=True, editable=False)
     photos_ok_by = models.CharField(max_length=150, blank=True, editable=False)
@@ -406,6 +418,17 @@ class Job(Timestamped):
     def track(self):
         """Which stage track applies: insurance jobs use extra stages."""
         return "insurance" if self.job_type == self.JobType.INSURANCE else "retail"
+
+    @property
+    def is_insurance(self):
+        return self.job_type == self.JobType.INSURANCE
+
+    @property
+    def type_label(self):
+        """r396: what the office calls the Job type ("Re-roof", "PMP"), with " · Insurance" for an insurance claim."""
+        if not self.work_type:
+            return self.get_job_type_display()
+        return self.get_work_type_display() + (" · Insurance" if self.is_insurance else "")
 
     def clean(self):
         if self.building_id and self.site_id and self.building.property_id != self.site_id:
@@ -1620,6 +1643,8 @@ class OnboardingProgress(Timestamped):
     tour_done_at = models.DateTimeField(null=True, blank=True)
     tour_skipped = models.BooleanField(default=False)
     done_keys = models.JSONField(default=list, blank=True, help_text="The Getting started steps this person has ticked off.")
+    # r399: which schedule page the Schedule menu opens for this person (core/schedule_pref.py). Empty = not picked yet: they are asked once.
+    schedule_view = models.CharField(max_length=10, blank=True, default="", choices=[("board", "Lanes"), ("day", "Columns"), ("week", "Week by hour")])
 
     def __str__(self):
         return f"Getting started for {self.user}"
@@ -2144,11 +2169,11 @@ class ScheduleEntry(Timestamped):
     ends_at = models.DateTimeField()
     assigned_crew = models.ForeignKey(Crew, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
     assigned_subcontractor = models.ForeignKey(Subcontractor, null=True, blank=True, on_delete=models.SET_NULL, related_name="schedule_entries")
-    employees = models.ManyToManyField(Employee, blank=True, related_name="schedule_entries", help_text="Individual overrides to the crew")
+    employees = models.ManyToManyField(Employee, blank=True, related_name="schedule_entries")
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PLANNED)
     rescheduled_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="rescheduled_to")
     notes = models.TextField(blank=True)
-    hcp_ref = models.CharField(max_length=100, blank=True, help_text="The Housecall Pro job number this day came from, like 1800-3 (days that were separate jobs there). See core/job_merge.py.")
+    hcp_ref = models.CharField(max_length=100, blank=True, help_text="Housecall Pro job number")         # the day it came from, like 1800-3 (see core/job_merge.py)
 
     class Meta:
         ordering = ["starts_at"]
@@ -2948,6 +2973,7 @@ class BrandSettings(models.Model):
     estimate_terms = models.TextField("Estimate terms", blank=True, help_text="Printed at the bottom of every estimate: payment terms, warranty, anything the customer agrees to. Have your own paperwork or a lawyer confirm the wording.")
     text_sender_name = models.CharField("Text sender name", max_length=40, default="Topside CRM", blank=True, help_text="The name the text-message service is registered under. The text sign-up page, its agreement wording and the confirmation text say the texts come from this name on behalf of your company. Leave empty to use just the company name.")
     texts_need_consent = models.BooleanField("Only text customers who agreed", default=False, help_text="When on, reminder and review texts sent from here go only to customers whose contact shows they agreed to texts (the sign-up page fills this in; staff can record a verbal or written yes on the contact). Strongly recommended.")
+    ask_text_consent = models.BooleanField("Ask customers to agree to texts", default=False, help_text="When a visit is booked for a customer who hasn't agreed to texts, send them one text asking them to reply YES. A YES is recorded on their contact, and reminders then go to them. Each customer is asked once; STOP is always respected.")
     reminders_on = models.BooleanField("Send appointment reminder texts", default=False, help_text="Texts customers the day before a visit. Needs a Twilio number (see the README). Only turn this on once your customers have agreed to get texts.")
     reminder_send_hour = models.PositiveSmallIntegerField("Send reminders from (hour of the day)", default=16, validators=[MaxValueValidator(23)], help_text="24-hour clock, in the company's time zone. 16 means reminders for tomorrow go out from 4 PM today.")
     reminder_message = models.TextField("Reminder text", default=REMINDER_DEFAULT, help_text="You can use {first_name}, {company}, {kind}, {day}, {time} and {address}. Keep it short: long texts cost more.")

@@ -23,7 +23,16 @@ def page(request):
     done = sum(1 for s in steps if s["done"])
     return render(request, "core/getting_started.html", {
         **admin.site.each_context(request), "title": "Getting started", "steps": steps, "done": done, "total": len(steps), "pct": round(100 * done / len(steps)) if steps else 0,
-        "role": onboarding.role_label(request.user), "help_on": assistant.enabled(), "groups": onboarding.menu_summary(request), "tour_seen": onboarding.tour_seen(request.user)})
+        "role": onboarding.role_label(request.user), "help_on": assistant.enabled(), "groups": onboarding.menu_summary(request), "tour_seen": onboarding.tour_seen(request.user),
+        **_schedule_choice(request.user)})
+
+
+def _schedule_choice(user):
+    """r399: the How Schedule opens card, for people who can open the schedule."""
+    from . import schedule_pref
+    if not (user.has_perm("core.view_scheduleentry") or user.has_perm("core.change_scheduleentry")):
+        return {}
+    return {"sched_views": schedule_pref.choices(), "sched_view": schedule_pref.get(user)}
 
 
 @never_cache

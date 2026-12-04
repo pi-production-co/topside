@@ -51,7 +51,7 @@ def job_overview_page(request, pk):
         "summary": summary, "attention": attention, "roof_panel": roof_pins.can_view(u, job),
         "split_fmt": split_fmt, "bill_cost": bill_cost,
         **admin.site.each_context(request), "job": job, "info": info, "money_fmt": money, "phone_links": links.phone_html(c.phone), "email_link": links.email_html(c.email), "people": list(c.people.all()), "team": job_team.team(job), "team_roles": JobPerson.Role.choices, "team_people": list(Employee.objects.filter(active=True).order_by("name").values_list("pk", "name")) if can_edit else [],
-        "address_link": links.maps_html(address), "address": address, "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
+        "address_link": links.maps_html(address), "address": address, "street": _street(site), "can_edit": can_edit, "can_call": bool(c.phone) and call_views.can_call(request),
         "edit_url": edit_url,
         "tab": {k: reverse("admin:core_job_change", args=[job.pk]) + "?edit=1#" + k for k in TABS},
         "list_url": reverse("admin:core_job_changelist"), "photos_url": reverse("job_photos", args=[job.pk]), "roof_url": reverse("roof_pins", args=[job.pk]), "roof": roof_pins.counts(job), "roofview": roof_pins.overview(job, u),
@@ -116,3 +116,9 @@ def _bill_cost(job):
     if not other and not any(r["billed"] != "not billed yet" for r in rows):
         return None
     return {"rows": rows, "other": f(other) if other else ""}
+
+
+def _street(site):
+    """r400: the job's address from the street (core/streetview.py)."""
+    from . import streetview
+    return streetview.view_for(site, streetview.Budget(1))

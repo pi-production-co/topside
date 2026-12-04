@@ -6,6 +6,7 @@
   .dark .gs { --line:#2a2f3a; --muted:#9ca3af; --text:#f3f4f6; --bg:#111827; --bg-soft:#161e2e; --acc:var(--color-primary-400,#a78bfa); }
   .gs h1 { margin:0 0 4px; font-size:1.6rem; font-weight:750; } .gs h2 { font-size:1.05rem; margin:0 0 8px; }
   .gs .lead, .gs .why { color:var(--muted); font-size:.92rem; }
+  .gs .gs-sched label { display:block; padding:4px 0; cursor:pointer; }
   .gs .card { border:1px solid var(--line); border-radius:12px; background:var(--bg); padding:14px 18px; margin:14px 0; }
   .gs .bar { display:block; height:8px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--line); overflow:hidden; margin:8px 0 4px; }
   .gs .bar i { display:block; height:100%; background:var(--acc); }
@@ -32,6 +33,11 @@
   <div class="card" id="gs-tour"><h2>Take the tour</h2>
     <p class="why">A one-minute walk through the menu and how to find things.</p>
     <a class="btn" href="{% url 'getting_started' %}?tour=1" id="gs-replay">{% if tour_seen %}Play the welcome tour again{% else %}Play the welcome tour{% endif %}</a></div>
+  {% if sched_views %}<div class="card" id="gs-schedule"><h2>How Schedule opens</h2>
+    <p class="why">Pick the schedule view the Schedule menu opens for you. You can still switch views any time.</p>
+    <form method="post" action="{% url 'schedule_choose' %}" class="gs-sched">{% csrf_token %}<input type="hidden" name="next" value="{% url 'getting_started' %}">
+      {% for v in sched_views %}<label><input type="radio" name="view" value="{{ v.key }}"{% if v.key == sched_view %} checked{% endif %} onchange="this.form.submit()"> <b>{{ v.name }}</b> <span class="why">{{ v.text }}</span></label>{% endfor %}
+      <noscript><button type="submit" class="btn">Save</button></noscript></form></div>{% endif %}
   <div class="card" id="gs-steps"><h2>Your first steps</h2>
     {% if steps %}<span class="bar" aria-hidden="true"><i style="width:{{ pct }}%"></i></span><div class="why" id="gs-count">{{ done }} of {{ total }} done</div>
     <ol>{% for s in steps %}<li class="step{% if s.done %} done{% endif %}" id="gs-{{ s.key }}">

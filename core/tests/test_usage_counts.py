@@ -32,7 +32,7 @@ class UsageCountsTests(PipelineTestBase):
     def test_totals_and_the_last_twelve_months(self):
         r = self.rows()
         self.assertEqual(r["Jobs"]["All jobs"], (2, 2))
-        self.assertEqual((r["Jobs"]["type: Retail"], r["Jobs"]["type: Insurance"]), ((1, 1), (1, 1)))
+        self.assertEqual((r["Jobs"]["type: Re-roof"], r["Jobs"]["type: Insurance"]), ((1, 1), (1, 1)))
         self.assertEqual(r["Invoices"]["All invoices"], (3, 2))
         self.assertEqual(r["Invoices"]["kind: Depreciation release"], (1, 0))          # made over a year ago
         self.assertEqual(r["Invoices"]["kind: Supplement"], (1, 1))
