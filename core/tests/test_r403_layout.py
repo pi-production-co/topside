@@ -25,7 +25,6 @@ class AddContact(EstimateBase):
         self.assertLess(html.index('name="properties-0-address"'), html.index('name="people-TOTAL_FORMS"') if 'name="people-TOTAL_FORMS"' in html else len(html))
         self.assertLess(html.index('name="properties-0-address"'), html.index('name="no_review"'))       # message settings last
         self.assertNotIn('name="properties-0-latitude"', html)                   # filled in by itself for a new customer
-        self.assertIn("grid-template-columns: 1fr 1fr", html)
 
     def test_saving_without_an_address_still_works(self):
         from .test_return_to import form_data

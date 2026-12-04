@@ -6,11 +6,7 @@
 
 {% block extrastyle %}{{ block.super }}
 <style>
-  /* r403: fields listed together in ContactAdmin.fieldsets sit side by side on a wide screen */
-  @media (min-width: 1024px) {
-    .model-contact .form-row.field-row:has(> .field-line + .field-line) { display: grid; grid-template-columns: 1fr 1fr; }
-    .model-contact .form-row.field-row > .field-line + .field-line { border-left: 1px dashed var(--ds-line, rgba(127,127,127,.25)); }
-  }
+  /* fields side by side: core/static/core/design.css (r404, shared with the prospect and job forms) */
   /* a one-line notes box on each address and person row, so a new address doesn't push everything down */
   .model-contact .inline-group textarea, .model-contact [id$="-group"] textarea { height: 2.6rem; min-height: 2.6rem; resize: vertical; }
 </style>

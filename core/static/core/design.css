@@ -484,3 +484,21 @@ html :is(.cd, .co, .cw, .es, .fm, .fr, .gt, .in, .jp, .mr, .mw, .ph, .pr, .ra, .
 .sh a.tile:hover { box-shadow: var(--ds-shadow-lift); border-color: var(--ds-line-strong); }
 .sh a.tile:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .sh a.tile { transition: none; } }
+
+/* r404: compact record forms. On the contact, prospect and job forms, fields listed together in the admin's fieldsets (a tuple)
+   sit side by side on a wide screen, with shorter labels so the boxes keep their room. Narrow screens stack them as before. */
+@media (min-width: 1024px) {
+  .model-contact .form-row.field-row:has(> .field-line + .field-line),
+  .model-prospect .form-row.field-row:has(> .field-line + .field-line),
+  .model-job .form-row.field-row:has(> .field-line + .field-line) { display: flex; }
+  .model-contact .form-row.field-row:has(> .field-line + .field-line) > .field-line,
+  .model-prospect .form-row.field-row:has(> .field-line + .field-line) > .field-line,
+  .model-job .form-row.field-row:has(> .field-line + .field-line) > .field-line { flex: 1 1 0; min-width: 0; }
+  .model-contact .form-row.field-row > .field-line + .field-line,
+  .model-prospect .form-row.field-row > .field-line + .field-line,
+  .model-job .form-row.field-row > .field-line + .field-line { border-left: 1px dashed var(--ds-line); }
+  .model-contact .form-row.field-row:has(> .field-line + .field-line) > .field-line > div:first-child,
+  .model-prospect .form-row.field-row:has(> .field-line + .field-line) > .field-line > div:first-child,
+  .model-job .form-row.field-row:has(> .field-line + .field-line) > .field-line > div:first-child { min-width: 9rem; width: 9rem; }
+}
+.model-prospect textarea[name="notes"] { height: 6.5rem; min-height: 6.5rem; resize: vertical; }      /* r404: room for a few lines; drag to grow */
