@@ -51,7 +51,7 @@ class StageDefinition(Timestamped):
     """Editable job pipeline stages (no migration needed to add or reorder)."""
 
     class AppliesTo(models.TextChoices):
-        RETAIL = "retail", "Retail"
+        RETAIL = "retail", "Not insurance"            # r396: the office never says Retail
         INSURANCE = "insurance", "Insurance"
         BOTH = "both", "Both"
 
@@ -332,10 +332,14 @@ class SubDocument(Timestamped):
 # The job
 # --------------------------------------------------------------------------
 class Job(Timestamped):
+    # r396: the form no longer shows this. People pick a Job type (Work type below: Re-roof, Repair, General construction, PMP),
+    # Residential or Commercial, and Insurance claim; this is worked out from those (core/job_class.job_type_for) and still decides
+    # the stages, the insurance steps and whether materials are needed. "retail" is kept as the stored value but never shown as Retail.
     class JobType(models.TextChoices):
-        RETAIL = "retail", "Retail"
+        RETAIL = "retail", "Re-roof"
         INSURANCE = "insurance", "Insurance"
         REPAIR = "repair", "Repair"
+        CONSTRUCTION = "construction", "General construction"
         COMMERCIAL = "commercial", "Commercial"
         PMP = "pmp", "PMP"
 
@@ -359,7 +363,7 @@ class Job(Timestamped):
         RESIDENTIAL = "residential", "Residential"
         COMMERCIAL = "commercial", "Commercial"
 
-    work_type = models.CharField("Work type", max_length=14, choices=WorkType.choices, blank=True)
+    work_type = models.CharField("Job type", max_length=14, choices=WorkType.choices, blank=True)         # r396: what the office calls Job type
     customer_type = models.CharField("Customer type", max_length=12, choices=CustomerType.choices, blank=True)
     is_callback = models.BooleanField("Callback", default=False, help_text="We went back to fix our own work.")
     callback_cost_cents = cents(verbose_name="Callback cost", help_text="What it cost us.")
@@ -406,6 +410,17 @@ class Job(Timestamped):
     def track(self):
         """Which stage track applies: insurance jobs use extra stages."""
         return "insurance" if self.job_type == self.JobType.INSURANCE else "retail"
+
+    @property
+    def is_insurance(self):
+        return self.job_type == self.JobType.INSURANCE
+
+    @property
+    def type_label(self):
+        """r396: what the office calls the Job type ("Re-roof", "PMP"), with " · Insurance" for an insurance claim."""
+        if not self.work_type:
+            return self.get_job_type_display()
+        return self.get_work_type_display() + (" · Insurance" if self.is_insurance else "")
 
     def clean(self):
         if self.building_id and self.site_id and self.building.property_id != self.site_id:

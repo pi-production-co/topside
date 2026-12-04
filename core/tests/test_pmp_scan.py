@@ -53,7 +53,7 @@ class PmpScanTests(PhotoBase):
         self.assertContains(r, "1 job switched to PMP")
         self.job1.refresh_from_db()
         self.assertEqual(self.job1.job_type, "pmp")
-        self.assertContains(r, "No Repair or Retail jobs look like gutter cleanings")
+        self.assertContains(r, "No Repair or Re-roof jobs look like gutter cleanings")
 
     def test_nothing_ticked_changes_nothing(self):
         self.name(self.job1, "Gutter cleaning")

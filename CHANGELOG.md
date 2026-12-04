@@ -1519,3 +1519,20 @@ First batch of the receptionist's list for the Add job, Add schedule entry and A
 - **Shorter explanations** on the Add contact, Add job and Add schedule entry forms. The long notes under boxes are cut to a few words or removed, along with the two paragraphs at the top of the customer form's Automatic messages and Text messages sections.
 - **New-record forms skip boxes with nothing to say yet:** the Housecall Pro ID (customers and jobs), Housecall Pro job number and "rescheduled from" (visits), and the Photos and Job costing lines on a new job. They still show on existing records.
 - Migration `0176_r396_shorter_help_call_default` (help text and the new default only; no data changes). Code: `templates/admin/submit_line.html`, `core/static/core/phone_format.js` (new), `config/settings.py`, `core/models.py`, `core/admin.py` (`without_fields`), `core/reminders.py`. Tests: `core/tests/test_r396_quick_fixes.py` (new), `core/tests/test_cancel_button.py`, `core/tests/common.py` (the reminder test customer prefers texts).
+
+## r397 - A simpler Add job: one Job type, and no more Retail
+
+Second batch of the receptionist's list.
+
+- **One Job type.** The job form used to have three type boxes (Job type, Work type, Customer type), with PMP in more than one. It now asks:
+  - **Job type** (required): Re-roof, Repair, General construction or PMP.
+  - **Customer type** (required, starts on Residential): Residential or Commercial.
+  - **Insurance claim** (a switch): turns on the insurance stages and steps.
+  - Topside works out the stored type from those three (insurance first, then PMP, then repair, then a commercial customer, then general construction, otherwise a re-roof). It still decides the stages, insurance steps and whether materials are needed, so nothing about how jobs move changes. On an existing job it is only worked out again when one of the three is changed.
+- **Retail is gone.** Where the stored type still shows (some reports, report filters, kits and phase templates, a prospect's "Looking for"), it reads **Re-roof**. Stages that are for everything except insurance say "Not insurance". General construction is a new stored type of its own.
+- **The job name follows the Job type.** Picking PMP turns "Re-roof 2026.12.04" into "PMP 2026.12.04"; General construction gives "General Construction 2026.12.04". A name someone typed is left alone. Saving fixes it too, in case the page script didn't run.
+- **New layout.** Customer and Address come first (relabelled from "Primary contact" and "Site"), then Building, then the job: Job type, Customer type, Insurance claim, name, stage (starts on the first stage), Estimator and Project manager, lead source, heads-up.
+  - A new job no longer shows the job number, needs-materials, photos, Housecall Pro ID, the Money section or the tabs along the top. They all show on an existing job.
+- **Job type shows what was picked** on the job page, customer page, pipeline cards and the Jobs list ("Re-roof · Insurance"). The Jobs list has an **Insurance claim** filter in place of the old type filter; old saved filters on the stored type still work.
+- Finding PMP jobs now also sets the Job type to PMP. The commercial phases chart and the business-name suggestions also count jobs marked Commercial.
+- Migration `0177_r396b_one_job_type` (choices and labels only; no data is changed). Code: `core/models.py`, `core/job_class.py` (`job_type_for`, `form_values`), `core/job_names.py` (`follow_type`), `core/admin.py` (job form, `InsuranceJobsFilter`), `core/static/core/job_name.js`, `core/pipeline.py`, `core/phases.py`, `core/lead_score.py`, `core/customer_moves.py`, `core/pmp_scan.py`, job, customer and pipeline templates. Tests: `core/tests/test_r396_job_form.py` (new); wording updates in five older tests.

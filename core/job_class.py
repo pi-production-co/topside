@@ -24,6 +24,7 @@ PAGE = 50
 # What the old type tells us. "sure" parts are filled on new jobs; the rest are only suggested.
 SURE = {
     Job.JobType.REPAIR: (W.REPAIR, None),
+    Job.JobType.CONSTRUCTION: (W.CONSTRUCTION, None),
     Job.JobType.PMP: (W.PMP, None),
     Job.JobType.COMMERCIAL: (None, C.COMMERCIAL),
 }
@@ -31,6 +32,7 @@ GUESS = {
     Job.JobType.RETAIL: (W.REROOF, C.RESIDENTIAL),
     Job.JobType.INSURANCE: (W.REROOF, C.RESIDENTIAL),
     Job.JobType.REPAIR: (W.REPAIR, C.RESIDENTIAL),
+    Job.JobType.CONSTRUCTION: (W.CONSTRUCTION, C.RESIDENTIAL),
     Job.JobType.COMMERCIAL: (W.REROOF, C.COMMERCIAL),
     Job.JobType.PMP: (W.PMP, None),
 }
@@ -47,6 +49,30 @@ class ReviewError(Exception):
 def sure_for(job_type):
     """(work, customer) the old type settles by itself; each may be None."""
     return SURE.get(job_type, (None, None))
+
+
+def job_type_for(work_type, customer_type, insurance):
+    """r396: the stored (old) job type from what the job form asks: Job type, Residential or Commercial, and Insurance claim.
+    Insurance wins (it brings the insurance stages); then PMP and Repair; then a commercial customer; then General construction; else a re-roof."""
+    if insurance:
+        return Job.JobType.INSURANCE
+    if work_type == W.PMP:
+        return Job.JobType.PMP
+    if work_type == W.REPAIR:
+        return Job.JobType.REPAIR
+    if customer_type == C.COMMERCIAL:
+        return Job.JobType.COMMERCIAL
+    if work_type == W.CONSTRUCTION:
+        return Job.JobType.CONSTRUCTION
+    return Job.JobType.RETAIL
+
+
+def form_values(job):
+    """(work, customer, insurance) to show on the job form: what the job has, else the best guess from its stored type."""
+    gw, gc = GUESS.get(job.job_type, (None, None))
+    work = job.work_type or (gw.value if gw else "")
+    cust = job.customer_type or (gc.value if gc else C.RESIDENTIAL.value)
+    return work, cust, job.job_type == Job.JobType.INSURANCE
 
 
 def fill_new_job(job):

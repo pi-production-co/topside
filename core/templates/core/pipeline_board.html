@@ -147,7 +147,7 @@
                   <div class="meta">{{ card.job.job_number }}{% if card.job.sales_rep %} &middot; {{ card.job.sales_rep.name }}{% endif %}</div>
                   {% if card.hold %}<span class="pb-hold{% if card.hold.late %} late{% endif %}" title="{{ card.hold.text }}">&#9208; Waiting: {{ card.hold.label|lower }}{% if card.hold.late %} (past due){% endif %}</span>{% endif %}
                   {% if card.tasks_total %}<span class="pb-prog" title="{{ card.tasks_done }} of {{ card.tasks_total }} tasks done"><i style="width:{{ card.pct }}%"></i></span>{% endif %}
-                  <div class="foot"><span class="pb-typ">{{ card.job.get_job_type_display }}{% if card.job.no_materials and card.job.job_type != "pmp" %} &middot; no materials{% endif %}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
+                  <div class="foot"><span class="pb-typ">{{ card.job.type_label }}{% if card.job.no_materials and card.job.job_type != "pmp" %} &middot; no materials{% endif %}</span><span class="pb-age{% if card.stale %} stale{% endif %}" title="Time in this stage">{{ card.days_in_stage }}d</span></div>
                 </article>
               {% empty %}<div class="pb-empty">Nothing here</div>{% endfor %}
             </div>

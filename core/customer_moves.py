@@ -27,14 +27,14 @@ def review_candidates(limit=200):
     """Customers whose name probably needs a business name: a single word, a commercial job, or a property with buildings.
     Skips ones already given a contact person or marked fine."""
     qs = (Contact.objects.filter(contact_person="", name_reviewed=False)
-          .filter(Q(jobs__job_type=Job.JobType.COMMERCIAL) | ~Q(name__contains=" ") | Q(properties__buildings__isnull=False))
+          .filter(Q(jobs__job_type=Job.JobType.COMMERCIAL) | Q(jobs__customer_type=Job.CustomerType.COMMERCIAL) | ~Q(name__contains=" ") | Q(properties__buildings__isnull=False))
           .distinct().order_by("name", "id"))
     return list(qs[:limit])
 
 
 def review_count():
     return Contact.objects.filter(contact_person="", name_reviewed=False).filter(
-        Q(jobs__job_type=Job.JobType.COMMERCIAL) | ~Q(name__contains=" ") | Q(properties__buildings__isnull=False)).distinct().count()
+        Q(jobs__job_type=Job.JobType.COMMERCIAL) | Q(jobs__customer_type=Job.CustomerType.COMMERCIAL) | ~Q(name__contains=" ") | Q(properties__buildings__isnull=False)).distinct().count()
 
 
 def save_names(contact, name, person):

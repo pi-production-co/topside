@@ -337,7 +337,7 @@ class ProfitNumbersTests(ProfitBase):
         self.done(name="B", address="2", contract=500000, job_type="insurance")
         r = self.build()
         self.assertEqual([g["name"] for g in r["by_rep"]], ["No estimator", "Sam Sales"])
-        self.assertEqual([g["name"] for g in r["by_type"]], ["Insurance", "Retail"])
+        self.assertEqual([g["name"] for g in r["by_type"]], ["Insurance", "Re-roof"])
 
 
 class ProfitCsvTests(ProfitBase):

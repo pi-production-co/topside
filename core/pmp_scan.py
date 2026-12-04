@@ -43,5 +43,5 @@ def apply(job_ids):
     """Make the given jobs PMP. Only jobs that are still Repair or Retail are changed. Returns {'changed': n, 'skipped': n}."""
     ids = set(job_ids)
     with transaction.atomic():
-        changed = Job.objects.filter(pk__in=ids, job_type__in=FROM_TYPES).update(job_type=Job.JobType.PMP)
+        changed = Job.objects.filter(pk__in=ids, job_type__in=FROM_TYPES).update(job_type=Job.JobType.PMP, work_type=Job.WorkType.PMP)       # r396: the Job type people see too
     return {"changed": changed, "skipped": len(ids) - changed}

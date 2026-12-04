@@ -9,7 +9,7 @@ from django.utils import timezone
 
 # The name says what the work is, never who it is for: no "Commercial" or "Residential" in it.
 WORK_LABELS = {"reroof": "Re-roof", "repair": "Repair", "construction": "General Construction", "pmp": "PMP"}
-PREFIXES = {"retail": "Re-roof", "insurance": "Re-roof", "repair": "Repair", "commercial": "Re-roof", "pmp": "PMP"}
+PREFIXES = {"retail": "Re-roof", "insurance": "Re-roof", "repair": "Repair", "construction": "General Construction", "commercial": "Re-roof", "pmp": "PMP"}
 DEFAULT_PREFIX = "Re-roof"
 
 
@@ -21,6 +21,17 @@ def prefix_for(job_type, work_type=""):
 def suggest(job_type, day=None, work_type=""):
     day = day or timezone.localdate()
     return f"{prefix_for(job_type, work_type)} {day:%Y.%m.%d}"
+
+
+SUGGESTED = re.compile(r"^(Re-roof|Repair|General Construction|PMP|Commercial|Residential) (\d{4}\.\d{2}\.\d{2})$", re.I)
+
+
+def follow_type(name, work_type):
+    """r396: a new job's name that is still a suggestion ("Re-roof 2026.12.04") takes the chosen Job type's word. A typed name is kept."""
+    m = SUGGESTED.match((name or "").strip())
+    if not m or work_type not in WORK_LABELS:
+        return name
+    return f"{WORK_LABELS[work_type]} {m.group(2)}"
 
 
 def _day(job):

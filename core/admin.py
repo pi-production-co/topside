@@ -12,7 +12,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from unfold.admin import ModelAdmin as _ModelAdmin
 from unfold.decorators import action
-from unfold.widgets import UnfoldAdminTextInputWidget
+from unfold.widgets import UnfoldAdminRadioSelectWidget, UnfoldAdminTextInputWidget, UnfoldBooleanSwitchWidget
 from unfold.admin import StackedInline as _StackedInline
 from unfold.admin import TabularInline as _TabularInline
 from django.utils import timezone
@@ -337,12 +337,31 @@ class JobAdminForm(forms.ModelForm):
     # r366: a fingerprint of the job's values on this form as the page was opened (rendered by core/_job_form_version.html). Saving checks it
     # against the job as it is now, so a page left open can't quietly put back a stage, price or date someone else changed in the meantime.
     opened_version = forms.CharField(required=False, widget=forms.HiddenInput)
-    NOT_FINGERPRINTED = ("new_job_number", "opened_version")
+    # r396: one Job type, Residential or Commercial, and this tick. The stored job type (stages, insurance steps) is worked out from them.
+    is_insurance = forms.BooleanField(label="Insurance claim", required=False, widget=UnfoldBooleanSwitchWidget)
+    NOT_FINGERPRINTED = ("new_job_number", "opened_version", "is_insurance")
+    TYPE_FIELDS = ("work_type", "customer_type", "is_insurance")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.initial["opened_version"] = self.fingerprint()
+        from . import job_class
+        work, cust, ins = job_class.form_values(self.instance) if self.instance.pk else ("", m.Job.CustomerType.RESIDENTIAL, False)
+        for name, value in (("work_type", work), ("customer_type", cust), ("is_insurance", ins)):
+            if name in self.fields and not self.initial.get(name):
+                self.initial[name] = value
+        for name, label in (("primary_contact", "Customer"), ("site", "Address")):        # r396: the words the office uses
+            if name in self.fields:
+                self.fields[name].label = label
+        if "building" in self.fields:
+            self.fields["building"].help_text = ""                 # the box already says to pick an address first
+        for name in ("work_type", "customer_type"):
+            f = self.fields.get(name)
+            if f is not None:
+                f.required = True
+                f.choices = [c for c in f.choices if c[0]]                    # no empty choice: one has to be picked
+                f.widget = UnfoldAdminRadioSelectWidget(radio_style=admin.HORIZONTAL, choices=f.choices)
 
     def fingerprint(self):
         """The current saved values of every job field this form edits. Values only, so a change to something this form doesn't show
@@ -370,6 +389,13 @@ class JobAdminForm(forms.ModelForm):
         # (a new job, or a form built without the page) means there is nothing to compare.
         if self.instance.pk and opened and opened != self.fingerprint():
             raise forms.ValidationError(JOB_CHANGED_SINCE_OPENED, code="stale")
+        if "work_type" in self.fields and (not self.instance.pk or set(self.TYPE_FIELDS) & set(self.changed_data)):
+            from . import job_class
+            # set before the model's own checks run, so a stage that only fits insurance jobs is caught on the form
+            self.instance.job_type = job_class.job_type_for(cleaned.get("work_type"), cleaned.get("customer_type"), cleaned.get("is_insurance"))
+        if not self.instance.pk and "name" in cleaned:
+            from . import job_names
+            cleaned["name"] = job_names.follow_type(cleaned.get("name"), cleaned.get("work_type"))
         return cleaned
 
     def clean_new_job_number(self):
@@ -424,6 +450,22 @@ class ActiveJobsFilter(ActiveOnlyFilter):
         return queryset.exclude(stage__key="lost")
 
 
+class InsuranceJobsFilter(admin.SimpleListFilter):
+    """r396: Insurance claim, yes or no (the stored job type says it; there is no Retail any more)."""
+    title = "Insurance claim"
+    parameter_name = "insurance"
+
+    def lookups(self, request, model_admin):
+        return [("yes", "Yes"), ("no", "No")]
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(job_type=m.Job.JobType.INSURANCE)
+        if self.value() == "no":
+            return queryset.exclude(job_type=m.Job.JobType.INSURANCE)
+        return queryset
+
+
 class ActiveEstimatesFilter(ActiveOnlyFilter):
     active_label = "Active (hides declined and no answer)"
     all_label = "All estimates"
@@ -438,10 +480,10 @@ class JobAdmin(ModelAdmin):
     form = JobAdminForm
     change_form_before_template = "core/_job_form_version.html"     # r366: the hidden "as opened" fingerprint, inside the form
     list_before_template = "core/_job_list_top.html"
-    list_display = ("job_number", "name", "site", "customer_link", "customer_phone", "job_type", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
+    list_display = ("job_number", "name", "site", "customer_link", "customer_phone", "type_col", "stage", "sales_rep", "contract_total", "sold_at", "heads_up_col")
     list_display_links = ("job_number", "site")            # job number or address opens the job
     list_select_related = ("site", "primary_contact", "stage", "sales_rep")
-    list_filter = (ActiveJobsFilter, "job_type", "work_type", "customer_type", "is_callback", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
+    list_filter = (ActiveJobsFilter, "work_type", "customer_type", InsuranceJobsFilter, "is_callback", "stage", "sales_rep", ("sold_at", DateFieldListFilter), ("completed_at", DateFieldListFilter), ("created_at", DateFieldListFilter))     # the dashboard cards link here
     search_fields = ("job_number", "name", "site__address", "primary_contact__name", "hcp_id")
     autocomplete_fields = ("site", "building", "primary_contact")
 
@@ -451,8 +493,15 @@ class JobAdmin(ModelAdmin):
     def get_changeform_initial_data(self, request):
         from . import job_names
         initial = super().get_changeform_initial_data(request)
-        initial.setdefault("name", job_names.suggest(initial.get("job_type") or m.Job.JobType.RETAIL))
+        initial.setdefault("name", job_names.suggest(m.Job.JobType.RETAIL, work_type=initial.get("work_type") or ""))
+        if "stage" not in initial:                                   # r396: a new job starts at the first stage
+            first = m.StageDefinition.objects.filter(applies_to__in=("both", "retail")).exclude(key="lost").order_by("sort_order").first()
+            if first:
+                initial["stage"] = first.pk
         return initial
+
+    def get_inline_instances(self, request, obj=None):
+        return super().get_inline_instances(request, obj) if obj is not None else []        # r396: a new job has nothing to list yet
 
     def get_queryset(self, request):
         # a job's label names its address; the job search boxes list 20 at a time. The list's stage and sales rep columns are joined here too:
@@ -478,6 +527,14 @@ class JobAdmin(ModelAdmin):
         c = obj.primary_contact
         return format_html('<a href="{}" class="font-semibold text-primary-600 dark:text-primary-500">{}</a>', reverse("customer_page", args=[c.pk]), c.name)
 
+    def lookup_allowed(self, lookup, value, request=None):
+        """Links and saved filters from before r396 may still filter on the stored job type; keep them working."""
+        return lookup.split("__")[0] == "job_type" or super().lookup_allowed(lookup, value, request)
+
+    @admin.display(description="Job type", ordering="work_type")
+    def type_col(self, obj):
+        return obj.type_label
+
     @admin.display(description="Heads-up", ordering="heads_up")
     def heads_up_col(self, obj):
         return format_html('<span class="has-headsup" style="color:#b45309;font-weight:600">&#9888; {}</span>', obj.heads_up) if obj.heads_up else "-"
@@ -485,21 +542,26 @@ class JobAdmin(ModelAdmin):
     @admin.display(description="Phone")
     def customer_phone(self, obj):
         return links.phone_html(obj.primary_contact.phone, with_text=False) or "-"
+    # r396: customer and address first, then what the job is. A new job asks only for these; Money, photos and the rest come once it exists.
     fieldsets = (
+        (
+            "Customer and address",
+            {"fields": (("primary_contact", "site"), "building")},          # customer first: the Site box then follows it (job_site.js)
+        ),
         (
             "Details",
             {
                 "fields": (
-                    "heads_up",
-                    ("job_number", "job_type", "stage"),
-                    ("work_type", "customer_type"),
-                    "needs_materials",
+                    "work_type",
+                    ("customer_type", "is_insurance"),
                     "name",
-                    "photos_link",
-                    ("primary_contact", "site"),          # customer first: the Site box then follows it (job_site.js)
-                    "building",
+                    ("stage", "job_number"),
                     ("sales_rep", "project_manager"),
-                    ("lead_source", "hcp_id"),
+                    "lead_source",
+                    "heads_up",
+                    "needs_materials",
+                    "photos_link",
+                    "hcp_id",
                 ),
             },
         ),
@@ -586,8 +648,8 @@ class JobAdmin(ModelAdmin):
             sets = [(name, {**opts, "fields": tuple(opts["fields"]) + ("new_job_number",)} if name == "Details" else opts) for name, opts in sets]
         if obj is not None and obj.pk and job_days.build(obj):
             sets.insert(1, ("Days", {"fields": ("days_display",)}))
-        if obj is None:
-            sets = without_fields(sets, ("hcp_id", "photos_link", "cost_summary_display"))     # r396: nothing to show yet on a new job
+        if obj is None:      # r396: nothing to show yet on a new job, and the money comes later
+            sets = [s for s in without_fields(sets, ("hcp_id", "photos_link", "job_number", "needs_materials")) if s[0] != "Money"]
         return sets
 
     @admin.display(description="Contract")

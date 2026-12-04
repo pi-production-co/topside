@@ -169,7 +169,7 @@
 <div class="jo">
   <header class="jo-top">
     <div class="jo-title">
-      <p class="jo-idline">{% if job.name and job.job_number %}<span class="jo-num" title="Job number">{{ job.job_number }}</span>{% endif %}<span class="jo-badge stage">{{ job.stage.label }}</span><span class="jo-badge type">{{ job.get_job_type_display }}</span>{% if job.no_materials %}<span class="jo-badge type" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}</p>
+      <p class="jo-idline">{% if job.name and job.job_number %}<span class="jo-num" title="Job number">{{ job.job_number }}</span>{% endif %}<span class="jo-badge stage">{{ job.stage.label }}</span><span class="jo-badge type">{{ job.type_label }}</span>{% if job.no_materials %}<span class="jo-badge type" id="jo-nomat" title="Nothing to order for this job">No materials</span>{% endif %}</p>
       <h1>{% if job.name %}{{ job.name }}{% else %}{{ job.job_number|default:"Job" }}{% endif %}</h1>
       <p class="jo-sub"><a href="{{ customer_url }}"><b>{{ job.primary_contact.name }}</b></a>{% if address %} &middot; {{ address_link }}{% endif %}</p>
     </div>
