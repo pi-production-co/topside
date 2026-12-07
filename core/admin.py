@@ -405,6 +405,14 @@ class JobAdminForm(forms.ModelForm):
         if not self.instance.pk and "name" in cleaned:
             from . import job_names
             cleaned["name"] = job_names.follow_type(cleaned.get("name"), cleaned.get("work_type"))
+        if cleaned.get("work_type") == m.Job.WorkType.EMERGENCY:          # r405: an emergency tarp is $500 unless someone typed a total
+            from . import job_class
+            if "contract_total_cents" in cleaned:
+                cleaned["contract_total_cents"] = job_class.emergency_price(cleaned["work_type"], cleaned["contract_total_cents"])
+            else:                                                          # a new job's form has no Money section
+                self.instance.contract_total_cents = job_class.emergency_price(cleaned["work_type"], self.instance.contract_total_cents)
+            if not self.instance.pk and "needs_materials" not in cleaned:
+                self.instance.needs_materials = False                      # tarps come off the truck: no materials order to wait on
         return cleaned
 
     def clean_new_job_number(self):
@@ -1436,6 +1444,13 @@ class ScheduleEntryAdmin(ModelAdmin):
                 messages.info(request, f"Texted {obj.job.primary_contact.name} asking them to reply YES to get visit reminders.")
         if obj.status in va.NOT_BUSY:
             return
+        if obj.kind == m.ScheduleEntry.Kind.EMERGENCY:          # r405: goes on top of the day, no question; say what it lands on
+            others = va.bumped(obj)
+            if others:
+                parts = [timezone.localtime(e.starts_at).strftime("%I:%M %p").lstrip("0") + f" {e.get_kind_display()} for {e.job.primary_contact.name}" for e in others[:3]]
+                more = f" and {len(others) - 3} more" if len(others) > 3 else ""
+                messages.info(request, "Emergency tarp added first on the day, ahead of: " + "; ".join(parts) + more + ".")
+            return
         clash = va.clashes(obj)
         if clash:
             parts = [timezone.localtime(e.starts_at).strftime("%a %b %d %I:%M %p").replace(" 0", " ") + f" {e.get_kind_display()} for {e.job.primary_contact.name}" for e in clash[:3]]
@@ -1453,11 +1468,27 @@ class ScheduleEntryAdmin(ModelAdmin):
         initial = super().get_changeform_initial_data(request)
         initial.pop("day", None)
         initial.pop("at", None)
+        tz = timezone.get_current_timezone()
+        if request.GET.get("kind") == m.ScheduleEntry.Kind.EMERGENCY:       # r405: an emergency tarp: today (or the day picked), from the next half hour, 2 hours
+            try:
+                day = date.fromisoformat(request.GET.get("day", ""))
+            except ValueError:
+                day = timezone.localdate()
+            now = timezone.localtime()
+            try:
+                start = datetime.combine(day, datetime.strptime(request.GET.get("at", ""), "%H:%M").time())
+            except ValueError:
+                start = datetime.combine(day, time(8, 0))
+                if day == now.date():
+                    start = now.replace(tzinfo=None, second=0, microsecond=0) + timedelta(minutes=30 - now.minute % 30)
+            end = min(start + timedelta(hours=2), datetime.combine(start.date(), time(23, 59)))
+            initial["starts_at"] = timezone.make_aware(start, tz)
+            initial["ends_at"] = timezone.make_aware(end, tz)
+            return initial
         try:
             day = date.fromisoformat(request.GET.get("day", ""))
         except ValueError:
             return initial
-        tz = timezone.get_current_timezone()
         estimate = request.GET.get("kind") == "estimate"
         start, end = (time(9, 0), time(10, 0)) if estimate else (self.DEFAULT_START, self.DEFAULT_END)
         try:   # the by-the-hour view passes the clicked time, like 13:30

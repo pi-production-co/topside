@@ -8,7 +8,7 @@ import re
 from django.utils import timezone
 
 # The name says what the work is, never who it is for: no "Commercial" or "Residential" in it.
-WORK_LABELS = {"reroof": "Re-roof", "repair": "Repair", "construction": "General Construction", "pmp": "PMP"}
+WORK_LABELS = {"reroof": "Re-roof", "repair": "Repair", "construction": "General Construction", "pmp": "PMP", "emergency": "Emergency tarp"}
 PREFIXES = {"retail": "Re-roof", "insurance": "Re-roof", "repair": "Repair", "construction": "General Construction", "commercial": "Re-roof", "pmp": "PMP"}
 DEFAULT_PREFIX = "Re-roof"
 
@@ -23,7 +23,7 @@ def suggest(job_type, day=None, work_type=""):
     return f"{prefix_for(job_type, work_type)} {day:%Y.%m.%d}"
 
 
-SUGGESTED = re.compile(r"^(Re-roof|Repair|General Construction|PMP|Commercial|Residential) (\d{4}\.\d{2}\.\d{2})$", re.I)
+SUGGESTED = re.compile(r"^(Re-roof|Repair|General Construction|PMP|Emergency tarp|Commercial|Residential) (\d{4}\.\d{2}\.\d{2})$", re.I)
 
 
 def follow_type(name, work_type):

@@ -9,7 +9,7 @@
     --bg: #ffffff; --bg-soft: #f9fafb; --weekend: #f6f7f9; --today: var(--color-primary-50, #f5f0ff); --today-line: var(--color-primary-600, #7c3aed);
     --label-w: 200px; --day-min: 112px; --danger: #dc2626; --warn: #b45309; --warn-bg: #fffbeb;
     --k-estimate: #e11d48; --k-inspection: #2563eb; --k-delivery: #d97706; --k-tearoff: #7c3aed; --k-install: #059669;
-    --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777;
+    --k-cleanup: #64748b; --k-walkthrough: #0891b2; --k-punch_list: #db2777; --k-emergency: #991b1b;
     color: var(--text);
   }
   .dark .sb {
@@ -85,6 +85,9 @@
   .sb-bar.k-tearoff { --k: var(--k-tearoff); } .sb-bar.k-install { --k: var(--k-install); }
   .sb-bar.k-cleanup { --k: var(--k-cleanup); } .sb-bar.k-walkthrough { --k: var(--k-walkthrough); }
   .sb-bar.k-punch_list { --k: var(--k-punch_list); }
+  .sb-btn.sb-emergency { border-color: var(--k-emergency); color: var(--k-emergency) !important; font-weight: 700; }
+  .dark .sb-btn.sb-emergency { color: #fca5a5 !important; border-color: #f87171; }
+  .sb-bar.k-emergency { --k: var(--k-emergency); font-weight: 750; box-shadow: inset 0 0 0 2px var(--k-emergency); }      /* r405: first on the day */
   .sb-bar.cont-l { border-left-width: 1px; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
   .sb-bar.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
   .sb-bar.s-done { opacity: .55; }
@@ -193,7 +196,8 @@
   <div class="sb-top">
     <h1 class="sb-title">{{ title_range }}</h1>
     <div class="sb-controls">
-      {% if can_add %}<a class="sb-btn primary add" id="sb-add" href="{{ add_url }}?{{ board_qs }}" title="Book a visit for any job">+ Add visit</a>{% endif %}
+      {% if can_add %}<a class="sb-btn primary add" id="sb-add" href="{{ add_url }}?{{ board_qs }}" title="Book a visit for any job">+ Add visit</a>
+      <a class="sb-btn sb-emergency" id="sb-add-emergency" href="{{ add_url }}?kind=emergency&amp;{{ board_qs }}" title="An emergency tarp today: it goes first on the crew's day">+ Emergency tarp</a>{% endif %}
       <a class="sb-btn" href="{{ nav.prev }}" title="Previous">&#8249; Prev</a>
       <a class="sb-btn" href="{{ nav.today }}">Today</a>
       <a class="sb-btn" href="{{ nav.next }}" title="Next">Next &#8250;</a>
@@ -384,7 +388,7 @@
     var href = cell.getAttribute('href');
     menu = document.createElement('div');
     menu.className = 'sb-addmenu';
-    menu.innerHTML = '<a href="' + href + '">Schedule a visit</a><a href="' + href + '&kind=estimate">Estimate appointment</a>';
+    menu.innerHTML = '<a href="' + href + '">Schedule a visit</a><a href="' + href + '&kind=estimate">Estimate appointment</a><a href="' + href + '&kind=emergency">Emergency tarp</a>';
     document.body.appendChild(menu);
     var w = menu.offsetWidth, x = Math.min(e.clientX, window.innerWidth - w - 8);
     menu.style.left = Math.max(8, x) + 'px'; menu.style.top = (e.clientY + 8) + 'px';

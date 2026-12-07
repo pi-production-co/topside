@@ -163,6 +163,7 @@ def visits_for(emp, lo, hi):
         if named and emp.pk not in {p.pk for p in named}:
             continue                                    # a per-visit list replaces the crew
         out.append((e, named))
+    out.sort(key=lambda pair: pair[0].kind != ScheduleEntry.Kind.EMERGENCY)      # r405: an emergency tarp comes first on the day
     return out
 
 

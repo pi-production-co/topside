@@ -109,13 +109,25 @@ def week(day, kind, exclude_id=None, picked=()):
 
 
 def clashes(entry):
-    """Other visits that overlap `entry` for anyone on it (its crew, sub, people, or the crew's members). For the warning after Save."""
-    if not (entry.starts_at and entry.ends_at):
+    """Other visits that overlap `entry` for anyone on it (its crew, sub, people, or the crew's members). For the warning after Save.
+    r405: an emergency tarp never clashes, and other visits never clash with one: it goes on top of the day."""
+    if not (entry.starts_at and entry.ends_at) or entry.kind == ScheduleEntry.Kind.EMERGENCY:
         return []
     mine = _who_has(entry) if entry.pk else set()
     if not mine:
         return []
-    return [e for e in _busy(entry.starts_at, entry.ends_at, exclude_id=entry.pk) if _who_has(e) & mine]
+    return [e for e in _busy(entry.starts_at, entry.ends_at, exclude_id=entry.pk) if _who_has(e) & mine and e.kind != ScheduleEntry.Kind.EMERGENCY]
+
+
+def bumped(entry):
+    """r405: the crew's other visits that an emergency tarp lands on top of (for the note after Save)."""
+    if entry.kind != ScheduleEntry.Kind.EMERGENCY or not (entry.starts_at and entry.ends_at and entry.pk):
+        return []
+    mine = _who_has(entry)
+    tz = timezone.get_current_timezone()
+    day = timezone.localtime(entry.starts_at).date()
+    lo = timezone.make_aware(datetime.combine(day, time.min), tz)
+    return [e for e in _busy(lo, lo + timedelta(days=1), exclude_id=entry.pk) if mine and _who_has(e) & mine]
 
 
 def parse_day(text):
