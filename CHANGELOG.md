@@ -1618,3 +1618,7 @@ Last batch of the receptionist's list.
 - **Shown first and in dark red:** first in the crew's day on the Schedule lanes and first on the crew's My day; dark red, outlined, on every schedule view and in the colour key.
 - **Quick to book:** a **+ Emergency tarp** button beside + Add visit on the Schedule, and "Emergency tarp" in the menu when clicking an empty spot on the Lanes, Columns and Week by hour views. An emergency with no crew on it shows under "Nobody on the work" like other crew visits.
 - Migration `0181_r405_emergency_tarp` (the new choice on Job type and Visit type; nothing to fill in). Code: `core/models.py`, `core/job_class.py`, `core/job_names.py`, `core/admin.py`, `core/schedule.py`, `core/visit_availability.py`, `core/myday.py`, `core/job_people.py`, `core/job_overview_views.py`, `core/marketing.py`, `job_name.js`, the schedule templates. Tests: `core/tests/test_r405_emergency.py` (new).
+
+## r406 - On call chip in color
+
+- The **On call** chip at the top of the schedule page is now blue (dark blue on pale blue, or light blue in dark mode), so it stands out from the background and from the amber and red warnings.

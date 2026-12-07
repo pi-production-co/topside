@@ -36,6 +36,8 @@
   .sb-chip { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
   .sb-chip.bad { color: var(--danger); border-color: var(--danger); }
   .sb-chip.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+  .sb-chip.oncall { color: #1e40af; border-color: #3b82f6; background: #dbeafe; }      /* on call: blue, apart from warn and danger */
+  .dark .sb-chip.oncall { color: #bfdbfe; border-color: #60a5fa; background: rgba(59, 130, 246, .18); }
   .sb-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; font-size: .78rem; color: var(--muted); }
   .sb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
@@ -255,7 +257,7 @@
   </div>
 
   <div id="sb-live">
-  {% for w in oncall %}<div class="sb-chips"><span class="sb-chip" title="After-hours emergencies, Monday through Sunday">&#9742; On call {{ w.week|date:"M j" }} - {{ w.end|date:"M j" }}: {{ w.words }}</span></div>{% endfor %}
+  {% for w in oncall %}<div class="sb-chips"><span class="sb-chip oncall" title="After-hours emergencies, Monday through Sunday">&#9742; On call {{ w.week|date:"M j" }} - {{ w.end|date:"M j" }}: {{ w.words }}</span></div>{% endfor %}
   <div class="sb-chips">
     <span class="sb-chip">{{ board.entry_count }} visit{{ board.entry_count|pluralize }}</span>
     {% if picker.filtered %}<span class="sb-chip filt">Showing {{ picker.picked }} of {{ picker.total }} {% if mode == 'people' %}people &amp; subs{% else %}crews &amp; subs{% endif %} &middot; <a href="{{ nav.everyone }}" id="sb-everyone">Show everyone</a></span>{% endif %}
