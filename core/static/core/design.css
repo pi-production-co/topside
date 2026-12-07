@@ -206,6 +206,19 @@ h1, h2, h3, .ds-title { font-feature-settings: "cv11", "ss01", "calt", "kern"; l
 /* the signed-in person at the foot of the rail */
 #nav-sidebar-inner > :last-child { border-color: var(--ds-rail-line); }
 #nav-sidebar-inner > :last-child, #nav-sidebar-inner > :last-child * { color: var(--ds-rail-text); }
+/* r407: its pop-up menu (Light/Dark/System, Change password, Log out) and the name row's hover were Unfold's white and light grey
+   under the rail's pale text; they now match the dark "+ Create new" menu, in both themes. */
+#nav-sidebar-inner > :last-child > nav { background: var(--ds-rail-raised); border-color: var(--ds-rail-line); box-shadow: var(--ds-shadow-lift); }
+#nav-sidebar-inner > :last-child > nav div { border-color: var(--ds-rail-line); }
+#nav-sidebar-inner > :last-child > nav a:hover, #nav-sidebar-inner > :last-child > nav a:hover * { background-color: rgba(255, 255, 255, .06); color: var(--ds-rail-strong); }
+#nav-sidebar-inner > :last-child > nav a:hover * { background-color: transparent; }
+#nav-sidebar-inner > :last-child > nav a.text-primary-600, #nav-sidebar-inner > :last-child > nav a.text-primary-600 * { color: var(--ds-rail-strong); }   /* the theme in use */
+#nav-sidebar-inner > :last-child > nav a.text-primary-600 { background-color: var(--ds-rail-active); }
+#nav-sidebar-inner > :last-child > nav button, #nav-sidebar-inner > :last-child > nav button * { color: #fca5a5; }                                   /* Log out */
+#nav-sidebar-inner > :last-child > nav button:hover { background-color: rgba(248, 113, 113, .14); }
+#nav-sidebar-inner > :last-child > div:last-child:hover, #nav-sidebar-inner > :last-child > div:last-child.bg-base-100 { background-color: rgba(255, 255, 255, .05); }
+#nav-sidebar-inner > :last-child > div:last-child .bg-base-200 { background-color: #2c3547; }                                          /* the initial's square */
+#nav-sidebar-inner > :last-child > div:last-child:hover *,#nav-sidebar-inner > :last-child > div:last-child.bg-base-100 * { color: var(--ds-rail-strong); }
 
 #create-new { margin: var(--ds-1) var(--ds-3) var(--ds-2); }
 #create-new > button {
