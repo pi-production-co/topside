@@ -20,6 +20,14 @@ from .models import EstimateLine, Job
 W, C = Job.WorkType, Job.CustomerType
 MAX_BULK = 2000
 PAGE = 50
+EMERGENCY_PRICE_CENTS = 50_000          # r405: an emergency tarp is always $500
+
+
+def emergency_price(work_type, contract_cents):
+    """r405: the contract total an emergency tarp job should carry: $500 when nothing else was entered."""
+    if work_type == W.EMERGENCY and not contract_cents:
+        return EMERGENCY_PRICE_CENTS
+    return contract_cents
 
 # What the old type tells us. "sure" parts are filled on new jobs; the rest are only suggested.
 SURE = {
@@ -58,7 +66,7 @@ def job_type_for(work_type, customer_type, insurance):
         return Job.JobType.INSURANCE
     if work_type == W.PMP:
         return Job.JobType.PMP
-    if work_type == W.REPAIR:
+    if work_type in (W.REPAIR, W.EMERGENCY):           # r405: an emergency tarp follows the repair stages
         return Job.JobType.REPAIR
     if customer_type == C.COMMERCIAL:
         return Job.JobType.COMMERCIAL

@@ -366,6 +366,7 @@ class Job(Timestamped):
         REPAIR = "repair", "Repair"
         CONSTRUCTION = "construction", "General construction"
         PMP = "pmp", "PMP"
+        EMERGENCY = "emergency", "Emergency tarp"       # r405: always $500, and its visit goes first on the crew's day (core/job_class.py)
 
     class CustomerType(models.TextChoices):
         RESIDENTIAL = "residential", "Residential"
@@ -2154,6 +2155,7 @@ class ScheduleEntry(Timestamped):
         CLEANUP = "cleanup", "Cleanup"
         WALKTHROUGH = "walkthrough", "Final walkthrough"
         PUNCH_LIST = "punch_list", "Punch list"
+        EMERGENCY = "emergency", "Emergency tarp"       # r405: added on top of the crew's day, never a clash, shown first
 
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"

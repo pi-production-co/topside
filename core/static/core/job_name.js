@@ -4,8 +4,8 @@ function setUpJobName() {
   var name = document.getElementById("id_name");
   var boxes = document.querySelectorAll('input[name="work_type"]');
   if (!name || !boxes.length) return;
-  var PREFIX = {reroof: "Re-roof", repair: "Repair", construction: "General Construction", pmp: "PMP"};
-  var pattern = /^(Re-roof|Repair|General Construction|PMP|Commercial|Residential) (\d{4}\.\d{2}\.\d{2})$/;
+  var PREFIX = {reroof: "Re-roof", repair: "Repair", construction: "General Construction", pmp: "PMP", emergency: "Emergency tarp"};
+  var pattern = /^(Re-roof|Repair|General Construction|PMP|Emergency tarp|Commercial|Residential) (\d{4}\.\d{2}\.\d{2})$/;
   function today() {
     var d = new Date(), two = function (n) { return (n < 10 ? "0" : "") + n; };
     return d.getFullYear() + "." + two(d.getMonth() + 1) + "." + two(d.getDate());

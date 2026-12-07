@@ -30,6 +30,7 @@ ROLE_ORDER = {r: i for i, r in enumerate(FIELD_ROLES)}
 UNASSIGNED_OK_KINDS = {ScheduleEntry.Kind.DELIVERY}
 # Statuses that don't occupy anyone's time.
 NON_BLOCKING = {ScheduleEntry.Status.RAINED_OUT, ScheduleEntry.Status.CANCELLED}
+PRIORITY_KINDS = {ScheduleEntry.Kind.EMERGENCY}     # r405: added on top of whatever the crew has that day: never a clash, shown first
 
 # Weather-sensitive work: these are what a rain day affects.
 WEATHER_KINDS = {
@@ -331,7 +332,7 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE, only=None) -> Bo
     # ---- stack overlapping bars into sub-rows; flag time conflicts -----------
     pairs = set()
     for lane in lanes.values():
-        lane.bars.sort(key=lambda b: (b.col, -b.span, b.entry.starts_at))
+        lane.bars.sort(key=lambda b: (b.col, b.entry.kind not in PRIORITY_KINDS, -b.span, b.entry.starts_at))
         row_ends: list[int] = []
         for bar in lane.bars:
             for r, last_col in enumerate(row_ends):
@@ -345,7 +346,7 @@ def build_board(start: date, days: int = 7, mode: str = PEOPLE, only=None) -> Bo
         lane.rows = max(len(row_ends), 1)
 
         if lane.checks_conflicts:
-            live = [b for b in lane.bars if b.entry.status not in NON_BLOCKING]
+            live = [b for b in lane.bars if b.entry.status not in NON_BLOCKING and b.entry.kind not in PRIORITY_KINDS]
             for i, a in enumerate(live):
                 for b in live[i + 1:]:
                     if _overlap(a.entry, b.entry):

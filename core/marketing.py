@@ -214,7 +214,7 @@ def render(post):
 def _facts(post):
     job = post.job
     city = (getattr(job.site, "city", "") or "").strip()
-    work = {"reroof": "roof replacement", "repair": "roof repair", "construction": "construction project", "pmp": "roof maintenance"}.get(job.work_type, "roofing project")
+    work = {"reroof": "roof replacement", "repair": "roof repair", "construction": "construction project", "pmp": "roof maintenance", "emergency": "emergency roof repair"}.get(job.work_type, "roofing project")
     return {"city": city, "work": work}
 
 

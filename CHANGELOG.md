@@ -1609,3 +1609,12 @@ Last batch of the receptionist's list.
 - **Add job** now fits on one screen: Customer and Address side by side, then Customer type with Insurance claim, Stage with Lead source, and Estimator with Project manager. On an existing job, the Job name sits beside the Job number.
 - The side-by-side layout is now one shared style for the contact, prospect and job forms (`core/static/core/design.css`), instead of living on the contact form alone. On narrow screens the fields stack as before.
 - No migration. Code: `core/admin.py`, `core/static/core/design.css`, `templates/admin/core/contact/change_form.html`. Tests: `core/tests/test_r404_compact_forms.py` (new), `test_r403_layout.py`.
+
+## r405 - Emergency tarp jobs and visits
+
+- **New Job type: Emergency tarp** on Add job (beside Re-roof, Repair, General construction and PMP). A new emergency job is **$500** unless someone types a different total, needs no materials order, and is named "Emergency tarp 2026.12.07". It follows the Repair stages (or the insurance ones when Insurance claim is ticked).
+- **New visit type: Emergency tarp** on Add schedule entry. Booking one starts on **today, from the next half hour, for 2 hours** (or the day and time clicked on the schedule). A job page for an emergency job books this kind of visit with its "+ Add a visit" button.
+- **It goes on top of the crew's day, no question.** An emergency tarp never counts as a double-booking, either way: no overlap warning, no warning sign on the schedule. After saving, a note lists the crew's other visits that day it lands ahead of.
+- **Shown first and in dark red:** first in the crew's day on the Schedule lanes and first on the crew's My day; dark red, outlined, on every schedule view and in the colour key.
+- **Quick to book:** a **+ Emergency tarp** button beside + Add visit on the Schedule, and "Emergency tarp" in the menu when clicking an empty spot on the Lanes, Columns and Week by hour views. An emergency with no crew on it shows under "Nobody on the work" like other crew visits.
+- Migration `0181_r405_emergency_tarp` (the new choice on Job type and Visit type; nothing to fill in). Code: `core/models.py`, `core/job_class.py`, `core/job_names.py`, `core/admin.py`, `core/schedule.py`, `core/visit_availability.py`, `core/myday.py`, `core/job_people.py`, `core/job_overview_views.py`, `core/marketing.py`, `job_name.js`, the schedule templates. Tests: `core/tests/test_r405_emergency.py` (new).
