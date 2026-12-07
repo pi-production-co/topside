@@ -1622,3 +1622,7 @@ Last batch of the receptionist's list.
 ## r406 - On call chip in color
 
 - The **On call** chip at the top of the schedule page is now blue (dark blue on pale blue, or light blue in dark mode), so it stands out from the background and from the amber and red warnings.
+
+## r407 - Readable account menu in the sidebar
+
+- The menu that opens from your name at the bottom of the sidebar (Light / Dark / System, Change password, Log out) is now dark like the rest of the sidebar, in both themes. Before, light mode showed pale grey text on white. The theme in use is highlighted, Log out stays red, and the name row gets a soft dark highlight on hover instead of light grey (`core/static/core/design.css`).
