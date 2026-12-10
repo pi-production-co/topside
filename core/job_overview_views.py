@@ -43,6 +43,8 @@ def job_overview_page(request, pk):
     add_visit_url = reverse("admin:core_scheduleentry_add") + f"?job={job.pk}" if u.has_perm("core.add_scheduleentry") else ""
     if add_visit_url and job.work_type == job.WorkType.EMERGENCY:
         add_visit_url += "&kind=emergency"                    # r405: an emergency tarp job books its tarp visit: today, next half hour
+    elif add_visit_url and job.work_type == job.WorkType.PMP:
+        add_visit_url += "&kind=pmp"                          # r408: a PMP job books a PMP visit
     mat_orders = deliveries.job_orders(job) if deliveries.may_see(u) else []
     orders = mat_orders if deliveries.may_see(u) else (deliveries.job_orders(job) if job_page.may_see_materials(u, job) else [])
     task_card = _task_card(request, job)

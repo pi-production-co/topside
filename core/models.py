@@ -2155,6 +2155,7 @@ class ScheduleEntry(Timestamped):
         CLEANUP = "cleanup", "Cleanup"
         WALKTHROUGH = "walkthrough", "Final walkthrough"
         PUNCH_LIST = "punch_list", "Punch list"
+        PMP = "pmp", "PMP"                               # r408: a preventive maintenance visit
         EMERGENCY = "emergency", "Emergency tarp"       # r405: added on top of the crew's day, never a clash, shown first
 
     class Status(models.TextChoices):

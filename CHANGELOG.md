@@ -1626,3 +1626,10 @@ Last batch of the receptionist's list.
 ## r407 - Readable account menu in the sidebar
 
 - The menu that opens from your name at the bottom of the sidebar (Light / Dark / System, Change password, Log out) is now dark like the rest of the sidebar, in both themes. Before, light mode showed pale grey text on white. The theme in use is highlighted, Log out stays red, and the name row gets a soft dark highlight on hover instead of light grey (`core/static/core/design.css`).
+
+## r408 - PMP visit type
+
+- **New visit type: PMP** (preventive maintenance) on Add schedule entry, after Punch list. It has its own green color on the schedule board, the day and week views, My day and the visit list, and shows in the board's color key.
+- A PMP job's "+ Add a visit" button books a PMP visit.
+- Like other roof work, a PMP visit is affected when you call a rain day, and a job with a PMP visit nobody is assigned to is flagged.
+- Files: `core/models.py` (migration 0182), `core/schedule.py`, `core/job_people.py`, `core/job_overview_views.py`, the schedule templates. Tests: `core/tests/test_r408_pmp_visit.py` (new).
