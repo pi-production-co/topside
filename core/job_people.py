@@ -15,7 +15,7 @@ from .models import Job, ScheduleEntry
 
 CLOSED_KEYS = {"paid", "warranty", "lost", "closed_out"}
 WORK_KINDS = (ScheduleEntry.Kind.TEAROFF, ScheduleEntry.Kind.INSTALL, ScheduleEntry.Kind.CLEANUP,
-              ScheduleEntry.Kind.WALKTHROUGH, ScheduleEntry.Kind.PUNCH_LIST, ScheduleEntry.Kind.EMERGENCY)
+              ScheduleEntry.Kind.WALKTHROUGH, ScheduleEntry.Kind.PUNCH_LIST, ScheduleEntry.Kind.PMP, ScheduleEntry.Kind.EMERGENCY)
 LIVE_STATUSES = (ScheduleEntry.Status.PLANNED, ScheduleEntry.Status.CONFIRMED, ScheduleEntry.Status.IN_PROGRESS)
 
 LABELS = {"estimator": "No estimator", "pm": "No project manager", "crew": "Work booked with nobody on it"}

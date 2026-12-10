@@ -40,6 +40,7 @@ WEATHER_KINDS = {
     ScheduleEntry.Kind.INSTALL,
     ScheduleEntry.Kind.CLEANUP,
     ScheduleEntry.Kind.PUNCH_LIST,
+    ScheduleEntry.Kind.PMP,
 }
 RAINABLE_STATUSES = {
     ScheduleEntry.Status.PLANNED,
