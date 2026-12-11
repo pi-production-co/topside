@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from . import customer_moves as cm
+from . import accounting_switch, customer_moves as cm
 from .models import Contact
 
 
@@ -18,7 +18,7 @@ def _guard(request):
 def names_page(request):
     _guard(request)
     rows = cm.review_candidates()
-    return render(request, "core/business_names.html", {**admin.site.each_context(request), "title": "Business names to review", "rows": rows, "total": cm.review_count()})
+    return render(request, "core/business_names.html", {**admin.site.each_context(request), "title": "Business names to review", "rows": rows, "total": cm.review_count(), "qb_on": accounting_switch.quickbooks_on()})
 
 
 @require_POST

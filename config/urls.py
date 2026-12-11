@@ -109,6 +109,7 @@ urlpatterns = [
     path("app/quickbooks-desktop/", admin.site.admin_view(qbd_views.link_page), name="qbd_link"),
     path("app/quickbooks-desktop/match/", admin.site.admin_view(qbd_views.match_page), name="qbd_match"),
     path("app/quickbooks-desktop/reps/", admin.site.admin_view(qbd_views.reps_page), name="qbd_reps"),
+    path("app/quickbooks-desktop/names/", admin.site.admin_view(qbd_views.names_page), name="qbd_names"),
     path("app/quickbooks-desktop/invoices/", admin.site.admin_view(qbd_views.invoices_page), name="qbd_invoices"),
     path("app/quickbooks-desktop/payments/", admin.site.admin_view(qbd_views.payments_page), name="qbd_payments"),
     path("app/quickbooks-desktop/orders/", admin.site.admin_view(qbd_views.orders_page), name="qbd_orders"),

@@ -17,7 +17,7 @@
 {% block content %}
 <div class="bn" id="business-names">
   <h1>Business names to review</h1>
-  <p class="muted">For an apartment complex or other business, type the business name as the <b>Name</b> (it shows everywhere) and the person you deal with as <b>Contact person</b> (texts and emails greet them by first name). Customers listed here have a one-word name, a commercial job, or a property with buildings. Press <b>This is fine</b> to take one off the list.{% if total > rows|length %} Showing the first {{ rows|length }} of {{ total }}.{% endif %}</p>
+  <p class="muted">For an apartment complex or other business, type the business name as the <b>Name</b> (it shows everywhere) and the person you deal with as <b>Contact person</b> (texts and emails greet them by first name). Customers listed here have a one-word name, a commercial job, or a property with buildings. Press <b>This is fine</b> to take one off the list.{% if qb_on %} <a href="{% url 'qbd_names' %}" id="bn-qb-names">Check names against QuickBooks</a> finds the ones QuickBooks has under another name.{% endif %}{% if total > rows|length %} Showing the first {{ rows|length }} of {{ total }}.{% endif %}</p>
   {% for c in rows %}<section class="bn-row" id="c{{ c.pk }}">
     <p class="bn-why"><a href="{% url 'customer_page' c.pk %}">Open the customer</a>{% if c.phone %} &middot; {{ c.phone }}{% endif %}</p>
     <form method="post" action="{% url 'business_names_save' c.pk %}">{% csrf_token %}

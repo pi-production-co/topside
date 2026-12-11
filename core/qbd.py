@@ -510,6 +510,39 @@ def _note_company(root):
 MAX_BATCHES = 400         # 400 x 500 = 200,000 records. A real list can be long (a company file with ~90,000 customers needed ~180 batches); a repeating one is caught by the other two guards
 
 
+_NO_WHO = {"phones": "", "emails": "", "contact_name": "", "addresses": ""}
+
+
+def _who_is(e):
+    """r409: a customer's or job's phones, emails, contact and addresses, so it can be found when its name differs from Topside's (core/qb_name_check.py)."""
+    phones = []
+    for tag in ("Phone", "AltPhone", "Mobile"):
+        digits = re.sub(r"\D", "", e.findtext(tag, "") or "")
+        if digits and digits not in phones:
+            phones.append(digits)
+    for ac in e.findall("AdditionalContactRef"):                # newer files keep Mobile and the like here
+        if "phone" in (ac.findtext("ContactName", "") or "").lower() or "mobile" in (ac.findtext("ContactName", "") or "").lower():
+            digits = re.sub(r"\D", "", ac.findtext("ContactValue", "") or "")
+            if digits and digits not in phones:
+                phones.append(digits)
+    emails = []
+    for tag in ("Email", "Cc"):
+        for one in re.split(r"[\s,;]+", e.findtext(tag, "") or ""):
+            one = one.strip().lower()
+            if "@" in one and one not in emails:
+                emails.append(one)
+    who = (e.findtext("Contact", "") or "").strip() or " ".join(x for x in ((e.findtext("FirstName", "") or "").strip(), (e.findtext("LastName", "") or "").strip()) if x)
+    lines = []
+    for a in list(e.findall("BillAddress")) + list(e.findall("ShipAddress")) + list(e.findall("ShipToAddress")):
+        city, zip_code = (a.findtext("City", "") or "").strip(), (a.findtext("PostalCode", "") or "").strip()
+        for i in range(1, 6):                                   # Addr1 is often the customer's name; the street is the line that starts with a number
+            line = " ".join((a.findtext(f"Addr{i}", "") or "").split())
+            if line[:1].isdigit():
+                lines.append(f"{line}|{city}|{zip_code}".replace("\n", " "))
+                break
+    return {"phones": " ".join(phones)[:120], "emails": " ".join(emails)[:300], "contact_name": " ".join(who.split())[:200], "addresses": "\n".join(dict.fromkeys(lines))}
+
+
 def _signature(rs, tag_filter):
     rows = [e.findtext("ListID", "") for e in rs if tag_filter(e)]
     return f"{rows[0]}|{rows[-1]}|{len(rows)}" if rows else ""
@@ -531,9 +564,9 @@ def _store(kind, rs):
         units = "\n".join(f"{u.findtext('Name', '')}|{u.findtext('Abbreviation', '')}" for u in list(e.findall("BaseUnit")) + list(e.findall("RelatedUnit"))) if rec_kind == "unitset" else ""
         wanted[lid] = {"unit_set": unit_set[:120], "units": units, "full_name": full[:300], "name": e.findtext("Name", "")[:200], "parent_name": e.findtext("ParentRef/FullName", "")[:300], "edit_sequence": e.findtext("EditSequence", "")[:40],
                        "active": (e.findtext("IsActive", "true") or "true").lower() != "false", "detail": detail[:120], "number": e.findtext("AccountNumber", "")[:40],
-                       "rep": rep[:41]}
+                       "rep": rep[:41], **(_who_is(e) if rec_kind == "customer" else _NO_WHO)}
     have = {r.list_id: r for r in QbdRecord.objects.filter(kind=rec_kind, list_id__in=list(wanted))}      # two queries for the whole batch, not two per record: lists can be ~90,000 long
-    fields = ["full_name", "name", "parent_name", "edit_sequence", "active", "detail", "number", "unit_set", "units", "rep", "updated_at"]
+    fields = ["full_name", "name", "parent_name", "edit_sequence", "active", "detail", "number", "unit_set", "units", "rep", "phones", "emails", "contact_name", "addresses", "updated_at"]
     fresh, changed = [], []
     for lid, vals in wanted.items():
         r = have.get(lid)
