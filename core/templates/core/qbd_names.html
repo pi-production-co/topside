@@ -37,8 +37,7 @@
   <form method="post" id="qn-form">{% csrf_token %}
     <table><thead><tr><th>{% if manage %}<input type="checkbox" id="qn-all" aria-label="Tick all that can be renamed">{% endif %}</th><th>Topside now</th><th>Becomes</th><th>Found by</th><th></th></tr></thead><tbody>
     {% for r in rows %}<tr id="qn-{{ r.pk }}"{% if r.blocked %} class="blocked"{% endif %}>
-      <td>{% if manage and not r.blocked %}<input type="checkbox" name="pick" value="{{ r.pk }}" class="qn-pick"{% if r.strong %} checked{% endif %} aria-label="Rename {{ r.old }}">
-        <input type="hidden" name="old_{{ r.pk }}" value="{{ r.old }}"><input type="hidden" name="new_{{ r.pk }}" value="{{ r.new }}">{% endif %}<input type="hidden" name="qb_{{ r.pk }}" value="{{ r.qb_name }}"></td>
+      <td>{% if manage and not r.blocked %}<input type="checkbox" name="pick" value="{{ r.tick }}" class="qn-pick"{% if r.strong %} checked{% endif %} aria-label="Rename {{ r.old }}">{% endif %}</td>
       <td><a href="{% url 'customer_page' r.pk %}">{{ r.old }}</a>{% if r.contact_person %}<div class="sm">Contact person: {{ r.contact_person }}</div>{% endif %}</td>
       <td><span class="new">{{ r.new }}</span>{% if r.qb_name != r.new %}<div class="sm">"{{ r.qb_name }}" in QuickBooks</div>{% endif %}
         {% if r.person %}<div class="sm">{{ r.person }} becomes the contact person</div>{% endif %}

@@ -19,6 +19,7 @@ Safe by design, like the Housecall Pro name fix (core/business_names.py):
   * "Keep Topside's name" is remembered for that QuickBooks name; if QuickBooks' name changes later, the customer is offered again.
   * Nothing is changed in QuickBooks.
 """
+import hashlib
 import re
 from collections import Counter, defaultdict
 
@@ -211,9 +212,25 @@ def plan():
     return rows, dict(counts)
 
 
-def apply(user, picks):
-    """picks: [(pk, old name as shown, new name as shown)]. Renames only customers still in the plan with the same names. Returns how many changed."""
+def tick_value(row):
+    """r410: what a row's tick box sends: its customer and a short fingerprint of the names shown. One field per ticked row, so a full list stays well
+    under Django's 1,000-fields-per-form limit (three hidden fields a row went over it and the page answered Bad Request)."""
+    sig = hashlib.sha256(f"{row['old']}\x00{row['new']}".encode()).hexdigest()[:12]
+    return f"{row['pk']}:{sig}"
+
+
+def apply_ticked(user, values):
+    """values: what the ticked boxes sent (tick_value). A customer is renamed only if the list still shows the same names for them."""
     rows, _ = plan()
+    by_value = {tick_value(r): r for r in rows if not r["blocked"]}
+    picks = [(r["pk"], r["old"], r["new"]) for v in dict.fromkeys(values) for r in [by_value.get(v)] if r]
+    return apply(user, picks, rows=rows)
+
+
+def apply(user, picks, rows=None):
+    """picks: [(pk, old name as shown, new name as shown)]. Renames only customers still in the plan with the same names. Returns how many changed."""
+    if rows is None:
+        rows, _ = plan()
     ok = {r["pk"]: r for r in rows if not r["blocked"]}
     who = (user.get_full_name() or user.get_username())[:150]
     done, logs = 0, []
@@ -237,6 +254,10 @@ def apply(user, picks):
     return done
 
 
-def keep(pk, qb_name):
-    """Keep Topside's name for this customer; offered again only if QuickBooks' name changes."""
-    return Contact.objects.filter(pk=pk).update(qb_name_kept=(qb_name or "")[:300])
+def keep(pk, qb_name=None):
+    """Keep Topside's name for this customer; offered again only if QuickBooks' name changes. With no name given, the one the list shows now."""
+    if qb_name is None:
+        qb_name = next((r["qb_name"] for r in plan()[0] if r["pk"] == pk), "")
+    if not qb_name:
+        return 0
+    return Contact.objects.filter(pk=pk).update(qb_name_kept=qb_name[:300])

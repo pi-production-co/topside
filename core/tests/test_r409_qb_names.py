@@ -1,5 +1,6 @@
 """Tests (r409): customer names from QuickBooks. A Topside customer is paired with its QuickBooks customer by a Match-page link, or by a phone, email,
 address or contact person only one QuickBooks customer has; where the names differ, QuickBooks' name can be used. Nothing changes until someone says so."""
+import re
 from xml.etree import ElementTree as ET
 
 from django.contrib.auth import get_user_model
@@ -107,6 +108,9 @@ class Pairing(Base):
 
 
 class Page(Base):
+    def tick(self, contact):
+        return qnc.tick_value(self.rows()[contact.pk])
+
     def setUp(self):
         super().setUp()
         qb("C1", "Willow Creek Apartments", phones="5015550100")
@@ -118,11 +122,10 @@ class Page(Base):
         r = self.client.get(self.url)
         self.assertContains(r, "Willow Creek Apartments")
         self.assertContains(r, "Leland Ortiz")
-        self.assertContains(r, f'name="pick" value="{self.contact.pk}" class="qn-pick" checked')
+        self.assertContains(r, f'name="pick" value="{self.tick(self.contact)}" class="qn-pick" checked')
 
     def test_renames_only_the_ticked_and_logs_it(self):
-        r = self.client.post(self.url, {"pick": [str(self.contact.pk)], f"old_{self.contact.pk}": "Pat Customer", f"new_{self.contact.pk}": "Willow Creek Apartments",
-                                        f"old_{self.other.pk}": "Lee Ortiz", f"new_{self.other.pk}": "Leland Ortiz"}, follow=True)
+        r = self.client.post(self.url, {"pick": [self.tick(self.contact)]}, follow=True)
         self.assertContains(r, "Renamed 1 customer")
         self.contact.refresh_from_db()
         self.other.refresh_from_db()
@@ -133,13 +136,14 @@ class Page(Base):
         self.assertNotIn(self.contact.pk, self.rows())                                 # same name now: off the list
 
     def test_a_customer_renamed_since_the_list_was_shown_is_skipped(self):
+        shown = self.tick(self.contact)
         Contact.objects.filter(pk=self.contact.pk).update(name="Pat Q. Customer")
-        self.client.post(self.url, {"pick": [str(self.contact.pk)], f"old_{self.contact.pk}": "Pat Customer", f"new_{self.contact.pk}": "Willow Creek Apartments"})
+        self.client.post(self.url, {"pick": [shown]})
         self.contact.refresh_from_db()
         self.assertEqual(self.contact.name, "Pat Q. Customer")
 
     def test_keep_topsides_name_until_quickbooks_changes(self):
-        self.client.post(self.url, {"keep": str(self.other.pk), f"qb_{self.other.pk}": "Ortiz, Leland"})
+        self.client.post(self.url, {"keep": str(self.other.pk)})
         self.assertNotIn(self.other.pk, self.rows())
         QbdRecord.objects.filter(list_id="C2").update(full_name="Ortiz, Leland J", name="Ortiz, Leland J")
         self.assertEqual(self.rows()[self.other.pk]["new"], "Leland J Ortiz")
@@ -165,3 +169,24 @@ class Page(Base):
     def test_before_the_list_arrives_it_says_so(self):
         QbdRecord.objects.all().delete()
         self.assertContains(self.client.get(self.url), 'id="qn-waiting"')
+
+
+class FullList(Base):
+    """r410: a full page of rows went over Django's 1,000-fields-per-form limit and the button answered Bad Request (400)."""
+    def test_a_full_page_posts_as_a_browser_would_and_renames_the_ticked(self):
+        for i in range(qnc.SHOW + 20):
+            Contact.objects.create(name=f"Person {i:03d} Smith", phone=f"501-777-{i:04d}")
+            qb(f"F{i}", f"Complex {i:03d} Apartments", phones=f"501777{i:04d}")
+        html = self.client.get(self.url).content.decode()
+        form = html[html.index('id="qn-form"'):html.index("</form>", html.index('id="qn-form"'))]
+        fields = re.findall(r'<input type="(?:hidden|checkbox)" name="([^"]+)" value="([^"]*)"([^>]*)>', form)
+        sent = [(n, v) for n, v, rest in fields if n != "pick" or "checked" in rest]          # a browser sends hidden fields and ticked boxes
+        self.assertEqual(len([1 for n, _ in sent if n == "pick"]), qnc.SHOW)
+        self.assertLess(len(sent), 1000)
+        data = {}
+        for n, v in sent:
+            data.setdefault(n, []).append(v)
+        r = self.client.post(self.url, data)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Contact.objects.filter(name__endswith=" Apartments").count(), qnc.SHOW)
+        self.assertEqual(Contact.objects.get(name="Complex 000 Apartments").contact_person, "Person 000 Smith")

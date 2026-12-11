@@ -1642,3 +1642,9 @@ Last batch of the receptionist's list.
 - **Keep Topside's name** takes a customer off the list; it comes back only if the name in QuickBooks changes. Every rename goes in the change history. Nothing is changed in QuickBooks.
 - **After this deploys, press "Check the connection" on the QuickBooks link page once** and let the Web Connector run: the customer list now brings each customer's and job's phones, emails, contact and addresses (earlier pulls kept names only). Until then only customers linked on the Match page can be checked, and the page says so.
 - Migration `0183_r409_qb_name_check` (new empty fields; no data is changed). Code: `core/qb_name_check.py` (new), `core/qbd.py` (keeps the extra details), `core/qbd_views.py`, `core/templates/core/qbd_names.html` (new), the QuickBooks link and business names pages. Tests: `core/tests/test_r409_qb_names.py` (new).
+
+## r410 - Fix: "Use the QuickBooks names" answered Bad Request
+
+- On a full list, pressing **Use the QuickBooks names for the ticked customers** (QuickBooks link > Check customer names against QuickBooks) answered **Bad Request (400)**. Each row sent three hidden fields besides its tick box, so a page of 300 rows sent about 1,200 fields, over Django's limit of 1,000 per form. Now each tick box carries the customer and a short fingerprint of the names it showed, and nothing else is sent per row: at most about 300 fields.
+- Still safe the same way: a customer is renamed only if the list still shows the same names for them when the button is pressed. **Keep Topside's name** uses the QuickBooks name the list shows at that moment.
+- Code: `core/qb_name_check.py` (`tick_value`, `apply_ticked`), `core/qbd_views.py`, `core/templates/core/qbd_names.html`. Tests: `core/tests/test_r409_qb_names.py` (a full 300-row page posted as a browser would).

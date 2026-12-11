@@ -687,14 +687,10 @@ def names_page(request):
         P = request.POST
         if P.get("keep"):
             raw = P.get("keep") or ""
-            if raw.isdigit() and qnc.keep(int(raw), P.get(f"qb_{raw}", "")):
+            if raw.isdigit() and qnc.keep(int(raw)):
                 messages.success(request, "Kept Topside's name. It comes back only if the name in QuickBooks changes.")
         else:
-            picks = []
-            for raw in P.getlist("pick"):
-                if raw.isdigit():
-                    picks.append((int(raw), P.get(f"old_{raw}", ""), P.get(f"new_{raw}", "")))
-            n = qnc.apply(u, picks)
+            n = qnc.apply_ticked(u, P.getlist("pick"))
             if n:
                 messages.success(request, f"Renamed {n} customer{'s' if n != 1 else ''} to their QuickBooks name{'s' if n != 1 else ''}.")
             else:
@@ -702,6 +698,6 @@ def names_page(request):
         return HttpResponseRedirect(reverse("qbd_names"))
     rows, counts = qnc.plan()
     return render(request, "core/qbd_names.html", {
-        **admin.site.each_context(request), "title": "Customer names from QuickBooks", "manage": manage, "rows": rows[:qnc.SHOW], "more": max(0, len(rows) - qnc.SHOW),
+        **admin.site.each_context(request), "title": "Customer names from QuickBooks", "manage": manage, "rows": [{**r, "tick": qnc.tick_value(r)} for r in rows[:qnc.SHOW]], "more": max(0, len(rows) - qnc.SHOW),
         "counts": counts, "has_list": QbdRecord.objects.filter(kind="customer").exists(), "has_details": qnc.has_details(),
     })
