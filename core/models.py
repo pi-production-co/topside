@@ -82,6 +82,7 @@ class Contact(Timestamped):
     email = models.EmailField(blank=True)
     merge_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this customer on the merge page and said it is not a duplicate.")
     name_reviewed = models.BooleanField(default=False, editable=False, help_text="The office looked at this name on the business-names review page and it is fine as it is.")
+    qb_name_kept = models.CharField(max_length=300, blank=True, editable=False, help_text="r409: the QuickBooks name the office chose not to use for this customer. If QuickBooks' name changes, it is offered again.")
     back_to_prospect_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Set when this customer did not go ahead and was moved back to the prospect list. They stay here for history.")
     preferred_contact = models.CharField(max_length=10, choices=Channel.choices, default=Channel.CALL)          # r396: Call unless they say otherwise
     no_review = models.BooleanField("Do not ask for reviews", default=False, help_text="Never send this customer a review request.")
@@ -1474,6 +1475,11 @@ class QbdRecord(Timestamped):
     unit_set = models.CharField(max_length=120, blank=True, help_text="For an item: the name of its unit of measure set in QuickBooks.")
     units = models.TextField(blank=True, help_text="For a unit set: its units, one per line as Name|Abbreviation.")
     rep = models.CharField(max_length=41, blank=True, help_text="For a customer or job: its Rep in QuickBooks (initials). For a sales rep: its initials are the name, and detail is who it is (r395).")
+    # r409: for a customer or job, what tells it apart besides its name, so a Topside customer filed under another name can still be found (core/qb_name_check.py)
+    phones = models.CharField(max_length=120, blank=True, help_text="For a customer or job: its phone numbers, digits only, separated by spaces.")
+    emails = models.CharField(max_length=300, blank=True, help_text="For a customer or job: its email addresses, separated by spaces.")
+    contact_name = models.CharField(max_length=200, blank=True, help_text="For a customer or job: the Contact (or first and last name) QuickBooks keeps.")
+    addresses = models.TextField(blank=True, help_text="For a customer or job: its bill and ship addresses, one per line as street|city|zip.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["kind", "list_id"], name="qbd_record_unique")]

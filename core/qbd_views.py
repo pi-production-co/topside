@@ -672,3 +672,36 @@ def reps_page(request):
         "people": list(Employee.objects.order_by("-active", "name").values_list("pk", "name", "active")),
         "has_reps": QbdRecord.objects.filter(kind="salesrep").exists(), "has_rep_data": QbdRecord.objects.filter(kind="customer").exclude(rep="").exists(),
     })
+
+
+def names_page(request):
+    """r409: Topside customers whose name differs from the customer they are in QuickBooks; use QuickBooks' name (rules in core/qb_name_check.py)."""
+    from . import qb_name_check as qnc
+    u = request.user
+    if not u.has_perm("core.view_qbdjob"):
+        raise PermissionDenied
+    manage = u.has_perm("core.change_contact")
+    if request.method == "POST":
+        if not manage:
+            raise PermissionDenied
+        P = request.POST
+        if P.get("keep"):
+            raw = P.get("keep") or ""
+            if raw.isdigit() and qnc.keep(int(raw), P.get(f"qb_{raw}", "")):
+                messages.success(request, "Kept Topside's name. It comes back only if the name in QuickBooks changes.")
+        else:
+            picks = []
+            for raw in P.getlist("pick"):
+                if raw.isdigit():
+                    picks.append((int(raw), P.get(f"old_{raw}", ""), P.get(f"new_{raw}", "")))
+            n = qnc.apply(u, picks)
+            if n:
+                messages.success(request, f"Renamed {n} customer{'s' if n != 1 else ''} to their QuickBooks name{'s' if n != 1 else ''}.")
+            else:
+                messages.info(request, "Nothing was renamed. Tick the customers to rename (the list may also have changed: look again).")
+        return HttpResponseRedirect(reverse("qbd_names"))
+    rows, counts = qnc.plan()
+    return render(request, "core/qbd_names.html", {
+        **admin.site.each_context(request), "title": "Customer names from QuickBooks", "manage": manage, "rows": rows[:qnc.SHOW], "more": max(0, len(rows) - qnc.SHOW),
+        "counts": counts, "has_list": QbdRecord.objects.filter(kind="customer").exists(), "has_details": qnc.has_details(),
+    })
